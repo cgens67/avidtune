@@ -1572,5 +1572,9 @@
     <string name="romanization_lang_belarusian">Belarussisch</string>
     <string name="romanization_lang_kyrgyz">Kirgisisch</string>
     <string name="romanization_lang_macedonian">Mazedonisch</string>
-
+    
+    <string name="crash_dialog_title">App abgestürzt</string>
+    <string name="crash_dialog_subtitle">AvidTune wurde während Ihrer letzten Sitzung unerwartet beendet.</string>
+    <string name="crash_copied">Absturzbericht in die Zwischenablage kopiert</string>
+    <string name="crash_share_title">Absturzbericht teilen</string>
 </resources>

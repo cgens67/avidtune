@@ -1557,4 +1557,8 @@
     <string name="romanization_lang_kyrgyz">吉尔吉斯语</string>
     <string name="romanization_lang_macedonian">马其顿语</string>
     
+    <string name="crash_dialog_title">应用崩溃</string>
+    <string name="crash_dialog_subtitle">AvidTune 在上次运行时意外关闭。</string>
+    <string name="crash_copied">崩溃日志已复制到剪贴板</string>
+    <string name="crash_share_title">分享崩溃日志</string>
 </resources>
