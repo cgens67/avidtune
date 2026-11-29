@@ -84,10 +84,10 @@
 
                 <data
                     android:scheme="https"
-                    android:host="avidtune.vercel.app" android:pathPattern="/..*" />
+                    android:host="avidtune.vercel.app" />
                 <data
                     android:scheme="http"
-                    android:host="avidtune.vercel.app" android:pathPattern="/..*" />
+                    android:host="avidtune.vercel.app" />
             </intent-filter>
 
             <!-- Custom App Scheme: avidtune://play?v=<songId>&t=<timestamp> and avidtune://together -->
