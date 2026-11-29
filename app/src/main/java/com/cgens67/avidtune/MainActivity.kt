@@ -472,6 +472,34 @@ class MainActivity : ComponentActivity() {
                 seedPalette = seedPalette,
                 appFont = appFont,
             ) {
+                var pendingCrashReport by rememberSaveable {
+                    mutableStateOf<com.cgens67.avidtune.utils.CrashReport?>(null)
+                }
+
+                LaunchedEffect(Unit) {
+                    if (pendingCrashReport == null) {
+                        val report = withContext(Dispatchers.IO) {
+                            com.cgens67.avidtune.utils.CrashHandler.consumePendingCrash(this@MainActivity)
+                        }
+                        if (report != null) {
+                            pendingCrashReport = report
+                            com.cgens67.avidtune.utils.LogManager.logCrash(
+                                timestamp = report.timestamp,
+                                tag = "CrashHandler",
+                                message = "${report.exceptionName}: ${report.message}",
+                                stackTrace = report.stackTrace,
+                            )
+                        }
+                    }
+                }
+
+                pendingCrashReport?.let { report ->
+                    com.cgens67.avidtune.ui.component.CrashLogDialog(
+                        report = report,
+                        onDismiss = { pendingCrashReport = null },
+                    )
+                }
+
                 var showUpdateChangelog by rememberSaveable { mutableStateOf(false) }
 
                 LaunchedEffect(Unit) {

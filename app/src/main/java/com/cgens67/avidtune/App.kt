@@ -58,7 +58,7 @@ class App : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         instance = this
-        Timber.plant(com.cgens67.avidtune.utils.MemoryLogTree())
+        Timber.plant(com.cgens67.avidtune.utils.MemoryLogTree()); com.cgens67.avidtune.utils.CrashHandler.install(this)
         MusicVideoEngine.init(this)
 
         Paxsenix.init(this)

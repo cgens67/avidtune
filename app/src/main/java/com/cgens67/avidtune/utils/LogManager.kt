@@ -73,6 +73,21 @@ object LogManager {
         }
     }
 
+    fun logCrash(timestamp: Long, tag: String, message: String, stackTrace: String) {
+        val entry = LogEntry(
+            id = idCounter.incrementAndGet(),
+            timestamp = timestamp,
+            level = LogLevel.ERROR,
+            tag = tag,
+            message = message,
+            throwable = null,
+            stackTrace = stackTrace
+        )
+        _logs.update { current ->
+            (listOf(entry) + current).take(MAX_LOGS)
+        }
+    }
+
     fun clear() {
         _logs.value = emptyList()
     }
