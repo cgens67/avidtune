@@ -374,7 +374,10 @@ class MultiDeviceController(
     fun disconnectCast() {
         castHandoffJob?.cancel()
         runCatching {
-            mediaRouter?.unselect(MediaRouter.UNSELECT_REASON_STOP)
+            mediaRouter?.let { router ->
+                router.unselect(MediaRouter.UNSELECT_REASON_STOPPED)
+                router.selectRoute(router.defaultRoute)
+            }
             castContext?.sessionManager?.endCurrentSession(true)
         }
         castPlayer?.let { handleCastSessionUnavailable(it) }

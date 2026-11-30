@@ -601,7 +601,6 @@ constructor(
     override fun onPlaybackResumption(
         mediaSession: MediaSession,
         controller: MediaSession.ControllerInfo,
-        isForPlayback: Boolean,
     ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> =
         scope.future(Dispatchers.IO) {
             if (!isAutoResumeEnabled()) {

@@ -58,6 +58,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import timber.log.Timber
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -3516,7 +3517,7 @@ private fun JoinSectionCard(
                         modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
-                            painter = painterResource(R.drawable.add_photo_alternate),
+                            painter = painterResource(R.drawable.image),
                             contentDescription = stringResource(R.string.together_scan_qr_image),
                             modifier = Modifier.size(20.dp)
                         )
@@ -3650,7 +3651,7 @@ private fun CustomJoinDialog(
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(painterResource(R.drawable.add_photo_alternate), contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(painterResource(R.drawable.image), contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.together_scan_qr_image))
                     }
