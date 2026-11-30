@@ -714,7 +714,7 @@ fun LocalPlaylistScreen(
                             ) {
                                 Icon(
                                     painter = painterResource(if (locked) R.drawable.lock else R.drawable.lock_open),
-                                    contentDescription = if (locked) "Locked" else "Unlocked"
+                                    contentDescription = stringResource(if (locked) R.string.locked else R.string.unlocked)
                                 )
                             }
                         }

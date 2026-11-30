@@ -2442,7 +2442,7 @@ private fun PlayerV2Portrait(
                                         ) {
                                             Icon(
                                                 painter = painterResource(if (controlsVisible) R.drawable.expand_more else R.drawable.expand_less),
-                                                contentDescription = "Toggle Fullscreen",
+                                                contentDescription = stringResource(R.string.toggle_fullscreen),
                                                 tint = adaptivePrimary,
                                                 modifier = Modifier.size(24.dp)
                                             )

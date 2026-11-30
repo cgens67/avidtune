@@ -790,7 +790,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         queueTitle = if (togetherSessionState.value is TogetherSessionState.Hosting || togetherSessionState.value is TogetherSessionState.Joined) {
             getString(R.string.music_together)
         } else if (queue is YouTubeQueue && queue.isSongRadioQueue && queue.preloadItem != null) {
-            if (queue.isRadio) "Radio" else "${queue.preloadItem.title} Mix"
+            if (queue.isRadio) getString(R.string.radio) else getString(R.string.song_mix, queue.preloadItem.title)
         } else {
             null
         }

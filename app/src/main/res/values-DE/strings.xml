@@ -1577,4 +1577,199 @@
     <string name="crash_dialog_subtitle">AvidTune wurde während Ihrer letzten Sitzung unerwartet beendet.</string>
     <string name="crash_copied">Absturzbericht in die Zwischenablage kopiert</string>
     <string name="crash_share_title">Absturzbericht teilen</string>
+    <string name="live_mesh">Live-Mesh</string>
+
+    <!-- Zusätzliche UI-, Fehler-, Form-, Export-, Paletten- & Avatar-Strings -->
+    <string name="dicebear_avatar">DiceBear-Avatar</string>
+    <string name="update_available">Update verfügbar</string>
+    <string name="randomize_avatars">Zufällige Avatare generieren</string>
+    <string name="selected">Ausgewählt</string>
+    <string name="online">Online</string>
+    <string name="error_open_file_failed">Datei konnte nicht geöffnet werden</string>
+    <string name="error_parse_proxy_url">Proxy-URL konnte nicht verarbeitet werden.</string>
+    <string name="error_get_visitor_data">visitorData konnte nicht abgerufen werden.</string>
+    <string name="no_songs_found_import">Keine Titel gefunden. Ungültige Datei oder keine passenden Titel gefunden.</string>
+    <string name="visitor_data_reset_success">VISITOR_DATA zurückgesetzt. Die App wird neu gestartet.</string>
+    <string name="visitor_data_reset_error">Fehler beim Zurücksetzen von VISITOR_DATA</string>
+    <string name="save_picture_success">Bild erfolgreich gespeichert</string>
+    <string name="no_username">Kein Benutzername</string>
+    <string name="selection">Auswahl</string>
+    <string name="locked">Gesperrt</string>
+    <string name="unlocked">Entsperrt</string>
+    <string name="toggle_fullscreen">Vollbild umschalten</string>
+    <string name="blurred_background">Unscharfer Hintergrund</string>
+    <string name="suggestions_available">Vorschläge verfügbar</string>
+    <string name="select_time">Zeit auswählen</string>
+    <string name="minutes_short">%1$d Min.</string>
+    <string name="duration_hours_minutes">%1$d Std. %2$d Min.</string>
+    <string name="youtube_client">YouTube-Client</string>
+    <string name="network_error_details">Netzwerkfehler: %1$s</string>
+    <string name="error_with_message">Fehler: %1$s</string>
+    <string name="error_code_format">%1$s (Code %2$d)</string>
+    <string name="error_http_format">%1$s (HTTP %2$d)</string>
+    <string name="song_mix">%1$s-Mix</string>
+
+    <!-- Mini-Player-Formauswahl -->
+    <string name="mini_player_shape">Mini-Player-Form</string>
+    <string name="select_artwork_shape">Cover-Form auswählen</string>
+    <string name="mini_player_shape_desc">Form des Mini-Player-Covers anpassen</string>
+    <string name="shape_circle">Kreis</string>
+    <string name="shape_square">Quadrat</string>
+    <string name="shape_pentagon">Fünfeck</string>
+    <string name="shape_ghostish">Geisterform</string>
+    <string name="shape_cookie">Keks</string>
+
+    <!-- Audio-Export -->
+    <string name="unknown_size">Unbekannte Größe</string>
+    <string name="quality_highest">Höchste</string>
+    <string name="quality_lowest">Niedrigste</string>
+    <string name="source_google_innertube">Google InnerTube</string>
+    <string name="export_audio_lossless_note">Audio wird direkt von YouTube in Originalqualität (AAC/M4A oder OPUS) ohne Qualitätsverlust extrahiert.</string>
+    <string name="export_error_stream_restricted">Stream-Zugriff eingeschränkt (HTTP %1$d)</string>
+    <string name="export_error_empty_response">Leerer Antworttext</string>
+    <string name="export_error_zero_bytes">Stream hat 0 Bytes zurückgegeben.</string>
+    <string name="export_error_connection_closed">Verbindung vorzeitig geschlossen.</string>
+    <string name="export_error_mediastore">Datei konnte nicht im MediaStore erstellt werden</string>
+    <string name="export_error_network">Netzwerkfehler</string>
+    <string name="export_error_extraction_failed">Extraktion fehlgeschlagen: YouTube-Stream konnte nicht abgerufen oder entschlüsselt werden.</string>
+
+    <!-- Songtext-Voreinstellungen -->
+    <string name="lyrics_share_high_res_note">Bild wird in hoher Auflösung gespeichert</string>
+    <string name="preset_dark">Dunkel</string>
+    <string name="preset_light">Hell</string>
+    <string name="preset_blue">Blau</string>
+    <string name="preset_purple">Violett</string>
+    <string name="preset_red">Rot</string>
+    <string name="preset_green">Grün</string>
+    <string name="preset_gradient_blue">Verlauf Blau</string>
+    <string name="preset_gradient_purple">Verlauf Violett</string>
+    <string name="preset_gradient_sunset">Verlauf Sonnenuntergang</string>
+
+    <!-- Discord-Vorschau -->
+    <string name="discord_listening">Hört auf Discord</string>
+    <string name="live_badge">LIVE</string>
+    <string name="unknown_artist">Unbekannter Künstler</string>
+
+    <!-- Automatische Playlists -->
+    <string name="auto_playlist_desc_like">Alle deine Lieblingstitel an einem Ort. Songs, die dir auf YouTube Music gefallen haben, automatisch synchronisiert und sofort abspielbar.</string>
+    <string name="auto_playlist_desc_download">Alle deine heruntergeladenen Titel offline verfügbar. Höre jederzeit und überall ohne Internetverbindung.</string>
+    <string name="auto_playlist_desc_uploaded">Deine persönliche Musiksammlung. Songs, die du aus deiner Mediathek zu YouTube Music hochgeladen hast.</string>
+    <string name="auto_playlist_desc_default">Deine kuratierte Song-Sammlung, perfekt organisiert für deinen Hörgenuss.</string>
+
+    <!-- Apple-Music-Vorschläge -->
+    <string name="track_not_available_ytm">„%1$s“ ist auf YouTube Music nicht verfügbar</string>
+    <string name="trending_music_videos">Angesagte Musikvideos</string>
+    <string name="view_more_apple_music">Mehr auf Apple Music ansehen</string>
+
+    <!-- Theme-Export & Farbpaletten -->
+    <string name="theme_exported_successfully">Theme erfolgreich exportiert</string>
+    <string name="theme_export_failed">Theme-Export fehlgeschlagen</string>
+    <string name="palette_default">Standard</string>
+    <string name="palette_ocean_blue">Ozeanblau</string>
+    <string name="palette_arctic_blue">Arktisblau</string>
+    <string name="palette_midnight_navy">Mitternachtsblau</string>
+    <string name="palette_sky_blue">Himmelblau</string>
+    <string name="palette_cobalt_blue">Kobaltblau</string>
+    <string name="palette_electric_blue">Elektrisch Blau</string>
+    <string name="palette_emerald_green">Smaragdgrün</string>
+    <string name="palette_teal_wave">Türkiswelle</string>
+    <string name="palette_forest_green">Waldgrün</string>
+    <string name="palette_spotify_green">Spotify-Grün</string>
+    <string name="palette_mint_fresh">Frische Minze</string>
+    <string name="palette_olive_garden">Olivenhain</string>
+    <string name="palette_sage_green">Salbeigrün</string>
+    <string name="palette_sunset_orange">Sonnenuntergangs-Orange</string>
+    <string name="palette_golden_hour">Goldene Stunde</string>
+    <string name="palette_warm_amber">Warmes Bernstein</string>
+    <string name="palette_tangerine_blast">Mandarine</string>
+    <string name="palette_peach">Pfirsich</string>
+    <string name="palette_mango">Mango</string>
+    <string name="palette_royal_purple">Königsviolett</string>
+    <string name="palette_lavender_dream">Lavendeltraum</string>
+    <string name="palette_grape_purple">Traubenviolett</string>
+    <string name="palette_violet">Violett</string>
+    <string name="palette_amethyst">Amethyst</string>
+    <string name="palette_ultra_violet">Ultraviolett</string>
+    <string name="palette_cherry_blossom">Kirschblüte</string>
+    <string name="palette_rose_quartz">Rosenquarz</string>
+    <string name="palette_magenta_pop">Magenta Pop</string>
+    <string name="palette_hot_pink">Knallpink</string>
+    <string name="palette_blush">Zartrosa</string>
+    <string name="palette_coral">Koralle</string>
+    <string name="palette_bubblegum">Kaugummi</string>
+    <string name="palette_crimson_red">Karmesinrot</string>
+    <string name="palette_youtube_red">YouTube-Rot</string>
+    <string name="palette_wine_red">Weinrot</string>
+    <string name="palette_ruby_red">Rubinrot</string>
+    <string name="palette_scarlet">Scharlachrot</string>
+    <string name="palette_charcoal">Anthrazit</string>
+    <string name="palette_silver">Silber</string>
+    <string name="palette_slate">Schiefergrau</string>
+    <string name="palette_graphite">Graphit</string>
+    <string name="palette_terracotta">Terrakotta</string>
+    <string name="palette_coffee">Kaffee</string>
+    <string name="palette_mocha">Mokka</string>
+    <string name="palette_sand">Sand</string>
+    <string name="palette_clay">Lehm</string>
+    <string name="palette_pastel_pink">Pastellrosa</string>
+    <string name="palette_pastel_blue">Pastellblau</string>
+    <string name="palette_pastel_green">Pastellgrün</string>
+    <string name="palette_pastel_yellow">Pastellgelb</string>
+    <string name="palette_pastel_purple">Pastellviolett</string>
+    <string name="palette_neon_green">Neongrün</string>
+    <string name="palette_neon_pink">Neonpink</string>
+    <string name="palette_neon_blue">Neonblau</string>
+    <string name="palette_neon_orange">Neonorange</string>
+    <string name="palette_ocean">Ozean</string>
+    <string name="palette_forest">Wald</string>
+    <string name="palette_autumn">Herbst</string>
+    <string name="palette_winter">Winter</string>
+    <string name="palette_spring">Frühling</string>
+    <string name="palette_summer">Sommer</string>
+    <string name="palette_twilight">Zwielicht</string>
+    <string name="palette_aurora">Polarlicht</string>
+    <string name="palette_candy">Zuckerwatte</string>
+    <string name="palette_rainbow">Regenbogen</string>
+
+    <!-- DiceBear-Stile -->
+    <string name="dicebear_style_adventurer">Abenteurer</string>
+    <string name="dicebear_style_adventurer_neutral">Abenteurer (Neutral)</string>
+    <string name="dicebear_style_avataaars">Avataaars</string>
+    <string name="dicebear_style_avataaars_neutral">Avataaars (Neutral)</string>
+    <string name="dicebear_style_big_ears">Große Ohren</string>
+    <string name="dicebear_style_big_ears_neutral">Große Ohren (Neutral)</string>
+    <string name="dicebear_style_big_smile">Breites Lächeln</string>
+    <string name="dicebear_style_bottts">Roboter</string>
+    <string name="dicebear_style_bottts_neutral">Roboter (Neutral)</string>
+    <string name="dicebear_style_croodles">Kritzeleien</string>
+    <string name="dicebear_style_croodles_neutral">Kritzeleien (Neutral)</string>
+    <string name="dicebear_style_dylan">Dylan</string>
+    <string name="dicebear_style_fun_emoji">Spaß-Emoji</string>
+    <string name="dicebear_style_glass">Glas</string>
+    <string name="dicebear_style_icons">Symbole</string>
+    <string name="dicebear_style_identicon">Identicon</string>
+    <string name="dicebear_style_initials">Initialen</string>
+    <string name="dicebear_style_lorelei">Lorelei</string>
+    <string name="dicebear_style_lorelei_neutral">Lorelei (Neutral)</string>
+    <string name="dicebear_style_micah">Micah</string>
+    <string name="dicebear_style_miniavs">Miniavs</string>
+    <string name="dicebear_style_notionists">Notionists</string>
+    <string name="dicebear_style_notionists_neutral">Notionists (Neutral)</string>
+    <string name="dicebear_style_open_peeps">Open Peeps</string>
+    <string name="dicebear_style_personas">Personen</string>
+    <string name="dicebear_style_pixel_art">Pixel-Art</string>
+    <string name="dicebear_style_pixel_art_neutral">Pixel-Art (Neutral)</string>
+    <string name="dicebear_style_rings">Ringe</string>
+    <string name="dicebear_style_shapes">Formen</string>
+    <string name="dicebear_style_thumbs">Daumen</string>
+
+    <!-- Zwischenablage-Bezeichnungen -->
+    <string name="clip_lyrics">Liedtext</string>
+    <string name="clip_crash_log">AvidTune-Absturzbericht</string>
+    <string name="clip_log_entry">Protokolleintrag</string>
+    <string name="clip_all_logs">Alle Protokolle</string>
+    <string name="clip_backup_url">Backup-URL</string>
+    <string name="clip_artist_link">Künstler-Link</string>
+    <string name="clip_album_link">Album-Link</string>
+    <string name="clip_song_link">Titel-Link</string>
 </resources>

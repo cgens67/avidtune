@@ -118,7 +118,7 @@ object ShareUtils {
 
     private fun copyUrl(context: Context, url: String) {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("Song Link", url))
+        clipboard.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.clip_song_link), url))
         Toast.makeText(context, R.string.link_copied, Toast.LENGTH_SHORT).show()
     }
 

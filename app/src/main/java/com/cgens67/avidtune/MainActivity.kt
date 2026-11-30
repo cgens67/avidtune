@@ -1424,7 +1424,7 @@ class MainActivity : ComponentActivity() {
                                                             .background(MaterialTheme.colorScheme.background),
                                                         contentAlignment = Alignment.Center
                                                     ) {
-                                                        Text("No hay canción reproduciéndose")
+                                                        Text(stringResource(R.string.no_track_playing))
                                                     }
                                                 }
                                             }
@@ -2019,7 +2019,7 @@ fun ProfileIconWithUpdateBadge(
                             .error(R.drawable.person)
                             .placeholder(R.drawable.person)
                             .build(),
-                        contentDescription = "Avatar personalizado",
+                        contentDescription = stringResource(R.string.custom_avatar),
                         modifier = modifier
                             .size(28.dp)
                             .clip(CircleShape),
@@ -2035,7 +2035,7 @@ fun ProfileIconWithUpdateBadge(
                             .error(R.drawable.person)
                             .placeholder(R.drawable.person)
                             .build(),
-                        contentDescription = "Avatar DiceBear",
+                        contentDescription = stringResource(R.string.dicebear_avatar),
                         modifier = modifier
                             .size(28.dp)
                             .clip(CircleShape),
@@ -2046,7 +2046,7 @@ fun ProfileIconWithUpdateBadge(
                 else -> {
                     Icon(
                         painter = painterResource(R.drawable.person),
-                        contentDescription = "Avatar predeterminado",
+                        contentDescription = stringResource(R.string.default_avatar),
                         modifier = modifier
                     )
                 }
@@ -2085,7 +2085,7 @@ fun ProfileIconWithUpdateBadge(
 
                 Icon(
                     painter = painterResource(R.drawable.update),
-                    contentDescription = "Actualización disponible",
+                    contentDescription = stringResource(R.string.update_available),
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
                         .size(18.dp)

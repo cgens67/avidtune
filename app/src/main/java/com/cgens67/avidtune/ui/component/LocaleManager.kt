@@ -376,7 +376,7 @@ class LocaleManager private constructor(private val context: Context) {
             true
         } catch (e: Exception) {
             Timber.tag(TAG).e(e, "Error updating language to $languageCode")
-            _changeState.value = LanguageChangeState.Error(e.message ?: "Unknown error")
+            _changeState.value = LanguageChangeState.Error(e.message ?: context.getString(R.string.error_unknown))
             false
         }
     }

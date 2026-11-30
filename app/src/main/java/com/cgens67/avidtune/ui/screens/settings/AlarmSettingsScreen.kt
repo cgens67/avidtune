@@ -2019,7 +2019,7 @@ private fun AlarmSnoozeAndFadeSection(
                             else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                         }
                     ) {
-                        Text("${mins}m", fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text(stringResource(R.string.minutes_short, mins), fontWeight = FontWeight.SemiBold, maxLines = 1)
                     }
                 }
             }
@@ -2601,7 +2601,7 @@ private fun AlarmLocalSongRow(
 
 @Composable
 fun AvidTimePickerDialog(
-    title: String = "Select Time",
+    title: String = stringResource(R.string.select_time),
     onCancel: () -> Unit,
     onConfirm: () -> Unit,
     toggle: @Composable () -> Unit = {},

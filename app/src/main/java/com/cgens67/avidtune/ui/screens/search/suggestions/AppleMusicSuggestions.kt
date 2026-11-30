@@ -587,7 +587,7 @@ class SuggestionsViewModel @Inject constructor(
                     if (bestMatch != null) {
                         playerConnection?.playQueue(YouTubeQueue(WatchEndpoint(videoId = bestMatch.id)))
                     } else {
-                        Toast.makeText(context, "\"$title\" is not available on YouTube Music", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.track_not_available_ytm, title), Toast.LENGTH_SHORT).show()
                     }
                 }
             }
@@ -1337,7 +1337,7 @@ private fun LazyListScope.trendingContentItems(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Trending Music Videos",
+                        text = stringResource(R.string.trending_music_videos),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
@@ -1736,7 +1736,7 @@ private fun ViewMoreAppleMusicCard(
             )
             Spacer(Modifier.width(10.dp))
             Text(
-                text = "View more on Apple Music",
+                text = stringResource(R.string.view_more_apple_music),
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                 fontWeight = FontWeight.Bold
@@ -2013,7 +2013,7 @@ private fun TrendingVideosSection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Trending Music Videos",
+                text = stringResource(R.string.trending_music_videos),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
@@ -2419,7 +2419,7 @@ private fun RegionListItem(
     ListItem(
         headlineContent = { Text(title, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) },
         leadingContent = if (selected) {
-            { Icon(painterResource(R.drawable.check), contentDescription = "Selected") }
+            { Icon(painterResource(R.drawable.check), contentDescription = stringResource(R.string.selected)) }
         } else null,
         trailingContent = {
             Surface(

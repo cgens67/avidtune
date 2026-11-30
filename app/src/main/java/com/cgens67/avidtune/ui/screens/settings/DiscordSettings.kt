@@ -397,7 +397,7 @@ fun EnhancedRichPresence(
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.discord),
-                                contentDescription = "Discord",
+                                contentDescription = stringResource(R.string.discord),
                                 tint = MaterialTheme.colorScheme.onPrimary,
                                 modifier = Modifier.size(24.dp)
                             )
@@ -407,13 +407,13 @@ fun EnhancedRichPresence(
 
                         Column {
                             Text(
-                                text = "AvidTune",
+                                text = stringResource(R.string.app_name),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary
                             )
                             Text(
-                                text = "Listening on Discord",
+                                text = stringResource(R.string.discord_listening),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -442,7 +442,7 @@ fun EnhancedRichPresence(
                                 )
                                 Spacer(Modifier.width(6.dp))
                                 Text(
-                                    text = "LIVE",
+                                    text = stringResource(R.string.live_badge),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                                     fontWeight = FontWeight.Bold,
@@ -518,7 +518,7 @@ fun EnhancedRichPresence(
                                             if (artistAvatar != null) {
                                                 AsyncImage(
                                                     model = artistAvatar,
-                                                    contentDescription = "Artist",
+                                                    contentDescription = stringResource(R.string.sort_by_artist),
                                                     modifier = Modifier.fillMaxSize(),
                                                     contentScale = ContentScale.Crop
                                                 )
@@ -538,7 +538,7 @@ fun EnhancedRichPresence(
                                                 ) {
                                                     Image(
                                                         painter = painterResource(R.drawable.avidtune),
-                                                        contentDescription = "AvidTune",
+                                                        contentDescription = stringResource(R.string.app_name),
                                                         modifier = Modifier
                                                             .size(20.dp)
                                                             .alpha(0.9f),
@@ -559,7 +559,7 @@ fun EnhancedRichPresence(
                         modifier = Modifier.weight(1f)
                     ) {
                         Text(
-                            text = song?.song?.title ?: "No song playing",
+                            text = song?.song?.title ?: stringResource(R.string.no_track_playing),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             maxLines = 2,
@@ -570,7 +570,7 @@ fun EnhancedRichPresence(
                         Spacer(Modifier.height(6.dp))
 
                         Text(
-                            text = song?.artists?.joinToString { it.name } ?: "Unknown Artist",
+                            text = song?.artists?.joinToString { it.name } ?: stringResource(R.string.unknown_artist),
                             style = MaterialTheme.typography.bodyLarge,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -623,11 +623,11 @@ fun EnhancedRichPresence(
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.play),
-                            contentDescription = "YouTube Music",
+                            contentDescription = stringResource(R.string.provider_youtube_music),
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text("YouTube Music", maxLines = 1, fontWeight = FontWeight.Medium)
+                        Text(stringResource(R.string.provider_youtube_music), maxLines = 1, fontWeight = FontWeight.Medium)
                     }
 
                     OutlinedButton(
@@ -660,13 +660,13 @@ fun EnhancedRichPresence(
                         ) {
                             Image(
                                 painter = painterResource(R.drawable.avidtune),
-                                contentDescription = "AvidTune",
+                                contentDescription = stringResource(R.string.app_name),
                                 modifier = Modifier.size(12.dp),
                                 colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onPrimary)
                             )
                         }
                         Spacer(Modifier.width(8.dp))
-                        Text("AvidTune", maxLines = 1, fontWeight = FontWeight.Medium)
+                        Text(stringResource(R.string.app_name), maxLines = 1, fontWeight = FontWeight.Medium)
                     }
                 }
             }

@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.cgens67.avidtune.R
 import com.cgens67.avidtune.constants.NewsLastReadTimestampKey
 import com.cgens67.avidtune.utils.dataStore
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -210,7 +211,7 @@ class NewsViewModel @Inject constructor(
                 _rawItems.value = items
                 _loadState.value = if (items.isEmpty()) NewsUiState.Empty else NewsUiState.Success(items)
             }.onFailure { error ->
-                _loadState.value = NewsUiState.Error(error.message ?: "Unknown error")
+                _loadState.value = NewsUiState.Error(error.message ?: context.getString(R.string.error_unknown))
             }
         }
     }
@@ -234,6 +235,7 @@ sealed interface ViewNewsUiState {
 @HiltViewModel
 class ViewNewsViewModel @Inject constructor(
     private val repository: NewsRepository,
+    @ApplicationContext private val context: Context,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
@@ -255,7 +257,7 @@ class ViewNewsViewModel @Inject constructor(
             }.onSuccess { content ->
                 _contentState.value = ViewNewsUiState.Success(content)
             }.onFailure { error ->
-                _contentState.value = ViewNewsUiState.Error(error.message ?: "Unknown error")
+                _contentState.value = ViewNewsUiState.Error(error.message ?: context.getString(R.string.error_unknown))
             }
         }
     }

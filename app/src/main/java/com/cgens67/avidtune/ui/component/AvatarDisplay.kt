@@ -82,7 +82,7 @@ fun AvatarDisplay(
                         .error(R.drawable.person)
                         .placeholder(R.drawable.person)
                         .build(),
-                    contentDescription = contentDescription ?: "Avatar DiceBear",
+                    contentDescription = contentDescription ?: stringResource(R.string.dicebear_avatar),
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop
                 )
@@ -161,7 +161,7 @@ fun AvatarWithStatus(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.person),
-                        contentDescription = "Online",
+                        contentDescription = stringResource(R.string.online),
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.fillMaxSize()
                     )

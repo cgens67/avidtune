@@ -158,7 +158,7 @@ fun SelectionMediaMetadataMenu(
                 Text(
                     text = stringResource(
                         R.string.remove_download_playlist_confirm,
-                        if (isSingleSong) singleSong.title else "${effectiveSongs.size} songs"
+                        if (isSingleSong) singleSong.title else pluralStringResource(R.plurals.n_song, effectiveSongs.size, effectiveSongs.size)
                     ),
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.padding(horizontal = 18.dp),
@@ -312,7 +312,7 @@ fun SelectionMediaMetadataMenu(
                                 onDismiss()
                                 playerConnection.playQueue(
                                     ListQueue(
-                                        title = if (isSingleSong) singleSong.title else "Selection",
+                                        title = if (isSingleSong) singleSong.title else context.getString(R.string.selection),
                                         items = effectiveSongs.map { it.toMediaItem() },
                                     ),
                                 )
@@ -336,7 +336,7 @@ fun SelectionMediaMetadataMenu(
                                 onDismiss()
                                 playerConnection.playQueue(
                                     ListQueue(
-                                        title = if (isSingleSong) singleSong.title else "Selection",
+                                        title = if (isSingleSong) singleSong.title else context.getString(R.string.selection),
                                         items = effectiveSongs.shuffled().map { it.toMediaItem() },
                                     ),
                                 )
@@ -669,7 +669,7 @@ fun SelectionSongMenu(
                 Text(
                     text = stringResource(
                         R.string.remove_download_playlist_confirm,
-                        if (isSingleSong) singleSong.song.title else "${effectiveSongs.size} songs"
+                        if (isSingleSong) singleSong.song.title else pluralStringResource(R.plurals.n_song, effectiveSongs.size, effectiveSongs.size)
                     ),
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.padding(horizontal = 18.dp),
@@ -818,7 +818,7 @@ fun SelectionSongMenu(
                                 onDismiss()
                                 playerConnection.playQueue(
                                     ListQueue(
-                                        title = if (isSingleSong) singleSong.song.title else "Selection",
+                                        title = if (isSingleSong) singleSong.song.title else context.getString(R.string.selection),
                                         items = effectiveSongs.map { it.toMediaItem() },
                                     ),
                                 )
@@ -842,7 +842,7 @@ fun SelectionSongMenu(
                                 onDismiss()
                                 playerConnection.playQueue(
                                     ListQueue(
-                                        title = if (isSingleSong) singleSong.song.title else "Selection",
+                                        title = if (isSingleSong) singleSong.song.title else context.getString(R.string.selection),
                                         items = effectiveSongs.shuffled().map { it.toMediaItem() },
                                     ),
                                 )

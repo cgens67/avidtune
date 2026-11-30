@@ -1011,7 +1011,7 @@ fun PlayerBackground(
                                     .data(thumbnailUrl)
                                     .allowHardware(true)
                                     .build(),
-                                contentDescription = "Blurred background",
+                                contentDescription = stringResource(R.string.blurred_background),
                                 contentScale = ContentScale.Crop,
                                 filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
                                 modifier = Modifier

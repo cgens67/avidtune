@@ -385,7 +385,7 @@ fun DebugLogScreen(
                                         append("[${entry.formattedTime}] [${entry.level.label}] ${entry.tag}: ${entry.message}\n")
                                         if (!entry.stackTrace.isNullOrBlank()) append(entry.stackTrace)
                                     }
-                                    cb.setPrimaryClip(ClipData.newPlainText("Log Entry", text))
+                                    cb.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.clip_log_entry), text))
                                     Toast.makeText(context, singleLogCopiedText, Toast.LENGTH_SHORT).show()
                                 },
                                 onShare = {
@@ -482,7 +482,7 @@ fun DebugLogScreen(
                             val text = LogManager.exportLogsAsText()
                             if (text.isNotBlank()) {
                                 val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                cb.setPrimaryClip(ClipData.newPlainText("All Logs", text))
+                                cb.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.clip_all_logs), text))
                                 Toast.makeText(context, allLogsCopiedText, Toast.LENGTH_SHORT).show()
                             }
                         }

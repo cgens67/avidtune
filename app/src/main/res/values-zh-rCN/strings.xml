@@ -1561,4 +1561,198 @@
     <string name="crash_dialog_subtitle">AvidTune 在上次运行时意外关闭。</string>
     <string name="crash_copied">崩溃日志已复制到剪贴板</string>
     <string name="crash_share_title">分享崩溃日志</string>
+
+    <!-- 附加界面、错误、形状、导出、调色板与头像字符串 -->
+    <string name="dicebear_avatar">DiceBear 头像</string>
+    <string name="update_available">有可用更新</string>
+    <string name="randomize_avatars">随机生成头像</string>
+    <string name="selected">已选择</string>
+    <string name="online">在线</string>
+    <string name="error_open_file_failed">无法打开文件</string>
+    <string name="error_parse_proxy_url">解析代理 URL 失败。</string>
+    <string name="error_get_visitor_data">获取 visitorData 失败。</string>
+    <string name="no_songs_found_import">未找到歌曲。文件无效，或未找到匹配的歌曲。</string>
+    <string name="visitor_data_reset_success">VISITOR_DATA 已重置，应用即将重启。</string>
+    <string name="visitor_data_reset_error">重置 VISITOR_DATA 时出错</string>
+    <string name="save_picture_success">图片保存成功</string>
+    <string name="no_username">无用户名</string>
+    <string name="selection">已选内容</string>
+    <string name="locked">已锁定</string>
+    <string name="unlocked">已解锁</string>
+    <string name="toggle_fullscreen">切换全屏</string>
+    <string name="blurred_background">模糊背景</string>
+    <string name="suggestions_available">有可用建议</string>
+    <string name="select_time">选择时间</string>
+    <string name="minutes_short">%1$d分钟</string>
+    <string name="duration_hours_minutes">%1$d小时%2$d分钟</string>
+    <string name="youtube_client">YouTube 客户端</string>
+    <string name="network_error_details">网络错误：%1$s</string>
+    <string name="error_with_message">错误：%1$s</string>
+    <string name="error_code_format">%1$s（代码 %2$d）</string>
+    <string name="error_http_format">%1$s（HTTP %2$d）</string>
+    <string name="song_mix">%1$s 混音</string>
+
+    <!-- 迷你播放器形状选择器 -->
+    <string name="mini_player_shape">迷你播放器形状</string>
+    <string name="select_artwork_shape">选择封面形状</string>
+    <string name="mini_player_shape_desc">自定义迷你播放器封面的形状</string>
+    <string name="shape_circle">圆形</string>
+    <string name="shape_square">方形</string>
+    <string name="shape_pentagon">五边形</string>
+    <string name="shape_ghostish">幽灵形</string>
+    <string name="shape_cookie">曲奇形</string>
+
+    <!-- 导出音频 -->
+    <string name="unknown_size">未知大小</string>
+    <string name="quality_highest">最高</string>
+    <string name="quality_lowest">最低</string>
+    <string name="source_google_innertube">Google InnerTube</string>
+    <string name="export_audio_lossless_note">音频直接从 YouTube 以原始音质（AAC/M4A 或 OPUS）提取，无二次转码音质损失。</string>
+    <string name="export_error_stream_restricted">音频流访问受限（HTTP %1$d）</string>
+    <string name="export_error_empty_response">响应内容为空</string>
+    <string name="export_error_zero_bytes">音频流返回了 0 字节。</string>
+    <string name="export_error_connection_closed">连接提前关闭。</string>
+    <string name="export_error_mediastore">无法在媒体库中创建文件</string>
+    <string name="export_error_network">网络错误</string>
+    <string name="export_error_extraction_failed">提取失败：无法获取或解析 YouTube 音频流。</string>
+
+    <!-- 分享歌词预设 -->
+    <string name="lyrics_share_high_res_note">图片将以高分辨率保存</string>
+    <string name="preset_dark">深色</string>
+    <string name="preset_light">浅色</string>
+    <string name="preset_blue">蓝色</string>
+    <string name="preset_purple">紫色</string>
+    <string name="preset_red">红色</string>
+    <string name="preset_green">绿色</string>
+    <string name="preset_gradient_blue">渐变蓝</string>
+    <string name="preset_gradient_purple">渐变紫</string>
+    <string name="preset_gradient_sunset">渐变日落</string>
+
+    <!-- Discord 预览 -->
+    <string name="discord_listening">正在 Discord 上收听</string>
+    <string name="live_badge">直播</string>
+    <string name="unknown_artist">未知艺术家</string>
+
+    <!-- 自动播放列表 -->
+    <string name="auto_playlist_desc_like">你喜欢的曲目汇聚一处。你在 YouTube Music 上点赞的歌曲会自动同步，随时播放。</string>
+    <string name="auto_playlist_desc_download">所有已下载的歌曲均可离线收听。无需网络连接，随时随地畅听。</string>
+    <string name="auto_playlist_desc_uploaded">你的个人音乐收藏。你从媒体库上传到 YouTube Music 的歌曲。</string>
+    <string name="auto_playlist_desc_default">为你精心整理的歌曲合集，随时享受悦耳体验。</string>
+
+    <!-- Apple Music 推荐 -->
+    <string name="track_not_available_ytm">“%1$s”在 YouTube Music 上不可用</string>
+    <string name="trending_music_videos">热门音乐视频</string>
+    <string name="view_more_apple_music">在 Apple Music 上查看更多</string>
+
+    <!-- 主题导出与调色板 -->
+    <string name="theme_exported_successfully">主题导出成功</string>
+    <string name="theme_export_failed">主题导出失败</string>
+    <string name="palette_default">默认</string>
+    <string name="palette_ocean_blue">海洋蓝</string>
+    <string name="palette_arctic_blue">极地蓝</string>
+    <string name="palette_midnight_navy">午夜深蓝</string>
+    <string name="palette_sky_blue">天空蓝</string>
+    <string name="palette_cobalt_blue">钴蓝</string>
+    <string name="palette_electric_blue">电光蓝</string>
+    <string name="palette_emerald_green">祖母绿</string>
+    <string name="palette_teal_wave">青绿浪潮</string>
+    <string name="palette_forest_green">森林绿</string>
+    <string name="palette_spotify_green">Spotify 绿</string>
+    <string name="palette_mint_fresh">清新薄荷</string>
+    <string name="palette_olive_garden">橄榄园</string>
+    <string name="palette_sage_green">鼠尾草绿</string>
+    <string name="palette_sunset_orange">日落橙</string>
+    <string name="palette_golden_hour">黄金时刻</string>
+    <string name="palette_warm_amber">暖琥珀</string>
+    <string name="palette_tangerine_blast">鲜橘橙</string>
+    <string name="palette_peach">蜜桃</string>
+    <string name="palette_mango">芒果</string>
+    <string name="palette_royal_purple">皇家紫</string>
+    <string name="palette_lavender_dream">薰衣草梦境</string>
+    <string name="palette_grape_purple">葡萄紫</string>
+    <string name="palette_violet">紫罗兰</string>
+    <string name="palette_amethyst">紫水晶</string>
+    <string name="palette_ultra_violet">极光紫</string>
+    <string name="palette_cherry_blossom">樱花粉</string>
+    <string name="palette_rose_quartz">蔷薇石英</string>
+    <string name="palette_magenta_pop">亮品红</string>
+    <string name="palette_hot_pink">亮粉红</string>
+    <string name="palette_blush">绯红粉</string>
+    <string name="palette_coral">珊瑚红</string>
+    <string name="palette_bubblegum">泡泡糖粉</string>
+    <string name="palette_crimson_red">绯红</string>
+    <string name="palette_youtube_red">YouTube 红</string>
+    <string name="palette_wine_red">酒红</string>
+    <string name="palette_ruby_red">宝石红</string>
+    <string name="palette_scarlet">猩红</string>
+    <string name="palette_charcoal">炭黑</string>
+    <string name="palette_silver">银灰</string>
+    <string name="palette_slate">石板灰</string>
+    <string name="palette_graphite">石墨灰</string>
+    <string name="palette_terracotta">陶土红</string>
+    <string name="palette_coffee">咖啡棕</string>
+    <string name="palette_mocha">摩卡棕</string>
+    <string name="palette_sand">沙色</string>
+    <string name="palette_clay">陶泥棕</string>
+    <string name="palette_pastel_pink">淡粉</string>
+    <string name="palette_pastel_blue">淡蓝</string>
+    <string name="palette_pastel_green">淡绿</string>
+    <string name="palette_pastel_yellow">淡黄</string>
+    <string name="palette_pastel_purple">淡紫</string>
+    <string name="palette_neon_green">霓虹绿</string>
+    <string name="palette_neon_pink">霓虹粉</string>
+    <string name="palette_neon_blue">霓虹蓝</string>
+    <string name="palette_neon_orange">霓虹橙</string>
+    <string name="palette_ocean">海洋</string>
+    <string name="palette_forest">森林</string>
+    <string name="palette_autumn">秋日</string>
+    <string name="palette_winter">冬日</string>
+    <string name="palette_spring">春日</string>
+    <string name="palette_summer">夏日</string>
+    <string name="palette_twilight">暮光</string>
+    <string name="palette_aurora">极光</string>
+    <string name="palette_candy">糖果</string>
+    <string name="palette_rainbow">彩虹</string>
+
+    <!-- DiceBear 风格 -->
+    <string name="dicebear_style_adventurer">冒险家</string>
+    <string name="dicebear_style_adventurer_neutral">冒险家（中性）</string>
+    <string name="dicebear_style_avataaars">Avataaars</string>
+    <string name="dicebear_style_avataaars_neutral">Avataaars（中性）</string>
+    <string name="dicebear_style_big_ears">大耳朵</string>
+    <string name="dicebear_style_big_ears_neutral">大耳朵（中性）</string>
+    <string name="dicebear_style_big_smile">露齿笑</string>
+    <string name="dicebear_style_bottts">机器人</string>
+    <string name="dicebear_style_bottts_neutral">机器人（中性）</string>
+    <string name="dicebear_style_croodles">涂鸦</string>
+    <string name="dicebear_style_croodles_neutral">涂鸦（中性）</string>
+    <string name="dicebear_style_dylan">Dylan</string>
+    <string name="dicebear_style_fun_emoji">趣味表情</string>
+    <string name="dicebear_style_glass">玻璃质感</string>
+    <string name="dicebear_style_icons">图标</string>
+    <string name="dicebear_style_identicon">几何标识</string>
+    <string name="dicebear_style_initials">首字母</string>
+    <string name="dicebear_style_lorelei">Lorelei</string>
+    <string name="dicebear_style_lorelei_neutral">Lorelei（中性）</string>
+    <string name="dicebear_style_micah">Micah</string>
+    <string name="dicebear_style_miniavs">Miniavs</string>
+    <string name="dicebear_style_notionists">Notion 风格</string>
+    <string name="dicebear_style_notionists_neutral">Notion 风格（中性）</string>
+    <string name="dicebear_style_open_peeps">手绘人物</string>
+    <string name="dicebear_style_personas">人物形象</string>
+    <string name="dicebear_style_pixel_art">像素风</string>
+    <string name="dicebear_style_pixel_art_neutral">像素风（中性）</string>
+    <string name="dicebear_style_rings">圆环</string>
+    <string name="dicebear_style_shapes">几何图形</string>
+    <string name="dicebear_style_thumbs">竖拇指</string>
+
+    <!-- 剪贴板标签 -->
+    <string name="clip_lyrics">歌词</string>
+    <string name="clip_crash_log">AvidTune 崩溃日志</string>
+    <string name="clip_log_entry">日志条目</string>
+    <string name="clip_all_logs">全部日志</string>
+    <string name="clip_backup_url">备份链接</string>
+    <string name="clip_artist_link">艺术家链接</string>
+    <string name="clip_album_link">专辑链接</string>
+    <string name="clip_song_link">歌曲链接</string>
 </resources>

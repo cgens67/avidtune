@@ -1572,15 +1572,19 @@ private fun AutoPlaylistHeaderContent(
     val totalDuration = remember(songs) { songs.sumOf { it.song.duration } }
     val hours = totalDuration / 3600
     val minutes = (totalDuration % 3600) / 60
-    val durationStr = if (hours > 0) "${hours}h ${minutes}m" else "${minutes}m"
+    val durationStr = if (hours > 0) {
+        stringResource(R.string.duration_hours_minutes, hours, minutes)
+    } else {
+        stringResource(R.string.minutes_short, minutes)
+    }
 
     val artworkUrl = songs.firstOrNull()?.song?.thumbnailUrl
 
     val descriptionText = when (playlistType) {
-        AutoPlaylistType.LIKE -> "Your favorite tracks all in one place. Songs you've liked across YouTube Music, automatically synced and ready to play."
-        AutoPlaylistType.DOWNLOAD -> "All your downloaded songs available offline. Listen anytime, anywhere without an internet connection."
-        AutoPlaylistType.UPLOADED -> "Your personal music collection. Songs you've uploaded to YouTube Music from your library."
-        else -> "Your curated collection of songs, perfectly organized for your listening pleasure."
+        AutoPlaylistType.LIKE -> stringResource(R.string.auto_playlist_desc_like)
+        AutoPlaylistType.DOWNLOAD -> stringResource(R.string.auto_playlist_desc_download)
+        AutoPlaylistType.UPLOADED -> stringResource(R.string.auto_playlist_desc_uploaded)
+        else -> stringResource(R.string.auto_playlist_desc_default)
     }
 
     Column(
@@ -1869,7 +1873,7 @@ suspend fun savePlaylistImageToGallery(context: Context, imageUrl: String, playl
                 withContext(Dispatchers.Main) {
                     Toast.makeText(
                         context,
-                        "Save Picture Success",
+                        R.string.save_picture_success,
                         Toast.LENGTH_SHORT
                     ).show()
                 }
@@ -1879,7 +1883,7 @@ suspend fun savePlaylistImageToGallery(context: Context, imageUrl: String, playl
         withContext(Dispatchers.Main) {
             Toast.makeText(
                 context,
-                "Error saving image",
+                R.string.error_saving_image,
                 Toast.LENGTH_SHORT
             ).show()
         }

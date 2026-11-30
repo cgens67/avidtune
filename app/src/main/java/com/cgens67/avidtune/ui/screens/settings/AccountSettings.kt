@@ -74,15 +74,17 @@ fun AccountSettings(
         innerTubeCookie.isNotEmpty() && "SAPISID" in parseCookieString(innerTubeCookie)
     }
 
+    val noUsername = stringResource(R.string.no_username)
+
     // Function to securely obtain the account name
     val getAccountDisplayName =
-        remember(accountName, accountEmail, accountChannelHandle, isLoggedIn) {
+        remember(accountName, accountEmail, accountChannelHandle, isLoggedIn, noUsername) {
             when {
                 !isLoggedIn -> ""
                 accountName.isNotBlank() -> accountName
                 accountEmail.isNotBlank() -> accountEmail.substringBefore("@")
                 accountChannelHandle.isNotBlank() -> accountChannelHandle
-                else -> "No username" // Fallback to prevent crashes
+                else -> noUsername // Fallback to prevent crashes
             }
         }
 

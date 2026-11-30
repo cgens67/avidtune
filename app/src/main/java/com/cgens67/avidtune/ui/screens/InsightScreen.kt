@@ -511,13 +511,13 @@ fun InsightScreen(navController: NavController) {
                     title = { },
                     navigationIcon = {
                         IconButton(onClick = onClose) {
-                            Icon(painterResource(R.drawable.arrow_back), contentDescription = "Back", tint = textColor)
+                            Icon(painterResource(R.drawable.arrow_back), contentDescription = stringResource(R.string.back), tint = textColor)
                         }
                     },
                     actions = {
                         IconButton(onClick = { audioService.toggleMute() }) {
                             val icon = if (isMuted) R.drawable.volume_off else R.drawable.volume_up
-                            Icon(painterResource(icon), contentDescription = "Mute", tint = textColor)
+                            Icon(painterResource(icon), contentDescription = stringResource(if (isMuted) R.string.unmute else R.string.mute), tint = textColor)
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)

@@ -1086,7 +1086,7 @@ fun ArtistScreen(
                         onClick = {
                             artistPage?.artist?.shareLink?.let { link ->
                                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                val clip = ClipData.newPlainText("Artist Link", link)
+                                val clip = ClipData.newPlainText(context.getString(R.string.clip_artist_link), link)
                                 clipboard.setPrimaryClip(clip)
                                 Toast.makeText(context, R.string.link_copied, Toast.LENGTH_SHORT).show()
                             }

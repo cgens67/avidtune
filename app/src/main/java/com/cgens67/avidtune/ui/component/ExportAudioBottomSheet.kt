@@ -57,7 +57,7 @@ data class StreamInfo(
     val frontendUrl: String? = null
 )
 
-fun formatBytes(bytes: Long) = if (bytes <= 0) "Unknown Size" else String.format(Locale.US, "%.2f MB", bytes / 1048576.0)
+fun formatBytes(bytes: Long, unknownLabel: String) = if (bytes <= 0) unknownLabel else String.format(Locale.US, "%.2f MB", bytes / 1048576.0)
 
 private const val SPOOFED_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
@@ -136,7 +136,8 @@ fun ExportAudioBottomSheet(song: Song, onDismiss: () -> Unit) {
     var selectedQuality by remember { mutableStateOf("Default") }
 
     var availableStreams by remember { mutableStateOf<List<StreamInfo>>(emptyList()) }
-    var currentSource by remember { mutableStateOf("Google InnerTube") }
+    val defaultSourceLabel = stringResource(R.string.source_google_innertube)
+    var currentSource by remember { mutableStateOf(defaultSourceLabel) }
     var currentTotalSize by remember { mutableLongStateOf(0L) }
 
     // Allow hardware back button to dismiss the sheet, except during fetching/downloading
@@ -164,12 +165,12 @@ fun ExportAudioBottomSheet(song: Song, onDismiss: () -> Unit) {
 
                 downloadClient.newCall(dReq).execute().use { dRes ->
                     if (!dRes.isSuccessful) {
-                        errorMessage = "Stream access restricted (HTTP ${dRes.code})"
+                        errorMessage = context.getString(R.string.export_error_stream_restricted, dRes.code)
                         withContext(Dispatchers.Main) { state = ExportState.ERROR }
                         return@launch
                     }
 
-                    val body = dRes.body ?: throw Exception("Empty response body")
+                    val body = dRes.body ?: throw Exception(context.getString(R.string.export_error_empty_response))
                     val contentLength = body.contentLength().also { if (it > 0) currentTotalSize = it }
                     val inputStream = body.byteStream()
 
@@ -239,16 +240,18 @@ fun ExportAudioBottomSheet(song: Song, onDismiss: () -> Unit) {
                             withContext(Dispatchers.Main) { state = ExportState.SUCCESS }
                         } else {
                             resolver.delete(uri, null, null)
-                            errorMessage = if (totalBytesRead == 0L) "Stream returned 0 bytes." else "Connection closed prematurely."
+                            errorMessage = context.getString(
+                                if (totalBytesRead == 0L) R.string.export_error_zero_bytes else R.string.export_error_connection_closed
+                            )
                             withContext(Dispatchers.Main) { state = ExportState.ERROR }
                         }
                     } else {
-                        errorMessage = "Could not create file in MediaStore"
+                        errorMessage = context.getString(R.string.export_error_mediastore)
                         withContext(Dispatchers.Main) { state = ExportState.ERROR }
                     }
                 }
             } catch (e: Exception) {
-                errorMessage = e.message ?: "Network error"
+                errorMessage = e.message ?: context.getString(R.string.export_error_network)
                 withContext(Dispatchers.Main) { state = ExportState.ERROR }
             }
         }
@@ -332,7 +335,17 @@ fun ExportAudioBottomSheet(song: Song, onDismiss: () -> Unit) {
                                     selected = selectedQuality,
                                     options = listOf("Default", "Highest", "160 kbps", "128 kbps", "70 kbps", "48 kbps", "Lowest"),
                                     onSelect = { selectedQuality = it },
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier.weight(1f),
+                                    transform = { opt ->
+                                        when (opt) {
+                                            "Default" -> context.getString(R.string.default_)
+                                            "Highest" -> context.getString(R.string.quality_highest)
+                                            "Lowest" -> context.getString(R.string.quality_lowest)
+                                            else -> opt.substringBefore(" ").toIntOrNull()?.let { kbps ->
+                                                context.getString(R.string.format_kbps, kbps)
+                                            } ?: opt
+                                        }
+                                    }
                                 )
                             }
 
@@ -356,7 +369,7 @@ fun ExportAudioBottomSheet(song: Song, onDismiss: () -> Unit) {
                                     )
                                     Spacer(Modifier.width(10.dp))
                                     Text(
-                                        text = "Audio is extracted directly from YouTube in original quality (AAC/M4A or OPUS) without generational loss.",
+                                        text = stringResource(R.string.export_audio_lossless_note),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -405,7 +418,7 @@ fun ExportAudioBottomSheet(song: Song, onDismiss: () -> Unit) {
                                                                 ext = ext,
                                                                 bitrate = bitrate,
                                                                 itag = format.itag,
-                                                                source = "Google InnerTube",
+                                                                source = context.getString(R.string.source_google_innertube),
                                                                 sizeBytes = format.contentLength ?: 0L
                                                             )
                                                         )
@@ -432,7 +445,7 @@ fun ExportAudioBottomSheet(song: Song, onDismiss: () -> Unit) {
                                                                 ext = ext,
                                                                 bitrate = bitrate,
                                                                 itag = format.itag,
-                                                                source = "Google InnerTube",
+                                                                source = context.getString(R.string.source_google_innertube),
                                                                 sizeBytes = format.contentLength ?: 0L
                                                             )
                                                         )
@@ -451,7 +464,7 @@ fun ExportAudioBottomSheet(song: Song, onDismiss: () -> Unit) {
                                                                 ext = ext,
                                                                 bitrate = dbFormat.bitrate / 1000,
                                                                 itag = dbFormat.itag,
-                                                                source = "Google InnerTube",
+                                                                source = context.getString(R.string.source_google_innertube),
                                                                 sizeBytes = dbFormat.contentLength
                                                             )
                                                         )
@@ -460,7 +473,7 @@ fun ExportAudioBottomSheet(song: Song, onDismiss: () -> Unit) {
 
                                                 if (fetchedStreams.isEmpty()) {
                                                     withContext(Dispatchers.Main) {
-                                                        errorMessage = "Extraction failed: YouTube stream could not be fetched or deciphered."
+                                                        errorMessage = context.getString(R.string.export_error_extraction_failed)
                                                         state = ExportState.ERROR
                                                     }
                                                     return@launch
@@ -493,7 +506,7 @@ fun ExportAudioBottomSheet(song: Song, onDismiss: () -> Unit) {
                                                 }
                                             } catch (e: Exception) {
                                                 withContext(Dispatchers.Main) {
-                                                    errorMessage = e.message ?: "Network error"
+                                                    errorMessage = e.message ?: context.getString(R.string.export_error_network)
                                                     state = ExportState.ERROR
                                                 }
                                             }
@@ -531,13 +544,13 @@ fun ExportAudioBottomSheet(song: Song, onDismiss: () -> Unit) {
                                     ) {
                                         Column(modifier = Modifier.padding(16.dp).fillMaxWidth()) {
                                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                                Text("${stream.bitrate} kbps", fontWeight = FontWeight.Bold)
+                                                Text(stringResource(R.string.format_kbps, stream.bitrate), fontWeight = FontWeight.Bold)
                                                 Text(stream.ext.uppercase(), color = MaterialTheme.colorScheme.primary)
                                             }
                                             Spacer(Modifier.height(4.dp))
                                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                                 Text(stringResource(R.string.source_format, stream.source), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                                Text(formatBytes(stream.sizeBytes), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                Text(formatBytes(stream.sizeBytes, stringResource(R.string.unknown_size)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             }
                                         }
                                     }
@@ -609,9 +622,10 @@ fun ExportAudioBottomSheet(song: Song, onDismiss: () -> Unit) {
                                     maxLines = 1
                                 )
                             }
+                            val unknownSizeLabel = stringResource(R.string.unknown_size)
                             Text(
-                                if (currentTotalSize > 0) "${formatBytes((progress * currentTotalSize).toLong())} / ${formatBytes(currentTotalSize)}"
-                                else stringResource(R.string.downloaded_size, formatBytes(downloadedBytes)),
+                                if (currentTotalSize > 0) "${formatBytes((progress * currentTotalSize).toLong(), unknownSizeLabel)} / ${formatBytes(currentTotalSize, unknownSizeLabel)}"
+                                else stringResource(R.string.downloaded_size, formatBytes(downloadedBytes, unknownSizeLabel)),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -628,7 +642,7 @@ fun ExportAudioBottomSheet(song: Song, onDismiss: () -> Unit) {
                                 Icon(painterResource(R.drawable.check), null, tint = Color(0xFF4CAF50), modifier = Modifier.size(32.dp))
                             }
                             Text(stringResource(R.string.success_saved), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-                            if (currentTotalSize > 0) Text(stringResource(R.string.size_format, formatBytes(currentTotalSize)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (currentTotalSize > 0) Text(stringResource(R.string.size_format, formatBytes(currentTotalSize, stringResource(R.string.unknown_size))), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(stringResource(R.string.fetched_by, currentSource), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                             Spacer(Modifier.height(16.dp))
                             Button(onClick = { dismissWithAnimation() }, modifier = Modifier.fillMaxWidth().height(50.dp)) {

@@ -91,7 +91,7 @@ fun PlaybackError(
     val fallbackUnknown = stringResource(R.string.error_unknown)
     val fallbackNoInternet = stringResource(R.string.error_no_internet)
     val fallbackTimeout = stringResource(R.string.error_timeout)
-    val fallbackNoStream = "No stream"
+    val fallbackNoStream = stringResource(R.string.error_no_stream)
     val retryText = stringResource(R.string.action_retry)
     val copyText = stringResource(android.R.string.copy)
     val copiedText = stringResource(R.string.copied)
@@ -104,8 +104,8 @@ fun PlaybackError(
             PlaybackErrorKind.NoInternet -> fallbackNoInternet
             PlaybackErrorKind.Timeout -> fallbackTimeout
             PlaybackErrorKind.NoStream -> fallbackNoStream
-            PlaybackErrorKind.Decoder -> "$fallbackUnknown (code ${error.errorCode})"
-            PlaybackErrorKind.Http -> "$fallbackUnknown (HTTP $httpCode)"
+            PlaybackErrorKind.Decoder -> stringResource(R.string.error_code_format, fallbackUnknown, error.errorCode)
+            PlaybackErrorKind.Http -> stringResource(R.string.error_http_format, fallbackUnknown, httpCode ?: 0)
             PlaybackErrorKind.Unknown -> error.cause?.message?.takeIf { it.isNotBlank() }
                 ?: error.message?.takeIf { it.isNotBlank() }
                 ?: fallbackUnknown

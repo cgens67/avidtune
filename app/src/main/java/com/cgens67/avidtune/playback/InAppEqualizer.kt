@@ -205,7 +205,7 @@ fun AvidTuneEqScreen(bck:()->Unit,vm:AvidTuneEqViewModel=hiltViewModel()){
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("AvidTune Equalizer") },
+                title = { Text(sR(R.string.avidtune_equalizer)) },
                 navigationIcon = {
                     com.cgens67.avidtune.ui.component.IconButton(
                         onClick = bck,
@@ -272,11 +272,11 @@ fun AvidTuneEqScreen(bck:()->Unit,vm:AvidTuneEqViewModel=hiltViewModel()){
                         )
                         
                         avidTunePresets.chunked(3).forEachIndexed { i, c ->
-                            PresetSection(if(i==0) "AvidTune" else "", c, null, null, en, bG, {if(en)vm.setGs(it)})
+                            PresetSection(if(i==0) sR(R.string.eq_label_avidtune) else "", c, null, null, en, bG, {if(en)vm.setGs(it)})
                         }
                         
-                        PresetSection("Dolby",listOf<Pair<Int,FloatArray>>(R.string.eq_preset_dolby_open to fA(150f,180f,220f,180f,160f,210f,250f,280f,180f,80f),R.string.eq_preset_dolby_rich to fA(100f,160f,200f,220f,280f,260f,240f,200f,150f,50f),R.string.eq_preset_dolby_focused to fA(-300f,-50f,130f,180f,220f,120f,140f,100f,-50f,-300f)),null,null,en,bG,{if(en)vm.setGs(it)})
-                        PresetSection("Dirac",listOf<Pair<Int,FloatArray>>(R.string.eq_preset_dirac_music to fA(200f,140f,80f,0f,30f,80f,140f,200f,280f,350f),R.string.eq_preset_dirac_movie to fA(300f,250f,150f,0f,70f,120f,180f,250f,320f,400f),R.string.eq_preset_dirac_game to fA(150f,250f,200f,0f,80f,150f,300f,450f,400f,280f)),null,null,en,bG,{if(en)vm.setGs(it)})
+                        PresetSection(sR(R.string.eq_label_dolby),listOf<Pair<Int,FloatArray>>(R.string.eq_preset_dolby_open to fA(150f,180f,220f,180f,160f,210f,250f,280f,180f,80f),R.string.eq_preset_dolby_rich to fA(100f,160f,200f,220f,280f,260f,240f,200f,150f,50f),R.string.eq_preset_dolby_focused to fA(-300f,-50f,130f,180f,220f,120f,140f,100f,-50f,-300f)),null,null,en,bG,{if(en)vm.setGs(it)})
+                        PresetSection(sR(R.string.eq_label_dirac),listOf<Pair<Int,FloatArray>>(R.string.eq_preset_dirac_music to fA(200f,140f,80f,0f,30f,80f,140f,200f,280f,350f),R.string.eq_preset_dirac_movie to fA(300f,250f,150f,0f,70f,120f,180f,250f,320f,400f),R.string.eq_preset_dirac_game to fA(150f,250f,200f,0f,80f,150f,300f,450f,400f,280f)),null,null,en,bG,{if(en)vm.setGs(it)})
                     }
                 }else{val ls=arrayOf("31","62","125","250","500","1k","2k","4k","8k","16k")
                     Column(verticalArrangement=Arrangement.spacedBy(16.dp)){

@@ -85,7 +85,7 @@ class App : Application(), ImageLoaderFactory {
                     dataStore[ProxyUrlKey]!!.toInetSocketAddress()
                 )
             } catch (e: Exception) {
-                Toast.makeText(this, "Failed to parse proxy url.", LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.error_parse_proxy_url), LENGTH_SHORT).show()
                 reportException(e)
             }
         }
@@ -114,7 +114,7 @@ class App : Application(), ImageLoaderFactory {
                         ?.takeIf { it != "null" }
                         ?: YouTube.visitorData().onFailure {
                             withContext(Dispatchers.Main) {
-                                Toast.makeText(this@App, "Failed to get visitorData.", LENGTH_SHORT)
+                                Toast.makeText(this@App, getString(R.string.error_get_visitor_data), LENGTH_SHORT)
                                     .show()
                             }
                             reportException(it)

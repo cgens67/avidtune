@@ -2371,7 +2371,7 @@ fun SettingsProfileHeader(
         label = "profileHeaderScale",
     )
     val title = if (state.isLoading) {
-        "Loading..."
+        stringResource(R.string.loading)
     } else if (state.isLoggedIn) {
         state.accountName.ifBlank { stringResource(R.string.account) }
     } else {

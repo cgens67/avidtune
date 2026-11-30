@@ -1088,10 +1088,8 @@ private fun MiniPlayerTransportControls(
                     else -> R.drawable.play
                 },
                 contentDescription = stringResource(
-                    if (playbackState == Player.STATE_ENDED || !isPlaying) R.string.play else R.string.play
-                ).let {
-                    if (isPlaying && playbackState != Player.STATE_ENDED) "Pause" else it
-                },
+                    if (playbackState == Player.STATE_ENDED || !isPlaying) R.string.play_action else R.string.pause_action
+                ),
                 onClick = {
                     if (playbackState == Player.STATE_ENDED) {
                         playerConnection.player.seekTo(0, 0)

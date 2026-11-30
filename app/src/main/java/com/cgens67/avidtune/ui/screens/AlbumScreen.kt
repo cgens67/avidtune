@@ -1007,7 +1007,7 @@ fun AlbumScreen(
                             onClick = {
                                 albumData?.let {
                                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    val clip = ClipData.newPlainText("Album Link", "https://music.youtube.com/playlist?list=${it.album.playlistId}")
+                                    val clip = ClipData.newPlainText(context.getString(R.string.clip_album_link), "https://music.youtube.com/playlist?list=${it.album.playlistId}")
                                     clipboard.setPrimaryClip(clip)
                                     Toast.makeText(context, R.string.link_copied, Toast.LENGTH_SHORT).show()
                                 }
@@ -1276,7 +1276,11 @@ private fun AlbumHeaderContent(
         val totalDuration = albumData.songs.sumOf { it.song.duration }
         val hours = totalDuration / 3600
         val minutes = (totalDuration % 3600) / 60
-        val durationStr = if (hours > 0) "${hours}h ${minutes}m" else "${minutes}m"
+        val durationStr = if (hours > 0) {
+            stringResource(R.string.duration_hours_minutes, hours, minutes)
+        } else {
+            stringResource(R.string.minutes_short, minutes)
+        }
 
         val releaseTypeText = when (releaseType) {
             AlbumReleaseType.ALBUM -> stringResource(R.string.album_text)
@@ -1537,7 +1541,7 @@ suspend fun saveAlbumImageToGallery(context: Context, imageUrl: String, albumTit
                 withContext(Dispatchers.Main) {
                     Toast.makeText(
                         context,
-                        "Save Picture Success",
+                        R.string.save_picture_success,
                         Toast.LENGTH_SHORT
                     ).show()
                 }
@@ -1547,7 +1551,7 @@ suspend fun saveAlbumImageToGallery(context: Context, imageUrl: String, albumTit
         withContext(Dispatchers.Main) {
             Toast.makeText(
                 context,
-                "X",
+                R.string.error_saving_image,
                 Toast.LENGTH_SHORT
             ).show()
         }

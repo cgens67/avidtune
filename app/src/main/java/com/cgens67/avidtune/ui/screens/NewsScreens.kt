@@ -243,7 +243,7 @@ class NewsViewModel @Inject constructor(
                     _rawItems.value = items
                     _loadState.value = if (items.isEmpty()) NewsUiState.Empty else NewsUiState.Success(items)
                 }
-                .onFailure { error -> _loadState.value = NewsUiState.Error(error.message ?: "Unknown error") }
+                .onFailure { error -> _loadState.value = NewsUiState.Error(error.message ?: context.getString(R.string.error_unknown)) }
         }
     }
 
@@ -266,6 +266,7 @@ sealed interface ViewNewsUiState {
 @dagger.hilt.android.lifecycle.HiltViewModel
 class ViewNewsViewModel @Inject constructor(
     private val repository: NewsRepository,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
     savedStateHandle: androidx.lifecycle.SavedStateHandle,
 ) : ViewModel() {
     val newsId: String = savedStateHandle.get<String>("newsId") ?: ""
@@ -280,7 +281,7 @@ class ViewNewsViewModel @Inject constructor(
             _contentState.value = ViewNewsUiState.Loading
             runCatching { repository.fetchNewsContent(newsId) }
                 .onSuccess { _contentState.value = ViewNewsUiState.Success(it) }
-                .onFailure { _contentState.value = ViewNewsUiState.Error(it.message ?: "Unknown error") }
+                .onFailure { _contentState.value = ViewNewsUiState.Error(it.message ?: context.getString(R.string.error_unknown)) }
         }
     }
 }

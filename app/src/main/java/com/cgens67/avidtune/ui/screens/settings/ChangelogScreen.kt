@@ -813,7 +813,7 @@ fun ReleasesContent(
                 }
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
-                    changelogFetchErrors[tag] = "Network Error: ${e.javaClass.simpleName} - ${e.message}"
+                    changelogFetchErrors[tag] = context.getString(R.string.network_error_details, "${e.javaClass.simpleName} - ${e.message ?: context.getString(R.string.error_unknown)}")
                     changelogLoadingStates[tag] = false
                 }
             }
@@ -920,7 +920,7 @@ fun ReleasesContent(
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
                     isFetchingOldReleases = false
-                    releasesFetchError = "Network Error: ${e.message}"
+                    releasesFetchError = context.getString(R.string.network_error_details, e.message ?: context.getString(R.string.error_unknown))
                 }
             }
         }
@@ -1476,7 +1476,7 @@ fun CommitsContent(
                 Log.e("CommitScreen", "Error fetching commits: ${e.message}")
                 withContext(Dispatchers.Main) {
                     hasError = true
-                    detailedError = "Network Error: ${e.message}"
+                    detailedError = context.getString(R.string.network_error_details, e.message ?: context.getString(R.string.error_unknown))
                     isLoading = false
                 }
             }

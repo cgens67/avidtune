@@ -6,6 +6,7 @@ import android.content.res.Configuration
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -120,12 +121,13 @@ import kotlinx.coroutines.withContext
 
 data class ThemePalette(
     val id: String,
-    val name: String,
+    val name: String = "",
     val primary: Color,
     val secondary: Color,
     val tertiary: Color,
     val neutral: Color,
-    val onPrimary: Color = if (primary.luminance() > 0.5f) Color.Black else Color.White
+    val onPrimary: Color = if (primary.luminance() > 0.5f) Color.Black else Color.White,
+    @StringRes val nameRes: Int? = null
 )
 
 object ThemePalettes {
@@ -136,17 +138,18 @@ object ThemePalettes {
     val Default: ThemePalette
         get() = getPalettes(false).first()
 
-    private fun generatePalette(id: String, name: String, primaryHex: Long, isDark: Boolean): ThemePalette {
+    private fun generatePalette(id: String, @StringRes nameRes: Int, primaryHex: Long, isDark: Boolean): ThemePalette {
         val primaryColor = Color(primaryHex)
         val scheme = SchemeTonalSpot(Hct.fromInt(primaryColor.toArgb()), isDark, 0.0)
         return ThemePalette(
             id = id,
-            name = name,
+            name = id,
             primary = primaryColor,
             secondary = Color(scheme.secondary),
             tertiary = Color(scheme.tertiary),
             neutral = Color(scheme.surfaceVariant),
-            onPrimary = Color(scheme.onPrimary)
+            onPrimary = Color(scheme.onPrimary),
+            nameRes = nameRes
         )
     }
 
@@ -155,72 +158,72 @@ object ThemePalettes {
         if (!isDark && lightPalettes != null) return lightPalettes!!
 
         val palettes = listOf(
-            generatePalette("default", "Default", 0xFFED5564, isDark),
-            generatePalette("ocean_blue", "Ocean Blue", 0xFF4A90D9, isDark),
-            generatePalette("arctic_blue", "Arctic Blue", 0xFF00BFFF, isDark),
-            generatePalette("midnight_navy", "Midnight Navy", 0xFF2C3E50, isDark),
-            generatePalette("sky_blue", "Sky Blue", 0xFF87CEEB, isDark),
-            generatePalette("cobalt_blue", "Cobalt Blue", 0xFF0047AB, isDark),
-            generatePalette("electric_blue", "Electric Blue", 0xFF7DF9FF, isDark),
-            generatePalette("emerald_green", "Emerald Green", 0xFF2ECC71, isDark),
-            generatePalette("teal_wave", "Teal Wave", 0xFF1ABC9C, isDark),
-            generatePalette("forest_green", "Forest Green", 0xFF228B22, isDark),
-            generatePalette("spotify_green", "Spotify Green", 0xFF1DB954, isDark),
-            generatePalette("mint_fresh", "Mint Fresh", 0xFF98FF98, isDark),
-            generatePalette("olive_garden", "Olive Garden", 0xFF808000, isDark),
-            generatePalette("sage_green", "Sage Green", 0xFF9CAF88, isDark),
-            generatePalette("sunset_orange", "Sunset Orange", 0xFFE67E22, isDark),
-            generatePalette("golden_hour", "Golden Hour", 0xFFF39C12, isDark),
-            generatePalette("warm_amber", "Warm Amber", 0xFFFFBF00, isDark),
-            generatePalette("tangerine_blast", "Tangerine Blast", 0xFFFF9800, isDark),
-            generatePalette("peach", "Peach", 0xFFFFDAB9, isDark),
-            generatePalette("mango", "Mango", 0xFFFF8243, isDark),
-            generatePalette("royal_purple", "Royal Purple", 0xFF9B59B6, isDark),
-            generatePalette("lavender_dream", "Lavender Dream", 0xFFB39DDB, isDark),
-            generatePalette("grape_purple", "Grape Purple", 0xFF6B5B95, isDark),
-            generatePalette("violet", "Violet", 0xFFEE82EE, isDark),
-            generatePalette("amethyst", "Amethyst", 0xFF9966CC, isDark),
-            generatePalette("ultra_violet", "Ultra Violet", 0xFF645394, isDark),
-            generatePalette("cherry_blossom", "Cherry Blossom", 0xFFFFB7C5, isDark),
-            generatePalette("rose_quartz", "Rose Quartz", 0xFFF7CAC9, isDark),
-            generatePalette("magenta_pop", "Magenta Pop", 0xFFFF00FF, isDark),
-            generatePalette("hot_pink", "Hot Pink", 0xFFFF69B4, isDark),
-            generatePalette("blush", "Blush", 0xFFDE5D83, isDark),
-            generatePalette("coral", "Coral", 0xFFFF7F50, isDark),
-            generatePalette("bubblegum", "Bubblegum", 0xFFFFC1CC, isDark),
-            generatePalette("crimson_red", "Crimson Red", 0xFFDC143C, isDark),
-            generatePalette("youtube_red", "YouTube Red", 0xFFFF0000, isDark),
-            generatePalette("wine_red", "Wine Red", 0xFF722F37, isDark),
-            generatePalette("ruby_red", "Ruby Red", 0xFFE0115F, isDark),
-            generatePalette("scarlet", "Scarlet", 0xFFFF2400, isDark),
-            generatePalette("charcoal", "Charcoal", 0xFF36454F, isDark),
-            generatePalette("silver", "Silver", 0xFFC0C0C0, isDark),
-            generatePalette("slate", "Slate", 0xFF708090, isDark),
-            generatePalette("graphite", "Graphite", 0xFF474747, isDark),
-            generatePalette("terracotta", "Terracotta", 0xFFE2725B, isDark),
-            generatePalette("coffee", "Coffee", 0xFF6F4E37, isDark),
-            generatePalette("mocha", "Mocha", 0xFF967969, isDark),
-            generatePalette("sand", "Sand", 0xFFC2B280, isDark),
-            generatePalette("clay", "Clay", 0xFFB66A50, isDark),
-            generatePalette("pastel_pink", "Pastel Pink", 0xFFFFD1DC, isDark),
-            generatePalette("pastel_blue", "Pastel Blue", 0xFFAEC6CF, isDark),
-            generatePalette("pastel_green", "Pastel Green", 0xFF77DD77, isDark),
-            generatePalette("pastel_yellow", "Pastel Yellow", 0xFFFDFD96, isDark),
-            generatePalette("pastel_purple", "Pastel Purple", 0xFFB19CD9, isDark),
-            generatePalette("neon_green", "Neon Green", 0xFF39FF14, isDark),
-            generatePalette("neon_pink", "Neon Pink", 0xFFFF10F0, isDark),
-            generatePalette("neon_blue", "Neon Blue", 0xFF00F5FF, isDark),
-            generatePalette("neon_orange", "Neon Orange", 0xFFFF5F1F, isDark),
-            generatePalette("ocean", "Ocean", 0xFF006994, isDark),
-            generatePalette("forest", "Forest", 0xFF0B3D0B, isDark),
-            generatePalette("autumn", "Autumn", 0xFFD2691E, isDark),
-            generatePalette("winter", "Winter", 0xFFADD8E6, isDark),
-            generatePalette("spring", "Spring", 0xFF98FB98, isDark),
-            generatePalette("summer", "Summer", 0xFFFFD700, isDark),
-            generatePalette("twilight", "Twilight", 0xFF4B0082, isDark),
-            generatePalette("aurora", "Aurora", 0xFF00FF7F, isDark),
-            generatePalette("candy", "Candy", 0xFFFF69B4, isDark),
-            generatePalette("rainbow", "Rainbow", 0xFFFF0000, isDark)
+            generatePalette("default", R.string.palette_default, 0xFFED5564, isDark),
+            generatePalette("ocean_blue", R.string.palette_ocean_blue, 0xFF4A90D9, isDark),
+            generatePalette("arctic_blue", R.string.palette_arctic_blue, 0xFF00BFFF, isDark),
+            generatePalette("midnight_navy", R.string.palette_midnight_navy, 0xFF2C3E50, isDark),
+            generatePalette("sky_blue", R.string.palette_sky_blue, 0xFF87CEEB, isDark),
+            generatePalette("cobalt_blue", R.string.palette_cobalt_blue, 0xFF0047AB, isDark),
+            generatePalette("electric_blue", R.string.palette_electric_blue, 0xFF7DF9FF, isDark),
+            generatePalette("emerald_green", R.string.palette_emerald_green, 0xFF2ECC71, isDark),
+            generatePalette("teal_wave", R.string.palette_teal_wave, 0xFF1ABC9C, isDark),
+            generatePalette("forest_green", R.string.palette_forest_green, 0xFF228B22, isDark),
+            generatePalette("spotify_green", R.string.palette_spotify_green, 0xFF1DB954, isDark),
+            generatePalette("mint_fresh", R.string.palette_mint_fresh, 0xFF98FF98, isDark),
+            generatePalette("olive_garden", R.string.palette_olive_garden, 0xFF808000, isDark),
+            generatePalette("sage_green", R.string.palette_sage_green, 0xFF9CAF88, isDark),
+            generatePalette("sunset_orange", R.string.palette_sunset_orange, 0xFFE67E22, isDark),
+            generatePalette("golden_hour", R.string.palette_golden_hour, 0xFFF39C12, isDark),
+            generatePalette("warm_amber", R.string.palette_warm_amber, 0xFFFFBF00, isDark),
+            generatePalette("tangerine_blast", R.string.palette_tangerine_blast, 0xFFFF9800, isDark),
+            generatePalette("peach", R.string.palette_peach, 0xFFFFDAB9, isDark),
+            generatePalette("mango", R.string.palette_mango, 0xFFFF8243, isDark),
+            generatePalette("royal_purple", R.string.palette_royal_purple, 0xFF9B59B6, isDark),
+            generatePalette("lavender_dream", R.string.palette_lavender_dream, 0xFFB39DDB, isDark),
+            generatePalette("grape_purple", R.string.palette_grape_purple, 0xFF6B5B95, isDark),
+            generatePalette("violet", R.string.palette_violet, 0xFFEE82EE, isDark),
+            generatePalette("amethyst", R.string.palette_amethyst, 0xFF9966CC, isDark),
+            generatePalette("ultra_violet", R.string.palette_ultra_violet, 0xFF645394, isDark),
+            generatePalette("cherry_blossom", R.string.palette_cherry_blossom, 0xFFFFB7C5, isDark),
+            generatePalette("rose_quartz", R.string.palette_rose_quartz, 0xFFF7CAC9, isDark),
+            generatePalette("magenta_pop", R.string.palette_magenta_pop, 0xFFFF00FF, isDark),
+            generatePalette("hot_pink", R.string.palette_hot_pink, 0xFFFF69B4, isDark),
+            generatePalette("blush", R.string.palette_blush, 0xFFDE5D83, isDark),
+            generatePalette("coral", R.string.palette_coral, 0xFFFF7F50, isDark),
+            generatePalette("bubblegum", R.string.palette_bubblegum, 0xFFFFC1CC, isDark),
+            generatePalette("crimson_red", R.string.palette_crimson_red, 0xFFDC143C, isDark),
+            generatePalette("youtube_red", R.string.palette_youtube_red, 0xFFFF0000, isDark),
+            generatePalette("wine_red", R.string.palette_wine_red, 0xFF722F37, isDark),
+            generatePalette("ruby_red", R.string.palette_ruby_red, 0xFFE0115F, isDark),
+            generatePalette("scarlet", R.string.palette_scarlet, 0xFFFF2400, isDark),
+            generatePalette("charcoal", R.string.palette_charcoal, 0xFF36454F, isDark),
+            generatePalette("silver", R.string.palette_silver, 0xFFC0C0C0, isDark),
+            generatePalette("slate", R.string.palette_slate, 0xFF708090, isDark),
+            generatePalette("graphite", R.string.palette_graphite, 0xFF474747, isDark),
+            generatePalette("terracotta", R.string.palette_terracotta, 0xFFE2725B, isDark),
+            generatePalette("coffee", R.string.palette_coffee, 0xFF6F4E37, isDark),
+            generatePalette("mocha", R.string.palette_mocha, 0xFF967969, isDark),
+            generatePalette("sand", R.string.palette_sand, 0xFFC2B280, isDark),
+            generatePalette("clay", R.string.palette_clay, 0xFFB66A50, isDark),
+            generatePalette("pastel_pink", R.string.palette_pastel_pink, 0xFFFFD1DC, isDark),
+            generatePalette("pastel_blue", R.string.palette_pastel_blue, 0xFFAEC6CF, isDark),
+            generatePalette("pastel_green", R.string.palette_pastel_green, 0xFF77DD77, isDark),
+            generatePalette("pastel_yellow", R.string.palette_pastel_yellow, 0xFFFDFD96, isDark),
+            generatePalette("pastel_purple", R.string.palette_pastel_purple, 0xFFB19CD9, isDark),
+            generatePalette("neon_green", R.string.palette_neon_green, 0xFF39FF14, isDark),
+            generatePalette("neon_pink", R.string.palette_neon_pink, 0xFFFF10F0, isDark),
+            generatePalette("neon_blue", R.string.palette_neon_blue, 0xFF00F5FF, isDark),
+            generatePalette("neon_orange", R.string.palette_neon_orange, 0xFFFF5F1F, isDark),
+            generatePalette("ocean", R.string.palette_ocean, 0xFF006994, isDark),
+            generatePalette("forest", R.string.palette_forest, 0xFF0B3D0B, isDark),
+            generatePalette("autumn", R.string.palette_autumn, 0xFFD2691E, isDark),
+            generatePalette("winter", R.string.palette_winter, 0xFFADD8E6, isDark),
+            generatePalette("spring", R.string.palette_spring, 0xFF98FB98, isDark),
+            generatePalette("summer", R.string.palette_summer, 0xFFFFD700, isDark),
+            generatePalette("twilight", R.string.palette_twilight, 0xFF4B0082, isDark),
+            generatePalette("aurora", R.string.palette_aurora, 0xFF00FF7F, isDark),
+            generatePalette("candy", R.string.palette_candy, 0xFFFF69B4, isDark),
+            generatePalette("rainbow", R.string.palette_rainbow, 0xFFFF0000, isDark)
         )
 
         if (isDark) darkPalettes = palettes else lightPalettes = palettes
@@ -453,9 +456,9 @@ fun PalettePickerScreen(
                     val json = ThemeSeedPaletteCodec.encodeForPreference(p, customThemeDefaultName)
                     outputStream.write(json.toByteArray())
                 }
-                withContext(Dispatchers.Main) { Toast.makeText(context, "Theme exported successfully", Toast.LENGTH_SHORT).show() }
+                withContext(Dispatchers.Main) { Toast.makeText(context, R.string.theme_exported_successfully, Toast.LENGTH_SHORT).show() }
             } catch (e: Exception) {
-                withContext(Dispatchers.Main) { Toast.makeText(context, "Theme export failed", Toast.LENGTH_SHORT).show() }
+                withContext(Dispatchers.Main) { Toast.makeText(context, R.string.theme_export_failed, Toast.LENGTH_SHORT).show() }
             }
         }
     }
@@ -1164,7 +1167,7 @@ private fun ThemePreviewCard(
                 shadowElevation = 6.dp
             ) {
                 Text(
-                    text = palette.name,
+                    text = palette.nameRes?.let { stringResource(it) } ?: palette.name,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     color = palette.onPrimary,

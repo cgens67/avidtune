@@ -1,5 +1,6 @@
 package com.cgens67.avidtune.ui.component
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -133,14 +134,14 @@ data class ImageCustomization(
 )
 
 data class ColorPreset(
-    val name: String,
+    @StringRes val nameRes: Int,
     val customization: ImageCustomization
 )
 
 // Presets unificados
 val colorPresets = listOf(
     ColorPreset(
-        "Dark",
+        R.string.preset_dark,
         ImageCustomization(
             backgroundColor = Color(0xFF1A1A1A),
             textColor = Color.White,
@@ -149,7 +150,7 @@ val colorPresets = listOf(
         )
     ),
     ColorPreset(
-        "Light",
+        R.string.preset_light,
         ImageCustomization(
             backgroundColor = Color(0xFFF5F5F5),
             textColor = Color.Black,
@@ -158,7 +159,7 @@ val colorPresets = listOf(
         )
     ),
     ColorPreset(
-        "Blue",
+        R.string.preset_blue,
         ImageCustomization(
             backgroundColor = Color(0xFF1E3A8A),
             textColor = Color.White,
@@ -167,7 +168,7 @@ val colorPresets = listOf(
         )
     ),
     ColorPreset(
-        "Purple",
+        R.string.preset_purple,
         ImageCustomization(
             backgroundColor = Color(0xFF4C1D95),
             textColor = Color.White,
@@ -176,7 +177,7 @@ val colorPresets = listOf(
         )
     ),
     ColorPreset(
-        "Red",
+        R.string.preset_red,
         ImageCustomization(
             backgroundColor = Color(0xFF991B1B),
             textColor = Color.White,
@@ -185,7 +186,7 @@ val colorPresets = listOf(
         )
     ),
     ColorPreset(
-        "Green",
+        R.string.preset_green,
         ImageCustomization(
             backgroundColor = Color(0xFF065F46),
             textColor = Color.White,
@@ -194,7 +195,7 @@ val colorPresets = listOf(
         )
     ),
     ColorPreset(
-        "Gradient Blue",
+        R.string.preset_gradient_blue,
         ImageCustomization(
             backgroundStyle = BackgroundStyle.GRADIENT,
             gradientColors = listOf(
@@ -208,7 +209,7 @@ val colorPresets = listOf(
         )
     ),
     ColorPreset(
-        "Gradient Purple",
+        R.string.preset_gradient_purple,
         ImageCustomization(
             backgroundStyle = BackgroundStyle.GRADIENT,
             gradientColors = listOf(
@@ -222,7 +223,7 @@ val colorPresets = listOf(
         )
     ),
     ColorPreset(
-        "Gradient Sunset",
+        R.string.preset_gradient_sunset,
         ImageCustomization(
             backgroundStyle = BackgroundStyle.GRADIENT,
             gradientColors = listOf(
@@ -357,7 +358,7 @@ fun LyricsImageCard(
         Spacer(modifier = Modifier.height(20.dp))
 
         Text(
-            text = "Image will be saved in high resolution",
+            text = stringResource(R.string.lyrics_share_high_res_note),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
         )
@@ -389,7 +390,7 @@ private fun ModernControlsSection(
         ) {
             Column {
                 Text(
-                    text = "Share Lyrics",
+                    text = stringResource(R.string.share_lyrics),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -411,7 +412,7 @@ private fun ModernControlsSection(
                 } else {
                     Icon(
                         painter = painterResource(id = R.drawable.image),
-                        contentDescription = "Save",
+                        contentDescription = stringResource(R.string.save),
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -796,7 +797,7 @@ private fun ColorPresetItem(
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
-            text = preset.name,
+            text = stringResource(preset.nameRes),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurface.copy(
                 alpha = if (isSelected) 1f else 0.7f

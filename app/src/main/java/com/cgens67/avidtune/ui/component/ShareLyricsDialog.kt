@@ -467,7 +467,7 @@ fun ShareLyricsDialog(
                                                 items(colorPresets) { preset ->
                                                     BottomSheetColorCustomizationItem(
                                                         customization = preset.customization,
-                                                        presetName = preset.name,
+                                                        presetName = stringResource(preset.nameRes),
                                                         isSelected = customization.backgroundColor == preset.customization.backgroundColor &&
                                                                 customization.backgroundStyle == preset.customization.backgroundStyle,
                                                         onClick = {
@@ -828,7 +828,14 @@ fun ShareLyricsDialog(
                                         sheetState.hide()
                                         onDismiss()
                                     } catch (e: Exception) {
-                                        Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(
+                                                R.string.error_with_message,
+                                                e.message ?: context.getString(R.string.error_unknown)
+                                            ),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
                                     } finally {
                                         isGenerating = false
                                     }
@@ -930,7 +937,7 @@ private fun TextQuoteMode(
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    clipboard.setPrimaryClip(ClipData.newPlainText("Lyrics", "\"$lyricsText\"\n\n$songTitle - $artists"))
+                    clipboard.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.clip_lyrics), "\"$lyricsText\"\n\n$songTitle - $artists"))
                     Toast.makeText(context, R.string.copied, Toast.LENGTH_SHORT).show()
                 },
                 shape = RoundedCornerShape(16.dp),

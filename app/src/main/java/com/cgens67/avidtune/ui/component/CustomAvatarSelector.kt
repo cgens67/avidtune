@@ -7,6 +7,7 @@ import android.net.Uri
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
@@ -160,37 +161,37 @@ sealed class AvatarSelection {
 /**
  * Estilos disponibles de DiceBear
  */
-enum class DiceBearStyle(val value: String, val displayName: String) {
-    ADVENTURER("adventurer", "Adventurer"),
-    ADVENTURER_NEUTRAL("adventurer-neutral", "Adventurer Neutral"),
-    AVATAAARS("avataaars", "Avataaars"),
-    AVATAAARS_NEUTRAL("avataaars-neutral", "Avataaars Neutral"),
-    BIG_EARS("big-ears", "Big Ears"),
-    BIG_EARS_NEUTRAL("big-ears-neutral", "Big Ears Neutral"),
-    BIG_SMILE("big-smile", "Big Smile"),
-    BOTTTS("bottts", "Bottts"),
-    BOTTTS_NEUTRAL("bottts-neutral", "Bottts Neutral"),
-    CROODLES("croodles", "Croodles"),
-    CROODLES_NEUTRAL("croodles-neutral", "Croodles Neutral"),
-    DYLAN("dylan", "Dylan"),
-    FUN_EMOJI("fun-emoji", "Fun Emoji"),
-    GLASS("glass", "Glass"),
-    ICONS("icons", "Icons"),
-    IDENTICON("identicon", "Identicon"),
-    INITIALS("initials", "Initials"),
-    LORELEI("lorelei", "Lorelei"),
-    LORELEI_NEUTRAL("lorelei-neutral", "Lorelei Neutral"),
-    MICAH("micah", "Micah"),
-    MINIAVS("miniavs", "Miniavs"),
-    NOTIONISTS("notionists", "Notionists"),
-    NOTIONISTS_NEUTRAL("notionists-neutral", "Notionists Neutral"),
-    OPEN_PEEPS("open-peeps", "Open Peeps"),
-    PERSONAS("personas", "Personas"),
-    PIXEL_ART("pixel-art", "Pixel Art"),
-    PIXEL_ART_NEUTRAL("pixel-art-neutral", "Pixel Art Neutral"),
-    RINGS("rings", "Rings"),
-    SHAPES("shapes", "Shapes"),
-    THUMBS("thumbs", "Thumbs")
+enum class DiceBearStyle(val value: String, @StringRes val displayNameRes: Int) {
+    ADVENTURER("adventurer", R.string.dicebear_style_adventurer),
+    ADVENTURER_NEUTRAL("adventurer-neutral", R.string.dicebear_style_adventurer_neutral),
+    AVATAAARS("avataaars", R.string.dicebear_style_avataaars),
+    AVATAAARS_NEUTRAL("avataaars-neutral", R.string.dicebear_style_avataaars_neutral),
+    BIG_EARS("big-ears", R.string.dicebear_style_big_ears),
+    BIG_EARS_NEUTRAL("big-ears-neutral", R.string.dicebear_style_big_ears_neutral),
+    BIG_SMILE("big-smile", R.string.dicebear_style_big_smile),
+    BOTTTS("bottts", R.string.dicebear_style_bottts),
+    BOTTTS_NEUTRAL("bottts-neutral", R.string.dicebear_style_bottts_neutral),
+    CROODLES("croodles", R.string.dicebear_style_croodles),
+    CROODLES_NEUTRAL("croodles-neutral", R.string.dicebear_style_croodles_neutral),
+    DYLAN("dylan", R.string.dicebear_style_dylan),
+    FUN_EMOJI("fun-emoji", R.string.dicebear_style_fun_emoji),
+    GLASS("glass", R.string.dicebear_style_glass),
+    ICONS("icons", R.string.dicebear_style_icons),
+    IDENTICON("identicon", R.string.dicebear_style_identicon),
+    INITIALS("initials", R.string.dicebear_style_initials),
+    LORELEI("lorelei", R.string.dicebear_style_lorelei),
+    LORELEI_NEUTRAL("lorelei-neutral", R.string.dicebear_style_lorelei_neutral),
+    MICAH("micah", R.string.dicebear_style_micah),
+    MINIAVS("miniavs", R.string.dicebear_style_miniavs),
+    NOTIONISTS("notionists", R.string.dicebear_style_notionists),
+    NOTIONISTS_NEUTRAL("notionists-neutral", R.string.dicebear_style_notionists_neutral),
+    OPEN_PEEPS("open-peeps", R.string.dicebear_style_open_peeps),
+    PERSONAS("personas", R.string.dicebear_style_personas),
+    PIXEL_ART("pixel-art", R.string.dicebear_style_pixel_art),
+    PIXEL_ART_NEUTRAL("pixel-art-neutral", R.string.dicebear_style_pixel_art_neutral),
+    RINGS("rings", R.string.dicebear_style_rings),
+    SHAPES("shapes", R.string.dicebear_style_shapes),
+    THUMBS("thumbs", R.string.dicebear_style_thumbs)
 }
 
 
@@ -544,7 +545,7 @@ private fun DiceBearAvatarDialog(
                     onClick = { showStyleDialog = true },
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text(selectedStyle.displayName)
+                    Text(stringResource(selectedStyle.displayNameRes))
                 }
 
                 // Botón randomizar con tu ícono
@@ -565,7 +566,7 @@ private fun DiceBearAvatarDialog(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ia_icon),
-                        contentDescription = "Randomizar avatares"
+                        contentDescription = stringResource(R.string.randomize_avatars)
                     )
                 }
             }
@@ -601,7 +602,7 @@ private fun DiceBearAvatarDialog(
                         ) {
                             AsyncImage(
                                 model = url,
-                                contentDescription = "Avatar DiceBear",
+                                contentDescription = stringResource(R.string.dicebear_avatar),
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
                             )
@@ -648,7 +649,7 @@ private fun DiceBearAvatarDialog(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
-                                    text = style.displayName,
+                                    text = stringResource(style.displayNameRes),
                                     style = MaterialTheme.typography.bodyLarge,
                                     color = if (style == selectedStyle) MaterialTheme.colorScheme.primary
                                     else MaterialTheme.colorScheme.onSurface
@@ -695,7 +696,7 @@ private fun DiceBearAvatarItem(
                 .data(url)
                 .crossfade(true)
                 .build(),
-            contentDescription = "Avatar DiceBear",
+            contentDescription = stringResource(R.string.dicebear_avatar),
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop
         )
@@ -710,7 +711,7 @@ private fun DiceBearAvatarItem(
             ) {
                 Icon(
                     imageVector = Icons.Default.Check,
-                    contentDescription = "Seleccionado",
+                    contentDescription = stringResource(R.string.selected),
                     modifier = Modifier
                         .size(24.dp)
                         .clip(CircleShape),
@@ -774,7 +775,7 @@ private fun CurrentAvatarDisplay(
                         .error(R.drawable.person)
                         .placeholder(R.drawable.person)
                         .build(),
-                    contentDescription = "Avatar DiceBear",
+                    contentDescription = stringResource(R.string.dicebear_avatar),
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop
                 )
@@ -825,7 +826,7 @@ private suspend fun saveImageToInternalStorage(
             compressedBitmap.recycle()
 
             Result.success(outputFile)
-        } ?: Result.failure(Exception("No se pudo abrir el archivo"))
+        } ?: Result.failure(Exception(context.getString(R.string.error_open_file_failed)))
     } catch (e: Exception) {
         Log.e("AvatarSelector", "Error saving image to internal storage", e)
         Result.failure(e)

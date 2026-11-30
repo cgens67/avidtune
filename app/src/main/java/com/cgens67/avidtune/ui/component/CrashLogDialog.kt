@@ -187,7 +187,7 @@ fun CrashLogDialog(
                             val clipboard =
                                 context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                             clipboard.setPrimaryClip(
-                                ClipData.newPlainText("AvidTune Crash Log", fullReportText)
+                                ClipData.newPlainText(context.getString(R.string.clip_crash_log), fullReportText)
                             )
                             Toast.makeText(
                                 context,

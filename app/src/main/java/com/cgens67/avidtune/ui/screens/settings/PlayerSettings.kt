@@ -366,7 +366,7 @@ private fun getPlaybackClientDescription(clientName: String): String {
         "ANDROID_VR" -> stringResource(R.string.client_desc_android_vr)
         else -> YTPlayerUtils.AVAILABLE_CLIENTS[clientName]?.friendlyName
             ?: YTPlayerUtils.AVAILABLE_CLIENTS[clientName]?.clientName
-            ?: "YouTube Client"
+            ?: stringResource(R.string.youtube_client)
     }
 }
 

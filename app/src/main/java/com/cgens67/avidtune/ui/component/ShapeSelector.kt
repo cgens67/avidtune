@@ -1,5 +1,6 @@
 package com.cgens67.avidtune.ui.component
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -50,6 +51,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -63,7 +65,7 @@ import kotlinx.coroutines.launch
 data class SmallButtonShapeOption(
     val name: String,
     val shape: RoundedPolygon,
-    val displayName: String
+    @StringRes val displayNameRes: Int
 )
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -76,11 +78,11 @@ fun MiniPlayerShapeBottomSheet(
 ) {
     val availableShapes = remember {
         listOf(
-            SmallButtonShapeOption("Circle", MaterialShapes.Circle, "Circle"),
-            SmallButtonShapeOption("Square", MaterialShapes.Square, "Square"),
-            SmallButtonShapeOption("Pentagon", MaterialShapes.Pentagon, "Pentagon"),
-            SmallButtonShapeOption("Ghostish", MaterialShapes.Ghostish, "Ghost-ish"),
-            SmallButtonShapeOption("Cookie7Sided", MaterialShapes.Cookie7Sided, "Cookie")
+            SmallButtonShapeOption("Circle", MaterialShapes.Circle, R.string.shape_circle),
+            SmallButtonShapeOption("Square", MaterialShapes.Square, R.string.shape_square),
+            SmallButtonShapeOption("Pentagon", MaterialShapes.Pentagon, R.string.shape_pentagon),
+            SmallButtonShapeOption("Ghostish", MaterialShapes.Ghostish, R.string.shape_ghostish),
+            SmallButtonShapeOption("Cookie7Sided", MaterialShapes.Cookie7Sided, R.string.shape_cookie)
         )
     }
 
@@ -120,14 +122,14 @@ fun MiniPlayerShapeBottomSheet(
             ) {
                 Column {
                     Text(
-                        text = "Mini-Player Shape",
+                        text = stringResource(R.string.mini_player_shape),
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(bottom = 4.dp)
                     )
                     Text(
-                        text = "Select the artwork shape",
+                        text = stringResource(R.string.select_artwork_shape),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 24.dp)
@@ -226,7 +228,7 @@ private fun SmallButtonShapeItem(
         )
 
         Text(
-            text = shapeOption.displayName,
+            text = stringResource(shapeOption.displayNameRes),
             style = MaterialTheme.typography.labelMedium,
             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
             textAlign = TextAlign.Center,
@@ -253,8 +255,8 @@ fun MiniPlayerShapeSelectorButton(
     )
 
     PreferenceEntry(
-        title = { Text("Mini-Player Shape") },
-        description = "Customize the shape of the mini-player artwork",
+        title = { Text(stringResource(R.string.mini_player_shape)) },
+        description = stringResource(R.string.mini_player_shape_desc),
         icon = {
             Icon(
                 painter = painterResource(R.drawable.album),

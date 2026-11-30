@@ -129,7 +129,7 @@ class BackupRestoreViewModel @Inject constructor(
         if (songs.isEmpty()) {
             Toast.makeText(
                 context,
-                "No songs found. Invalid file, or perhaps no song matches were found.",
+                R.string.no_songs_found_import,
                 Toast.LENGTH_SHORT
             ).show()
         }
@@ -171,7 +171,7 @@ class BackupRestoreViewModel @Inject constructor(
         if (songs.isEmpty()) {
             Toast.makeText(
                 context,
-                "No songs found. Invalid file, or perhaps no song matches were found.",
+                R.string.no_songs_found_import,
                 Toast.LENGTH_SHORT
             ).show()
         }
@@ -188,7 +188,7 @@ class BackupRestoreViewModel @Inject constructor(
 
             Toast.makeText(
                 context,
-                "VISITOR_DATA reseteado. La aplicación se reiniciará.",
+                R.string.visitor_data_reset_success,
                 Toast.LENGTH_SHORT
             ).show()
 
@@ -203,7 +203,7 @@ class BackupRestoreViewModel @Inject constructor(
             exitProcess(0)
         }.onFailure {
             reportException(it)
-            Toast.makeText(context, "Error al resetear VISITOR_DATA", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, R.string.visitor_data_reset_error, Toast.LENGTH_SHORT).show()
         }
     }
 

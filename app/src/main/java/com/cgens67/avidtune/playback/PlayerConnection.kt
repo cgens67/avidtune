@@ -496,7 +496,7 @@ class PlayerConnection(
                     service.togetherManager.requestTrack(
                         track = track,
                         requesterId = state.selfParticipantId,
-                        requesterName = service.dataStore.get(TogetherDisplayNameKey, "Guest")
+                        requesterName = service.dataStore.get(TogetherDisplayNameKey, context.getString(R.string.together_role_guest))
                     )
                     withContext(Dispatchers.Main) {
                         Toast.makeText(
