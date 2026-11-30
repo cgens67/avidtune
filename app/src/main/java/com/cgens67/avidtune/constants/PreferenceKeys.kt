@@ -217,6 +217,20 @@ enum class ShareLinkFormat {
     ASK
 }
 
+// Audio Export Preferences
+val ExportEmbedMetadataKey = booleanPreferencesKey("exportEmbedMetadata")
+val ExportEmbedArtworkKey = booleanPreferencesKey("exportEmbedArtwork")
+val ExportEmbedLyricsKey = booleanPreferencesKey("exportEmbedLyrics")
+val ExportFilenameTemplateKey = stringPreferencesKey("exportFilenameTemplate")
+val ExportFormatKey = stringPreferencesKey("exportFormat")
+val ExportQualityKey = stringPreferencesKey("exportQuality")
+val ExportCreateSubfolderKey = booleanPreferencesKey("exportCreateSubfolder")
+
+// Multi-Device Ecosystem Preferences
+val EnableCastSupportKey = booleanPreferencesKey("enableCastSupport")
+val AutoResumeOnCarConnectKey = booleanPreferencesKey("autoResumeOnCarConnect")
+val ShowWatchQuickActionsKey = booleanPreferencesKey("showWatchQuickActions")
+
 enum class LibraryViewType {
     LIST,
     GRID,

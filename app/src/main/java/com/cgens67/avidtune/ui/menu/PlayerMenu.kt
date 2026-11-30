@@ -117,6 +117,7 @@ import com.cgens67.avidtune.models.MediaMetadata
 import com.cgens67.avidtune.playback.ExoDownloadService
 import com.cgens67.avidtune.playback.queues.YouTubeQueue
 import com.cgens67.avidtune.ui.component.BottomSheetState
+import com.cgens67.avidtune.ui.component.DeviceOutputBottomSheet
 import com.cgens67.avidtune.ui.component.ExportAudioBottomSheet
 import com.cgens67.avidtune.ui.component.ListDialog
 import com.cgens67.avidtune.ui.component.ListItem
@@ -232,6 +233,23 @@ fun ColumnScope.PlayerMenu(
             onDismiss = { showMediaInfoSheet = false }
         )
     }
+
+    var showDeviceOutputSheet by rememberSaveable {
+        mutableStateOf(false)
+    }
+
+    if (showDeviceOutputSheet) {
+        DeviceOutputBottomSheet(
+            onDismiss = { showDeviceOutputSheet = false },
+            onOpenSettings = {
+                playerBottomSheetState.collapseSoft()
+                onDismiss()
+                navController.navigate("settings/multi_device")
+            },
+        )
+    }
+
+    val ecosystemStatus by playerConnection.service.multiDeviceController.ecosystemStatus.collectAsState()
 
     val videoEnabled by MusicVideoEngine.videoPlaybackEnabled.collectAsState()
     val detectedVideos by MusicVideoEngine.detectedVideoIds.collectAsState()
@@ -981,6 +999,43 @@ fun ColumnScope.PlayerMenu(
                                 },
                                 onClick = {
                                     showSleepTimerDialog = true
+                                }
+                            )
+                        )
+                        add(
+                            MenuItemData(
+                                title = { Text(text = stringResource(R.string.output_devices)) },
+                                description = {
+                                    Text(
+                                        text = if (ecosystemStatus.isCasting && !ecosystemStatus.activeCastDeviceName.isNullOrBlank()) {
+                                            stringResource(
+                                                R.string.playback_destination_casting,
+                                                ecosystemStatus.activeCastDeviceName!!
+                                            )
+                                        } else {
+                                            ecosystemStatus.activeOutputName
+                                                ?: stringResource(R.string.playback_destination_local)
+                                        },
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                },
+                                icon = {
+                                    Icon(
+                                        painter = painterResource(
+                                            if (ecosystemStatus.isCasting) R.drawable.waves else R.drawable.volume_up
+                                        ),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(24.dp),
+                                        tint = if (ecosystemStatus.isCasting) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        }
+                                    )
+                                },
+                                onClick = {
+                                    showDeviceOutputSheet = true
                                 }
                             )
                         )

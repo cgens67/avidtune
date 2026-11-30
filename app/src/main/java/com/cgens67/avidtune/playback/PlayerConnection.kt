@@ -81,15 +81,21 @@ class PlayerConnection(
 
     val service = binder.service
     val player = service.player
+    val activePlayer: Player
+        get() = service.activePlayerFlow.value
+    val isCasting: StateFlow<Boolean> = service.multiDeviceController.isCasting
+    val castDeviceName: StateFlow<String?> = service.multiDeviceController.castDeviceName
+
+    private var observedPlayer: Player = service.activePlayerFlow.value
 
     val sponsorBlockEnabled: StateFlow<Boolean> = service.sponsorBlockEnabled.asStateFlow()
     val currentSkipSegments: StateFlow<List<Pair<Long, Long>>> = service.currentSkipSegments.asStateFlow()
     val currentPlaybackClient: StateFlow<String?> = service.currentPlaybackClient.asStateFlow()
 
-    private val _playbackState = MutableStateFlow(player.playbackState)
+    private val _playbackState = MutableStateFlow(observedPlayer.playbackState)
     val playbackState: StateFlow<Int> = _playbackState.asStateFlow()
 
-    private val _playWhenReady = MutableStateFlow(player.playWhenReady)
+    private val _playWhenReady = MutableStateFlow(observedPlayer.playWhenReady)
     val playWhenReady: StateFlow<Boolean> = _playWhenReady.asStateFlow()
 
     val isPlaying = combine(playbackState, playWhenReady) { playbackState, playWhenReady ->
@@ -97,7 +103,7 @@ class PlayerConnection(
     }.stateIn(
         scope,
         SharingStarted.Lazily,
-        player.playWhenReady && player.playbackState == STATE_READY
+        observedPlayer.playWhenReady && observedPlayer.playbackState == STATE_READY
     )
 
     private val _isConnected = MutableStateFlow(true)
@@ -174,9 +180,9 @@ class PlayerConnection(
     private val widgetUpdateHandler = Handler(Looper.getMainLooper())
     private var pendingWidgetUpdate: Runnable? = null
 
-    private var lastPlaybackState: Int = player.playbackState
-    private var lastPlayWhenReady: Boolean = player.playWhenReady
-    private var lastMediaItemIndex: Int = player.currentMediaItemIndex
+    private var lastPlaybackState: Int = observedPlayer.playbackState
+    private var lastPlayWhenReady: Boolean = observedPlayer.playWhenReady
+    private var lastMediaItemIndex: Int = observedPlayer.currentMediaItemIndex
     private var lastPosition: Long = 0L
 
     var seekIncrementMs: Long = 5000L
@@ -184,6 +190,17 @@ class PlayerConnection(
 
     private var audioFadingEnabled = false
     private var fadeJob: Job? = null
+
+    private val widgetEventsListener = object : Player.Listener {
+        override fun onEvents(player: Player, events: Player.Events) {
+            handlePlayerEvents(player, events)
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            Log.d(TAG, "Playback state changed to: $playbackState")
+            updateConnectionState(playbackState)
+        }
+    }
 
     val isGuestPlaybackRestricted: Boolean
         get() {
@@ -198,10 +215,28 @@ class PlayerConnection(
     init {
         Log.d(TAG, "Initializing PlayerConnection")
 
-        player.addListener(this)
+        observedPlayer.addListener(this)
+        observedPlayer.addListener(widgetEventsListener)
         MusicVideoEngine.attach(player)
-        initializeStates()
+        initializeStates(observedPlayer)
         startProgressUpdates()
+
+        scope.launch {
+            service.activePlayerFlow.collect { targetPlayer ->
+                if (targetPlayer !== observedPlayer) {
+                    runCatching {
+                        observedPlayer.removeListener(this@PlayerConnection)
+                        observedPlayer.removeListener(widgetEventsListener)
+                    }
+                    observedPlayer = targetPlayer
+                    observedPlayer.addListener(this@PlayerConnection)
+                    observedPlayer.addListener(widgetEventsListener)
+                    initializeStates(observedPlayer)
+                    updateConnectionState(observedPlayer.playbackState)
+                    scheduleWidgetUpdate()
+                }
+            }
+        }
 
         scope.launch {
             context.dataStore.data.map { it[SeekIncrementKey] ?: 5 }.collect {
@@ -232,26 +267,15 @@ class PlayerConnection(
 
         instance = this
 
-        player.addListener(object : Player.Listener {
-            override fun onEvents(player: Player, events: Player.Events) {
-                handlePlayerEvents(player, events)
-            }
-
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                Log.d(TAG, "Playback state changed to: $playbackState")
-                updateConnectionState(playbackState)
-            }
-        })
-
         Log.d(TAG, "PlayerConnection initialized successfully")
     }
 
-    private fun initializeStates() {
+    private fun initializeStates(target: Player = activePlayer) {
         try {
-            _playbackState.value = player.playbackState
-            _playWhenReady.value = player.playWhenReady
-            _mediaMetadata.value = player.currentMetadata
-            player.currentMetadata?.let { meta ->
+            _playbackState.value = target.playbackState
+            _playWhenReady.value = target.playWhenReady
+            _mediaMetadata.value = target.currentMetadata
+            target.currentMetadata?.let { meta ->
                 if (meta.isVideo) {
                     MusicVideoEngine.rememberVideoId(meta.id, true)
                 }
@@ -263,21 +287,21 @@ class PlayerConnection(
             }
             _queueTitle.value = service.queueTitle
 
-            _queueWindows.value = player.getQueueWindows()
-            _currentWindowIndex.value = player.getCurrentQueueIndex()
-            _currentMediaItemIndex.value = player.currentMediaItemIndex
-            _shuffleModeEnabled.value = player.shuffleModeEnabled
-            _repeatMode.value = player.repeatMode
-            _currentPosition.value = player.currentPosition
-            _duration.value = player.duration
-            _bufferedPosition.value = player.bufferedPosition
-            _volume.value = player.volume
+            _queueWindows.value = target.getQueueWindows()
+            _currentWindowIndex.value = target.getCurrentQueueIndex()
+            _currentMediaItemIndex.value = target.currentMediaItemIndex
+            _shuffleModeEnabled.value = target.shuffleModeEnabled
+            _repeatMode.value = target.repeatMode
+            _currentPosition.value = target.currentPosition.coerceAtLeast(0L)
+            _duration.value = target.duration
+            _bufferedPosition.value = target.bufferedPosition.coerceAtLeast(0L)
+            _volume.value = target.volume
 
             CoroutineScope(Dispatchers.IO).launch {
                 updateLikeStatusForCurrentSong()
             }
 
-            updateCanSkipPreviousAndNext()
+            updateCanSkipPreviousAndNext(target)
             Log.d(TAG, "States initialized")
         } catch (e: Exception) {
             Log.e(TAG, "Error initializing states", e)
@@ -413,8 +437,8 @@ class PlayerConnection(
                 if (isUpdatingProgress.compareAndSet(false, true)) {
                     try {
                         updateProgressStates()
-
-                        if (player.playWhenReady && player.playbackState == STATE_READY) {
+                        val target = activePlayer
+                        if (target.playWhenReady && target.playbackState == STATE_READY) {
                             progressUpdateHandler.postDelayed(this, PROGRESS_UPDATE_INTERVAL)
                         } else {
                             progressUpdateHandler.postDelayed(this, PROGRESS_UPDATE_INTERVAL * 2)
@@ -440,9 +464,10 @@ class PlayerConnection(
 
     private fun updateProgressStates() {
         try {
-            val currentPos = player.currentPosition
-            val totalDuration = player.duration
-            val buffered = player.bufferedPosition
+            val target = activePlayer
+            val currentPos = target.currentPosition.coerceAtLeast(0L)
+            val totalDuration = target.duration
+            val buffered = target.bufferedPosition.coerceAtLeast(0L)
 
             if (kotlin.math.abs(currentPos - lastPosition) > 500L ||
                 _duration.value != totalDuration
@@ -579,8 +604,9 @@ class PlayerConnection(
             return
         }
         try {
+            val target = activePlayer
             Log.d(TAG, "Seeking to next track")
-            if (audioFadingEnabled && player.isPlaying) {
+            if (audioFadingEnabled && target.isPlaying && target === player) {
                 fadeJob?.cancel()
                 fadeJob = scope.launch {
                     val targetVol = service.playerVolume.value
@@ -588,27 +614,27 @@ class PlayerConnection(
                     val delayMs = 150L / steps
 
                     for (i in steps downTo 1) {
-                        player.volume = targetVol * (i.toFloat() / steps)
+                        target.volume = targetVol * (i.toFloat() / steps)
                         delay(delayMs)
                     }
 
-                    if (player.hasNextMediaItem()) {
-                        player.seekToNext()
-                        player.prepare()
-                        player.playWhenReady = true
+                    if (target.hasNextMediaItem()) {
+                        target.seekToNext()
+                        target.prepare()
+                        target.playWhenReady = true
                     }
 
                     for (i in 1..steps) {
-                        player.volume = targetVol * (i.toFloat() / steps)
+                        target.volume = targetVol * (i.toFloat() / steps)
                         delay(delayMs)
                     }
-                    player.volume = targetVol
+                    target.volume = targetVol
                 }
             } else {
-                if (player.hasNextMediaItem()) {
-                    player.seekToNext()
-                    player.prepare()
-                    player.playWhenReady = true
+                if (target.hasNextMediaItem()) {
+                    target.seekToNext()
+                    target.prepare()
+                    target.playWhenReady = true
                 }
             }
         } catch (e: Exception) {
@@ -623,8 +649,9 @@ class PlayerConnection(
             return
         }
         try {
+            val target = activePlayer
             Log.d(TAG, "Seeking to previous track")
-            if (audioFadingEnabled && player.isPlaying) {
+            if (audioFadingEnabled && target.isPlaying && target === player) {
                 fadeJob?.cancel()
                 fadeJob = scope.launch {
                     val targetVol = service.playerVolume.value
@@ -632,27 +659,27 @@ class PlayerConnection(
                     val delayMs = 150L / steps
 
                     for (i in steps downTo 1) {
-                        player.volume = targetVol * (i.toFloat() / steps)
+                        target.volume = targetVol * (i.toFloat() / steps)
                         delay(delayMs)
                     }
 
-                    if (player.hasPreviousMediaItem() || player.currentPosition > 3000) {
-                        player.seekToPrevious()
-                        player.prepare()
-                        player.playWhenReady = true
+                    if (target.hasPreviousMediaItem() || target.currentPosition > 3000) {
+                        target.seekToPrevious()
+                        target.prepare()
+                        target.playWhenReady = true
                     }
 
                     for (i in 1..steps) {
-                        player.volume = targetVol * (i.toFloat() / steps)
+                        target.volume = targetVol * (i.toFloat() / steps)
                         delay(delayMs)
                     }
-                    player.volume = targetVol
+                    target.volume = targetVol
                 }
             } else {
-                if (player.hasPreviousMediaItem() || player.currentPosition > 3000) {
-                    player.seekToPrevious()
-                    player.prepare()
-                    player.playWhenReady = true
+                if (target.hasPreviousMediaItem() || target.currentPosition > 3000) {
+                    target.seekToPrevious()
+                    target.prepare()
+                    target.playWhenReady = true
                 }
             }
         } catch (e: Exception) {
@@ -664,7 +691,9 @@ class PlayerConnection(
     fun fastForward() {
         if (isGuestPlaybackRestricted) return
         try {
-            player.seekTo((player.currentPosition + seekIncrementMs).coerceAtMost(player.duration))
+            val target = activePlayer
+            val maxPos = target.duration.takeIf { it > 0L } ?: Long.MAX_VALUE
+            target.seekTo((target.currentPosition + seekIncrementMs).coerceAtMost(maxPos))
         } catch (e: Exception) {
             reportException(e)
         }
@@ -673,7 +702,8 @@ class PlayerConnection(
     fun rewind() {
         if (isGuestPlaybackRestricted) return
         try {
-            player.seekTo((player.currentPosition - seekIncrementMs).coerceAtLeast(0L))
+            val target = activePlayer
+            target.seekTo((target.currentPosition - seekIncrementMs).coerceAtLeast(0L))
         } catch (e: Exception) {
             reportException(e)
         }
@@ -685,10 +715,11 @@ class PlayerConnection(
             return
         }
         try {
-            val newPlayWhenReady = !player.playWhenReady
+            val target = activePlayer
+            val newPlayWhenReady = !target.playWhenReady
             Log.d(TAG, "Toggling play/pause to: $newPlayWhenReady")
 
-            if (audioFadingEnabled) {
+            if (audioFadingEnabled && target === player) {
                 fadeJob?.cancel()
                 fadeJob = scope.launch {
                     val targetVol = service.playerVolume.value
@@ -697,29 +728,29 @@ class PlayerConnection(
 
                     if (!newPlayWhenReady) {
                         for (i in steps downTo 1) {
-                            player.volume = targetVol * (i.toFloat() / steps)
+                            target.volume = targetVol * (i.toFloat() / steps)
                             delay(delayMs)
                         }
-                        player.playWhenReady = false
-                        player.volume = targetVol
+                        target.playWhenReady = false
+                        target.volume = targetVol
                     } else {
-                        player.volume = 0f
-                        if (player.playbackState == Player.STATE_IDLE) {
-                            player.prepare()
+                        target.volume = 0f
+                        if (target.playbackState == Player.STATE_IDLE) {
+                            target.prepare()
                         }
-                        player.playWhenReady = true
+                        target.playWhenReady = true
                         for (i in 1..steps) {
-                            player.volume = targetVol * (i.toFloat() / steps)
+                            target.volume = targetVol * (i.toFloat() / steps)
                             delay(delayMs)
                         }
-                        player.volume = targetVol
+                        target.volume = targetVol
                     }
                 }
             } else {
-                if (newPlayWhenReady && player.playbackState == Player.STATE_IDLE) {
-                    player.prepare()
+                if (newPlayWhenReady && target.playbackState == Player.STATE_IDLE) {
+                    target.prepare()
                 }
-                player.playWhenReady = newPlayWhenReady
+                target.playWhenReady = newPlayWhenReady
             }
         } catch (e: Exception) {
             Log.e(TAG, "Error toggling play/pause", e)
@@ -733,9 +764,10 @@ class PlayerConnection(
             return
         }
         try {
-            val newShuffleMode = !player.shuffleModeEnabled
+            val target = activePlayer
+            val newShuffleMode = !target.shuffleModeEnabled
             Log.d(TAG, "Toggling shuffle to: $newShuffleMode")
-            player.shuffleModeEnabled = newShuffleMode
+            target.shuffleModeEnabled = newShuffleMode
         } catch (e: Exception) {
             Log.e(TAG, "Error toggling shuffle", e)
             reportException(e)
@@ -748,13 +780,14 @@ class PlayerConnection(
             return
         }
         try {
-            val newRepeatMode = if (player.repeatMode == Player.REPEAT_MODE_ONE) {
+            val target = activePlayer
+            val newRepeatMode = if (target.repeatMode == Player.REPEAT_MODE_ONE) {
                 REPEAT_MODE_OFF
             } else {
                 Player.REPEAT_MODE_ONE
             }
             Log.d(TAG, "Toggling repeat mode to: $newRepeatMode")
-            player.repeatMode = newRepeatMode
+            target.repeatMode = newRepeatMode
         } catch (e: Exception) {
             Log.e(TAG, "Error toggling repeat mode", e)
             reportException(e)
@@ -764,8 +797,10 @@ class PlayerConnection(
     fun seekTo(positionMs: Long) {
         if (isGuestPlaybackRestricted) return
         try {
+            val target = activePlayer
+            val maxDur = target.duration.takeIf { it > 0L } ?: Long.MAX_VALUE
             Log.d(TAG, "Seeking to position: ${positionMs}ms")
-            player.seekTo(positionMs.coerceIn(0, player.duration))
+            target.seekTo(positionMs.coerceIn(0L, maxDur))
         } catch (e: Exception) {
             Log.e(TAG, "Error seeking to position", e)
             reportException(e)
@@ -774,10 +809,11 @@ class PlayerConnection(
 
     fun setVolume(volume: Float) {
         try {
+            val target = activePlayer
             val clampedVolume = volume.coerceIn(0.0f, 1.0f)
             Log.d(TAG, "Setting volume to: $clampedVolume")
             service.playerVolume.value = clampedVolume
-            player.volume = clampedVolume
+            target.volume = clampedVolume
             _volume.value = clampedVolume
             if (clampedVolume > 0f && _isMuted.value) {
                 _isMuted.value = false
@@ -790,14 +826,15 @@ class PlayerConnection(
 
     fun toggleMute() {
         try {
+            val target = activePlayer
             val newMuteState = !_isMuted.value
             Log.d(TAG, "Toggling mute to: $newMuteState")
 
             if (newMuteState) {
-                player.volume = 0.0f
+                target.volume = 0.0f
             } else {
                 val restored = service.playerVolume.value.takeIf { it > 0f } ?: _volume.value.takeIf { it > 0f } ?: 1.0f
-                player.volume = restored
+                target.volume = restored
             }
 
             _isMuted.value = newMuteState
@@ -810,7 +847,7 @@ class PlayerConnection(
     override fun onPlaybackStateChanged(state: Int) {
         Log.d(TAG, "Playback state changed: $lastPlaybackState -> $state")
         _playbackState.value = state
-        _error.value = player.playerError
+        _error.value = activePlayer.playerError
 
         if (lastPlaybackState != state) {
             lastPlaybackState = state
@@ -833,22 +870,23 @@ class PlayerConnection(
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
         Timber.tag(TAG).d("Media item transition: ${mediaItem?.mediaId} (reason: $reason)")
+        val target = activePlayer
         _mediaMetadata.value = mediaItem?.metadata
         mediaItem?.metadata?.let { meta ->
             if (meta.isVideo) {
                 MusicVideoEngine.rememberVideoId(meta.id, true)
             }
         }
-        _currentMediaItemIndex.value = player.currentMediaItemIndex
-        _currentWindowIndex.value = player.getCurrentQueueIndex()
+        _currentMediaItemIndex.value = target.currentMediaItemIndex
+        _currentWindowIndex.value = target.getCurrentQueueIndex()
 
         CoroutineScope(Dispatchers.IO).launch {
             updateLikeStatusForCurrentSong()
         }
 
-        if (lastMediaItemIndex != player.currentMediaItemIndex) {
-            lastMediaItemIndex = player.currentMediaItemIndex
-            updateCanSkipPreviousAndNext()
+        if (lastMediaItemIndex != target.currentMediaItemIndex) {
+            lastMediaItemIndex = target.currentMediaItemIndex
+            updateCanSkipPreviousAndNext(target)
             scheduleWidgetUpdate()
         }
     }
@@ -856,7 +894,7 @@ class PlayerConnection(
     private suspend fun updateLikeStatusForCurrentSong() {
         try {
             val currentSongId = withContext(Dispatchers.Main) {
-                player.currentMediaItem?.mediaId
+                activePlayer.currentMediaItem?.mediaId
             }
             if (currentSongId != null) {
                 val songWithInfo = database.song(currentSongId).first()
@@ -870,28 +908,30 @@ class PlayerConnection(
     }
 
     override fun onTimelineChanged(timeline: Timeline, reason: Int) {
-        _queueWindows.value = player.getQueueWindows()
+        val target = activePlayer
+        _queueWindows.value = target.getQueueWindows()
         val togetherState = service.togetherSessionState.value
         if (togetherState is TogetherSessionState.Hosting || togetherState is TogetherSessionState.Joined) {
             service.queueTitle = context.getString(R.string.music_together)
         }
         _queueTitle.value = service.queueTitle
-        _currentMediaItemIndex.value = player.currentMediaItemIndex
-        _currentWindowIndex.value = player.getCurrentQueueIndex()
-        updateCanSkipPreviousAndNext()
+        _currentMediaItemIndex.value = target.currentMediaItemIndex
+        _currentWindowIndex.value = target.getCurrentQueueIndex()
+        updateCanSkipPreviousAndNext(target)
     }
 
     override fun onShuffleModeEnabledChanged(enabled: Boolean) {
+        val target = activePlayer
         _shuffleModeEnabled.value = enabled
-        _queueWindows.value = player.getQueueWindows()
-        _currentWindowIndex.value = player.getCurrentQueueIndex()
-        updateCanSkipPreviousAndNext()
+        _queueWindows.value = target.getQueueWindows()
+        _currentWindowIndex.value = target.getCurrentQueueIndex()
+        updateCanSkipPreviousAndNext(target)
         scheduleWidgetUpdate()
     }
 
     override fun onRepeatModeChanged(mode: Int) {
         _repeatMode.value = mode
-        updateCanSkipPreviousAndNext()
+        updateCanSkipPreviousAndNext(activePlayer)
         scheduleWidgetUpdate()
     }
 
@@ -908,21 +948,21 @@ class PlayerConnection(
         _isMuted.value = volume == 0.0f
     }
 
-    private fun updateCanSkipPreviousAndNext() {
+    private fun updateCanSkipPreviousAndNext(target: Player = activePlayer) {
         try {
-            if (!player.currentTimeline.isEmpty) {
-                val window = player.currentTimeline.getWindow(
-                    player.currentMediaItemIndex,
+            if (!target.currentTimeline.isEmpty) {
+                val window = target.currentTimeline.getWindow(
+                    target.currentMediaItemIndex,
                     Timeline.Window()
                 )
 
-                val canPrevious = player.isCommandAvailable(COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM) ||
+                val canPrevious = target.isCommandAvailable(COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM) ||
                     !window.isLive ||
-                    player.isCommandAvailable(COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM) ||
-                    player.currentPosition > 3000
+                    target.isCommandAvailable(COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM) ||
+                    target.currentPosition > 3000
 
                 val canNext = (window.isLive && window.isDynamic) ||
-                    player.isCommandAvailable(COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
+                    target.isCommandAvailable(COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
 
                 _canSkipPrevious.value = canPrevious
                 _canSkipNext.value = canNext
@@ -963,7 +1003,8 @@ class PlayerConnection(
         pendingWidgetUpdate?.let { widgetUpdateHandler.removeCallbacks(it) }
 
         try {
-            player.removeListener(this)
+            observedPlayer.removeListener(this)
+            observedPlayer.removeListener(widgetEventsListener)
         } catch (e: Exception) {
             Log.e(TAG, "Error removing player listener", e)
         }

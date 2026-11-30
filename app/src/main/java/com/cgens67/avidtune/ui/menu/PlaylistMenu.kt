@@ -51,6 +51,7 @@ import com.cgens67.avidtune.extensions.toMediaItem
 import com.cgens67.avidtune.playback.ExoDownloadService
 import com.cgens67.avidtune.playback.queues.ListQueue
 import com.cgens67.avidtune.playback.queues.YouTubeQueue
+import com.cgens67.avidtune.ui.component.BatchExportBottomSheet
 import com.cgens67.avidtune.ui.component.DefaultDialog
 import com.cgens67.avidtune.ui.component.PlaylistListItem
 import com.cgens67.avidtune.ui.component.TextFieldDialog
@@ -243,6 +244,20 @@ fun PlaylistMenu(
 
     var showChoosePlaylistDialog by rememberSaveable {
         mutableStateOf(false)
+    }
+
+    var showBatchExportSheet by rememberSaveable {
+        mutableStateOf(false)
+    }
+
+    if (showBatchExportSheet && songs.isNotEmpty()) {
+        BatchExportBottomSheet(
+            title = playlist.playlist.name,
+            songs = songs,
+            subfolderDefault = playlist.playlist.name,
+            preserveTrackNumbers = true,
+            onDismiss = { showBatchExportSheet = false }
+        )
     }
 
     AddToPlaylistDialog(
@@ -499,6 +514,22 @@ fun PlaylistMenu(
         item {
             MenuGroup(
                 items = buildList {
+                    if (songs.isNotEmpty()) {
+                        add(
+                            MenuItemData(
+                                title = { Text(text = stringResource(R.string.batch_export_to_device)) },
+                                icon = {
+                                    Icon(
+                                        painter = painterResource(R.drawable.download),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                },
+                                onClick = { showBatchExportSheet = true }
+                            )
+                        )
+                    }
+
                     if (editable && autoPlaylist != true) {
                         add(
                             MenuItemData(

@@ -70,10 +70,13 @@ import com.cgens67.avidtune.db.entities.Song
 import com.cgens67.avidtune.extensions.toMediaItem
 import com.cgens67.avidtune.models.MediaMetadata
 import com.cgens67.avidtune.models.toMediaMetadata
+import com.cgens67.avidtune.models.toSong
 import com.cgens67.avidtune.playback.ExoDownloadService
 import com.cgens67.avidtune.playback.queues.ListQueue
 import com.cgens67.avidtune.playback.queues.YouTubeQueue
+import com.cgens67.avidtune.ui.component.BatchExportBottomSheet
 import com.cgens67.avidtune.ui.component.DefaultDialog
+import com.cgens67.avidtune.ui.component.ExportAudioBottomSheet
 import com.cgens67.avidtune.ui.component.MenuItemData
 import com.cgens67.avidtune.ui.component.MenuGroup
 import com.cgens67.avidtune.ui.component.NewAction
@@ -116,7 +119,24 @@ fun SelectionMediaMetadataMenu(
 
     var showChoosePlaylistDialog by rememberSaveable { mutableStateOf(false) }
     var showRemoveDownloadDialog by remember { mutableStateOf(false) }
+    var showExportSheet by rememberSaveable { mutableStateOf(false) }
     var downloadState by remember { mutableIntStateOf(Download.STATE_STOPPED) }
+
+    if (showExportSheet) {
+        if (isSingleSong) {
+            ExportAudioBottomSheet(
+                song = singleSong.toSong(),
+                onDismiss = { showExportSheet = false }
+            )
+        } else {
+            BatchExportBottomSheet(
+                title = context.getString(R.string.selection),
+                songs = effectiveSongs.map { it.toSong() },
+                subfolderDefault = null,
+                onDismiss = { showExportSheet = false }
+            )
+        }
+    }
 
     LaunchedEffect(effectiveSongs) {
         downloadUtil.downloads.collect { downloads ->
@@ -553,6 +573,27 @@ fun SelectionMediaMetadataMenu(
                         }
                     )
 
+                    add(
+                        MenuItemData(
+                            title = {
+                                Text(
+                                    text = stringResource(
+                                        if (isSingleSong) R.string.export_to_device
+                                        else R.string.batch_export_to_device
+                                    )
+                                )
+                            },
+                            icon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.download),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            },
+                            onClick = { showExportSheet = true }
+                        )
+                    )
+
                     if (!isSingleSong) {
                         val allLiked = effectiveSongs.all { it.liked }
                         add(
@@ -629,6 +670,23 @@ fun SelectionSongMenu(
     var downloadState by remember { mutableIntStateOf(Download.STATE_STOPPED) }
     var showChoosePlaylistDialog by rememberSaveable { mutableStateOf(false) }
     var showRemoveDownloadDialog by remember { mutableStateOf(false) }
+    var showExportSheet by rememberSaveable { mutableStateOf(false) }
+
+    if (showExportSheet) {
+        if (isSingleSong) {
+            ExportAudioBottomSheet(
+                song = singleSong,
+                onDismiss = { showExportSheet = false }
+            )
+        } else {
+            BatchExportBottomSheet(
+                title = context.getString(R.string.selection),
+                songs = effectiveSongs,
+                subfolderDefault = null,
+                onDismiss = { showExportSheet = false }
+            )
+        }
+    }
 
     LaunchedEffect(effectiveSongs) {
         downloadUtil.downloads.collect { downloads ->
@@ -1094,6 +1152,27 @@ fun SelectionSongMenu(
                                 )
                             }
                         }
+                    )
+
+                    add(
+                        MenuItemData(
+                            title = {
+                                Text(
+                                    text = stringResource(
+                                        if (isSingleSong) R.string.export_to_device
+                                        else R.string.batch_export_to_device
+                                    )
+                                )
+                            },
+                            icon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.download),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            },
+                            onClick = { showExportSheet = true }
+                        )
                     )
 
                     if (!isSingleSong) {

@@ -121,9 +121,12 @@ dependencies {
     implementation(libs.shimmer)
 
     implementation(libs.media3)
+    implementation(libs.media3.cast)
     implementation(libs.media3.session)
     implementation(libs.media3.okhttp)
     implementation(libs.media3.hls)
+    implementation(libs.mediarouter)
+    implementation(libs.zxing.core)
     implementation(libs.squigglyslider)
 
     implementation(libs.room.runtime)

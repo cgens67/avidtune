@@ -41,6 +41,7 @@ import com.cgens67.avidtune.ui.screens.settings.ContentSettings
 import com.cgens67.avidtune.ui.screens.settings.DebugLogScreen
 import com.cgens67.avidtune.ui.screens.settings.DiscordLoginScreen
 import com.cgens67.avidtune.ui.screens.settings.DiscordSettings
+import com.cgens67.avidtune.ui.screens.settings.MultiDeviceSettings
 import com.cgens67.avidtune.ui.screens.settings.PalettePickerScreen
 import com.cgens67.avidtune.ui.screens.settings.PerformanceSettings
 import com.cgens67.avidtune.ui.screens.settings.PlayerSettings
@@ -296,6 +297,9 @@ fun NavGraphBuilder.navigationBuilder(
     }
     composable("settings/privacy") {
         PrivacySettings(navController, scrollBehavior)
+    }
+    composable("settings/multi_device") {
+        MultiDeviceSettings(navController, scrollBehavior)
     }
     composable("settings/backup_restore") {
         BackupAndRestore(navController, scrollBehavior)

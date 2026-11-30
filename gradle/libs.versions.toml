@@ -66,9 +66,12 @@ shimmer = { group = "com.valentinilk.shimmer", name = "compose-shimmer", version
 palette = { group = "androidx.palette", name = "palette", version = "1.0.0" }
 
 media3 = { group = "androidx.media3", name = "media3-exoplayer", version.ref = "media3" }
+media3-cast = { group = "androidx.media3", name = "media3-cast", version.ref = "media3" }
 media3-okhttp = { group = "androidx.media3", name = "media3-datasource-okhttp", version.ref = "media3" }
 media3-session = { group = "androidx.media3", name = "media3-session", version.ref = "media3" }
 media3-hls = { group = "androidx.media3", name = "media3-exoplayer-hls", version.ref = "media3" }
+mediarouter = { group = "androidx.mediarouter", name = "mediarouter", version = "1.7.0" }
+zxing-core = { group = "com.google.zxing", name = "core", version = "3.5.3" }
 
 room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
 room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }

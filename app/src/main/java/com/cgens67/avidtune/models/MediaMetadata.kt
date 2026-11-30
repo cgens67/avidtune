@@ -92,3 +92,22 @@ fun SongItem.toMediaMetadata() =
         setVideoId = setVideoId,
         isVideo = isVideoSong
     )
+
+fun MediaMetadata.toSong(): Song =
+    Song(
+        song = toSongEntity(),
+        artists = artists.map {
+            com.cgens67.avidtune.db.entities.ArtistEntity(
+                id = it.id.orEmpty(),
+                name = it.name,
+            )
+        },
+        album = album?.let {
+            com.cgens67.avidtune.db.entities.AlbumEntity(
+                id = it.id,
+                title = it.title,
+                songCount = 0,
+                duration = 0,
+            )
+        }
+    )

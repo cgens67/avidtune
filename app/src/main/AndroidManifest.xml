@@ -211,6 +211,21 @@
                 android:resource="@xml/widget_music_info" />
         </receiver>
 
+        <!-- Android Auto Media App Descriptor -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+
+        <!-- Google Cast / Media3 Cast Options Provider -->
+        <meta-data
+            android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
+            android:value="androidx.media3.cast.DefaultCastOptionsProvider" />
+
+        <!-- System Media Output Switcher & MediaTransfer Support -->
+        <receiver
+            android:name="androidx.mediarouter.media.MediaTransferReceiver"
+            android:exported="true" />
+
         <!-- File Provider for APK updates and Image Sharing -->
         <provider
             android:name="androidx.core.content.FileProvider"

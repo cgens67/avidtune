@@ -63,6 +63,7 @@ import com.cgens67.avidtune.R
 import com.cgens67.avidtune.constants.AudioNormalizationKey
 import com.cgens67.avidtune.constants.AudioQualityKey
 import com.cgens67.avidtune.constants.AutoLoadMoreKey
+import com.cgens67.avidtune.constants.AutoResumeOnCarConnectKey
 import com.cgens67.avidtune.constants.AutoSkipNextOnErrorKey
 import com.cgens67.avidtune.constants.DisableLoadMoreWhenRepeatAllKey
 import com.cgens67.avidtune.constants.DiscordTokenKey
@@ -79,6 +80,7 @@ import com.cgens67.avidtune.constants.PlayerVolumeKey
 import com.cgens67.avidtune.constants.RepeatModeKey
 import com.cgens67.avidtune.constants.SeekIncrementKey
 import com.cgens67.avidtune.constants.ShowLyricsKey
+import com.cgens67.avidtune.constants.ShowWatchQuickActionsKey
 import com.cgens67.avidtune.constants.SimilarContent
 import com.cgens67.avidtune.constants.SkipSilenceKey
 import com.cgens67.avidtune.constants.SponsorBlockEnabledKey
@@ -240,6 +242,8 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     lateinit var downloadCache: SimpleCache
 
     lateinit var player: ExoPlayer
+    lateinit var multiDeviceController: MultiDeviceController
+    val activePlayerFlow get() = multiDeviceController.activePlayerFlow
     private lateinit var mediaSession: MediaLibrarySession
     private var isAudioEffectSessionOpened = false
     private var loudnessEnhancer: LoudnessEnhancer? = null
@@ -296,6 +300,16 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         mediaLibrarySessionCallback.apply {
             toggleLike = ::toggleLike
             toggleLibrary = ::toggleLibrary
+            getQueueItems = {
+                if (::multiDeviceController.isInitialized) {
+                    multiDeviceController.activePlayerFlow.value.mediaItems
+                } else {
+                    player.mediaItems
+                }
+            }
+            getPersistentQueue = ::loadPersistentResumptionQueue
+            isAutoResumeEnabled = { dataStore.get(AutoResumeOnCarConnectKey, true) }
+            showWatchQuickActions = { dataStore.get(ShowWatchQuickActionsKey, true) }
         }
 
         mediaSession = MediaLibrarySession.Builder(this, player, mediaLibrarySessionCallback)
@@ -309,6 +323,21 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             )
             .setBitmapLoader(CoilBitmapLoader(this, scope))
             .build()
+
+        multiDeviceController = MultiDeviceController(
+            context = this,
+            scope = scope,
+            exoPlayer = player,
+            mediaSession = mediaSession,
+            audioManager = audioManager,
+            connectedExternalControllers = mediaLibrarySessionCallback.connectedExternalControllers,
+            resolveStreamUrl = ::resolveCastStreamUrl,
+            onCastStateChanged = {
+                currentMediaMetadata.value = multiDeviceController.activePlayerFlow.value.currentMetadata
+                updateNotification()
+                MusicWidget.updateAllWidgets(this@MusicService)
+            },
+        )
 
         player.repeatMode = dataStore.get(RepeatModeKey, REPEAT_MODE_OFF)
 
@@ -691,6 +720,11 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     }
 
     private fun updateNotification() {
+        val activePlayer = if (::multiDeviceController.isInitialized) {
+            multiDeviceController.activePlayerFlow.value
+        } else {
+            player
+        }
         mediaSession.setCustomLayout(
             listOf(
                 CommandButton.Builder()
@@ -710,7 +744,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                 CommandButton.Builder()
                     .setDisplayName(
                         getString(
-                            when (player.repeatMode) {
+                            when (activePlayer.repeatMode) {
                                 REPEAT_MODE_OFF -> R.string.repeat_mode_off
                                 REPEAT_MODE_ONE -> R.string.repeat_mode_one
                                 REPEAT_MODE_ALL -> R.string.repeat_mode_all
@@ -719,7 +753,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                         )
                     )
                     .setIconResId(
-                        when (player.repeatMode) {
+                        when (activePlayer.repeatMode) {
                             REPEAT_MODE_OFF -> R.drawable.repeat
                             REPEAT_MODE_ONE -> R.drawable.repeat_one_on
                             REPEAT_MODE_ALL -> R.drawable.repeat_on
@@ -729,13 +763,80 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                     .setSessionCommand(CommandToggleRepeatMode)
                     .build(),
                 CommandButton.Builder()
-                    .setDisplayName(getString(if (player.shuffleModeEnabled) R.string.action_shuffle_off else R.string.action_shuffle_on))
-                    .setIconResId(if (player.shuffleModeEnabled) R.drawable.shuffle_on else R.drawable.shuffle)
+                    .setDisplayName(getString(if (activePlayer.shuffleModeEnabled) R.string.action_shuffle_off else R.string.action_shuffle_on))
+                    .setIconResId(if (activePlayer.shuffleModeEnabled) R.drawable.shuffle_on else R.drawable.shuffle)
                     .setSessionCommand(CommandToggleShuffle)
                     .build()
             )
         )
     }
+
+    private suspend fun resolveCastStreamUrl(mediaId: String): CastResolvedMedia? =
+        withContext(Dispatchers.IO) {
+            val exportStreams = YTPlayerUtils.getAudioStreamsForExport(mediaId).getOrNull()
+            if (!exportStreams.isNullOrEmpty()) {
+                val mp4Choice = exportStreams.firstOrNull {
+                    it.first.mimeType.startsWith("audio/mp4", ignoreCase = true)
+                } ?: exportStreams.firstOrNull()
+                if (mp4Choice != null) {
+                    return@withContext CastResolvedMedia(
+                        streamUrl = mp4Choice.second,
+                        mimeType = mp4Choice.first.mimeType.substringBefore(";").trim(),
+                    )
+                }
+            }
+
+            songUrlCache[mediaId]?.takeIf { it.second > System.currentTimeMillis() }?.let { cached ->
+                val fmtMime = database.format(mediaId).first()?.mimeType
+                return@withContext CastResolvedMedia(cached.first, fmtMime)
+            }
+
+            YTPlayerUtils.playerResponseForPlayback(
+                videoId = mediaId,
+                audioQuality = audioQuality,
+                connectivityManager = connectivityManager,
+            ).getOrNull()?.let { data ->
+                return@withContext CastResolvedMedia(
+                    streamUrl = data.streamUrl,
+                    mimeType = data.format.mimeType.substringBefore(";").trim(),
+                )
+            }
+
+            AlternativeStreamClient.getStreamData(mediaId)?.let { fallback ->
+                return@withContext CastResolvedMedia(
+                    streamUrl = fallback.streamUrl,
+                    mimeType = fallback.mimeType.substringBefore(";").trim(),
+                )
+            }
+            null
+        }
+
+    private suspend fun loadPersistentResumptionQueue(): MediaSession.MediaItemsWithStartPosition? =
+        withContext(Dispatchers.IO) {
+            val queue = runCatching {
+                filesDir.resolve(PERSISTENT_QUEUE_FILE).inputStream().use { fis ->
+                    ObjectInputStream(fis).use { oos ->
+                        oos.readObject() as PersistQueue
+                    }
+                }
+            }.getOrNull() ?: return@withContext null
+
+            if (queue.items.isEmpty()) return@withContext null
+
+            val savedState = runCatching {
+                filesDir.resolve(PERSISTENT_PLAYER_STATE_FILE).inputStream().use { fis ->
+                    ObjectInputStream(fis).use { oos ->
+                        oos.readObject() as PersistPlayerState
+                    }
+                }
+            }.getOrNull()
+
+            val items = queue.items.map { it.toMediaItem() }
+            val startIdx = (savedState?.currentMediaItemIndex ?: queue.mediaItemIndex)
+                .coerceIn(0, items.lastIndex)
+            val startPos = (savedState?.currentPosition ?: queue.position).coerceAtLeast(0L)
+            MediaSession.MediaItemsWithStartPosition(items, startIdx, startPos)
+        }
 
     private suspend fun recoverSong(mediaId: String, playbackData: YTPlayerUtils.PlaybackData? = null) {
         val song = database.song(mediaId).first()
@@ -1553,6 +1654,9 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             discordRpc?.closeRPC()
         }
         discordRpc = null
+        if (::multiDeviceController.isInitialized) {
+            multiDeviceController.release()
+        }
         abandonAudioFocus()
         releaseLoudnessEnhancer()
         mediaSession.release()
@@ -1578,6 +1682,9 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
 
     companion object {
         const val ROOT = "root"
+        const val QUICK_PICKS = "quick_picks"
+        const val QUEUE = "queue"
+        const val SEARCH = "search"
         const val SONG = "song"
         const val ARTIST = "artist"
         const val ALBUM = "album"

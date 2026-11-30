@@ -863,6 +863,14 @@ private fun buildSettingsGroups(
                     onClick = { resetSearch(); navController.navigate("settings/backup_restore") }
                 ),
                 SettingsItem(
+                    icon = painterResource(R.drawable.link),
+                    title = stringResource(R.string.connected_devices),
+                    subtitle = stringResource(R.string.connected_devices_subtitle),
+                    accentColor = MaterialTheme.colorScheme.primary,
+                    keywords = listOf("cast", "chromecast", "auto", "car", "wear", "watch", "output", "devices", "bluetooth"),
+                    onClick = { resetSearch(); navController.navigate("settings/multi_device") }
+                ),
+                SettingsItem(
                     icon = painterResource(R.drawable.schedule),
                     title = stringResource(R.string.alarm),
                     subtitle = stringResource(R.string.alarm),
@@ -1605,6 +1613,24 @@ private fun buildInternalItems(navController: NavController, resetSearch: () -> 
                     e.printStackTrace()
                 }
             }
+        ),
+        SettingsItem(
+            icon = painterResource(R.drawable.link),
+            title = stringResource(R.string.enable_cast_support),
+            keywords = listOf("cast", "chromecast", "speaker", "tv", "multi device"),
+            onClick = { resetSearch(); navController.navigate("settings/multi_device") }
+        ),
+        SettingsItem(
+            icon = painterResource(R.drawable.car),
+            title = stringResource(R.string.auto_resume_car_connect),
+            keywords = listOf("android auto", "car", "resume", "driving"),
+            onClick = { resetSearch(); navController.navigate("settings/multi_device") }
+        ),
+        SettingsItem(
+            icon = painterResource(R.drawable.schedule),
+            title = stringResource(R.string.show_watch_quick_actions),
+            keywords = listOf("wear", "watch", "smartwatch", "wear os"),
+            onClick = { resetSearch(); navController.navigate("settings/multi_device") }
         )
     )
 }

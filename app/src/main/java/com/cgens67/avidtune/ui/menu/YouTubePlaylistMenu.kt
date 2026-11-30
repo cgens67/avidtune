@@ -63,8 +63,10 @@ import com.cgens67.avidtune.db.entities.PlaylistSongMap
 import com.cgens67.avidtune.extensions.toMediaItem
 import com.cgens67.avidtune.models.MediaMetadata
 import com.cgens67.avidtune.models.toMediaMetadata
+import com.cgens67.avidtune.models.toSong
 import com.cgens67.avidtune.playback.ExoDownloadService
 import com.cgens67.avidtune.playback.queues.YouTubeQueue
+import com.cgens67.avidtune.ui.component.BatchExportBottomSheet
 import com.cgens67.avidtune.ui.component.DefaultDialog
 import com.cgens67.avidtune.ui.component.ListDialog
 import com.cgens67.avidtune.ui.component.ListItem
@@ -99,6 +101,18 @@ fun YouTubePlaylistMenu(
 
     var showChoosePlaylistDialog by rememberSaveable { mutableStateOf(false) }
     var showImportPlaylistDialog by rememberSaveable { mutableStateOf(false) }
+    var exportSongs by remember { mutableStateOf<List<com.cgens67.avidtune.db.entities.Song>>(emptyList()) }
+    var showBatchExportSheet by rememberSaveable { mutableStateOf(false) }
+
+    if (showBatchExportSheet && exportSongs.isNotEmpty()) {
+        BatchExportBottomSheet(
+            title = playlist.title,
+            songs = exportSongs,
+            subfolderDefault = playlist.title,
+            preserveTrackNumbers = true,
+            onDismiss = { showBatchExportSheet = false }
+        )
+    }
 
     var showErrorPlaylistAddDialog by rememberSaveable {
         mutableStateOf(false)
@@ -565,6 +579,35 @@ fun YouTubePlaylistMenu(
                             )
                         )
                     }
+
+                    add(
+                        MenuItemData(
+                            title = { Text(text = stringResource(R.string.batch_export_to_device)) },
+                            icon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.download),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            },
+                            onClick = {
+                                if (songs.isNotEmpty()) {
+                                    exportSongs = songs.map { it.toMediaMetadata().toSong() }
+                                    showBatchExportSheet = true
+                                } else {
+                                    coroutineScope.launch(Dispatchers.IO) {
+                                        val fetched = YouTube.playlist(playlist.id).completed().getOrNull()?.songs.orEmpty()
+                                        if (fetched.isNotEmpty()) {
+                                            withContext(Dispatchers.Main) {
+                                                exportSongs = fetched.map { it.toMediaMetadata().toSong() }
+                                                showBatchExportSheet = true
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        )
+                    )
 
                     add(
                         MenuItemData(

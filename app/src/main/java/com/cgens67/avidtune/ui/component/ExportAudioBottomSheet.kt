@@ -1,26 +1,65 @@
 package com.cgens67.avidtune.ui.component
 
-import android.content.ContentValues
-import android.content.Context
-import android.os.Build
-import android.os.Environment
-import android.provider.MediaStore
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -31,19 +70,25 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.cgens67.avidtune.LocalDatabase
 import com.cgens67.avidtune.R
-import com.cgens67.avidtune.constants.AudioQuality
+import com.cgens67.avidtune.constants.ExportEmbedArtworkKey
+import com.cgens67.avidtune.constants.ExportEmbedLyricsKey
+import com.cgens67.avidtune.constants.ExportEmbedMetadataKey
+import com.cgens67.avidtune.constants.ExportFilenameTemplateKey
+import com.cgens67.avidtune.constants.ExportFormatKey
+import com.cgens67.avidtune.constants.ExportQualityKey
 import com.cgens67.avidtune.db.entities.Song
-import com.cgens67.avidtune.utils.YTPlayerUtils
-import com.cgens67.innertube.YouTube
+import com.cgens67.avidtune.di.LyricsHelperEntryPoint
+import com.cgens67.avidtune.utils.AudioExportHelper
+import com.cgens67.avidtune.utils.AudioExportMetadata
+import com.cgens67.avidtune.utils.AudioExportOptions
+import com.cgens67.avidtune.utils.AudioTagWriter
+import com.cgens67.avidtune.utils.ExportPhase
+import com.cgens67.avidtune.utils.rememberPreference
+import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import java.util.Locale
-import java.util.concurrent.TimeUnit
-import kotlin.math.abs
 
 enum class ExportState { IDLE, FETCHING, DOWNLOADING, SUCCESS, ERROR, QUALITY_UNAVAILABLE }
 
@@ -57,20 +102,26 @@ data class StreamInfo(
     val frontendUrl: String? = null
 )
 
-fun formatBytes(bytes: Long, unknownLabel: String) = if (bytes <= 0) unknownLabel else String.format(Locale.US, "%.2f MB", bytes / 1048576.0)
-
-private const val SPOOFED_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+fun formatBytes(bytes: Long, unknownLabel: String) =
+    if (bytes <= 0) unknownLabel else String.format(Locale.US, "%.2f MB", bytes / 1048576.0)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ExportDropdown(
-    label: String, selected: String, options: List<String>, onSelect: (String) -> Unit,
-    modifier: Modifier = Modifier, transform: (String) -> String = { it }
+fun ExportDropdown(
+    label: String,
+    selected: String,
+    options: List<String>,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    transform: (String) -> String = { it }
 ) {
     var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = !expanded }, modifier = modifier) {
         OutlinedTextField(
-            value = transform(selected), onValueChange = {}, readOnly = true, label = { Text(label) },
+            value = transform(selected),
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(label) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
             modifier = Modifier.menuAnchor().fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
@@ -107,14 +158,21 @@ private fun ExportDropdown(
 fun ExportAudioBottomSheet(song: Song, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val database = LocalDatabase.current
+    val lyricsHelper = remember(context) {
+        runCatching {
+            EntryPointAccessors.fromApplication(
+                context.applicationContext,
+                LyricsHelperEntryPoint::class.java
+            ).lyricsHelper()
+        }.getOrNull()
+    }
     val coroutineScope = rememberCoroutineScope()
-    
+
     var isDismissing by remember { mutableStateOf(false) }
-    
+
     val sheetState = rememberModalBottomSheetState(
         skipPartiallyExpanded = true,
         confirmValueChange = { newState ->
-            // Prevent accidental swiping down or clicking off unless explicitly dismissed
             if (newState == SheetValue.Hidden) isDismissing else true
         }
     )
@@ -130,143 +188,87 @@ fun ExportAudioBottomSheet(song: Song, onDismiss: () -> Unit) {
     var progress by remember { mutableFloatStateOf(0f) }
     var downloadedBytes by remember { mutableLongStateOf(0L) }
     var errorMessage by remember { mutableStateOf("") }
+    var activePhase by remember { mutableStateOf(ExportPhase.DOWNLOADING) }
+    var tagsEmbedded by remember { mutableStateOf(false) }
 
-    // Native formats served by YouTube InnerTube
-    var selectedFormat by remember { mutableStateOf("m4a") }
-    var selectedQuality by remember { mutableStateOf("Default") }
+    var selectedFormat by rememberPreference(ExportFormatKey, "m4a")
+    var selectedQuality by rememberPreference(ExportQualityKey, "Default")
+    var embedMetadata by rememberPreference(ExportEmbedMetadataKey, true)
+    var embedArtwork by rememberPreference(ExportEmbedArtworkKey, true)
+    var embedLyrics by rememberPreference(ExportEmbedLyricsKey, true)
+    var filenameTemplate by rememberPreference(ExportFilenameTemplateKey, "{title} - {artist}")
+    var showMetadataOptions by remember { mutableStateOf(false) }
 
     var availableStreams by remember { mutableStateOf<List<StreamInfo>>(emptyList()) }
     val defaultSourceLabel = stringResource(R.string.source_google_innertube)
     var currentSource by remember { mutableStateOf(defaultSourceLabel) }
     var currentTotalSize by remember { mutableLongStateOf(0L) }
 
-    // Allow hardware back button to dismiss the sheet, except during fetching/downloading
     BackHandler(enabled = !isDismissing && state != ExportState.FETCHING && state != ExportState.DOWNLOADING) {
         dismissWithAnimation()
     }
 
+    val previewFilename = remember(song, filenameTemplate, selectedFormat) {
+        val sampleMeta = AudioExportMetadata(
+            title = song.song.title,
+            artist = song.artists.joinToString { it.name }.ifBlank { "Artist" },
+            album = song.album?.title ?: song.song.albumName,
+            year = song.song.year,
+            trackNumber = 1
+        )
+        "${AudioTagWriter.formatExportFilename(filenameTemplate, sampleMeta)}.$selectedFormat"
+    }
+
     val startDownload: (StreamInfo) -> Unit = { stream ->
         state = ExportState.DOWNLOADING
+        activePhase = ExportPhase.DOWNLOADING
+        progress = 0f
+        downloadedBytes = 0L
         coroutineScope.launch(Dispatchers.IO) {
-            val downloadClient = OkHttpClient.Builder()
-                .proxy(YouTube.proxy)
-                .connectTimeout(30, TimeUnit.SECONDS)
-                .readTimeout(0, TimeUnit.SECONDS)
-                .retryOnConnectionFailure(true)
-                .build()
-
             try {
-                val dReq = Request.Builder()
-                    .url(stream.url)
-                    .header("User-Agent", SPOOFED_AGENT)
-                    .header("Connection", "keep-alive")
-                    .header("Accept", "*/*")
-                    .build()
-
-                downloadClient.newCall(dReq).execute().use { dRes ->
-                    if (!dRes.isSuccessful) {
-                        errorMessage = context.getString(R.string.export_error_stream_restricted, dRes.code)
-                        withContext(Dispatchers.Main) { state = ExportState.ERROR }
-                        return@launch
+                val outcome = AudioExportHelper.exportSongWithStream(
+                    context = context,
+                    database = database,
+                    lyricsHelper = lyricsHelper,
+                    song = song,
+                    stream = stream,
+                    options = AudioExportOptions(
+                        format = selectedFormat,
+                        quality = selectedQuality,
+                        embedMetadata = embedMetadata,
+                        embedArtwork = embedArtwork,
+                        embedLyrics = embedLyrics,
+                        filenameTemplate = filenameTemplate,
+                    ),
+                    onPhase = { phase -> activePhase = phase },
+                    onProgress = { dlBytes, totalBytes, fraction ->
+                        downloadedBytes = dlBytes
+                        if (totalBytes > 0) currentTotalSize = totalBytes
+                        progress = fraction
                     }
-
-                    val body = dRes.body ?: throw Exception(context.getString(R.string.export_error_empty_response))
-                    val contentLength = body.contentLength().also { if (it > 0) currentTotalSize = it }
-                    val inputStream = body.byteStream()
-
-                    val cleanTitle = song.song.title.replace(Regex("[\\\\/:*?\"<>|]"), "_")
-                    val cleanArtist = song.artists.joinToString { it.name }.replace(Regex("[\\\\/:*?\"<>|]"), "_")
-                    val ext = if (stream.ext == "webm") "opus" else stream.ext
-                    val mimeType = when (ext) {
-                        "opus", "ogg" -> "audio/ogg"
-                        else -> "audio/mp4"
-                    }
-
-                    val contentValues = ContentValues().apply {
-                        put(MediaStore.Audio.Media.DISPLAY_NAME, "$cleanTitle - $cleanArtist.$ext")
-                        put(MediaStore.Audio.Media.TITLE, song.song.title)
-                        put(MediaStore.Audio.Media.ARTIST, song.artists.joinToString { it.name })
-                        song.album?.title?.let { put(MediaStore.Audio.Media.ALBUM, it) }
-                        put(MediaStore.Audio.Media.MIME_TYPE, mimeType)
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                            put(MediaStore.Audio.Media.RELATIVE_PATH, Environment.DIRECTORY_MUSIC + "/AvidTune")
-                            put(MediaStore.Audio.Media.IS_PENDING, 1)
-                        }
-                    }
-
-                    val resolver = context.contentResolver
-                    val uri = resolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, contentValues)
-
-                    if (uri != null) {
-                        var streamCompleted = false
-                        var totalBytesRead = 0L
-
-                        resolver.openOutputStream(uri)?.use { outputStream ->
-                            // 64 KB buffer instead of 8 KB to significantly improve download throughput speed
-                            val buffer = ByteArray(64 * 1024)
-                            var bytesRead: Int
-                            var lastUpdateTime = System.currentTimeMillis()
-
-                            try {
-                                while (inputStream.read(buffer).also { bytesRead = it } != -1) {
-                                    outputStream.write(buffer, 0, bytesRead)
-                                    totalBytesRead += bytesRead
-                                    val currentTime = System.currentTimeMillis()
-                                    if (currentTime - lastUpdateTime > 250) {
-                                        downloadedBytes = totalBytesRead
-                                        if (contentLength > 0) progress = totalBytesRead.toFloat() / contentLength.toFloat()
-                                        lastUpdateTime = currentTime
-                                    }
-                                }
-                                streamCompleted = true
-                            } catch (e: Exception) {
-                                if ((contentLength > 0 && totalBytesRead.toFloat() / contentLength >= 0.95f) ||
-                                    (contentLength <= 0 && totalBytesRead > 1048576)
-                                ) {
-                                    streamCompleted = true
-                                } else {
-                                    throw e
-                                }
-                            }
-                            outputStream.flush()
-                        }
-
-                        if (streamCompleted && totalBytesRead > 0) {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                                contentValues.clear()
-                                contentValues.put(MediaStore.Audio.Media.IS_PENDING, 0)
-                                resolver.update(uri, contentValues, null, null)
-                            }
-                            withContext(Dispatchers.Main) { state = ExportState.SUCCESS }
-                        } else {
-                            resolver.delete(uri, null, null)
-                            errorMessage = context.getString(
-                                if (totalBytesRead == 0L) R.string.export_error_zero_bytes else R.string.export_error_connection_closed
-                            )
-                            withContext(Dispatchers.Main) { state = ExportState.ERROR }
-                        }
-                    } else {
-                        errorMessage = context.getString(R.string.export_error_mediastore)
-                        withContext(Dispatchers.Main) { state = ExportState.ERROR }
-                    }
+                )
+                withContext(Dispatchers.Main) {
+                    currentTotalSize = outcome.bytesWritten.coerceAtLeast(currentTotalSize)
+                    tagsEmbedded = outcome.tagsEmbedded
+                    state = ExportState.SUCCESS
                 }
             } catch (e: Exception) {
-                errorMessage = e.message ?: context.getString(R.string.export_error_network)
-                withContext(Dispatchers.Main) { state = ExportState.ERROR }
+                withContext(Dispatchers.Main) {
+                    errorMessage = e.message ?: context.getString(R.string.export_error_network)
+                    state = ExportState.ERROR
+                }
             }
         }
     }
 
     ModalBottomSheet(
-        onDismissRequest = {
-            // Ignored deliberately to prevent accidental clicking off.
-            // Dismissals must go through our Cancel/Close buttons or the physical Back button.
-        },
+        onDismissRequest = {},
         sheetState = sheetState
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -277,7 +279,7 @@ fun ExportAudioBottomSheet(song: Song, onDismiss: () -> Unit) {
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(20.dp))
 
             if (state != ExportState.QUALITY_UNAVAILABLE) {
                 Card(
@@ -311,7 +313,7 @@ fun ExportAudioBottomSheet(song: Song, onDismiss: () -> Unit) {
                         }
                     }
                 }
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(20.dp))
             }
 
             AnimatedContent(targetState = state, label = "export_state") { currentState ->
@@ -349,9 +351,98 @@ fun ExportAudioBottomSheet(song: Song, onDismiss: () -> Unit) {
                                 )
                             }
 
-                            Spacer(Modifier.height(16.dp))
+                            Spacer(Modifier.height(14.dp))
 
-                            // Informational note
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable { showMetadataOptions = !showMetadataOptions }
+                                    .testTag("export_metadata_toggle")
+                            ) {
+                                Column(modifier = Modifier.padding(14.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = stringResource(R.string.export_metadata_options_title),
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                            Text(
+                                                text = previewFilename,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        Icon(
+                                            painter = painterResource(
+                                                if (showMetadataOptions) R.drawable.expand_less else R.drawable.expand_more
+                                            ),
+                                            contentDescription = stringResource(R.string.export_metadata_options_title),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+
+                                    AnimatedVisibility(visible = showMetadataOptions) {
+                                        Column(
+                                            modifier = Modifier.padding(top = 12.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            ExportSwitchRow(
+                                                label = stringResource(R.string.export_embed_metadata),
+                                                subtitle = stringResource(R.string.export_embed_metadata_desc),
+                                                checked = embedMetadata,
+                                                onCheckedChange = { embedMetadata = it },
+                                                testTag = "export_embed_metadata_switch"
+                                            )
+                                            ExportSwitchRow(
+                                                label = stringResource(R.string.export_embed_artwork),
+                                                subtitle = stringResource(R.string.export_embed_artwork_desc),
+                                                checked = embedArtwork,
+                                                onCheckedChange = { embedArtwork = it },
+                                                testTag = "export_embed_artwork_switch"
+                                            )
+                                            ExportSwitchRow(
+                                                label = stringResource(R.string.export_embed_lyrics),
+                                                subtitle = stringResource(R.string.export_embed_lyrics_desc),
+                                                checked = embedLyrics,
+                                                onCheckedChange = { embedLyrics = it },
+                                                testTag = "export_embed_lyrics_switch"
+                                            )
+
+                                            Spacer(Modifier.height(4.dp))
+                                            Text(
+                                                text = stringResource(R.string.export_filename_template),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            LazyRow(
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                contentPadding = PaddingValues(vertical = 4.dp)
+                                            ) {
+                                                items(AudioTagWriter.DEFAULT_FILENAME_TEMPLATES) { template ->
+                                                    FilterChip(
+                                                        selected = filenameTemplate == template,
+                                                        onClick = { filenameTemplate = template },
+                                                        label = { Text(template, maxLines = 1) }
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            Spacer(Modifier.height(14.dp))
+
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
                                 color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
@@ -376,7 +467,7 @@ fun ExportAudioBottomSheet(song: Song, onDismiss: () -> Unit) {
                                 }
                             }
 
-                            Spacer(Modifier.height(32.dp))
+                            Spacer(Modifier.height(24.dp))
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -384,7 +475,7 @@ fun ExportAudioBottomSheet(song: Song, onDismiss: () -> Unit) {
                             ) {
                                 OutlinedButton(
                                     onClick = { dismissWithAnimation() },
-                                    modifier = Modifier.weight(1f).height(50.dp),
+                                    modifier = Modifier.weight(1f).height(50.dp).testTag("export_cancel_button"),
                                     shape = RoundedCornerShape(16.dp)
                                 ) {
                                     Text(stringResource(android.R.string.cancel))
@@ -394,84 +485,13 @@ fun ExportAudioBottomSheet(song: Song, onDismiss: () -> Unit) {
                                     onClick = {
                                         state = ExportState.FETCHING
                                         coroutineScope.launch(Dispatchers.IO) {
-                                            val fetchedStreams = mutableListOf<StreamInfo>()
-
                                             try {
-                                                // Primary extraction: All available streams from InnerTube
-                                                val audioStreams = YTPlayerUtils.getAudioStreamsForExport(song.song.id).getOrNull()
-                                                if (!audioStreams.isNullOrEmpty()) {
-                                                    for ((format, streamUrl) in audioStreams) {
-                                                        val isWebm = format.mimeType.contains("webm", ignoreCase = true) || format.mimeType.contains("opus", ignoreCase = true)
-                                                        val ext = if (isWebm) "opus" else "m4a"
-                                                        val bitrate = (format.bitrate.takeIf { it > 0 } ?: when (format.itag) {
-                                                            140 -> 128000
-                                                            251 -> 160000
-                                                            139 -> 48000
-                                                            249 -> 50000
-                                                            250 -> 70000
-                                                            else -> 128000
-                                                        }) / 1000
-
-                                                        fetchedStreams.add(
-                                                            StreamInfo(
-                                                                url = streamUrl,
-                                                                ext = ext,
-                                                                bitrate = bitrate,
-                                                                itag = format.itag,
-                                                                source = context.getString(R.string.source_google_innertube),
-                                                                sizeBytes = format.contentLength ?: 0L
-                                                            )
-                                                        )
-                                                    }
-                                                }
-
-                                                // Fallback 1: Core player response
-                                                if (fetchedStreams.isEmpty()) {
-                                                    val playbackData = YTPlayerUtils.playerResponseForPlayback(
-                                                        videoId = song.song.id,
-                                                        audioQuality = AudioQuality.HIGH,
-                                                        connectivityManager = null!! // Note: handled safely inside fallback in YTPlayerUtils
-                                                    ).getOrNull()
-
-                                                    if (playbackData != null) {
-                                                        val format = playbackData.format
-                                                        val isWebm = format.mimeType.contains("webm", ignoreCase = true) || format.mimeType.contains("opus", ignoreCase = true)
-                                                        val ext = if (isWebm) "opus" else "m4a"
-                                                        val bitrate = (format.bitrate.takeIf { it > 0 } ?: 128000) / 1000
-
-                                                        fetchedStreams.add(
-                                                            StreamInfo(
-                                                                url = playbackData.streamUrl,
-                                                                ext = ext,
-                                                                bitrate = bitrate,
-                                                                itag = format.itag,
-                                                                source = context.getString(R.string.source_google_innertube),
-                                                                sizeBytes = format.contentLength ?: 0L
-                                                            )
-                                                        )
-                                                    }
-                                                }
-
-                                                // Fallback 2: Local format database entry
-                                                if (fetchedStreams.isEmpty()) {
-                                                    val dbFormat = database.format(song.song.id).firstOrNull()
-                                                    if (dbFormat != null && !dbFormat.playbackUrl.isNullOrBlank()) {
-                                                        val isWebm = dbFormat.mimeType.contains("webm", ignoreCase = true) || dbFormat.mimeType.contains("opus", ignoreCase = true)
-                                                        val ext = if (isWebm) "opus" else "m4a"
-                                                        fetchedStreams.add(
-                                                            StreamInfo(
-                                                                url = dbFormat.playbackUrl!!,
-                                                                ext = ext,
-                                                                bitrate = dbFormat.bitrate / 1000,
-                                                                itag = dbFormat.itag,
-                                                                source = context.getString(R.string.source_google_innertube),
-                                                                sizeBytes = dbFormat.contentLength
-                                                            )
-                                                        )
-                                                    }
-                                                }
-
-                                                if (fetchedStreams.isEmpty()) {
+                                                val uniqueStreams = AudioExportHelper.fetchCandidateStreams(
+                                                    context = context,
+                                                    database = database,
+                                                    songId = song.song.id
+                                                )
+                                                if (uniqueStreams.isEmpty()) {
                                                     withContext(Dispatchers.Main) {
                                                         errorMessage = context.getString(R.string.export_error_extraction_failed)
                                                         state = ExportState.ERROR
@@ -479,18 +499,11 @@ fun ExportAudioBottomSheet(song: Song, onDismiss: () -> Unit) {
                                                     return@launch
                                                 }
 
-                                                val uniqueStreams = fetchedStreams.distinctBy { "${it.bitrate}_${it.ext}" }.sortedByDescending { it.bitrate }
-                                                val candidatePool = uniqueStreams.filter { it.ext == selectedFormat }.ifEmpty { uniqueStreams }
-
-                                                val match = when (selectedQuality) {
-                                                    "Default" -> candidatePool.find { it.itag == 140 } ?: candidatePool.maxByOrNull { it.bitrate }
-                                                    "Highest" -> candidatePool.maxByOrNull { it.bitrate }
-                                                    "Lowest" -> candidatePool.minByOrNull { it.bitrate }
-                                                    else -> {
-                                                        val target = selectedQuality.substringBefore(" ").toIntOrNull() ?: 128
-                                                        candidatePool.minByOrNull { abs(it.bitrate - target) } ?: candidatePool.firstOrNull()
-                                                    }
-                                                }
+                                                val match = AudioExportHelper.selectBestStream(
+                                                    streams = uniqueStreams,
+                                                    preferredFormat = selectedFormat,
+                                                    preferredQuality = selectedQuality
+                                                )
 
                                                 if (match != null) {
                                                     withContext(Dispatchers.Main) {
@@ -500,7 +513,7 @@ fun ExportAudioBottomSheet(song: Song, onDismiss: () -> Unit) {
                                                     }
                                                 } else {
                                                     withContext(Dispatchers.Main) {
-                                                        availableStreams = candidatePool
+                                                        availableStreams = uniqueStreams
                                                         state = ExportState.QUALITY_UNAVAILABLE
                                                     }
                                                 }
@@ -512,7 +525,7 @@ fun ExportAudioBottomSheet(song: Song, onDismiss: () -> Unit) {
                                             }
                                         }
                                     },
-                                    modifier = Modifier.weight(1f).height(50.dp),
+                                    modifier = Modifier.weight(1f).height(50.dp).testTag("export_confirm_button"),
                                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                                 ) {
                                     Icon(painterResource(R.drawable.download), contentDescription = null)
@@ -580,13 +593,19 @@ fun ExportAudioBottomSheet(song: Song, onDismiss: () -> Unit) {
                     }
 
                     ExportState.DOWNLOADING -> {
+                        val phaseLabel = when (activePhase) {
+                            ExportPhase.FETCHING_STREAM -> stringResource(R.string.securing_stream)
+                            ExportPhase.DOWNLOADING -> stringResource(R.string.downloading)
+                            ExportPhase.EMBEDDING_METADATA -> stringResource(R.string.export_phase_embedding)
+                            ExportPhase.SAVING_TO_MEDIASTORE -> stringResource(R.string.export_phase_saving)
+                        }
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(16.dp),
-                            modifier = Modifier.fillMaxWidth().padding(32.dp)
+                            modifier = Modifier.fillMaxWidth().padding(28.dp)
                         ) {
-                            Text(stringResource(R.string.downloading), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                            if (currentTotalSize > 0) {
+                            Text(phaseLabel, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                            if (activePhase == ExportPhase.DOWNLOADING && currentTotalSize > 0) {
                                 LinearProgressIndicator(
                                     progress = { progress },
                                     modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
@@ -616,7 +635,8 @@ fun ExportAudioBottomSheet(song: Song, onDismiss: () -> Unit) {
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    if (currentTotalSize > 0) "${(progress * 100).toInt()}%" else stringResource(R.string.working),
+                                    if (activePhase == ExportPhase.DOWNLOADING && currentTotalSize > 0) "${(progress * 100).toInt()}%"
+                                    else stringResource(R.string.working),
                                     color = MaterialTheme.colorScheme.primary,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1
@@ -635,17 +655,42 @@ fun ExportAudioBottomSheet(song: Song, onDismiss: () -> Unit) {
                     ExportState.SUCCESS -> {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier.fillMaxWidth().padding(16.dp)
                         ) {
-                            Box(modifier = Modifier.size(64.dp).background(Color(0xFF4CAF50).copy(alpha = 0.2f), CircleShape), contentAlignment = Alignment.Center) {
+                            Box(
+                                modifier = Modifier.size(64.dp).background(Color(0xFF4CAF50).copy(alpha = 0.2f), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
                                 Icon(painterResource(R.drawable.check), null, tint = Color(0xFF4CAF50), modifier = Modifier.size(32.dp))
                             }
                             Text(stringResource(R.string.success_saved), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-                            if (currentTotalSize > 0) Text(stringResource(R.string.size_format, formatBytes(currentTotalSize, stringResource(R.string.unknown_size))), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(stringResource(R.string.fetched_by, currentSource), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-                            Spacer(Modifier.height(16.dp))
-                            Button(onClick = { dismissWithAnimation() }, modifier = Modifier.fillMaxWidth().height(50.dp)) {
+                            if (tagsEmbedded) {
+                                Text(
+                                    stringResource(R.string.export_tags_embedded_badge),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                            if (currentTotalSize > 0) {
+                                Text(
+                                    stringResource(R.string.size_format, formatBytes(currentTotalSize, stringResource(R.string.unknown_size))),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Text(
+                                stringResource(R.string.fetched_by, currentSource),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Button(
+                                onClick = { dismissWithAnimation() },
+                                modifier = Modifier.fillMaxWidth().height(50.dp).testTag("export_done_button")
+                            ) {
                                 Text(stringResource(R.string.done))
                             }
                         }
@@ -657,7 +702,10 @@ fun ExportAudioBottomSheet(song: Song, onDismiss: () -> Unit) {
                             verticalArrangement = Arrangement.spacedBy(16.dp),
                             modifier = Modifier.fillMaxWidth().padding(16.dp)
                         ) {
-                            Box(modifier = Modifier.size(64.dp).background(MaterialTheme.colorScheme.errorContainer, CircleShape), contentAlignment = Alignment.Center) {
+                            Box(
+                                modifier = Modifier.size(64.dp).background(MaterialTheme.colorScheme.errorContainer, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
                                 Icon(painterResource(R.drawable.error), null, tint = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.size(32.dp))
                             }
                             Text(stringResource(R.string.export_failed), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.error)
@@ -676,5 +724,34 @@ fun ExportAudioBottomSheet(song: Song, onDismiss: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun ExportSwitchRow(
+    label: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    testTag: String,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(text = label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            modifier = Modifier.testTag(testTag)
+        )
     }
 }

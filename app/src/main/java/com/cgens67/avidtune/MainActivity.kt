@@ -288,6 +288,7 @@ class MainActivity : ComponentActivity() {
         }
 
     private var latestVersionName by mutableStateOf(BuildConfig.VERSION_NAME)
+    private var pendingTogetherLink by mutableStateOf<String?>(null)
 
     override fun onStart() {
         super.onStart()
@@ -391,6 +392,41 @@ class MainActivity : ComponentActivity() {
             var showFullscreenLyrics by remember { mutableStateOf(false) }
             var showFullscreenVideo by rememberSaveable { mutableStateOf(false) }
             var showTogetherScreen by rememberSaveable { mutableStateOf(false) }
+
+            val activePendingTogether = pendingTogetherLink
+            val activePlayerConn = playerConnection
+            LaunchedEffect(activePendingTogether, activePlayerConn) {
+                if (!activePendingTogether.isNullOrBlank() && activePlayerConn != null) {
+                    val decoded = com.cgens67.avidtune.together.TogetherLink.decode(activePendingTogether)
+                    val currentState = activePlayerConn.service.togetherSessionState.value
+                    val alreadyInSession = decoded != null && (
+                        (currentState is com.cgens67.avidtune.together.TogetherSessionState.Hosting && currentState.sessionId == decoded.sessionId) ||
+                            (currentState is com.cgens67.avidtune.together.TogetherSessionState.Joined && currentState.sessionId == decoded.sessionId)
+                        )
+                    showTogetherScreen = true
+                    if (!alreadyInSession) {
+                        val prefs = withContext(Dispatchers.IO) { this@MainActivity.dataStore.data.first() }
+                        val displayName = prefs[com.cgens67.avidtune.together.TogetherDisplayNameKey]
+                            ?.takeIf { it.isNotBlank() }
+                            ?: Build.MODEL
+                        val relayUrl = prefs[com.cgens67.avidtune.together.TogetherRelayServerKey]
+                            ?.takeIf { it.isNotBlank() }
+                            ?: com.cgens67.avidtune.together.DEFAULT_RELAY_SERVER
+                        val avatar = withContext(Dispatchers.IO) {
+                            com.cgens67.avidtune.ui.component.AvatarUtils.getAvatarSource(
+                                AvatarPreferenceManager(this@MainActivity).getAvatarSelection.first()
+                            )
+                        }
+                        activePlayerConn.service.togetherManager.joinTogether(
+                            inputLink = activePendingTogether,
+                            displayName = displayName,
+                            avatar = avatar,
+                            relayServerUrl = relayUrl
+                        )
+                    }
+                    pendingTogetherLink = null
+                }
+            }
 
             val enableDynamicTheme by rememberPreference(DynamicThemeKey, defaultValue = true)
             val (customThemeColor) = rememberPreference(CustomThemeColorKey, defaultValue = ThemePalettes.Default.id)
@@ -809,6 +845,10 @@ class MainActivity : ComponentActivity() {
                             Consumer<Intent> { intent ->
                                 val uri = intent.data ?: intent.extras?.getString(Intent.EXTRA_TEXT)
                                     ?.toUri() ?: return@Consumer
+                                if (isTogetherUri(uri)) {
+                                    pendingTogetherLink = uri.toString()
+                                    return@Consumer
+                                }
                                 when (val path = uri.pathSegments.firstOrNull()) {
                                     "playlist" ->
                                         uri.getQueryParameter("list")?.let { playlistId ->
@@ -1764,8 +1804,16 @@ class MainActivity : ComponentActivity() {
         return if (total > 0L) total else value.toLongOrNull() ?: 0L
     }
 
+    private fun isTogetherUri(uri: Uri): Boolean =
+        uri.scheme?.equals("avidtune", ignoreCase = true) == true &&
+            uri.host?.equals("together", ignoreCase = true) == true
+
     private fun handlevideoIdIntent(intent: Intent) {
         val uri = intent.data ?: intent.extras?.getString(Intent.EXTRA_TEXT)?.toUri() ?: return
+        if (isTogetherUri(uri)) {
+            pendingTogetherLink = uri.toString()
+            return
+        }
         val parsed = parseSongAndTimestamp(uri) ?: return
         val (videoId, timestampMs) = parsed
 

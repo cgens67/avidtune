@@ -65,8 +65,10 @@ import com.cgens67.avidtune.db.entities.SongEntity
 import com.cgens67.avidtune.extensions.toMediaItem
 import com.cgens67.avidtune.models.MediaMetadata
 import com.cgens67.avidtune.models.toMediaMetadata
+import com.cgens67.avidtune.models.toSong
 import com.cgens67.avidtune.playback.ExoDownloadService
 import com.cgens67.avidtune.playback.queues.YouTubeQueue
+import com.cgens67.avidtune.ui.component.ExportAudioBottomSheet
 import com.cgens67.avidtune.ui.component.ListDialog
 import com.cgens67.avidtune.ui.component.ListItem
 import com.cgens67.avidtune.ui.component.MenuItemData
@@ -104,6 +106,16 @@ fun YouTubeSongMenu(
 
     var showChoosePlaylistDialog by rememberSaveable {
         mutableStateOf(false)
+    }
+    var showExportSheet by rememberSaveable {
+        mutableStateOf(false)
+    }
+
+    if (showExportSheet) {
+        ExportAudioBottomSheet(
+            song = song.toMediaMetadata().toSong(),
+            onDismiss = { showExportSheet = false }
+        )
     }
 
     val notAddedList by remember {
@@ -461,7 +473,18 @@ fun YouTubeSongMenu(
                                 }
                             )
                         }
-                    }
+                    },
+                    MenuItemData(
+                        title = { Text(text = stringResource(R.string.export_to_device)) },
+                        icon = {
+                            Icon(
+                                painter = painterResource(R.drawable.download),
+                                contentDescription = null,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        },
+                        onClick = { showExportSheet = true }
+                    )
                 )
             )
         }

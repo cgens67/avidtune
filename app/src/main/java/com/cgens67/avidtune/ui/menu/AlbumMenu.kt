@@ -70,6 +70,7 @@ import com.cgens67.avidtune.db.entities.Song
 import com.cgens67.avidtune.extensions.toMediaItem
 import com.cgens67.avidtune.playback.ExoDownloadService
 import com.cgens67.avidtune.ui.component.AlbumListItem
+import com.cgens67.avidtune.ui.component.BatchExportBottomSheet
 import com.cgens67.avidtune.ui.component.ListDialog
 import com.cgens67.avidtune.ui.component.ListItem
 import com.cgens67.avidtune.ui.component.SongListItem
@@ -139,6 +140,20 @@ fun AlbumMenu(
 
     var showChoosePlaylistDialog by rememberSaveable {
         mutableStateOf(false)
+    }
+
+    var showBatchExportSheet by rememberSaveable {
+        mutableStateOf(false)
+    }
+
+    if (showBatchExportSheet && songs.isNotEmpty()) {
+        BatchExportBottomSheet(
+            title = album.album.title,
+            songs = songs,
+            subfolderDefault = album.album.title,
+            preserveTrackNumbers = true,
+            onDismiss = { showBatchExportSheet = false }
+        )
     }
 
     var showSelectArtistDialog by rememberSaveable {
@@ -480,7 +495,22 @@ fun AlbumMenu(
                                 }
                             )
                         }
-                    }
+                    },
+                    MenuItemData(
+                        title = { Text(text = stringResource(R.string.batch_export_to_device)) },
+                        icon = {
+                            Icon(
+                                painter = painterResource(R.drawable.download),
+                                contentDescription = null,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        },
+                        onClick = {
+                            if (songs.isNotEmpty()) {
+                                showBatchExportSheet = true
+                            }
+                        }
+                    )
                 )
             )
         }
