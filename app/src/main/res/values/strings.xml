@@ -1806,6 +1806,17 @@
     <string name="batch_export_cancelled_title">Batch export stopped</string>
     <string name="batch_export_summary">%1$d exported, %2$d failed</string>
     <string name="batch_export_retry_failed">Retry failed tracks</string>
+    <string name="export_continue_in_background">Continue in background</string>
+    <string name="export_running_in_background_hint">Export continues in the background even if you close this sheet or rotate your device.</string>
+    <string name="export_notification_channel_name">Audio exports</string>
+    <string name="export_notification_channel_desc">Shows progress and completion status for exported audio files</string>
+    <string name="export_notification_preparing">Preparing audio export…</string>
+    <string name="export_notification_single_title">Exporting %s</string>
+    <string name="export_notification_batch_title">Batch export (%1$d/%2$d)</string>
+    <string name="export_notification_complete_title">Audio export complete</string>
+    <string name="export_notification_failed_title">Audio export failed</string>
+    <string name="export_another">Export again</string>
+    <string name="export_fetching_tracks">Loading playlist tracks…</string>
 
     <!-- Music Together Quality-of-Life -->
     <string name="together_allow_chat">Allow room chat</string>

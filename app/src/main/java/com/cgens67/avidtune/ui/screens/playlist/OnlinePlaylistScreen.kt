@@ -197,6 +197,8 @@ fun OnlinePlaylistScreen(
 
     val playlist by viewModel.playlist.collectAsState()
     val songs by viewModel.playlistSongs.collectAsState()
+    val isLoading by viewModel.isLoading.collectAsState()
+    val loadError by viewModel.loadError.collectAsState()
     val dbPlaylist by viewModel.dbPlaylist.collectAsState()
 
     val (coverResolution) = rememberEnumPreference(
@@ -545,6 +547,41 @@ fun OnlinePlaylistScreen(
                         query = query.text,
                         title = stringResource(R.string.no_results_found),
                         subtitle = stringResource(R.string.try_another_term)
+                    )
+                }
+            }
+        } else if (!isSearching && wrappedSongs.isEmpty()) {
+            item(key = "empty_online_playlist") {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 48.dp, horizontal = 32.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(72.dp)
+                            .background(
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                shape = CircleShape
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.queue_music),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(36.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(
+                        text = stringResource(R.string.playlist_is_empty),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center
                     )
                 }
             }
@@ -1110,14 +1147,44 @@ fun OnlinePlaylistScreen(
                     }
                 }
             }
+        } else if (isLoading) {
+            com.cgens67.avidtune.ui.component.PlaylistLoadingScreen(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(LocalPlayerAwareWindowInsets.current.asPaddingValues())
+                    .padding(top = 56.dp)
+            )
         } else {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(bottom = 64.dp),
+                    .padding(LocalPlayerAwareWindowInsets.current.asPaddingValues())
+                    .padding(top = 56.dp),
                 contentAlignment = Alignment.Center
             ) {
-                ContainedLoadingIndicator()
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.padding(horizontal = 32.dp)
+                ) {
+                    Icon(
+                        painter = painterResource(if (loadError != null) R.drawable.error else R.drawable.queue_music),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(48.dp)
+                    )
+                    Text(
+                        text = stringResource(if (loadError != null) R.string.error_loading else R.string.playlist_is_empty),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
+                    )
+                    if (loadError != null) {
+                        Button(onClick = { viewModel.reload() }) {
+                            Text(stringResource(R.string.retry))
+                        }
+                    }
+                }
             }
         }
 

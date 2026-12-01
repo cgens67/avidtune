@@ -19,6 +19,11 @@ import com.cgens67.avidtune.models.toMediaMetadata
 import com.cgens67.avidtune.ui.component.StreamInfo
 import com.cgens67.avidtune.ui.utils.resize
 import com.cgens67.innertube.YouTube
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.firstOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -28,6 +33,7 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.coroutineContext
 import kotlin.math.abs
 
 data class AudioExportOptions(
@@ -194,6 +200,7 @@ object AudioExportHelper {
         val taggedTempFile = File(tempDir, "${song.id}_${System.nanoTime()}.tagged")
 
         try {
+            currentCoroutineContext().ensureActive()
             onPhase(ExportPhase.DOWNLOADING)
             val request = Request.Builder()
                 .url(stream.url)
@@ -205,46 +212,59 @@ object AudioExportHelper {
             var contentLength = stream.sizeBytes
             var totalBytesRead = 0L
 
-            downloadClient.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) {
-                    throw IllegalStateException(
-                        context.getString(R.string.export_error_stream_restricted, response.code)
-                    )
-                }
-                val body = response.body
-                    ?: throw IllegalStateException(context.getString(R.string.export_error_empty_response))
-                if (body.contentLength() > 0) {
-                    contentLength = body.contentLength()
-                }
+            val call = downloadClient.newCall(request)
+            val cancelHandle = currentCoroutineContext()[Job]?.invokeOnCompletion {
+                runCatching { call.cancel() }
+            }
+            try {
+                call.execute().use { response ->
+                    if (!response.isSuccessful) {
+                        throw IllegalStateException(
+                            context.getString(R.string.export_error_stream_restricted, response.code)
+                        )
+                    }
+                    val body = response.body
+                        ?: throw IllegalStateException(context.getString(R.string.export_error_empty_response))
+                    if (body.contentLength() > 0) {
+                        contentLength = body.contentLength()
+                    }
 
-                body.byteStream().use { inputStream ->
-                    FileOutputStream(rawTempFile).use { fos ->
-                        val buffer = ByteArray(64 * 1024)
-                        var bytesRead: Int
-                        var lastUpdateTime = System.currentTimeMillis()
-                        try {
-                            while (inputStream.read(buffer).also { bytesRead = it } != -1) {
-                                fos.write(buffer, 0, bytesRead)
-                                totalBytesRead += bytesRead
-                                val now = System.currentTimeMillis()
-                                if (now - lastUpdateTime > 180) {
-                                    val fraction = if (contentLength > 0) {
-                                        (totalBytesRead.toFloat() / contentLength.toFloat()).coerceIn(0f, 1f)
-                                    } else 0f
-                                    onProgress(totalBytesRead, contentLength, fraction)
-                                    lastUpdateTime = now
+                    body.byteStream().use { inputStream ->
+                        FileOutputStream(rawTempFile).use { fos ->
+                            val buffer = ByteArray(64 * 1024)
+                            var bytesRead: Int
+                            var lastUpdateTime = System.currentTimeMillis()
+                            try {
+                                while (inputStream.read(buffer).also { bytesRead = it } != -1) {
+                                    currentCoroutineContext().ensureActive()
+                                    fos.write(buffer, 0, bytesRead)
+                                    totalBytesRead += bytesRead
+                                    val now = System.currentTimeMillis()
+                                    if (now - lastUpdateTime > 180) {
+                                        val fraction = if (contentLength > 0) {
+                                            (totalBytesRead.toFloat() / contentLength.toFloat()).coerceIn(0f, 1f)
+                                        } else 0f
+                                        onProgress(totalBytesRead, contentLength, fraction)
+                                        lastUpdateTime = now
+                                    }
                                 }
+                            } catch (ce: CancellationException) {
+                                throw ce
+                            } catch (e: Exception) {
+                                currentCoroutineContext().ensureActive()
+                                val acceptablePartial = (contentLength > 0 && totalBytesRead.toFloat() / contentLength >= 0.95f) ||
+                                    (contentLength <= 0 && totalBytesRead > 1048576)
+                                if (!acceptablePartial) throw e
                             }
-                        } catch (e: Exception) {
-                            val acceptablePartial = (contentLength > 0 && totalBytesRead.toFloat() / contentLength >= 0.95f) ||
-                                (contentLength <= 0 && totalBytesRead > 1048576)
-                            if (!acceptablePartial) throw e
+                            fos.flush()
                         }
-                        fos.flush()
                     }
                 }
+            } finally {
+                cancelHandle?.dispose()
             }
 
+            currentCoroutineContext().ensureActive()
             if (totalBytesRead <= 0L || !rawTempFile.exists()) {
                 throw IllegalStateException(context.getString(R.string.export_error_zero_bytes))
             }
@@ -259,6 +279,7 @@ object AudioExportHelper {
 
             val shouldTag = options.embedMetadata || options.embedArtwork || options.embedLyrics
             if (shouldTag) {
+                currentCoroutineContext().ensureActive()
                 onPhase(ExportPhase.EMBEDDING_METADATA)
                 if (options.embedLyrics) {
                     lyricsText = resolveLyrics(database, lyricsHelper, song)
@@ -268,6 +289,7 @@ object AudioExportHelper {
                 }
             }
 
+            currentCoroutineContext().ensureActive()
             val metadata = AudioExportMetadata(
                 title = song.song.title,
                 artist = artistStr,
@@ -300,6 +322,7 @@ object AudioExportHelper {
                 fileToSave = rawTempFile
             }
 
+            currentCoroutineContext().ensureActive()
             onPhase(ExportPhase.SAVING_TO_MEDIASTORE)
             val baseFilename = AudioTagWriter.formatExportFilename(options.filenameTemplate, metadata)
             val sanitizedSubfolder = options.subfolderName
@@ -344,6 +367,7 @@ object AudioExportHelper {
                         val buffer = ByteArray(64 * 1024)
                         var n: Int
                         while (fis.read(buffer).also { n = it } != -1) {
+                            currentCoroutineContext().ensureActive()
                             out.write(buffer, 0, n)
                             savedBytes += n
                         }
@@ -387,13 +411,15 @@ object AudioExportHelper {
             }
             val fetched = lyricsHelper?.getLyrics(song.toMediaMetadata())?.lyrics
             if (!fetched.isNullOrBlank() && fetched != LYRICS_NOT_FOUND) fetched else null
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (t: Throwable) {
             Timber.tag(TAG).d(t, "Could not resolve lyrics for export")
             null
         }
     }
 
-    private fun fetchCoverArtworkBytes(thumbnailUrl: String?): ByteArray? {
+    private suspend fun fetchCoverArtworkBytes(thumbnailUrl: String?): ByteArray? {
         if (thumbnailUrl.isNullOrBlank()) return null
         return try {
             val highResUrl = thumbnailUrl.resize(600, 600)
@@ -401,24 +427,34 @@ object AudioExportHelper {
                 .url(highResUrl)
                 .header("User-Agent", SPOOFED_AGENT)
                 .build()
-            downloadClient.newCall(req).execute().use { res ->
-                if (!res.isSuccessful) return null
-                val rawBytes = res.body?.bytes() ?: return null
-                if (rawBytes.size <= 350 * 1024 && isJpeg(rawBytes)) {
-                    return rawBytes
-                }
-                val bmp = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size) ?: return rawBytes
-                val scaled = if (bmp.width > 600 || bmp.height > 600) {
-                    Bitmap.createScaledBitmap(bmp, 600, 600, true)
-                } else {
-                    bmp
-                }
-                val out = ByteArrayOutputStream()
-                scaled.compress(Bitmap.CompressFormat.JPEG, 88, out)
-                if (scaled !== bmp) scaled.recycle()
-                bmp.recycle()
-                out.toByteArray()
+            val call = downloadClient.newCall(req)
+            val cancelHandle = currentCoroutineContext()[Job]?.invokeOnCompletion {
+                runCatching { call.cancel() }
             }
+            try {
+                call.execute().use { res ->
+                    if (!res.isSuccessful) return null
+                    val rawBytes = res.body?.bytes() ?: return null
+                    if (rawBytes.size <= 350 * 1024 && isJpeg(rawBytes)) {
+                        return rawBytes
+                    }
+                    val bmp = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size) ?: return rawBytes
+                    val scaled = if (bmp.width > 600 || bmp.height > 600) {
+                        Bitmap.createScaledBitmap(bmp, 600, 600, true)
+                    } else {
+                        bmp
+                    }
+                    val out = ByteArrayOutputStream()
+                    scaled.compress(Bitmap.CompressFormat.JPEG, 88, out)
+                    if (scaled !== bmp) scaled.recycle()
+                    bmp.recycle()
+                    out.toByteArray()
+                }
+            } finally {
+                cancelHandle?.dispose()
+            }
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (t: Throwable) {
             Timber.tag(TAG).d(t, "Artwork fetch failed")
             null

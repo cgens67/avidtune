@@ -235,6 +235,7 @@ import com.cgens67.avidtune.ui.component.LibraryPlaylistFeatureCard
 import com.cgens67.avidtune.ui.component.LibraryPlaylistGridItem
 import com.cgens67.avidtune.ui.component.LocalMenuState
 import com.cgens67.avidtune.ui.component.PlayingIndicatorBox
+import com.cgens67.avidtune.ui.component.PlaylistInlineLoadingSkeleton
 import com.cgens67.avidtune.ui.component.SortHeader
 import com.cgens67.avidtune.ui.component.SwipeToSongBox
 import com.cgens67.avidtune.ui.component.VerticalFastScroller
@@ -977,9 +978,13 @@ fun LibraryMixScreen(
         runCatching { playerConnection.service.playerCache.keys.size }.getOrDefault(0)
     }
 
-    val artists by viewModel.artists.collectAsState()
-    val albums by viewModel.albums.collectAsState()
-    val playlists by viewModel.playlists.collectAsState()
+    val artistsState by viewModel.artists.collectAsState()
+    val albumsState by viewModel.albums.collectAsState()
+    val playlistsState by viewModel.playlists.collectAsState()
+    val isMixLoading = artistsState == null || albumsState == null || playlistsState == null
+    val artists = artistsState.orEmpty()
+    val albums = albumsState.orEmpty()
+    val playlists = playlistsState.orEmpty()
 
     val collator = remember { Collator.getInstance(Locale.getDefault()).apply { strength = Collator.PRIMARY } }
     val allItems = remember(albums, artists, playlists, sortType, sortDescending) {
@@ -1143,7 +1148,11 @@ fun LibraryMixScreen(
 
                     item(key = "header", contentType = CONTENT_TYPE_HEADER) { headerContent() }
 
-                    if (allItems.isEmpty()) {
+                    if (isMixLoading) {
+                        item(key = "mix_loading") {
+                            PlaylistInlineLoadingSkeleton()
+                        }
+                    } else if (allItems.isEmpty()) {
                         item(key = "mix_empty") {
                             LibraryEmptyStateCard(
                                 iconRes = R.drawable.library_music,
@@ -1301,7 +1310,11 @@ fun LibraryMixScreen(
                         headerContent()
                     }
 
-                    if (allItems.isEmpty()) {
+                    if (isMixLoading) {
+                        item(key = "mix_loading", span = { GridItemSpan(maxLineSpan) }) {
+                            PlaylistInlineLoadingSkeleton()
+                        }
+                    } else if (allItems.isEmpty()) {
                         item(key = "mix_empty", span = { GridItemSpan(maxLineSpan) }) {
                             LibraryEmptyStateCard(
                                 iconRes = R.drawable.library_music,
@@ -1388,7 +1401,8 @@ fun LibraryPlaylistsScreen(
     val (sortDescending, onSortDescendingChange) = rememberPreference(PlaylistSortDescendingKey, true)
     val gridItemSize by rememberEnumPreference(GridItemsSizeKey, GridItemSize.BIG)
 
-    val playlists by viewModel.allPlaylists.collectAsState()
+    val playlistsState by viewModel.allPlaylists.collectAsState()
+    val playlists = playlistsState.orEmpty()
     val topSizeStr by viewModel.topValue.collectAsState("50")
     val topSize = topSizeStr.toIntOrNull() ?: 50
     val likedCount by database.likedSongsCount().collectAsState(initial = 0)
@@ -1533,7 +1547,11 @@ fun LibraryPlaylistsScreen(
 
                     item(key = "header", contentType = CONTENT_TYPE_HEADER) { headerContent() }
 
-                    if (playlists.isEmpty()) {
+                    if (playlistsState == null) {
+                        item(key = "playlists_loading") {
+                            PlaylistInlineLoadingSkeleton()
+                        }
+                    } else if (playlists.isEmpty()) {
                         item(key = "playlists_empty") {
                             LibraryEmptyStateCard(
                                 iconRes = R.drawable.queue_music,
@@ -1597,7 +1615,11 @@ fun LibraryPlaylistsScreen(
                         headerContent()
                     }
 
-                    if (playlists.isEmpty()) {
+                    if (playlistsState == null) {
+                        item(key = "playlists_loading", span = { GridItemSpan(maxLineSpan) }) {
+                            PlaylistInlineLoadingSkeleton()
+                        }
+                    } else if (playlists.isEmpty()) {
                         item(key = "playlists_empty", span = { GridItemSpan(maxLineSpan) }) {
                             LibraryEmptyStateCard(
                                 iconRes = R.drawable.queue_music,
@@ -1670,7 +1692,8 @@ fun LibrarySongsScreen(
     val (sortType, onSortTypeChange) = rememberEnumPreference(SongSortTypeKey, SongSortType.CREATE_DATE)
     val (sortDescending, onSortDescendingChange) = rememberPreference(SongSortDescendingKey, true)
     val (ytmSync) = rememberPreference(YtmSyncKey, true)
-    val songs by viewModel.allSongs.collectAsState()
+    val songsState by viewModel.allSongs.collectAsState()
+    val songs = songsState.orEmpty()
     var filter by rememberEnumPreference(SongFilterKey, SongFilter.LIKED)
 
     var thumbnailCornerRadius by remember { mutableFloatStateOf(16f) }
@@ -1802,7 +1825,11 @@ fun LibrarySongsScreen(
                     )
                 }
 
-                if (songs.isEmpty()) {
+                if (songsState == null) {
+                    item(key = "songs_loading") {
+                        PlaylistInlineLoadingSkeleton()
+                    }
+                } else if (songs.isEmpty()) {
                     item(key = "songs_empty") {
                         LibraryEmptyStateCard(
                             iconRes = when (filter) {
@@ -2674,7 +2701,8 @@ fun CachePlaylistScreen(
     val isPlaying by playerConnection.isPlaying.collectAsState()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
     val events by viewModel.events.collectAsState()
-    val dbSongs by database.allSongs().collectAsState(initial = emptyList())
+    val dbSongsState by database.allSongs().collectAsState(initial = null)
+    val dbSongs = dbSongsState.orEmpty()
     val downloads by LocalDownloadUtil.current.downloads.collectAsState()
 
     val (coverResolution) = rememberEnumPreference(
@@ -2828,7 +2856,11 @@ fun CachePlaylistScreen(
     }
 
     val cacheTrackList: LazyListScope.() -> Unit = {
-        if (filteredSongs.isEmpty()) {
+        if (dbSongsState == null) {
+            item(key = "cache_loading") {
+                PlaylistInlineLoadingSkeleton()
+            }
+        } else if (filteredSongs.isEmpty()) {
             item(key = "cache_empty") {
                 LibraryEmptyStateCard(
                     iconRes = if (isSearching) R.drawable.search else R.drawable.cached,

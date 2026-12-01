@@ -1124,15 +1124,12 @@ fun TopPlaylistScreen(
                 }
             }
         } else {
-            Box(
+            com.cgens67.avidtune.ui.component.PlaylistLoadingScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(LocalPlayerAwareWindowInsets.current.asPaddingValues())
-                    .padding(top = 56.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                ContainedLoadingIndicator()
-            }
+                    .padding(top = 56.dp)
+            )
         }
 
         // Top App Bar

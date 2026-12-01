@@ -40,6 +40,7 @@ import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadRequest
 import androidx.media3.exoplayer.offline.DownloadService
 import com.cgens67.innertube.YouTube
+import com.cgens67.avidtune.LocalAudioExportManager
 import com.cgens67.avidtune.LocalDatabase
 import com.cgens67.avidtune.LocalDownloadUtil
 import com.cgens67.avidtune.LocalPlayerConnection
@@ -51,7 +52,6 @@ import com.cgens67.avidtune.extensions.toMediaItem
 import com.cgens67.avidtune.playback.ExoDownloadService
 import com.cgens67.avidtune.playback.queues.ListQueue
 import com.cgens67.avidtune.playback.queues.YouTubeQueue
-import com.cgens67.avidtune.ui.component.BatchExportBottomSheet
 import com.cgens67.avidtune.ui.component.DefaultDialog
 import com.cgens67.avidtune.ui.component.PlaylistListItem
 import com.cgens67.avidtune.ui.component.TextFieldDialog
@@ -78,6 +78,7 @@ fun PlaylistMenu(
     val context = LocalContext.current
     val database = LocalDatabase.current
     val downloadUtil = LocalDownloadUtil.current
+    val audioExportManager = LocalAudioExportManager.current
     val playerConnection = LocalPlayerConnection.current ?: return
     val dbPlaylist by database.playlist(playlist.id).collectAsState(initial = playlist)
     var songs by remember {
@@ -244,20 +245,6 @@ fun PlaylistMenu(
 
     var showChoosePlaylistDialog by rememberSaveable {
         mutableStateOf(false)
-    }
-
-    var showBatchExportSheet by rememberSaveable {
-        mutableStateOf(false)
-    }
-
-    if (showBatchExportSheet && songs.isNotEmpty()) {
-        BatchExportBottomSheet(
-            title = playlist.playlist.name,
-            songs = songs,
-            subfolderDefault = playlist.playlist.name,
-            preserveTrackNumbers = true,
-            onDismiss = { showBatchExportSheet = false }
-        )
     }
 
     AddToPlaylistDialog(
@@ -525,7 +512,15 @@ fun PlaylistMenu(
                                         modifier = Modifier.size(24.dp)
                                     )
                                 },
-                                onClick = { showBatchExportSheet = true }
+                                onClick = {
+                                    audioExportManager.openBatchExport(
+                                        title = playlist.playlist.name,
+                                        songs = songs,
+                                        subfolderDefault = playlist.playlist.name,
+                                        preserveTrackNumbers = true,
+                                    )
+                                    onDismiss()
+                                }
                             )
                         )
                     }

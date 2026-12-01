@@ -51,6 +51,7 @@ import androidx.media3.exoplayer.offline.DownloadService
 import androidx.navigation.NavController
 import com.cgens67.innertube.YouTube
 import com.cgens67.innertube.models.AlbumItem
+import com.cgens67.avidtune.LocalAudioExportManager
 import com.cgens67.avidtune.LocalDatabase
 import com.cgens67.avidtune.LocalDownloadUtil
 import com.cgens67.avidtune.LocalPlayerConnection
@@ -61,7 +62,6 @@ import com.cgens67.avidtune.db.entities.Song
 import com.cgens67.avidtune.extensions.toMediaItem
 import com.cgens67.avidtune.playback.ExoDownloadService
 import com.cgens67.avidtune.playback.queues.YouTubeAlbumRadio
-import com.cgens67.avidtune.ui.component.BatchExportBottomSheet
 import com.cgens67.avidtune.ui.component.ListDialog
 import com.cgens67.avidtune.ui.component.ListItem
 import com.cgens67.avidtune.ui.component.SongListItem
@@ -85,6 +85,7 @@ fun YouTubeAlbumMenu(
     val context = LocalContext.current
     val database = LocalDatabase.current
     val downloadUtil = LocalDownloadUtil.current
+    val audioExportManager = LocalAudioExportManager.current
     val playerConnection = LocalPlayerConnection.current ?: return
     val album by database.albumWithSongs(albumItem.id).collectAsState(initial = null)
     val coroutineScope = rememberCoroutineScope()
@@ -130,22 +131,6 @@ fun YouTubeAlbumMenu(
 
     var showChoosePlaylistDialog by rememberSaveable {
         mutableStateOf(false)
-    }
-
-    var showBatchExportSheet by rememberSaveable {
-        mutableStateOf(false)
-    }
-
-    album?.songs?.takeIf { it.isNotEmpty() }?.let { albumSongs ->
-        if (showBatchExportSheet) {
-            BatchExportBottomSheet(
-                title = albumItem.title,
-                songs = albumSongs,
-                subfolderDefault = albumItem.title,
-                preserveTrackNumbers = true,
-                onDismiss = { showBatchExportSheet = false }
-            )
-        }
     }
 
     var showErrorPlaylistAddDialog by rememberSaveable {
@@ -506,8 +491,15 @@ fun YouTubeAlbumMenu(
                             )
                         },
                         onClick = {
-                            if (!album?.songs.isNullOrEmpty()) {
-                                showBatchExportSheet = true
+                            val albumSongs = album?.songs
+                            if (!albumSongs.isNullOrEmpty()) {
+                                audioExportManager.openBatchExport(
+                                    title = albumItem.title,
+                                    songs = albumSongs,
+                                    subfolderDefault = albumItem.title,
+                                    preserveTrackNumbers = true,
+                                )
+                                onDismiss()
                             }
                         }
                     )

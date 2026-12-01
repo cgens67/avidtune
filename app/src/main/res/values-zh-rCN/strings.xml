@@ -1783,6 +1783,17 @@
     <string name="batch_export_cancelled_title">批量导出已停止</string>
     <string name="batch_export_summary">成功导出 %1$d 首，失败 %2$d 首</string>
     <string name="batch_export_retry_failed">重试失败的曲目</string>
+    <string name="export_continue_in_background">后台继续</string>
+    <string name="export_running_in_background_hint">即使关闭此面板或旋转屏幕，导出也会在后台继续进行。</string>
+    <string name="export_notification_channel_name">音频导出</string>
+    <string name="export_notification_channel_desc">显示导出音频文件的进度与完成状态</string>
+    <string name="export_notification_preparing">正在准备导出音频…</string>
+    <string name="export_notification_single_title">正在导出 %s</string>
+    <string name="export_notification_batch_title">批量导出（%1$d/%2$d）</string>
+    <string name="export_notification_complete_title">音频导出完成</string>
+    <string name="export_notification_failed_title">音频导出失败</string>
+    <string name="export_another">重新导出</string>
+    <string name="export_fetching_tracks">正在加载播放列表曲目…</string>
 
     <!-- 一起听体验优化 -->
     <string name="together_allow_chat">允许房间聊天</string>

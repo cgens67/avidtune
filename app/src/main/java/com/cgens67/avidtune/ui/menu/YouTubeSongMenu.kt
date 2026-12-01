@@ -54,6 +54,7 @@ import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import com.cgens67.innertube.YouTube
 import com.cgens67.innertube.models.SongItem
+import com.cgens67.avidtune.LocalAudioExportManager
 import com.cgens67.avidtune.LocalDatabase
 import com.cgens67.avidtune.LocalDownloadUtil
 import com.cgens67.avidtune.LocalPlayerConnection
@@ -68,7 +69,6 @@ import com.cgens67.avidtune.models.toMediaMetadata
 import com.cgens67.avidtune.models.toSong
 import com.cgens67.avidtune.playback.ExoDownloadService
 import com.cgens67.avidtune.playback.queues.YouTubeQueue
-import com.cgens67.avidtune.ui.component.ExportAudioBottomSheet
 import com.cgens67.avidtune.ui.component.ListDialog
 import com.cgens67.avidtune.ui.component.ListItem
 import com.cgens67.avidtune.ui.component.MenuItemData
@@ -91,6 +91,7 @@ fun YouTubeSongMenu(
 ) {
     val context = LocalContext.current
     val database = LocalDatabase.current
+    val audioExportManager = LocalAudioExportManager.current
     val playerConnection = LocalPlayerConnection.current ?: return
     val librarySong by database.song(song.id).collectAsState(initial = null)
     val download by LocalDownloadUtil.current.getDownload(song.id).collectAsState(initial = null)
@@ -106,16 +107,6 @@ fun YouTubeSongMenu(
 
     var showChoosePlaylistDialog by rememberSaveable {
         mutableStateOf(false)
-    }
-    var showExportSheet by rememberSaveable {
-        mutableStateOf(false)
-    }
-
-    if (showExportSheet) {
-        ExportAudioBottomSheet(
-            song = song.toMediaMetadata().toSong(),
-            onDismiss = { showExportSheet = false }
-        )
     }
 
     val notAddedList by remember {
@@ -483,7 +474,10 @@ fun YouTubeSongMenu(
                                 modifier = Modifier.size(24.dp)
                             )
                         },
-                        onClick = { showExportSheet = true }
+                        onClick = {
+                            audioExportManager.openSingleExport(song.toMediaMetadata().toSong())
+                            onDismiss()
+                        }
                     )
                 )
             )

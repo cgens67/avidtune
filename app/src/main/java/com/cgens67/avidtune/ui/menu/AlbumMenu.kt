@@ -59,6 +59,7 @@ import androidx.media3.exoplayer.offline.DownloadService
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import com.cgens67.innertube.YouTube
+import com.cgens67.avidtune.LocalAudioExportManager
 import com.cgens67.avidtune.LocalDatabase
 import com.cgens67.avidtune.LocalDownloadUtil
 import com.cgens67.avidtune.LocalPlayerConnection
@@ -70,7 +71,6 @@ import com.cgens67.avidtune.db.entities.Song
 import com.cgens67.avidtune.extensions.toMediaItem
 import com.cgens67.avidtune.playback.ExoDownloadService
 import com.cgens67.avidtune.ui.component.AlbumListItem
-import com.cgens67.avidtune.ui.component.BatchExportBottomSheet
 import com.cgens67.avidtune.ui.component.ListDialog
 import com.cgens67.avidtune.ui.component.ListItem
 import com.cgens67.avidtune.ui.component.SongListItem
@@ -91,6 +91,7 @@ fun AlbumMenu(
     val context = LocalContext.current
     val database = LocalDatabase.current
     val downloadUtil = LocalDownloadUtil.current
+    val audioExportManager = LocalAudioExportManager.current
     val playerConnection = LocalPlayerConnection.current ?: return
     val scope = rememberCoroutineScope()
     val libraryAlbum by database.album(originalAlbum.id).collectAsState(initial = originalAlbum)
@@ -140,20 +141,6 @@ fun AlbumMenu(
 
     var showChoosePlaylistDialog by rememberSaveable {
         mutableStateOf(false)
-    }
-
-    var showBatchExportSheet by rememberSaveable {
-        mutableStateOf(false)
-    }
-
-    if (showBatchExportSheet && songs.isNotEmpty()) {
-        BatchExportBottomSheet(
-            title = album.album.title,
-            songs = songs,
-            subfolderDefault = album.album.title,
-            preserveTrackNumbers = true,
-            onDismiss = { showBatchExportSheet = false }
-        )
     }
 
     var showSelectArtistDialog by rememberSaveable {
@@ -507,7 +494,13 @@ fun AlbumMenu(
                         },
                         onClick = {
                             if (songs.isNotEmpty()) {
-                                showBatchExportSheet = true
+                                audioExportManager.openBatchExport(
+                                    title = album.album.title,
+                                    songs = songs,
+                                    subfolderDefault = album.album.title,
+                                    preserveTrackNumbers = true,
+                                )
+                                onDismiss()
                             }
                         }
                     )

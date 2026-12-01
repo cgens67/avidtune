@@ -189,6 +189,12 @@
             </intent-filter>
         </service>
 
+        <!-- Background Audio Export Service -->
+        <service
+            android:name=".playback.AudioExportService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
         <!-- App Widget Receiver -->
         <receiver
             android:name=".MusicWidget"

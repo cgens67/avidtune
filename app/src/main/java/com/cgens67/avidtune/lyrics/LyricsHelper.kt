@@ -131,7 +131,7 @@ constructor(
 
     companion object {
         private const val MAX_CACHE_SIZE = 3
-        private const val PROVIDER_TIMEOUT_MS = 6000L
+        private const val PROVIDER_TIMEOUT_MS = 10000L
     }
 }
 

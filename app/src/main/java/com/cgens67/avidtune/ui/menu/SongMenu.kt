@@ -60,6 +60,7 @@ import androidx.media3.exoplayer.offline.DownloadService
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import com.cgens67.innertube.YouTube
+import com.cgens67.avidtune.LocalAudioExportManager
 import com.cgens67.avidtune.LocalDatabase
 import com.cgens67.avidtune.LocalDownloadUtil
 import com.cgens67.avidtune.LocalPlayerConnection
@@ -75,7 +76,6 @@ import com.cgens67.avidtune.extensions.toMediaItem
 import com.cgens67.avidtune.models.toMediaMetadata
 import com.cgens67.avidtune.playback.ExoDownloadService
 import com.cgens67.avidtune.playback.queues.YouTubeQueue
-import com.cgens67.avidtune.ui.component.ExportAudioBottomSheet
 import com.cgens67.avidtune.ui.component.ListDialog
 import com.cgens67.avidtune.ui.component.LocalBottomSheetPageState
 import com.cgens67.avidtune.ui.component.SongListItem
@@ -102,6 +102,7 @@ fun SongMenu(
 ) {
     val context = LocalContext.current
     val database = LocalDatabase.current
+    val audioExportManager = LocalAudioExportManager.current
     val playerConnection = LocalPlayerConnection.current ?: return
     val songState = database.song(originalSong.id).collectAsState(initial = originalSong)
     val song = songState.value ?: originalSong
@@ -120,17 +121,6 @@ fun SongMenu(
 
     var showEditDialog by rememberSaveable {
         mutableStateOf(false)
-    }
-    
-    var showExportSheet by rememberSaveable {
-        mutableStateOf(false)
-    }
-
-    if (showExportSheet) {
-        ExportAudioBottomSheet(
-            song = song,
-            onDismiss = { showExportSheet = false }
-        )
     }
 
     if (showEditDialog) {
@@ -539,7 +529,10 @@ fun SongMenu(
                                 modifier = Modifier.size(24.dp)
                             )
                         },
-                        onClick = { showExportSheet = true }
+                        onClick = {
+                            audioExportManager.openSingleExport(song)
+                            onDismiss()
+                        }
                     )
                 )
             )

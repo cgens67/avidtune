@@ -191,11 +191,14 @@ import com.cgens67.avidtune.db.MusicDatabase
 import com.cgens67.avidtune.db.entities.SearchHistory
 import com.cgens67.avidtune.extensions.toEnum
 import com.cgens67.avidtune.models.toMediaMetadata
+import com.cgens67.avidtune.playback.AudioExportManager
+import com.cgens67.avidtune.playback.AudioExportService
 import com.cgens67.avidtune.playback.DownloadUtil
 import com.cgens67.avidtune.playback.MusicService
 import com.cgens67.avidtune.playback.MusicService.MusicBinder
 import com.cgens67.avidtune.playback.PlayerConnection
 import com.cgens67.avidtune.playback.queues.YouTubeQueue
+import com.cgens67.avidtune.ui.component.AudioExportSheetHost
 import com.cgens67.avidtune.ui.component.AvatarPreferenceManager
 import com.cgens67.avidtune.ui.component.AvatarSelection
 import com.cgens67.avidtune.ui.component.BottomSheetMenu
@@ -267,6 +270,9 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var syncUtils: SyncUtils
+
+    @Inject
+    lateinit var audioExportManager: AudioExportManager
 
     private var playerConnection by mutableStateOf<PlayerConnection?>(null)
     private val serviceConnection =
@@ -378,7 +384,10 @@ class MainActivity : ComponentActivity() {
                 }
         }
 
-        intent?.let { handlevideoIdIntent(it) }
+        intent?.let {
+            handlevideoIdIntent(it)
+            handleExportSheetIntent(it)
+        }
 
         setContent {
             LaunchedEffect(Unit) {
@@ -932,6 +941,7 @@ class MainActivity : ComponentActivity() {
                         LocalShimmerTheme provides ShimmerTheme,
                         LocalSyncUtils provides syncUtils,
                         LocalFloatingToolbarBackdrop provides backdropState,
+                        LocalAudioExportManager provides audioExportManager,
                     ) {
                         Row(modifier = Modifier.fillMaxSize()) {
                             AnimatedVisibility(
@@ -1674,6 +1684,8 @@ class MainActivity : ComponentActivity() {
                                     modifier = Modifier.align(Alignment.BottomCenter)
                                 )
 
+                                AudioExportSheetHost(audioExportManager = audioExportManager)
+
                                 sharedSong?.let { song ->
                                     playerConnection?.let {
                                         Dialog(
@@ -1808,6 +1820,21 @@ class MainActivity : ComponentActivity() {
         uri.scheme?.equals("avidtune", ignoreCase = true) == true &&
             uri.host?.equals("together", ignoreCase = true) == true
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handlevideoIdIntent(intent)
+        handleExportSheetIntent(intent)
+    }
+
+    private fun handleExportSheetIntent(intent: Intent) {
+        if (intent.action == AudioExportService.ACTION_OPEN_EXPORT_SHEET) {
+            val targetType = intent.getStringExtra(AudioExportService.EXTRA_EXPORT_TARGET)
+            val songId = intent.getStringExtra(AudioExportService.EXTRA_EXPORT_SONG_ID)
+            audioExportManager.reopenFromNotification(targetType = targetType, songId = songId)
+        }
+    }
+
     private fun handlevideoIdIntent(intent: Intent) {
         val uri = intent.data ?: intent.extras?.getString(Intent.EXTRA_TEXT)?.toUri() ?: return
         if (isTogetherUri(uri)) {
@@ -1864,6 +1891,7 @@ val LocalPlayerAwareWindowInsets =
     compositionLocalOf<WindowInsets> { error("No WindowInsets provided") }
 val LocalDownloadUtil = staticCompositionLocalOf<DownloadUtil> { error("No DownloadUtil provided") }
 val LocalSyncUtils = staticCompositionLocalOf<SyncUtils> { error("No SyncUtils provided") }
+val LocalAudioExportManager = staticCompositionLocalOf<AudioExportManager> { error("No AudioExportManager provided") }
 
 @Composable
 fun NotificationPermissionPreference() {

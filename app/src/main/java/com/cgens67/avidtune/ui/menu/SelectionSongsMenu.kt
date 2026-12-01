@@ -59,6 +59,7 @@ import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadRequest
 import androidx.media3.exoplayer.offline.DownloadService
 import coil.compose.AsyncImage
+import com.cgens67.avidtune.LocalAudioExportManager
 import com.cgens67.avidtune.LocalDatabase
 import com.cgens67.avidtune.LocalDownloadUtil
 import com.cgens67.avidtune.LocalPlayerConnection
@@ -74,9 +75,7 @@ import com.cgens67.avidtune.models.toSong
 import com.cgens67.avidtune.playback.ExoDownloadService
 import com.cgens67.avidtune.playback.queues.ListQueue
 import com.cgens67.avidtune.playback.queues.YouTubeQueue
-import com.cgens67.avidtune.ui.component.BatchExportBottomSheet
 import com.cgens67.avidtune.ui.component.DefaultDialog
-import com.cgens67.avidtune.ui.component.ExportAudioBottomSheet
 import com.cgens67.avidtune.ui.component.MenuItemData
 import com.cgens67.avidtune.ui.component.MenuGroup
 import com.cgens67.avidtune.ui.component.NewAction
@@ -99,6 +98,7 @@ fun SelectionMediaMetadataMenu(
     val context = LocalContext.current
     val database = LocalDatabase.current
     val downloadUtil = LocalDownloadUtil.current
+    val audioExportManager = LocalAudioExportManager.current
     val coroutineScope = rememberCoroutineScope()
     val playerConnection = LocalPlayerConnection.current ?: return
 
@@ -119,24 +119,7 @@ fun SelectionMediaMetadataMenu(
 
     var showChoosePlaylistDialog by rememberSaveable { mutableStateOf(false) }
     var showRemoveDownloadDialog by remember { mutableStateOf(false) }
-    var showExportSheet by rememberSaveable { mutableStateOf(false) }
     var downloadState by remember { mutableIntStateOf(Download.STATE_STOPPED) }
-
-    if (showExportSheet) {
-        if (isSingleSong) {
-            ExportAudioBottomSheet(
-                song = singleSong.toSong(),
-                onDismiss = { showExportSheet = false }
-            )
-        } else {
-            BatchExportBottomSheet(
-                title = context.getString(R.string.selection),
-                songs = effectiveSongs.map { it.toSong() },
-                subfolderDefault = null,
-                onDismiss = { showExportSheet = false }
-            )
-        }
-    }
 
     LaunchedEffect(effectiveSongs) {
         downloadUtil.downloads.collect { downloads ->
@@ -590,7 +573,19 @@ fun SelectionMediaMetadataMenu(
                                     modifier = Modifier.size(24.dp)
                                 )
                             },
-                            onClick = { showExportSheet = true }
+                            onClick = {
+                                if (isSingleSong) {
+                                    audioExportManager.openSingleExport(singleSong.toSong())
+                                } else {
+                                    audioExportManager.openBatchExport(
+                                        title = context.getString(R.string.selection),
+                                        songs = effectiveSongs.map { it.toSong() },
+                                        subfolderDefault = null,
+                                    )
+                                }
+                                onDismiss()
+                                clearAction()
+                            }
                         )
                     )
 
@@ -647,6 +642,7 @@ fun SelectionSongMenu(
     val context = LocalContext.current
     val database = LocalDatabase.current
     val downloadUtil = LocalDownloadUtil.current
+    val audioExportManager = LocalAudioExportManager.current
     val coroutineScope = rememberCoroutineScope()
     val playerConnection = LocalPlayerConnection.current ?: return
 
@@ -670,23 +666,6 @@ fun SelectionSongMenu(
     var downloadState by remember { mutableIntStateOf(Download.STATE_STOPPED) }
     var showChoosePlaylistDialog by rememberSaveable { mutableStateOf(false) }
     var showRemoveDownloadDialog by remember { mutableStateOf(false) }
-    var showExportSheet by rememberSaveable { mutableStateOf(false) }
-
-    if (showExportSheet) {
-        if (isSingleSong) {
-            ExportAudioBottomSheet(
-                song = singleSong,
-                onDismiss = { showExportSheet = false }
-            )
-        } else {
-            BatchExportBottomSheet(
-                title = context.getString(R.string.selection),
-                songs = effectiveSongs,
-                subfolderDefault = null,
-                onDismiss = { showExportSheet = false }
-            )
-        }
-    }
 
     LaunchedEffect(effectiveSongs) {
         downloadUtil.downloads.collect { downloads ->
@@ -1171,7 +1150,19 @@ fun SelectionSongMenu(
                                     modifier = Modifier.size(24.dp)
                                 )
                             },
-                            onClick = { showExportSheet = true }
+                            onClick = {
+                                if (isSingleSong) {
+                                    audioExportManager.openSingleExport(singleSong)
+                                } else {
+                                    audioExportManager.openBatchExport(
+                                        title = context.getString(R.string.selection),
+                                        songs = effectiveSongs,
+                                        subfolderDefault = null,
+                                    )
+                                }
+                                onDismiss()
+                                clearAction()
+                            }
                         )
                     )
 

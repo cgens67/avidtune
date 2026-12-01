@@ -1803,6 +1803,17 @@
     <string name="batch_export_cancelled_title">Exportation par lot interrompue</string>
     <string name="batch_export_summary">%1$d exportés, %2$d en échec</string>
     <string name="batch_export_retry_failed">Réessayer les échecs</string>
+    <string name="export_continue_in_background">Continuer en arrière-plan</string>
+    <string name="export_running_in_background_hint">L\'exportation continue en arrière-plan même si vous fermez ce panneau ou tournez l\'écran.</string>
+    <string name="export_notification_channel_name">Exportations audio</string>
+    <string name="export_notification_channel_desc">Affiche la progression et l\'état des fichiers audio exportés</string>
+    <string name="export_notification_preparing">Préparation de l\'exportation audio…</string>
+    <string name="export_notification_single_title">Exportation de %s</string>
+    <string name="export_notification_batch_title">Exportation par lot (%1$d/%2$d)</string>
+    <string name="export_notification_complete_title">Exportation audio terminée</string>
+    <string name="export_notification_failed_title">Échec de l\'exportation audio</string>
+    <string name="export_another">Exporter à nouveau</string>
+    <string name="export_fetching_tracks">Chargement des titres de la playlist…</string>
 
     <!-- Music Together : confort et qualité de vie -->
     <string name="together_allow_chat">Autoriser le chat du salon</string>

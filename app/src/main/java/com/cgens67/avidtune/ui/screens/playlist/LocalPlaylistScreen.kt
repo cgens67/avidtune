@@ -221,7 +221,8 @@ fun LocalPlaylistScreen(
     )
 
     val playlist by viewModel.playlist.collectAsState()
-    val songs by viewModel.playlistSongs.collectAsState()
+    val songsState by viewModel.playlistSongs.collectAsState()
+    val songs = remember(songsState) { songsState.orEmpty() }
     val mutableSongs = remember { mutableStateListOf<PlaylistSong>() }
     val playlistLength = remember(songs) {
         songs.fastSumBy { it.song.song.duration }
@@ -1073,7 +1074,7 @@ fun LocalPlaylistScreen(
             )
         }
 
-        if (currentPlaylist != null) {
+        if (currentPlaylist != null && songsState != null) {
             if (currentPlaylist.songCount == 0 && currentPlaylist.playlist.remoteSongCount == 0 && songs.isEmpty()) {
                 Box(
                     modifier = Modifier
@@ -1259,15 +1260,12 @@ fun LocalPlaylistScreen(
                 }
             }
         } else {
-            Box(
+            com.cgens67.avidtune.ui.component.PlaylistLoadingScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(LocalPlayerAwareWindowInsets.current.asPaddingValues())
-                    .padding(top = 56.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                ContainedLoadingIndicator()
-            }
+                    .padding(top = 56.dp)
+            )
         }
 
         // Top App Bar with floating pill styling
@@ -1354,7 +1352,7 @@ fun LocalPlaylistScreen(
                             }
                         }
                     }
-                } else if (currentPlaylist?.songCount == 0 && currentPlaylist.playlist.remoteSongCount == 0 && songs.isEmpty()) {
+                } else if (songsState != null && currentPlaylist?.songCount == 0 && currentPlaylist.playlist.remoteSongCount == 0 && songs.isEmpty()) {
                     Text(
                         text = currentPlaylist.playlist.name,
                         maxLines = 1,

@@ -52,6 +52,7 @@ import com.cgens67.innertube.YouTube
 import com.cgens67.innertube.models.PlaylistItem
 import com.cgens67.innertube.models.SongItem
 import com.cgens67.innertube.utils.completed
+import com.cgens67.avidtune.LocalAudioExportManager
 import com.cgens67.avidtune.LocalDatabase
 import com.cgens67.avidtune.LocalDownloadUtil
 import com.cgens67.avidtune.LocalPlayerConnection
@@ -66,7 +67,6 @@ import com.cgens67.avidtune.models.toMediaMetadata
 import com.cgens67.avidtune.models.toSong
 import com.cgens67.avidtune.playback.ExoDownloadService
 import com.cgens67.avidtune.playback.queues.YouTubeQueue
-import com.cgens67.avidtune.ui.component.BatchExportBottomSheet
 import com.cgens67.avidtune.ui.component.DefaultDialog
 import com.cgens67.avidtune.ui.component.ListDialog
 import com.cgens67.avidtune.ui.component.ListItem
@@ -96,23 +96,12 @@ fun YouTubePlaylistMenu(
     val context = LocalContext.current
     val database = LocalDatabase.current
     val downloadUtil = LocalDownloadUtil.current
+    val audioExportManager = LocalAudioExportManager.current
     val playerConnection = LocalPlayerConnection.current ?: return
     val dbPlaylist by database.playlistByBrowseId(playlist.id).collectAsState(initial = null)
 
     var showChoosePlaylistDialog by rememberSaveable { mutableStateOf(false) }
     var showImportPlaylistDialog by rememberSaveable { mutableStateOf(false) }
-    var exportSongs by remember { mutableStateOf<List<com.cgens67.avidtune.db.entities.Song>>(emptyList()) }
-    var showBatchExportSheet by rememberSaveable { mutableStateOf(false) }
-
-    if (showBatchExportSheet && exportSongs.isNotEmpty()) {
-        BatchExportBottomSheet(
-            title = playlist.title,
-            songs = exportSongs,
-            subfolderDefault = playlist.title,
-            preserveTrackNumbers = true,
-            onDismiss = { showBatchExportSheet = false }
-        )
-    }
 
     var showErrorPlaylistAddDialog by rememberSaveable {
         mutableStateOf(false)
@@ -591,20 +580,12 @@ fun YouTubePlaylistMenu(
                                 )
                             },
                             onClick = {
-                                if (songs.isNotEmpty()) {
-                                    exportSongs = songs.map { it.toMediaMetadata().toSong() }
-                                    showBatchExportSheet = true
-                                } else {
-                                    coroutineScope.launch(Dispatchers.IO) {
-                                        val fetched = YouTube.playlist(playlist.id).completed().getOrNull()?.songs.orEmpty()
-                                        if (fetched.isNotEmpty()) {
-                                            withContext(Dispatchers.Main) {
-                                                exportSongs = fetched.map { it.toMediaMetadata().toSong() }
-                                                showBatchExportSheet = true
-                                            }
-                                        }
-                                    }
-                                }
+                                audioExportManager.openYouTubePlaylistBatchExport(
+                                    playlistId = playlist.id,
+                                    title = playlist.title,
+                                    preloadedSongs = songs,
+                                )
+                                onDismiss()
                             }
                         )
                     )

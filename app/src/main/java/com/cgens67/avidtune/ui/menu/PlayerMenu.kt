@@ -103,6 +103,7 @@ import androidx.media3.exoplayer.offline.DownloadRequest
 import androidx.media3.exoplayer.offline.DownloadService
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
+import com.cgens67.avidtune.LocalAudioExportManager
 import com.cgens67.avidtune.LocalDatabase
 import com.cgens67.avidtune.LocalDownloadUtil
 import com.cgens67.avidtune.LocalPlayerConnection
@@ -118,7 +119,6 @@ import com.cgens67.avidtune.playback.ExoDownloadService
 import com.cgens67.avidtune.playback.queues.YouTubeQueue
 import com.cgens67.avidtune.ui.component.BottomSheetState
 import com.cgens67.avidtune.ui.component.DeviceOutputBottomSheet
-import com.cgens67.avidtune.ui.component.ExportAudioBottomSheet
 import com.cgens67.avidtune.ui.component.ListDialog
 import com.cgens67.avidtune.ui.component.ListItem
 import com.cgens67.avidtune.ui.component.MenuItemData
@@ -151,6 +151,7 @@ fun ColumnScope.PlayerMenu(
     mediaMetadata ?: return
     val context = LocalContext.current
     val database = LocalDatabase.current
+    val audioExportManager = LocalAudioExportManager.current
     val playerConnection = LocalPlayerConnection.current ?: return
     val playerVolume by playerConnection.service.playerVolume.collectAsState()
     val isMuted by playerConnection.isMuted.collectAsState()
@@ -205,22 +206,6 @@ fun ColumnScope.PlayerMenu(
 
     var showErrorPlaylistAddDialog by rememberSaveable {
         mutableStateOf(false)
-    }
-
-    var showExportSheet by rememberSaveable {
-        mutableStateOf(false)
-    }
-
-    if (showExportSheet) {
-        val dummySong = librarySong ?: Song(
-            song = mediaMetadata.toSongEntity(),
-            artists = mediaMetadata.artists.map { ArtistEntity(it.id ?: "", it.name) },
-            album = mediaMetadata.album?.let { AlbumEntity(id = it.id, title = it.title, duration = 0, songCount = 0) }
-        )
-        ExportAudioBottomSheet(
-            song = dummySong,
-            onDismiss = { showExportSheet = false }
-        )
     }
 
     var showMediaInfoSheet by rememberSaveable {
@@ -840,7 +825,15 @@ fun ColumnScope.PlayerMenu(
                                 modifier = Modifier.size(24.dp)
                             )
                         },
-                        onClick = { showExportSheet = true }
+                        onClick = {
+                            val exportSong = librarySong ?: Song(
+                                song = mediaMetadata.toSongEntity(),
+                                artists = mediaMetadata.artists.map { ArtistEntity(it.id ?: "", it.name) },
+                                album = mediaMetadata.album?.let { AlbumEntity(id = it.id, title = it.title, duration = 0, songCount = 0) }
+                            )
+                            audioExportManager.openSingleExport(exportSong)
+                            onDismiss()
+                        }
                     )
                 )
             )
