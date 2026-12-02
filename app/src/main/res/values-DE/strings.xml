@@ -1878,4 +1878,24 @@
     <string name="wear_os_section">Smartwatch &amp; Wear OS</string>
     <string name="show_watch_quick_actions">Schnellaktionen auf der Uhr</string>
     <string name="show_watch_quick_actions_desc">Gefällt-mir-, Zufalls- und Wiederholungssteuerung auf gekoppelten Wear OS-Uhren anzeigen</string>
+
+    <!-- Kommentare -->
+    <string name="comments">Kommentare</string>
+    <string name="comments_header">Kommentare</string>
+    <string name="top_comments">Top</string>
+    <string name="newest_comments">Neueste</string>
+    <string name="no_comments">Noch keine Kommentare</string>
+    <string name="replies">Antworten</string>
+    <string name="reply">Antworten</string>
+    <string name="replying_to">Antwort an @%1$s</string>
+    <string name="reply_to_comment">Antwort an %1$s…</string>
+    <string name="add_a_comment">Kommentar hinzufügen…</string>
+    <string name="sign_in_to_comment">Zum Kommentieren anmelden</string>
+    <string name="sign_in_to_like">Zum Liken von Kommentaren anmelden</string>
+    <string name="delete_comment">Kommentar löschen</string>
+    <string name="delete_comment_confirm">Deinen Kommentar dauerhaft löschen?</string>
+    <string name="you">Du</string>
+    <string name="like">Gefällt mir</string>
+    <string name="copy">Kopieren</string>
+    <string name="send">Senden</string>
 </resources>

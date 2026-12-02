@@ -6,6 +6,7 @@ import io.ktor.client.call.body
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.ClientRequestException
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.ServerResponseException
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.get
@@ -15,12 +16,18 @@ import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.decodeFromJsonElement
 import org.w3c.dom.Element
 import org.w3c.dom.Node
 import timber.log.Timber
@@ -41,16 +48,20 @@ object Paxsenix {
     private var cachedToken: String? = null
     private val tokenMutex = Mutex()
 
+    private class PaxsenixServiceBusyException(message: String) : Exception(message)
+
     private val json = Json {
         isLenient = true
         ignoreUnknownKeys = true
+        coerceInputValues = true
     }
 
     private val client by lazy {
         HttpClient(OkHttp) {
             install(HttpTimeout) {
-                requestTimeoutMillis = 15000
-                connectTimeoutMillis = 10000
+                requestTimeoutMillis = 8000
+                connectTimeoutMillis = 5000
+                socketTimeoutMillis = 8000
             }
             install(ContentNegotiation) {
                 json(json)
@@ -79,7 +90,7 @@ object Paxsenix {
         duration: Int,
         album: String? = null,
     ): Result<String> = withContext(Dispatchers.IO) {
-        runCatching {
+        try {
             val cleanedTitle = cleanTitle(title)
             val cleanedArtist = cleanArtist(artist)
             val cleanedAlbum = album?.let { cleanTitle(it) }
@@ -104,9 +115,16 @@ object Paxsenix {
 
             var bestLyrics: String? = null
             var bestQuality = 0
+            var serviceBusyError: PaxsenixServiceBusyException? = null
 
-            for (result in scoredResults.take(10)) {
-                val lyrics = fetchLyrics(result.id)
+            for (result in scoredResults.take(5)) {
+                val lyrics = try {
+                    fetchLyrics(result.id)
+                } catch (busy: PaxsenixServiceBusyException) {
+                    serviceBusyError = busy
+                    Timber.tag(TAG).w("Aborting remaining Paxsenix candidates: ${busy.message}")
+                    break
+                }
                 if (lyrics != null && lyrics.isNotBlank()) {
                     val quality = getQuality(lyrics)
                     if (quality > bestQuality) {
@@ -120,10 +138,16 @@ object Paxsenix {
             }
 
             if (bestLyrics != null && bestLyrics.isNotBlank()) {
-                bestLyrics
+                Result.success(bestLyrics)
+            } else if (serviceBusyError != null) {
+                Result.failure(serviceBusyError)
             } else {
-                throw IllegalStateException("Lyrics unavailable from Paxsenix")
+                Result.failure(IllegalStateException("Lyrics unavailable from Paxsenix"))
             }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            Result.failure(e)
         }
     }
 
@@ -154,7 +178,12 @@ object Paxsenix {
             val allLyricsWithQuality = mutableListOf<Pair<String, Int>>()
 
             for (result in scoredResults.take(5)) {
-                val lyrics = fetchLyrics(result.id)
+                val lyrics = try {
+                    fetchLyrics(result.id)
+                } catch (busy: PaxsenixServiceBusyException) {
+                    Timber.tag(TAG).w("Stopping getAllLyrics candidates: ${busy.message}")
+                    break
+                }
                 if (lyrics != null && lyrics.isNotBlank()) {
                     val quality = getQuality(lyrics)
                     allLyricsWithQuality.add(lyrics to quality)
@@ -164,6 +193,8 @@ object Paxsenix {
             allLyricsWithQuality.sortedByDescending { it.second }.forEach { (lyrics, _) ->
                 callback(lyrics)
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Timber.tag(TAG).e(e, "Error in getAllLyrics")
         }
@@ -313,8 +344,10 @@ object Paxsenix {
     private suspend fun searchSongs(query: String): List<PaxsenixSearchResult> {
         return try {
             searchAppleMusic(query)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            Timber.tag(TAG).e(e, "Apple Music search failed for query '$query'")
+            Timber.tag(TAG).w(e, "Apple Music search failed for query '$query'")
             emptyList()
         }
     }
@@ -410,21 +443,78 @@ object Paxsenix {
             .map { it.first }
     }
 
+    private suspend fun fetchLyricsResponse(trackId: String): PaxsenixLyricsResponse {
+        var attempt = 0
+        while (true) {
+            try {
+                return client.get("$BASE_URL/apple-music/lyrics") {
+                    parameter("id", trackId)
+                    parameter("ttml", "true")
+                }.body()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ServerResponseException) {
+                val status = e.response.status
+                if (status == HttpStatusCode.ServiceUnavailable && attempt == 0) {
+                    attempt++
+                    delay(350L)
+                    continue
+                }
+                if (status == HttpStatusCode.ServiceUnavailable) {
+                    throw PaxsenixServiceBusyException("HTTP 503 Service Unavailable for trackId=$trackId")
+                }
+                throw e
+            } catch (e: ClientRequestException) {
+                val status = e.response.status
+                if (status == HttpStatusCode.TooManyRequests && attempt == 0) {
+                    attempt++
+                    delay(350L)
+                    continue
+                }
+                if (status == HttpStatusCode.TooManyRequests) {
+                    throw PaxsenixServiceBusyException("HTTP 429 Too Many Requests for trackId=$trackId")
+                }
+                throw e
+            }
+        }
+    }
+
     private suspend fun fetchLyrics(trackId: String): String? {
         return try {
-            val response: PaxsenixLyricsResponse = client.get("$BASE_URL/apple-music/lyrics") {
-                parameter("id", trackId)
-                parameter("ttml", "true")
-            }.body()
+            val response = fetchLyricsResponse(trackId)
 
             if (!response.ttmlContent.isNullOrBlank()) {
                 val converted = convertTTMLToAppFormat(response.ttmlContent)
                 if (converted.isNotBlank()) return converted
             }
 
-            if (response.content.isNotEmpty()) {
-                val converted = convertContentToAppFormat(response)
-                if (converted.isNotBlank()) return converted
+            when (val contentElement = response.content) {
+                is JsonPrimitive -> {
+                    if (contentElement.isString) {
+                        val contentStr = contentElement.content.trim()
+                        if (contentStr.isNotBlank()) {
+                            if (contentStr.startsWith("<tt", ignoreCase = true) || contentStr.contains("</tt>", ignoreCase = true)) {
+                                val converted = convertTTMLToAppFormat(contentStr)
+                                if (converted.isNotBlank()) return converted
+                            } else {
+                                return contentStr
+                            }
+                        }
+                    }
+                }
+                is JsonArray -> {
+                    val items = runCatching {
+                        json.decodeFromJsonElement<List<PaxsenixLyricsContent>>(contentElement)
+                    }.getOrElse { decodeErr ->
+                        Timber.tag(TAG).w(decodeErr, "Failed to decode Paxsenix content array for trackId=$trackId")
+                        emptyList()
+                    }
+                    if (items.isNotEmpty()) {
+                        val converted = convertContentToAppFormat(response.type, items)
+                        if (converted.isNotBlank()) return converted
+                    }
+                }
+                else -> Unit
             }
 
             if (!response.elrcMultiPerson.isNullOrBlank()) return response.elrcMultiPerson
@@ -432,6 +522,10 @@ object Paxsenix {
             if (!response.plain.isNullOrBlank()) return response.plain
 
             null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: PaxsenixServiceBusyException) {
+            throw e
         } catch (e: Exception) {
             Timber.tag(TAG).e(e, "Failed to fetch lyrics for trackId=$trackId")
             null
@@ -454,11 +548,14 @@ object Paxsenix {
         }
     }
 
-    private fun convertContentToAppFormat(response: PaxsenixLyricsResponse): String {
-        val isSyllable = response.type == "Syllable"
+    private fun convertContentToAppFormat(
+        type: String?,
+        content: List<PaxsenixLyricsContent>,
+    ): String {
+        val isSyllable = type == "Syllable"
         val sb = StringBuilder()
 
-        response.content.forEach { line ->
+        content.forEach { line ->
             val words = line.text
             if (words.isEmpty()) return@forEach
 
@@ -606,7 +703,7 @@ object Paxsenix {
     private data class PaxsenixLyricsResponse(
         val type: String? = null,
         val metadata: PaxsenixLyricsMetadata? = null,
-        val content: List<PaxsenixLyricsContent> = emptyList(),
+        val content: JsonElement? = null,
         val elrc: String? = null,
         val elrcMultiPerson: String? = null,
         val ttmlContent: String? = null,
@@ -620,9 +717,9 @@ object Paxsenix {
 
     @Serializable
     private data class PaxsenixLyricsContent(
-        val timestamp: Long,
-        val endtime: Long,
-        val duration: Long,
+        val timestamp: Long = 0L,
+        val endtime: Long = 0L,
+        val duration: Long = 0L,
         val structure: String? = null,
         val text: List<PaxsenixLyricText> = emptyList(),
         val background: Boolean = false,
@@ -632,10 +729,10 @@ object Paxsenix {
 
     @Serializable
     private data class PaxsenixLyricText(
-        val text: String,
-        val timestamp: Long,
-        val endtime: Long,
-        val duration: Long,
+        val text: String = "",
+        val timestamp: Long = 0L,
+        val endtime: Long = 0L,
+        val duration: Long = 0L,
         val part: Boolean = false,
     )
 

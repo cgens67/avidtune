@@ -7,6 +7,7 @@ import com.cgens67.avidtune.db.entities.LyricsEntity.Companion.LYRICS_NOT_FOUND
 import com.cgens67.avidtune.models.MediaMetadata
 import com.cgens67.avidtune.utils.dataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
@@ -83,6 +84,8 @@ constructor(
                             // Suppress failure and continue to the next provider
                         }
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Throwable) {
                     Timber.e(e, "Error fetching lyrics from ${provider.name}")
                 }
@@ -121,6 +124,8 @@ constructor(
                             }
                         }
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Throwable) {
                     Timber.e(e, "Error fetching all lyrics from ${provider.name}")
                 }
@@ -131,7 +136,7 @@ constructor(
 
     companion object {
         private const val MAX_CACHE_SIZE = 3
-        private const val PROVIDER_TIMEOUT_MS = 10000L
+        private const val PROVIDER_TIMEOUT_MS = 12000L
     }
 }
 

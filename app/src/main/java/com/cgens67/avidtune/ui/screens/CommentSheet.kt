@@ -74,16 +74,22 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.media3.common.C
 import coil.compose.AsyncImage
+import com.cgens67.avidtune.LocalPlayerConnection
 import com.cgens67.avidtune.R
 import com.cgens67.avidtune.constants.AccountChannelHandleKey
 import com.cgens67.avidtune.constants.AccountNameKey
@@ -103,6 +109,27 @@ import kotlinx.coroutines.launch
 enum class CommentSort {
     TOP,
     NEWEST
+}
+
+private val COMMENT_TOKEN_REGEX = Regex("""(?<!\S)@[A-Za-z0-9_.\-]+|(?<![\d:])(?:\d{1,2}:)?\d{1,2}:[0-5]\d(?![\d:])""")
+
+private fun parseCommentTimestampMs(token: String): Long? {
+    val parts = token.split(":")
+    return when (parts.size) {
+        2 -> {
+            val mins = parts[0].toLongOrNull() ?: return null
+            val secs = parts[1].toLongOrNull() ?: return null
+            if (mins < 0L || secs !in 0L..59L) null else (mins * 60L + secs) * 1000L
+        }
+        3 -> {
+            val hours = parts[0].toLongOrNull() ?: return null
+            val mins = parts[1].toLongOrNull() ?: return null
+            val secs = parts[2].toLongOrNull() ?: return null
+            if (hours < 0L || mins !in 0L..59L || secs !in 0L..59L) null
+            else (hours * 3600L + mins * 60L + secs) * 1000L
+        }
+        else -> null
+    }
 }
 
 private fun commentListItemShape(index: Int, count: Int, radius: Dp = 20.dp): RoundedCornerShape {
@@ -165,6 +192,18 @@ fun CommentSheet(
     val guestLikePrompt = stringResource(R.string.sign_in_to_like)
     val fallbackAuthorLabel = stringResource(R.string.you)
     val justNowLabel = stringResource(R.string.just_now)
+    val playerConnection = LocalPlayerConnection.current
+    val onTimestampClick: (Long) -> Unit = { positionMs ->
+        playerConnection?.player?.let { player ->
+            val dur = player.duration
+            val targetMs = if (dur != C.TIME_UNSET && dur > 0L) {
+                positionMs.coerceIn(0L, dur)
+            } else {
+                positionMs.coerceAtLeast(0L)
+            }
+            player.seekTo(targetMs)
+        }
+    }
 
     var selectedThread by remember { mutableStateOf<CommentThreadRenderer?>(null) }
     var textInput by remember { mutableStateOf("") }
@@ -622,6 +661,7 @@ fun CommentSheet(
                                             } else {
                                                 null
                                             },
+                                            onTimestampClick = onTimestampClick,
                                             onMoreClick = { menuComment = renderer }
                                         )
                                     }
@@ -685,6 +725,7 @@ fun CommentSheet(
                                         } else {
                                             null
                                         },
+                                        onTimestampClick = onTimestampClick,
                                         onMoreClick = { menuComment = mainComment }
                                     )
                                 }
@@ -743,6 +784,7 @@ fun CommentSheet(
                                             } else {
                                                 null
                                             },
+                                            onTimestampClick = onTimestampClick,
                                             onMoreClick = { menuComment = replyRenderer }
                                         )
                                     }
@@ -1164,6 +1206,7 @@ private fun CommentCard(
     onLikeClick: () -> Unit,
     onCardClick: (() -> Unit)? = null,
     onReplyClick: (() -> Unit)? = null,
+    onTimestampClick: ((Long) -> Unit)? = null,
     onMoreClick: () -> Unit
 ) {
     Surface(
@@ -1270,18 +1313,55 @@ private fun CommentCard(
 
                 val rawText = renderer.contentText?.runs?.joinToString("") { it.text } ?: ""
                 val primaryColor = MaterialTheme.colorScheme.primary
-                val styledText = remember(rawText, primaryColor) {
+                val styledText = remember(rawText, primaryColor, onTimestampClick) {
+                    val timestampLinkStyles = TextLinkStyles(
+                        style = SpanStyle(
+                            color = primaryColor,
+                            fontWeight = FontWeight.SemiBold,
+                            textDecoration = TextDecoration.Underline
+                        )
+                    )
                     buildAnnotatedString {
-                        val words = rawText.split(" ")
-                        words.forEachIndexed { i, word ->
-                            if (word.startsWith("@") && word.length > 1) {
+                        var lastIndex = 0
+                        COMMENT_TOKEN_REGEX.findAll(rawText).forEach { match ->
+                            if (match.range.first > lastIndex) {
+                                append(rawText.substring(lastIndex, match.range.first))
+                            }
+                            val token = match.value
+                            if (token.startsWith("@")) {
                                 withStyle(SpanStyle(color = primaryColor, fontWeight = FontWeight.SemiBold)) {
-                                    append(word)
+                                    append(token)
                                 }
                             } else {
-                                append(word)
+                                val timestampMs = parseCommentTimestampMs(token)
+                                if (timestampMs != null && onTimestampClick != null) {
+                                    withLink(
+                                        LinkAnnotation.Clickable(
+                                            tag = "timestamp_$token",
+                                            styles = timestampLinkStyles,
+                                            linkInteractionListener = { onTimestampClick(timestampMs) }
+                                        )
+                                    ) {
+                                        append(token)
+                                    }
+                                } else if (timestampMs != null) {
+                                    withStyle(
+                                        SpanStyle(
+                                            color = primaryColor,
+                                            fontWeight = FontWeight.SemiBold,
+                                            textDecoration = TextDecoration.Underline
+                                        )
+                                    ) {
+                                        append(token)
+                                    }
+                                } else {
+                                    append(token)
+                                }
                             }
-                            if (i < words.size - 1) append(" ")
+                            lastIndex = match.range.last + 1
+                        }
+                        if (lastIndex < rawText.length) {
+                            append(rawText.substring(lastIndex))
                         }
                     }
                 }

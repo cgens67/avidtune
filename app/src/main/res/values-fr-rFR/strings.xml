@@ -1881,4 +1881,24 @@
     <string name="wear_os_section">Montre connectée et Wear OS</string>
     <string name="show_watch_quick_actions">Actions rapides sur la montre</string>
     <string name="show_watch_quick_actions_desc">Afficher les commandes J\'aime, aléatoire et répétition sur les montres Wear OS jumelées</string>
+
+    <!-- Commentaires -->
+    <string name="comments">Commentaires</string>
+    <string name="comments_header">Commentaires</string>
+    <string name="top_comments">Top</string>
+    <string name="newest_comments">Plus récents</string>
+    <string name="no_comments">Aucun commentaire pour l\'instant</string>
+    <string name="replies">Réponses</string>
+    <string name="reply">Répondre</string>
+    <string name="replying_to">Réponse à @%1$s</string>
+    <string name="reply_to_comment">Répondre à %1$s…</string>
+    <string name="add_a_comment">Ajouter un commentaire…</string>
+    <string name="sign_in_to_comment">Connectez-vous pour commenter</string>
+    <string name="sign_in_to_like">Connectez-vous pour aimer les commentaires</string>
+    <string name="delete_comment">Supprimer le commentaire</string>
+    <string name="delete_comment_confirm">Supprimer définitivement votre commentaire ?</string>
+    <string name="you">Vous</string>
+    <string name="like">J\'aime</string>
+    <string name="copy">Copier</string>
+    <string name="send">Envoyer</string>
 </resources>

@@ -96,6 +96,7 @@ fun QueueV2(
     navController: NavController,
     playerBottomSheetState: BottomSheetState,
     modifier: Modifier = Modifier,
+    useThemeColors: Boolean = false,
     onControlsVisibilityChange: (Boolean) -> Unit = {}
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
@@ -144,8 +145,9 @@ fun QueueV2(
         key = PlayerBackgroundStyleKey,
         defaultValue = PlayerBackgroundStyle.DEFAULT
     )
-    val adaptivePrimary = if (playerBackground == PlayerBackgroundStyle.DEFAULT) MaterialTheme.colorScheme.onSurface else Color.White
-    val adaptiveSecondary = if (playerBackground == PlayerBackgroundStyle.DEFAULT) MaterialTheme.colorScheme.onSurfaceVariant else Color.White.copy(alpha = 0.7f)
+    val useMaterialSurfaceColors = useThemeColors || playerBackground == PlayerBackgroundStyle.DEFAULT
+    val adaptivePrimary = if (useMaterialSurfaceColors) MaterialTheme.colorScheme.onSurface else Color.White
+    val adaptiveSecondary = if (useMaterialSurfaceColors) MaterialTheme.colorScheme.onSurfaceVariant else Color.White.copy(alpha = 0.7f)
 
     val lazyListState = rememberLazyListState()
 
@@ -252,16 +254,29 @@ fun QueueV2(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 val pillShape = RoundedCornerShape(16.dp)
-                val activeColor = adaptivePrimary.copy(alpha = 0.25f)
-                val inactiveColor = adaptivePrimary.copy(alpha = 0.1f)
+                val activeColor = if (useMaterialSurfaceColors) {
+                    MaterialTheme.colorScheme.secondaryContainer
+                } else {
+                    adaptivePrimary.copy(alpha = 0.25f)
+                }
+                val inactiveColor = if (useMaterialSurfaceColors) {
+                    MaterialTheme.colorScheme.surfaceContainerHighest
+                } else {
+                    adaptivePrimary.copy(alpha = 0.1f)
+                }
+                val activeContentColor = if (useMaterialSurfaceColors) {
+                    MaterialTheme.colorScheme.onSecondaryContainer
+                } else {
+                    adaptivePrimary
+                }
 
                 // Shuffle
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .height(44.dp)
-                        .background(if (shuffleModeEnabled) activeColor else inactiveColor, pillShape)
                         .clip(pillShape)
+                        .background(if (shuffleModeEnabled) activeColor else inactiveColor, pillShape)
                         .clickable(enabled = !isGuest) {
                             playerConnection.player.shuffleModeEnabled = !shuffleModeEnabled
                         },
@@ -270,7 +285,7 @@ fun QueueV2(
                     Icon(
                         painter = painterResource(R.drawable.shuffle),
                         contentDescription = stringResource(R.string.shuffle),
-                        tint = adaptivePrimary,
+                        tint = if (shuffleModeEnabled) activeContentColor else adaptivePrimary,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -280,8 +295,8 @@ fun QueueV2(
                     modifier = Modifier
                         .weight(1f)
                         .height(44.dp)
-                        .background(if (repeatMode != Player.REPEAT_MODE_OFF) activeColor else inactiveColor, pillShape)
                         .clip(pillShape)
+                        .background(if (repeatMode != Player.REPEAT_MODE_OFF) activeColor else inactiveColor, pillShape)
                         .clickable(enabled = !isGuest) { playerConnection.player.toggleRepeatMode() },
                     contentAlignment = Alignment.Center
                 ) {
@@ -292,8 +307,8 @@ fun QueueV2(
                                 else -> R.drawable.repeat
                             }
                         ),
-                        contentDescription = null,
-                        tint = adaptivePrimary,
+                        contentDescription = stringResource(R.string.repeat),
+                        tint = if (repeatMode != Player.REPEAT_MODE_OFF) activeContentColor else adaptivePrimary,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -303,8 +318,8 @@ fun QueueV2(
                     modifier = Modifier
                         .weight(1f)
                         .height(44.dp)
-                        .background(if (sleepTimerEnabled) activeColor else inactiveColor, pillShape)
                         .clip(pillShape)
+                        .background(if (sleepTimerEnabled) activeColor else inactiveColor, pillShape)
                         .clickable(enabled = !isGuest) {
                             if (sleepTimerEnabled) {
                                 playerConnection.service.sleepTimer.clear()
@@ -318,7 +333,7 @@ fun QueueV2(
                         Icon(
                             painter = painterResource(R.drawable.bedtime),
                             contentDescription = stringResource(R.string.sleep_timer),
-                            tint = adaptivePrimary,
+                            tint = if (sleepTimerEnabled) activeContentColor else adaptivePrimary,
                             modifier = Modifier.size(20.dp)
                         )
                         if (sleepTimerEnabled) {
@@ -326,7 +341,7 @@ fun QueueV2(
                             Text(
                                 text = makeTimeString(sleepTimerTimeLeft.coerceAtLeast(0L)),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = adaptivePrimary
+                                color = activeContentColor
                             )
                         }
                     }

@@ -106,7 +106,95 @@ import java.util.concurrent.ConcurrentHashMap
 
 enum class PlayerInternalState { COVER, LYRICS, QUEUE }
 
-private val explicitStatusCache = ConcurrentHashMap<String, Boolean>()
+internal val explicitStatusCache = ConcurrentHashMap<String, Boolean>()
+
+@Composable
+internal fun rememberResolvedPlayerMetadata(
+    rawMediaMetadata: MediaMetadata?,
+    currentSong: Song?,
+): MediaMetadata? {
+    val currentSongMetadata = currentSong?.toMediaMetadata()
+    val currentMediaId = rawMediaMetadata?.id ?: currentSongMetadata?.id
+    val currentAlbumId = rawMediaMetadata?.album?.id ?: currentSongMetadata?.album?.id
+
+    var fetchedExplicit by remember(currentMediaId) {
+        mutableStateOf(currentMediaId?.let { explicitStatusCache[it] })
+    }
+
+    LaunchedEffect(currentMediaId, currentAlbumId, rawMediaMetadata?.explicit, currentSongMetadata?.explicit) {
+        val id = currentMediaId ?: return@LaunchedEffect
+        if (rawMediaMetadata?.explicit == true || currentSongMetadata?.explicit == true) {
+            explicitStatusCache[id] = true
+            fetchedExplicit = true
+            return@LaunchedEffect
+        }
+        explicitStatusCache[id]?.let { cached ->
+            fetchedExplicit = cached
+            return@LaunchedEffect
+        }
+
+        val resolvedExplicit = withContext(Dispatchers.IO) {
+            val queueResult = YouTube.queue(listOf(id)).getOrNull()
+                ?.firstOrNull { it.id == id }
+            if (queueResult?.explicit == true) {
+                return@withContext true
+            }
+
+            val fromAlbum = currentAlbumId?.takeIf { it.isNotBlank() }?.let { albumId ->
+                YouTube.album(albumId).getOrNull()?.songs?.find { it.id == id }?.explicit
+            }
+            if (fromAlbum == true) {
+                return@withContext true
+            }
+
+            if (queueResult == null) {
+                val fromNext = YouTube.next(WatchEndpoint(videoId = id)).getOrNull()
+                    ?.items?.firstOrNull { it.id == id }?.explicit
+                if (fromNext != null) {
+                    return@withContext fromNext
+                }
+            }
+
+            if (queueResult != null || fromAlbum != null) false else null
+        }
+
+        if (resolvedExplicit != null) {
+            explicitStatusCache[id] = resolvedExplicit
+            fetchedExplicit = resolvedExplicit
+        }
+    }
+
+    return remember(currentSongMetadata, rawMediaMetadata, currentSong, fetchedExplicit) {
+        val base = currentSongMetadata ?: rawMediaMetadata
+        val isExplicit = rawMediaMetadata?.explicit == true ||
+                currentSongMetadata?.explicit == true ||
+                fetchedExplicit == true ||
+                currentSong?.song?.title?.contains("explicit", ignoreCase = true) == true ||
+                rawMediaMetadata?.title?.contains("explicit", ignoreCase = true) == true
+
+        val artists = base?.artists?.mapIndexed { index, artist ->
+            if (artist.id != null && !artist.id.startsWith("LA")) artist
+            else {
+                val fromRaw = rawMediaMetadata?.artists?.getOrNull(index)?.takeIf { it.id != null }
+                val fromSong = currentSong?.artists?.find { it.name.equals(artist.name, ignoreCase = true) }
+                when {
+                    fromRaw?.id != null && !fromRaw.id.startsWith("LA") -> artist.copy(id = fromRaw.id)
+                    fromSong?.id != null && !fromSong.id.startsWith("LA") -> artist.copy(id = fromSong.id)
+                    fromRaw?.id != null -> artist.copy(id = fromRaw.id)
+                    fromSong?.id != null -> artist.copy(id = fromSong.id)
+                    else -> artist
+                }
+            }
+        } ?: emptyList()
+
+        base?.copy(
+            explicit = isExplicit,
+            artists = artists,
+            isVideo = rawMediaMetadata?.isVideo ?: (base?.isVideo ?: false),
+            setVideoId = rawMediaMetadata?.setVideoId ?: base?.setVideoId
+        )
+    }
+}
 
 fun Modifier.customSoftShadow(
     elevation: Dp,
@@ -565,87 +653,8 @@ fun PlayerV2(
     }
 
     val rawMediaMetadata = mediaMetadata ?: playerConnection.player.currentMediaItem?.metadata ?: playerConnection.player.currentMetadata
-    val currentSongMetadata = currentSong?.toMediaMetadata()
-    val currentMediaId = rawMediaMetadata?.id ?: currentSongMetadata?.id
-    val currentAlbumId = rawMediaMetadata?.album?.id ?: currentSongMetadata?.album?.id
-
-    var fetchedExplicit by remember(currentMediaId) {
-        mutableStateOf(currentMediaId?.let { explicitStatusCache[it] })
-    }
-
-    LaunchedEffect(currentMediaId, currentAlbumId, rawMediaMetadata?.explicit, currentSongMetadata?.explicit) {
-        val id = currentMediaId ?: return@LaunchedEffect
-        if (rawMediaMetadata?.explicit == true || currentSongMetadata?.explicit == true) {
-            explicitStatusCache[id] = true
-            fetchedExplicit = true
-            return@LaunchedEffect
-        }
-        explicitStatusCache[id]?.let { cached ->
-            fetchedExplicit = cached
-            return@LaunchedEffect
-        }
-
-        val resolvedExplicit = withContext(Dispatchers.IO) {
-            val queueResult = YouTube.queue(listOf(id)).getOrNull()
-                ?.firstOrNull { it.id == id }
-            if (queueResult?.explicit == true) {
-                return@withContext true
-            }
-
-            val fromAlbum = currentAlbumId?.takeIf { it.isNotBlank() }?.let { albumId ->
-                YouTube.album(albumId).getOrNull()?.songs?.find { it.id == id }?.explicit
-            }
-            if (fromAlbum == true) {
-                return@withContext true
-            }
-
-            if (queueResult == null) {
-                val fromNext = YouTube.next(WatchEndpoint(videoId = id)).getOrNull()
-                    ?.items?.firstOrNull { it.id == id }?.explicit
-                if (fromNext != null) {
-                    return@withContext fromNext
-                }
-            }
-
-            if (queueResult != null || fromAlbum != null) false else null
-        }
-
-        if (resolvedExplicit != null) {
-            explicitStatusCache[id] = resolvedExplicit
-            fetchedExplicit = resolvedExplicit
-        }
-    }
-
-    val resolvedMetadata = remember(currentSongMetadata, rawMediaMetadata, currentSong, fetchedExplicit) {
-        val base = currentSongMetadata ?: rawMediaMetadata
-        val isExplicit = rawMediaMetadata?.explicit == true ||
-                currentSongMetadata?.explicit == true ||
-                fetchedExplicit == true ||
-                currentSong?.song?.title?.contains("explicit", ignoreCase = true) == true ||
-                rawMediaMetadata?.title?.contains("explicit", ignoreCase = true) == true
-
-        val artists = base?.artists?.mapIndexed { index, artist ->
-            if (artist.id != null && !artist.id.startsWith("LA")) artist
-            else {
-                val fromRaw = rawMediaMetadata?.artists?.getOrNull(index)?.takeIf { it.id != null }
-                val fromSong = currentSong?.artists?.find { it.name.equals(artist.name, ignoreCase = true) }
-                when {
-                    fromRaw?.id != null && !fromRaw.id.startsWith("LA") -> artist.copy(id = fromRaw.id)
-                    fromSong?.id != null && !fromSong.id.startsWith("LA") -> artist.copy(id = fromSong.id)
-                    fromRaw?.id != null -> artist.copy(id = fromRaw.id)
-                    fromSong?.id != null -> artist.copy(id = fromSong.id)
-                    else -> artist
-                }
-            }
-        } ?: emptyList()
-
-        base?.copy(
-            explicit = isExplicit,
-            artists = artists,
-            isVideo = rawMediaMetadata?.isVideo ?: (base?.isVideo ?: false),
-            setVideoId = rawMediaMetadata?.setVideoId ?: base?.setVideoId
-        )
-    }
+    val currentMediaId = rawMediaMetadata?.id ?: currentSong?.song?.id
+    val resolvedMetadata = rememberResolvedPlayerMetadata(rawMediaMetadata = rawMediaMetadata, currentSong = currentSong)
 
     BackHandler(enabled = playerState != PlayerInternalState.COVER) {
         playerState = PlayerInternalState.COVER

@@ -9,8 +9,10 @@ import android.graphics.drawable.BitmapDrawable
 import android.text.format.Formatter
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -19,8 +21,12 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -142,6 +148,8 @@ import com.cgens67.avidtune.constants.SliderStyle
 import com.cgens67.avidtune.constants.SliderStyleKey
 import com.cgens67.avidtune.constants.SwipeThumbnailKey
 import com.cgens67.avidtune.constants.ThumbnailCornerRadius
+import com.cgens67.avidtune.extensions.currentMetadata
+import com.cgens67.avidtune.extensions.metadata
 import com.cgens67.avidtune.models.MediaMetadata
 import com.cgens67.avidtune.playback.PlayerConnection
 import com.cgens67.avidtune.ui.component.BottomSheet
@@ -587,6 +595,12 @@ fun BottomSheetPlayer(
         return
     }
 
+    val rawV1Metadata = mediaMetadata ?: playerConnection.player.currentMediaItem?.metadata ?: playerConnection.player.currentMetadata
+    val resolvedV1Metadata = rememberResolvedPlayerMetadata(
+        rawMediaMetadata = rawV1Metadata,
+        currentSong = currentSong
+    )
+
     BottomSheet(
         state = state,
         modifier = modifier,
@@ -673,7 +687,7 @@ fun BottomSheetPlayer(
                             .padding(end = 24.dp)
                             .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top)),
                     ) {
-                        mediaMetadata?.let { currentMetadata ->
+                        (resolvedV1Metadata ?: mediaMetadata)?.let { currentMetadata ->
                             Row(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
@@ -832,7 +846,7 @@ fun BottomSheetPlayer(
                         }
                     }
 
-                    mediaMetadata?.let { currentMetadata ->
+                    (resolvedV1Metadata ?: mediaMetadata)?.let { currentMetadata ->
                         Row(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
@@ -1729,58 +1743,111 @@ fun PlayerTitleSection(
         }
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .basicMarquee()
-            .padding(end = 12.dp)
+    val explicitTransitionState = remember { MutableTransitionState(mediaMetadata.explicit) }
+    LaunchedEffect(mediaMetadata.explicit) {
+        explicitTransitionState.targetState = mediaMetadata.explicit
+    }
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth()
     ) {
-        var layoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
-        var clickOffset by remember { mutableStateOf<Offset?>(null) }
-        Text(
-            text = annotatedString,
-            style = MaterialTheme.typography.titleMedium.copy(color = textBackgroundColor),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            onTextLayout = { layoutResult = it },
+        AnimatedVisibility(
+            visibleState = explicitTransitionState,
+            enter = fadeIn(tween(350)) +
+                expandHorizontally(
+                    spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    ),
+                    expandFrom = Alignment.Start
+                ) +
+                scaleIn(
+                    initialScale = 0.3f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                ),
+            exit = fadeOut(tween(200)) +
+                shrinkHorizontally(
+                    spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    ),
+                    shrinkTowards = Alignment.Start
+                ) +
+                scaleOut(
+                    targetScale = 0.3f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                )
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.explicit),
+                contentDescription = stringResource(R.string.hide_explicit),
+                tint = textBackgroundColor,
+                modifier = Modifier
+                    .padding(end = 6.dp)
+                    .size(18.dp)
+            )
+        }
+
+        Box(
             modifier = Modifier
-                .pointerInput(Unit) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val tapPosition = event.changes.firstOrNull()?.position
-                            if (tapPosition != null) {
-                                clickOffset = tapPosition
+                .weight(1f)
+                .basicMarquee()
+                .padding(end = 12.dp)
+        ) {
+            var layoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
+            var clickOffset by remember { mutableStateOf<Offset?>(null) }
+            Text(
+                text = annotatedString,
+                style = MaterialTheme.typography.titleMedium.copy(color = textBackgroundColor),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                onTextLayout = { layoutResult = it },
+                modifier = Modifier
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val tapPosition = event.changes.firstOrNull()?.position
+                                if (tapPosition != null) {
+                                    clickOffset = tapPosition
+                                }
                             }
                         }
                     }
-                }
-                .combinedClickable(
-                    enabled = true,
-                    indication = null,
-                    interactionSource = remember { MutableInteractionSource() },
-                    onClick = {
-                        val tapPosition = clickOffset
-                        val layout = layoutResult
-                        if (tapPosition != null && layout != null) {
-                            val offset = layout.getOffsetForPosition(tapPosition)
-                            annotatedString.getStringAnnotations(offset, offset)
-                                .firstOrNull()
-                                ?.let { ann ->
-                                    val artistId = ann.item
-                                    if (artistId.isNotBlank()) {
-                                        navController.navigate("artist/$artistId")
-                                        state.collapseSoft()
+                    .combinedClickable(
+                        enabled = true,
+                        indication = null,
+                        interactionSource = remember { MutableInteractionSource() },
+                        onClick = {
+                            val tapPosition = clickOffset
+                            val layout = layoutResult
+                            if (tapPosition != null && layout != null) {
+                                val offset = layout.getOffsetForPosition(tapPosition)
+                                annotatedString.getStringAnnotations(offset, offset)
+                                    .firstOrNull()
+                                    ?.let { ann ->
+                                        val artistId = ann.item
+                                        if (artistId.isNotBlank()) {
+                                            navController.navigate("artist/$artistId")
+                                            state.collapseSoft()
+                                        }
                                     }
-                                }
+                            }
+                        },
+                        onLongClick = {
+                            clipboardManager.setText(annotatedString)
+                            Toast.makeText(context, R.string.copied, Toast.LENGTH_SHORT).show()
                         }
-                    },
-                    onLongClick = {
-                        clipboardManager.setText(annotatedString)
-                        Toast.makeText(context, R.string.copied, Toast.LENGTH_SHORT).show()
-                    }
-                )
-        )
+                    )
+            )
+        }
     }
 }
 

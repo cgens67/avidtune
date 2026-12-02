@@ -5,6 +5,7 @@ import com.cgens67.paxsenix.Paxsenix
 import com.cgens67.avidtune.constants.EnablePaxsenixKey
 import com.cgens67.avidtune.utils.dataStore
 import com.cgens67.avidtune.utils.get
+import kotlinx.coroutines.CancellationException
 import timber.log.Timber
 
 object PaxsenixLyricsProvider : LyricsProvider {
@@ -27,9 +28,12 @@ object PaxsenixLyricsProvider : LyricsProvider {
             result.onSuccess { lyrics ->
                 Timber.tag(TAG).i("Success! Got ${lyrics.length} chars of lyrics")
             }.onFailure { e ->
-                Timber.tag(TAG).e(e, "Failed to get lyrics")
+                if (e is CancellationException) throw e
+                Timber.tag(TAG).w(e, "Failed to get lyrics")
             }
             result
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Throwable) {
             Timber.tag(TAG).e(e, "Exception in getLyrics")
             Result.failure(e)
@@ -50,6 +54,8 @@ object PaxsenixLyricsProvider : LyricsProvider {
                     callback(lyrics)
                 }
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Throwable) {
             Timber.tag(TAG).e(e, "Error fetching lyrics from Paxsenix")
         }

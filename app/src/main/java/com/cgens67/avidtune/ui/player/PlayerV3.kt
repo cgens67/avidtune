@@ -10,15 +10,18 @@ import android.content.res.Configuration
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -121,6 +124,8 @@ import com.cgens67.avidtune.constants.CoverResolutionKey
 import com.cgens67.avidtune.constants.DarkModeKey
 import com.cgens67.avidtune.constants.PlayerBackgroundStyle
 import com.cgens67.avidtune.constants.PlayerBackgroundStyleKey
+import com.cgens67.avidtune.extensions.currentMetadata
+import com.cgens67.avidtune.extensions.metadata
 import com.cgens67.avidtune.models.MediaMetadata
 import com.cgens67.avidtune.ui.component.AppConfig
 import com.cgens67.avidtune.ui.component.BottomSheetState
@@ -254,6 +259,11 @@ fun PlayerV3(
     val error by playerConnection.error.collectAsState()
     val currentSong by playerConnection.currentSong.collectAsState(initial = null)
     val isLiked = currentSong?.song?.liked == true
+    val rawMediaMetadata = mediaMetadata ?: playerConnection.player.currentMediaItem?.metadata ?: playerConnection.player.currentMetadata
+    val resolvedMetadata = rememberResolvedPlayerMetadata(
+        rawMediaMetadata = rawMediaMetadata,
+        currentSong = currentSong
+    )
 
     val repeatMode by playerConnection.repeatMode.collectAsState()
     val shuffleModeEnabled by playerConnection.shuffleModeEnabled.collectAsState()
@@ -469,11 +479,11 @@ fun PlayerV3(
                         onClick = {
                             menuState.show {
                                 PlayerMenu(
-                                    mediaMetadata = mediaMetadata,
+                                    mediaMetadata = resolvedMetadata ?: mediaMetadata,
                                     navController = navController,
                                     playerBottomSheetState = state,
                                     onShowDetailsDialog = {
-                                        mediaMetadata?.id?.let {
+                                        (resolvedMetadata ?: mediaMetadata)?.id?.let {
                                             bottomSheetPageState.show {
                                                 ShowMediaInfo(it) { bottomSheetPageState.dismiss() }
                                             }
@@ -497,7 +507,7 @@ fun PlayerV3(
                 Spacer(Modifier.height(8.dp))
 
                 TitleAndSquircleActionsRow(
-                    mediaMetadata = mediaMetadata,
+                    mediaMetadata = resolvedMetadata ?: mediaMetadata,
                     adaptivePrimary = adaptivePrimary,
                     adaptiveSecondary = adaptiveSecondary,
                     adaptiveSurface = adaptiveSurface,
@@ -708,7 +718,7 @@ fun PlayerV3(
 
             // Title and 3 Squircles
             TitleAndSquircleActionsRow(
-                mediaMetadata = mediaMetadata,
+                mediaMetadata = resolvedMetadata ?: mediaMetadata,
                 adaptivePrimary = adaptivePrimary,
                 adaptiveSecondary = adaptiveSecondary,
                 adaptiveSurface = adaptiveSurface,
@@ -783,12 +793,14 @@ fun PlayerV3(
             onDismissRequest = { showQueueSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.onSurface,
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             contentWindowInsets = { WindowInsets(0, 0, 0, 0) }
         ) {
             QueueV2(
                 navController = navController,
                 playerBottomSheetState = state,
+                useThemeColors = true,
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -968,62 +980,116 @@ private fun TitleAndSquircleActionsRow(
                 }
             }
 
+            val isExplicit = mediaMetadata?.explicit == true
+            val explicitTransitionState = remember { MutableTransitionState(isExplicit) }
+            LaunchedEffect(isExplicit) {
+                explicitTransitionState.targetState = isExplicit
+            }
+
             var layoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
             var clickOffset by remember { mutableStateOf<Offset?>(null) }
 
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .basicMarquee()
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Text(
-                    text = annotatedArtistString,
-                    style = MaterialTheme.typography.bodyMedium.copy(color = adaptiveSecondary),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    onTextLayout = { layoutResult = it },
-                    modifier = Modifier
-                        .pointerInput(Unit) {
-                            awaitPointerEventScope {
-                                while (true) {
-                                    val event = awaitPointerEvent()
-                                    val tapPosition = event.changes.firstOrNull()?.position
-                                    if (tapPosition != null) {
-                                        clickOffset = tapPosition
-                                    }
-                                }
-                            }
-                        }
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = {
-                                val tapPosition = clickOffset
-                                val layout = layoutResult
-                                var navigated = false
-                                if (tapPosition != null && layout != null) {
-                                    val offset = layout.getOffsetForPosition(tapPosition)
-                                    annotatedArtistString.getStringAnnotations(offset, offset)
-                                        .firstOrNull()
-                                        ?.let { ann ->
-                                            val artistId = ann.item
-                                            if (artistId.isNotBlank()) {
-                                                navController.navigate("artist/$artistId")
-                                                state.collapseSoft()
-                                                navigated = true
-                                            }
-                                        }
-                                }
-                                if (!navigated) {
-                                    val firstId = artistsList.firstOrNull { !it.id.isNullOrBlank() }?.id
-                                    if (!firstId.isNullOrBlank()) {
-                                        navController.navigate("artist/$firstId")
-                                        state.collapseSoft()
-                                    }
-                                }
-                            }
+                AnimatedVisibility(
+                    visibleState = explicitTransitionState,
+                    enter = fadeIn(tween(350)) +
+                        expandHorizontally(
+                            spring(
+                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                stiffness = Spring.StiffnessMediumLow
+                            ),
+                            expandFrom = Alignment.Start
+                        ) +
+                        scaleIn(
+                            initialScale = 0.3f,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMediumLow
+                            )
+                        ),
+                    exit = fadeOut(tween(200)) +
+                        shrinkHorizontally(
+                            spring(
+                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                stiffness = Spring.StiffnessMediumLow
+                            ),
+                            shrinkTowards = Alignment.Start
+                        ) +
+                        scaleOut(
+                            targetScale = 0.3f,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMediumLow
+                            )
                         )
-                )
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.explicit),
+                        contentDescription = stringResource(R.string.hide_explicit),
+                        tint = adaptiveSecondary,
+                        modifier = Modifier
+                            .padding(end = 6.dp)
+                            .size(15.dp)
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .basicMarquee()
+                ) {
+                    Text(
+                        text = annotatedArtistString,
+                        style = MaterialTheme.typography.bodyMedium.copy(color = adaptiveSecondary),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        onTextLayout = { layoutResult = it },
+                        modifier = Modifier
+                            .pointerInput(Unit) {
+                                awaitPointerEventScope {
+                                    while (true) {
+                                        val event = awaitPointerEvent()
+                                        val tapPosition = event.changes.firstOrNull()?.position
+                                        if (tapPosition != null) {
+                                            clickOffset = tapPosition
+                                        }
+                                    }
+                                }
+                            }
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = {
+                                    val tapPosition = clickOffset
+                                    val layout = layoutResult
+                                    var navigated = false
+                                    if (tapPosition != null && layout != null) {
+                                        val offset = layout.getOffsetForPosition(tapPosition)
+                                        annotatedArtistString.getStringAnnotations(offset, offset)
+                                            .firstOrNull()
+                                            ?.let { ann ->
+                                                val artistId = ann.item
+                                                if (artistId.isNotBlank()) {
+                                                    navController.navigate("artist/$artistId")
+                                                    state.collapseSoft()
+                                                    navigated = true
+                                                }
+                                            }
+                                    }
+                                    if (!navigated) {
+                                        val firstId = artistsList.firstOrNull { !it.id.isNullOrBlank() }?.id
+                                        if (!firstId.isNullOrBlank()) {
+                                            navController.navigate("artist/$firstId")
+                                            state.collapseSoft()
+                                        }
+                                    }
+                                }
+                            )
+                    )
+                }
             }
         }
 
