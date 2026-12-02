@@ -713,6 +713,10 @@ fun PlayerV2(
     val showPlayerThumbnailShadow by rememberPreference(ShowPlayerThumbnailShadowKey, defaultValue = false)
     val playerThumbnailShadowElevation by rememberPreference(PlayerThumbnailShadowElevationKey, defaultValue = 8f)
     val hidePlayerThumbnail by rememberPreference(HidePlayerThumbnailKey, false)
+    val playerButtonsStyle by rememberEnumPreference(
+        key = PlayerButtonsStyleKey,
+        defaultValue = PlayerButtonsStyle.DEFAULT
+    )
 
     LaunchedEffect(isPlaying) {
         if (isPlaying) {
@@ -785,6 +789,39 @@ fun PlayerV2(
         label = "adaptiveSurface"
     )
 
+    val buttonAccentColor by animateColorAsState(
+        targetValue = when (playerButtonsStyle) {
+            PlayerButtonsStyle.DEFAULT -> adaptivePrimary
+            PlayerButtonsStyle.PRIMARY -> MaterialTheme.colorScheme.primary
+            PlayerButtonsStyle.TERTIARY -> MaterialTheme.colorScheme.tertiary
+        },
+        label = "buttonAccentColor"
+    )
+    val buttonContainerColor by animateColorAsState(
+        targetValue = when (playerButtonsStyle) {
+            PlayerButtonsStyle.DEFAULT -> adaptivePrimary.copy(alpha = 0.15f)
+            PlayerButtonsStyle.PRIMARY -> MaterialTheme.colorScheme.primary
+            PlayerButtonsStyle.TERTIARY -> MaterialTheme.colorScheme.tertiary
+        },
+        label = "buttonContainerColor"
+    )
+    val buttonContentColor by animateColorAsState(
+        targetValue = when (playerButtonsStyle) {
+            PlayerButtonsStyle.DEFAULT -> adaptivePrimary
+            PlayerButtonsStyle.PRIMARY -> MaterialTheme.colorScheme.onPrimary
+            PlayerButtonsStyle.TERTIARY -> MaterialTheme.colorScheme.onTertiary
+        },
+        label = "buttonContentColor"
+    )
+    val secondaryButtonColor by animateColorAsState(
+        targetValue = when (playerButtonsStyle) {
+            PlayerButtonsStyle.DEFAULT -> adaptiveSecondary
+            PlayerButtonsStyle.PRIMARY -> MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
+            PlayerButtonsStyle.TERTIARY -> MaterialTheme.colorScheme.tertiary.copy(alpha = 0.65f)
+        },
+        label = "secondaryButtonColor"
+    )
+
     if (isLandscape) {
         PlayerV2Landscape(
             state = state,
@@ -821,6 +858,11 @@ fun PlayerV2(
             adaptivePrimary = adaptivePrimary,
             adaptiveSecondary = adaptiveSecondary,
             adaptiveSurface = adaptiveSurface,
+            playerButtonsStyle = playerButtonsStyle,
+            buttonAccentColor = buttonAccentColor,
+            buttonContainerColor = buttonContainerColor,
+            buttonContentColor = buttonContentColor,
+            secondaryButtonColor = secondaryButtonColor,
             currentSkipSegments = currentSkipSegments,
             sponsorBlockEnabled = sponsorBlockEnabled,
             showRomanized = isRomanizedV2,
@@ -868,6 +910,11 @@ fun PlayerV2(
             adaptivePrimary = adaptivePrimary,
             adaptiveSecondary = adaptiveSecondary,
             adaptiveSurface = adaptiveSurface,
+            playerButtonsStyle = playerButtonsStyle,
+            buttonAccentColor = buttonAccentColor,
+            buttonContainerColor = buttonContainerColor,
+            buttonContentColor = buttonContentColor,
+            secondaryButtonColor = secondaryButtonColor,
             currentSkipSegments = currentSkipSegments,
             sponsorBlockEnabled = sponsorBlockEnabled,
             showRomanized = isRomanizedV2,
@@ -970,6 +1017,11 @@ private fun PlayerV2Landscape(
     adaptivePrimary: Color,
     adaptiveSecondary: Color,
     adaptiveSurface: Color,
+    playerButtonsStyle: PlayerButtonsStyle = PlayerButtonsStyle.DEFAULT,
+    buttonAccentColor: Color = adaptivePrimary,
+    buttonContainerColor: Color = adaptivePrimary.copy(alpha = 0.15f),
+    buttonContentColor: Color = adaptivePrimary,
+    secondaryButtonColor: Color = adaptiveSecondary,
     currentSkipSegments: List<Pair<Long, Long>> = emptyList(),
     sponsorBlockEnabled: Boolean = false,
     showRomanized: Boolean = false,
@@ -1231,7 +1283,7 @@ private fun PlayerV2Landscape(
                             Icon(
                                 painter = painterResource(R.drawable.expand_more),
                                 contentDescription = stringResource(R.string.back),
-                                tint = adaptivePrimary
+                                tint = buttonAccentColor
                             )
                         }
 
@@ -1246,7 +1298,7 @@ private fun PlayerV2Landscape(
                                 Icon(
                                     painter = painterResource(if (isLiked) R.drawable.favorite else R.drawable.favorite_border),
                                     contentDescription = null,
-                                    tint = if (isLiked) MaterialTheme.colorScheme.error else adaptivePrimary,
+                                    tint = if (isLiked) MaterialTheme.colorScheme.error else buttonAccentColor,
                                     modifier = Modifier.size(if (minimalPlayerDesign) 20.dp else 22.dp)
                                 )
                             }
@@ -1276,7 +1328,7 @@ private fun PlayerV2Landscape(
                                 Icon(
                                     painter = painterResource(R.drawable.more_horiz),
                                     contentDescription = stringResource(R.string.more_options),
-                                    tint = adaptivePrimary,
+                                    tint = buttonAccentColor,
                                     modifier = Modifier.size(if (minimalPlayerDesign) 20.dp else 22.dp)
                                 )
                             }
@@ -1365,7 +1417,7 @@ private fun PlayerV2Landscape(
                             Icon(
                                 painter = painterResource(R.drawable.shuffle),
                                 contentDescription = stringResource(R.string.shuffle),
-                                tint = if (shuffleModeEnabled) adaptivePrimary else adaptiveSecondary.copy(alpha = 0.5f),
+                                tint = if (shuffleModeEnabled) buttonAccentColor else secondaryButtonColor.copy(alpha = 0.55f),
                                 modifier = Modifier.size(if (minimalPlayerDesign) 18.dp else 20.dp)
                             )
                         }
@@ -1382,7 +1434,7 @@ private fun PlayerV2Landscape(
                             Icon(
                                 painter = painterResource(R.drawable.skip_previous),
                                 contentDescription = null,
-                                tint = if (canSkipPrevious) adaptivePrimary else adaptivePrimary.copy(alpha = 0.35f),
+                                tint = if (canSkipPrevious) buttonAccentColor else buttonAccentColor.copy(alpha = 0.35f),
                                 modifier = Modifier.size(if (minimalPlayerDesign) 24.dp else 28.dp)
                             )
                         }
@@ -1396,7 +1448,7 @@ private fun PlayerV2Landscape(
                                 }
                             },
                             shape = CircleShape,
-                            color = adaptivePrimary.copy(alpha = 0.15f),
+                            color = buttonContainerColor,
                             modifier = Modifier.size(if (minimalPlayerDesign) 50.dp else 56.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
@@ -1405,14 +1457,14 @@ private fun PlayerV2Landscape(
                                         painter = painterResource(if (isMuted) R.drawable.volume_off else R.drawable.volume_up),
                                         contentDescription = stringResource(R.string.volume),
                                         modifier = Modifier.size(if (minimalPlayerDesign) 24.dp else 28.dp),
-                                        tint = adaptivePrimary
+                                        tint = buttonContentColor
                                     )
                                 } else {
                                     Icon(
                                         painter = painterResource(if (isPlaying) R.drawable.pause else R.drawable.play),
                                         contentDescription = stringResource(if (isPlaying) R.string.media3_controls_pause_description else R.string.play),
                                         modifier = Modifier.size(if (minimalPlayerDesign) 28.dp else 32.dp),
-                                        tint = adaptivePrimary
+                                        tint = buttonContentColor
                                     )
                                 }
                             }
@@ -1430,7 +1482,7 @@ private fun PlayerV2Landscape(
                             Icon(
                                 painter = painterResource(R.drawable.skip_next),
                                 contentDescription = null,
-                                tint = if (canSkipNext) adaptivePrimary else adaptivePrimary.copy(alpha = 0.35f),
+                                tint = if (canSkipNext) buttonAccentColor else buttonAccentColor.copy(alpha = 0.35f),
                                 modifier = Modifier.size(if (minimalPlayerDesign) 24.dp else 28.dp)
                             )
                         }
@@ -1448,7 +1500,7 @@ private fun PlayerV2Landscape(
                                     }
                                 ),
                                 contentDescription = null,
-                                tint = if (repeatMode != Player.REPEAT_MODE_OFF) adaptivePrimary else adaptiveSecondary.copy(alpha = 0.5f),
+                                tint = if (repeatMode != Player.REPEAT_MODE_OFF) buttonAccentColor else secondaryButtonColor.copy(alpha = 0.55f),
                                 modifier = Modifier.size(if (minimalPlayerDesign) 18.dp else 20.dp)
                             )
                         }
@@ -1521,7 +1573,7 @@ private fun PlayerV2Landscape(
                             Icon(
                                 painter = painterResource(R.drawable.queue_music),
                                 contentDescription = stringResource(R.string.queue),
-                                tint = if (isQueueActive) adaptivePrimary else adaptiveSecondary,
+                                tint = if (isQueueActive) buttonAccentColor else secondaryButtonColor,
                                 modifier = Modifier.size(if (minimalPlayerDesign) 22.dp else 24.dp)
                             )
                         }
@@ -1531,7 +1583,7 @@ private fun PlayerV2Landscape(
                             Icon(
                                 painter = painterResource(R.drawable.lyrics),
                                 contentDescription = stringResource(R.string.lyrics),
-                                tint = if (isLyricsActive) adaptivePrimary else adaptiveSecondary,
+                                tint = if (isLyricsActive) buttonAccentColor else secondaryButtonColor,
                                 modifier = Modifier.size(if (minimalPlayerDesign) 22.dp else 24.dp)
                             )
                         }
@@ -1544,7 +1596,7 @@ private fun PlayerV2Landscape(
                                 Icon(
                                     painter = painterResource(R.drawable.chat_msg),
                                     contentDescription = stringResource(R.string.comments),
-                                    tint = if (showCommentsSheet) adaptivePrimary else adaptiveSecondary,
+                                    tint = if (showCommentsSheet) buttonAccentColor else secondaryButtonColor,
                                     modifier = Modifier.size(if (minimalPlayerDesign) 22.dp else 24.dp)
                                 )
                             }
@@ -1562,7 +1614,7 @@ private fun PlayerV2Landscape(
                                     }
                                 ),
                                 contentDescription = null,
-                                tint = if (repeatMode != Player.REPEAT_MODE_OFF) adaptivePrimary else adaptiveSecondary.copy(alpha = 0.6f),
+                                tint = if (repeatMode != Player.REPEAT_MODE_OFF) buttonAccentColor else secondaryButtonColor.copy(alpha = 0.6f),
                                 modifier = Modifier.size(if (minimalPlayerDesign) 22.dp else 24.dp)
                             )
                         }
@@ -1589,7 +1641,7 @@ private fun PlayerV2Landscape(
                             Icon(
                                 painter = painterResource(R.drawable.expand_more),
                                 contentDescription = stringResource(R.string.back),
-                                tint = adaptivePrimary
+                                tint = buttonAccentColor
                             )
                         }
 
@@ -1607,7 +1659,7 @@ private fun PlayerV2Landscape(
                                         }
                                     ),
                                     contentDescription = null,
-                                    tint = if (repeatMode != Player.REPEAT_MODE_OFF) adaptivePrimary else adaptiveSecondary.copy(alpha = 0.6f)
+                                    tint = if (repeatMode != Player.REPEAT_MODE_OFF) buttonAccentColor else secondaryButtonColor.copy(alpha = 0.6f)
                                 )
                             }
 
@@ -1625,7 +1677,7 @@ private fun PlayerV2Landscape(
                                         if (currentUiState == PlayerInternalState.LYRICS) R.drawable.queue_music else R.drawable.lyrics
                                     ),
                                     contentDescription = null,
-                                    tint = adaptivePrimary
+                                    tint = buttonAccentColor
                                 )
                             }
                         }
@@ -1685,7 +1737,7 @@ private fun PlayerV2Landscape(
                             Icon(
                                 painter = painterResource(if (isLiked) R.drawable.favorite else R.drawable.favorite_border),
                                 contentDescription = null,
-                                tint = if (isLiked) MaterialTheme.colorScheme.error else adaptivePrimary,
+                                tint = if (isLiked) MaterialTheme.colorScheme.error else buttonAccentColor,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -1740,7 +1792,7 @@ private fun PlayerV2Landscape(
                             Icon(
                                 painter = painterResource(R.drawable.skip_previous),
                                 contentDescription = null,
-                                tint = adaptivePrimary,
+                                tint = if (canSkipPrevious) buttonAccentColor else buttonAccentColor.copy(alpha = 0.35f),
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -1751,7 +1803,7 @@ private fun PlayerV2Landscape(
                                 else playerConnection.player.togglePlayPause()
                             },
                             shape = CircleShape,
-                            color = adaptivePrimary.copy(alpha = 0.15f),
+                            color = buttonContainerColor,
                             modifier = Modifier.size(48.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
@@ -1764,7 +1816,7 @@ private fun PlayerV2Landscape(
                                         }
                                     ),
                                     contentDescription = null,
-                                    tint = adaptivePrimary,
+                                    tint = buttonContentColor,
                                     modifier = Modifier.size(26.dp)
                                 )
                             }
@@ -1782,7 +1834,7 @@ private fun PlayerV2Landscape(
                             Icon(
                                 painter = painterResource(R.drawable.skip_next),
                                 contentDescription = null,
-                                tint = adaptivePrimary,
+                                tint = if (canSkipNext) buttonAccentColor else buttonAccentColor.copy(alpha = 0.35f),
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -1851,6 +1903,11 @@ private fun PlayerV2Portrait(
     adaptivePrimary: Color,
     adaptiveSecondary: Color,
     adaptiveSurface: Color,
+    playerButtonsStyle: PlayerButtonsStyle = PlayerButtonsStyle.DEFAULT,
+    buttonAccentColor: Color = adaptivePrimary,
+    buttonContainerColor: Color = adaptivePrimary.copy(alpha = 0.15f),
+    buttonContentColor: Color = adaptivePrimary,
+    secondaryButtonColor: Color = adaptiveSecondary,
     currentSkipSegments: List<Pair<Long, Long>> = emptyList(),
     sponsorBlockEnabled: Boolean = false,
     showRomanized: Boolean = false,
@@ -2207,7 +2264,7 @@ private fun PlayerV2Portrait(
                                             Icon(
                                                 painter = painterResource(if (isLiked) R.drawable.favorite else R.drawable.favorite_border),
                                                 contentDescription = if (isLiked) stringResource(R.string.remove_from_library) else stringResource(R.string.add_to_library),
-                                                tint = if (isLiked) MaterialTheme.colorScheme.error else adaptivePrimary,
+                                                tint = if (isLiked) MaterialTheme.colorScheme.error else buttonAccentColor,
                                                 modifier = Modifier.size(22.dp)
                                             )
                                         }
@@ -2239,22 +2296,27 @@ private fun PlayerV2Portrait(
                                             Icon(
                                                 painter = painterResource(R.drawable.more_horiz),
                                                 contentDescription = stringResource(R.string.more_options),
-                                                tint = adaptivePrimary,
+                                                tint = buttonAccentColor,
                                                 modifier = Modifier.size(22.dp)
                                             )
                                         }
                                     } else {
+                                        val pillBg = if (playerButtonsStyle == PlayerButtonsStyle.DEFAULT) {
+                                            adaptivePrimary.copy(alpha = 0.1f)
+                                        } else {
+                                            buttonContainerColor.copy(alpha = 0.22f)
+                                        }
                                         Box(
                                             modifier = Modifier
                                                 .size(40.dp)
-                                                .background(adaptivePrimary.copy(alpha = 0.1f), CircleShape),
+                                                .background(pillBg, CircleShape),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             IconButton(onClick = playerConnection::toggleLike) {
                                                 Icon(
                                                     painter = painterResource(if (isLiked) R.drawable.favorite else R.drawable.favorite_border),
                                                     contentDescription = if (isLiked) stringResource(R.string.remove_from_library) else stringResource(R.string.add_to_library),
-                                                    tint = if (isLiked) MaterialTheme.colorScheme.error else adaptivePrimary,
+                                                    tint = if (isLiked) MaterialTheme.colorScheme.error else buttonAccentColor,
                                                 )
                                             }
                                         }
@@ -2264,7 +2326,7 @@ private fun PlayerV2Portrait(
                                         Box(
                                             modifier = Modifier
                                                 .size(40.dp)
-                                                .background(adaptivePrimary.copy(alpha = 0.1f), CircleShape),
+                                                .background(pillBg, CircleShape),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             IconButton(
@@ -2291,7 +2353,7 @@ private fun PlayerV2Portrait(
                                                 Icon(
                                                     painter = painterResource(R.drawable.more_vert),
                                                     contentDescription = stringResource(R.string.more_options),
-                                                    tint = adaptivePrimary,
+                                                    tint = buttonAccentColor,
                                                 )
                                             }
                                         }
@@ -2407,7 +2469,7 @@ private fun PlayerV2Portrait(
                                         Icon(
                                             painter = painterResource(if (isLiked) R.drawable.favorite else R.drawable.favorite_border),
                                             contentDescription = if (isLiked) stringResource(R.string.remove_from_library) else stringResource(R.string.add_to_library),
-                                            tint = if (isLiked) MaterialTheme.colorScheme.error else adaptivePrimary,
+                                            tint = if (isLiked) MaterialTheme.colorScheme.error else buttonAccentColor,
                                             modifier = Modifier.size(24.dp)
                                         )
                                     }
@@ -2450,7 +2512,7 @@ private fun PlayerV2Portrait(
                                         Icon(
                                             painter = painterResource(R.drawable.more_vert),
                                             contentDescription = stringResource(R.string.more_options),
-                                            tint = adaptivePrimary,
+                                            tint = buttonAccentColor,
                                             modifier = Modifier.size(24.dp)
                                         )
                                     }
@@ -2481,14 +2543,14 @@ private fun PlayerV2Portrait(
                                                 .padding(16.dp)
                                                 .size(40.dp)
                                                 .clip(CircleShape)
-                                                .background(adaptivePrimary.copy(alpha = 0.15f))
+                                                .background(buttonContainerColor)
                                                 .clickable { onToggleControlsVisible() },
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Icon(
                                                 painter = painterResource(if (controlsVisible) R.drawable.expand_more else R.drawable.expand_less),
                                                 contentDescription = stringResource(R.string.toggle_fullscreen),
-                                                tint = adaptivePrimary,
+                                                tint = buttonContentColor,
                                                 modifier = Modifier.size(24.dp)
                                             )
                                         }
@@ -2587,7 +2649,7 @@ private fun PlayerV2Portrait(
                                     Icon(
                                         painter = painterResource(R.drawable.skip_previous),
                                         contentDescription = null,
-                                        tint = adaptivePrimary,
+                                        tint = buttonAccentColor,
                                         modifier = Modifier.size(32.dp)
                                     )
                                 }
@@ -2601,7 +2663,7 @@ private fun PlayerV2Portrait(
                                         }
                                     },
                                     shape = CircleShape,
-                                    color = adaptivePrimary.copy(alpha = 0.14f),
+                                    color = buttonContainerColor,
                                     modifier = Modifier.size(68.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
@@ -2610,14 +2672,14 @@ private fun PlayerV2Portrait(
                                                 painter = painterResource(if (isMuted) R.drawable.volume_off else R.drawable.volume_up),
                                                 contentDescription = stringResource(R.string.volume),
                                                 modifier = Modifier.size(36.dp),
-                                                tint = adaptivePrimary
+                                                tint = buttonContentColor
                                             )
                                         } else {
                                             Icon(
                                                 painter = painterResource(if (isPlaying) R.drawable.pause else R.drawable.play),
                                                 contentDescription = stringResource(if (isPlaying) R.string.media3_controls_pause_description else R.string.play),
                                                 modifier = Modifier.size(38.dp),
-                                                tint = adaptivePrimary
+                                                tint = buttonContentColor
                                             )
                                         }
                                     }
@@ -2637,7 +2699,7 @@ private fun PlayerV2Portrait(
                                     Icon(
                                         painter = painterResource(R.drawable.skip_next),
                                         contentDescription = null,
-                                        tint = adaptivePrimary,
+                                        tint = buttonAccentColor,
                                         modifier = Modifier.size(32.dp)
                                     )
                                 }
@@ -2656,35 +2718,68 @@ private fun PlayerV2Portrait(
                                     Icon(
                                         painter = painterResource(R.drawable.skip_previous),
                                         contentDescription = null,
-                                        tint = adaptivePrimary,
+                                        tint = buttonAccentColor,
                                         modifier = Modifier.size(48.dp)
                                     )
                                 }
 
-                                IconButton(
-                                    onClick = {
+                                if (playerButtonsStyle == PlayerButtonsStyle.DEFAULT) {
+                                    IconButton(
+                                        onClick = {
+                                            if (isListenTogetherGuest) {
+                                                playerConnection.toggleMute()
+                                            } else {
+                                                playerConnection.player.togglePlayPause()
+                                            }
+                                        },
+                                        modifier = Modifier.size(88.dp)
+                                    ) {
                                         if (isListenTogetherGuest) {
-                                            playerConnection.toggleMute()
+                                            Icon(
+                                                painter = painterResource(if (isMuted) R.drawable.volume_off else R.drawable.volume_up),
+                                                contentDescription = stringResource(R.string.volume),
+                                                modifier = Modifier.size(64.dp),
+                                                tint = adaptivePrimary
+                                            )
                                         } else {
-                                            playerConnection.player.togglePlayPause()
+                                            Icon(
+                                                painter = painterResource(if (isPlaying) R.drawable.pause else R.drawable.play),
+                                                contentDescription = stringResource(if (isPlaying) R.string.media3_controls_pause_description else R.string.play),
+                                                modifier = Modifier.size(80.dp),
+                                                tint = adaptivePrimary
+                                            )
                                         }
-                                    },
-                                    modifier = Modifier.size(88.dp)
-                                ) {
-                                    if (isListenTogetherGuest) {
-                                        Icon(
-                                            painter = painterResource(if (isMuted) R.drawable.volume_off else R.drawable.volume_up),
-                                            contentDescription = stringResource(R.string.volume),
-                                            modifier = Modifier.size(64.dp),
-                                            tint = adaptivePrimary
-                                        )
-                                    } else {
-                                        Icon(
-                                            painter = painterResource(if (isPlaying) R.drawable.pause else R.drawable.play),
-                                            contentDescription = stringResource(if (isPlaying) R.string.media3_controls_pause_description else R.string.play),
-                                            modifier = Modifier.size(80.dp),
-                                            tint = adaptivePrimary
-                                        )
+                                    }
+                                } else {
+                                    Surface(
+                                        onClick = {
+                                            if (isListenTogetherGuest) {
+                                                playerConnection.toggleMute()
+                                            } else {
+                                                playerConnection.player.togglePlayPause()
+                                            }
+                                        },
+                                        shape = CircleShape,
+                                        color = buttonContainerColor,
+                                        modifier = Modifier.size(80.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                                            if (isListenTogetherGuest) {
+                                                Icon(
+                                                    painter = painterResource(if (isMuted) R.drawable.volume_off else R.drawable.volume_up),
+                                                    contentDescription = stringResource(R.string.volume),
+                                                    modifier = Modifier.size(40.dp),
+                                                    tint = buttonContentColor
+                                                )
+                                            } else {
+                                                Icon(
+                                                    painter = painterResource(if (isPlaying) R.drawable.pause else R.drawable.play),
+                                                    contentDescription = stringResource(if (isPlaying) R.string.media3_controls_pause_description else R.string.play),
+                                                    modifier = Modifier.size(44.dp),
+                                                    tint = buttonContentColor
+                                                )
+                                            }
+                                        }
                                     }
                                 }
 
@@ -2702,7 +2797,7 @@ private fun PlayerV2Portrait(
                                     Icon(
                                         painter = painterResource(R.drawable.skip_next),
                                         contentDescription = null,
-                                        tint = adaptivePrimary,
+                                        tint = buttonAccentColor,
                                         modifier = Modifier.size(48.dp)
                                     )
                                 }
@@ -2802,7 +2897,7 @@ private fun PlayerV2Portrait(
                             Icon(
                                 painter = painterResource(R.drawable.queue_music),
                                 contentDescription = stringResource(R.string.queue),
-                                tint = if (isQueueActive) adaptivePrimary else adaptiveSecondary,
+                                tint = if (isQueueActive) buttonAccentColor else secondaryButtonColor,
                                 modifier = Modifier.size(if (minimalPlayerDesign) 24.dp else 28.dp)
                             )
                         }
@@ -2816,7 +2911,7 @@ private fun PlayerV2Portrait(
                             Icon(
                                 painter = painterResource(R.drawable.lyrics),
                                 contentDescription = stringResource(R.string.lyrics),
-                                tint = if (isLyricsActive) adaptivePrimary else adaptiveSecondary,
+                                tint = if (isLyricsActive) buttonAccentColor else secondaryButtonColor,
                                 modifier = Modifier.size(if (minimalPlayerDesign) 24.dp else 28.dp)
                             )
                         }
@@ -2829,7 +2924,7 @@ private fun PlayerV2Portrait(
                                 Icon(
                                     painter = painterResource(R.drawable.chat_msg),
                                     contentDescription = stringResource(R.string.comments),
-                                    tint = if (showCommentsSheet) adaptivePrimary else adaptiveSecondary,
+                                    tint = if (showCommentsSheet) buttonAccentColor else secondaryButtonColor,
                                     modifier = Modifier.size(if (minimalPlayerDesign) 24.dp else 28.dp)
                                 )
                             }
@@ -2848,7 +2943,7 @@ private fun PlayerV2Portrait(
                                     }
                                 ),
                                 contentDescription = null,
-                                tint = if (repeatMode != Player.REPEAT_MODE_OFF) adaptivePrimary else adaptiveSecondary.copy(alpha = 0.6f),
+                                tint = if (repeatMode != Player.REPEAT_MODE_OFF) buttonAccentColor else secondaryButtonColor.copy(alpha = 0.6f),
                                 modifier = Modifier.size(if (minimalPlayerDesign) 24.dp else 28.dp)
                             )
                         }

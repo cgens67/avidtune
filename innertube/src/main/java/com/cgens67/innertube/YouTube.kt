@@ -84,6 +84,14 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import timber.log.Timber
 import java.io.ByteArrayOutputStream
 import java.io.FilterInputStream
@@ -1017,6 +1025,206 @@ object YouTube {
         return tokensByCommentId
     }
 
+    private fun extractGifUrlsByCommentId(rawText: String): Map<String, String> {
+        val root = runCatching { commentJson.parseToJsonElement(rawText) }.getOrNull() ?: return emptyMap()
+        val result = mutableMapOf<String, String>()
+        val mutationByKey = mutableMapOf<String, JsonObject>()
+
+        fun collectMutations(element: JsonElement) {
+            when (element) {
+                is JsonObject -> {
+                    val entityKey = (element["entityKey"] as? JsonPrimitive)?.contentOrNull
+                    val payload = element["payload"] as? JsonObject
+                    if (entityKey != null && payload != null) {
+                        mutationByKey[entityKey] = payload
+                    }
+                    element["key"]?.let { k ->
+                        val keyStr = (k as? JsonPrimitive)?.contentOrNull
+                        if (!keyStr.isNullOrBlank()) {
+                            mutationByKey[keyStr] = element
+                        }
+                    }
+                    element.values.forEach { collectMutations(it) }
+                }
+                is JsonArray -> element.forEach { collectMutations(it) }
+                else -> Unit
+            }
+        }
+        collectMutations(root)
+
+        fun normalizeUrl(raw: String?): String? {
+            val trimmed = raw?.trim().orEmpty()
+            if (trimmed.isEmpty()) return null
+            val normalized = if (trimmed.startsWith("//")) "https:$trimmed" else trimmed
+            return if (normalized.startsWith("http://") || normalized.startsWith("https://")) normalized else null
+        }
+
+        fun scoreCandidate(url: String, width: Int?, height: Int?, inAttachment: Boolean): Int? {
+            val lower = url.lowercase()
+            val isTenor = lower.contains("tenor.com") || lower.contains("tenor.googleapis.com")
+            val isGif = lower.contains(".gif") || lower.contains("/gif") || lower.contains("mime=image/gif")
+            if (!isTenor && !isGif) {
+                if (
+                    lower.contains("yt3.ggpht.com/ytc/") ||
+                    lower.contains("/emojis/") ||
+                    lower.contains("badge") ||
+                    (lower.contains("yt3.ggpht.com") && (
+                        lower.contains("-c-k-") ||
+                            lower.contains("-no-rj") ||
+                            lower.contains("=w24-") ||
+                            lower.contains("=w48-") ||
+                            lower.contains("=s24") ||
+                            lower.contains("=s32") ||
+                            lower.contains("=s48") ||
+                            lower.contains("=s64") ||
+                            lower.contains("=s88") ||
+                            lower.contains("=s176")
+                        ))
+                ) {
+                    return null
+                }
+            }
+            val isTinyIcon = (width != null && width in 1..64) && (height == null || height in 1..64) && !isTenor && !isGif
+            if (isTinyIcon) return null
+            if (!isTenor && !isGif && !(inAttachment && (width == null || width > 64))) {
+                return null
+            }
+            val priority = when {
+                isTenor && isGif -> 4_000_000
+                isTenor -> 3_000_000
+                isGif -> 2_000_000
+                inAttachment -> 1_000_000
+                else -> 0
+            }
+            return priority + (width ?: 0)
+        }
+
+        val skippedKeys = setOf(
+            "author", "authorThumbnail", "authorEndpoint", "authorBadge", "memberBadge",
+            "sponsorBadge", "creatorHeart", "avatar", "avatarViewModel", "avatarImage",
+            "channelAvatar", "avatarThumbnailUrl", "channelThumbnail", "toolbar", "emoji",
+            "customEmojis", "replies", "actionMenu", "actionButtons", "replyButton",
+            "loggingDirectives", "trackingParams", "toolbarStateKey", "toolbarSurfaceKey",
+            "engagementToolbarStateEntityPayload", "engagementToolbarSurfaceEntityPayload"
+        )
+
+        fun shouldSkipKey(key: String): Boolean {
+            if (key in skippedKeys) return true
+            val lower = key.lowercase()
+            return lower.contains("avatar") || lower.contains("emoji") || lower.contains("badge")
+        }
+
+        fun isAttachmentKey(key: String?): Boolean {
+            if (key.isNullOrBlank()) return false
+            val lower = key.lowercase()
+            return lower.contains("attachment") || lower.contains("gif") || lower.contains("tenor")
+        }
+
+        fun pickBestGifUrl(element: JsonElement, inAttachment: Boolean = false): String? {
+            var bestUrl: String? = null
+            var bestScore = Int.MIN_VALUE
+
+            fun consider(url: String?, width: Int?, height: Int?, attachmentCtx: Boolean) {
+                val clean = normalizeUrl(url) ?: return
+                val score = scoreCandidate(clean, width, height, attachmentCtx) ?: return
+                if (score > bestScore) {
+                    bestScore = score
+                    bestUrl = clean
+                }
+            }
+
+            fun visit(node: JsonElement, attachmentCtx: Boolean, keyName: String? = null) {
+                when (node) {
+                    is JsonObject -> {
+                        val nextAttachmentCtx = attachmentCtx || isAttachmentKey(keyName)
+
+                        val directUrl = (node["url"] as? JsonPrimitive)?.contentOrNull
+                            ?: (node["gifUrl"] as? JsonPrimitive)?.contentOrNull
+                            ?: (node["imageUrl"] as? JsonPrimitive)?.contentOrNull
+                            ?: (node["src"] as? JsonPrimitive)?.contentOrNull
+                            ?: (node["uri"] as? JsonPrimitive)?.contentOrNull
+                        if (directUrl != null) {
+                            val w = (node["width"] as? JsonPrimitive)?.intOrNull
+                            val h = (node["height"] as? JsonPrimitive)?.intOrNull
+                            consider(directUrl, w, h, nextAttachmentCtx)
+                        }
+
+                        for (arrayKey in listOf("sources", "thumbnails")) {
+                            val arr = node[arrayKey] as? JsonArray ?: continue
+                            for (entry in arr) {
+                                val entryObj = entry as? JsonObject ?: continue
+                                val entryUrl = (entryObj["url"] as? JsonPrimitive)?.contentOrNull
+                                    ?: (entryObj["uri"] as? JsonPrimitive)?.contentOrNull
+                                val w = (entryObj["width"] as? JsonPrimitive)?.intOrNull
+                                val h = (entryObj["height"] as? JsonPrimitive)?.intOrNull
+                                consider(entryUrl, w, h, nextAttachmentCtx)
+                            }
+                        }
+
+                        for ((k, v) in node) {
+                            if (shouldSkipKey(k)) continue
+                            if (k.endsWith("Key") && v is JsonPrimitive) {
+                                val ref = v.contentOrNull
+                                if (!ref.isNullOrBlank()) {
+                                    mutationByKey[ref]?.let { targetMutation ->
+                                        visit(targetMutation, nextAttachmentCtx || isAttachmentKey(k), k)
+                                    }
+                                }
+                            }
+                            visit(v, nextAttachmentCtx, k)
+                        }
+                    }
+                    is JsonArray -> {
+                        node.forEach { visit(it, attachmentCtx, keyName) }
+                    }
+                    is JsonPrimitive -> {
+                        val text = node.contentOrNull
+                        if (text != null && (text.contains("tenor.com", ignoreCase = true) || text.contains(".gif", ignoreCase = true))) {
+                            consider(text, null, null, attachmentCtx)
+                        }
+                    }
+                }
+            }
+
+            visit(element, inAttachment)
+            return bestUrl
+        }
+
+        fun walkComments(node: JsonElement) {
+            when (node) {
+                is JsonObject -> {
+                    (node["commentEntityPayload"] as? JsonObject)?.let { payload ->
+                        val cid = ((payload["properties"] as? JsonObject)?.get("commentId") as? JsonPrimitive)?.contentOrNull
+                        if (!cid.isNullOrBlank() && cid !in result) {
+                            pickBestGifUrl(payload)?.let { result[cid] = it }
+                        }
+                    }
+                    (node["commentRenderer"] as? JsonObject)?.let { cr ->
+                        val cid = (cr["commentId"] as? JsonPrimitive)?.contentOrNull
+                        if (!cid.isNullOrBlank() && cid !in result) {
+                            pickBestGifUrl(cr)?.let { result[cid] = it }
+                        }
+                    }
+                    (node["commentViewModel"] as? JsonObject)?.let { vm ->
+                        val cid = (vm["commentId"] as? JsonPrimitive)?.contentOrNull
+                        if (!cid.isNullOrBlank() && cid !in result) {
+                            pickBestGifUrl(vm)?.let { result[cid] = it }
+                        }
+                    }
+                    for ((k, v) in node) {
+                        if (k != "replies") {
+                            walkComments(v)
+                        }
+                    }
+                }
+                is JsonArray -> node.forEach { walkComments(it) }
+                else -> Unit
+            }
+        }
+        walkComments(root)
+        return result
+    }
+
     private fun createSyntheticActionMenu(actionToken: String): CommentRenderer.ActionMenu {
         return CommentRenderer.ActionMenu(
             menuRenderer = CommentRenderer.ActionMenu.MenuRenderer(
@@ -1078,6 +1286,7 @@ object YouTube {
         val rawText = httpResponse.bodyAsText()
         val response = commentJson.decodeFromString<CommentResponse>(rawText)
         val tokensByCommentId = extractActionTokensByCommentId(rawText)
+        val gifUrlsByCommentId = extractGifUrlsByCommentId(rawText)
 
         val endpoints = response.onResponseReceivedEndpoints.orEmpty()
         val continuationItems = endpoints.flatMap { endpoint ->
@@ -1210,7 +1419,8 @@ object YouTube {
                             replyCount = replyCount.toIntOrNull() ?: 0,
                             actionButtons = resolvedButtons,
                             actionMenu = finalMenu,
-                            isAuthor = isAuthor
+                            isAuthor = isAuthor,
+                            gifUrl = gifUrlsByCommentId[commentId]
                         )
                     ),
                     replies = legacyMatch?.replies
@@ -1237,7 +1447,17 @@ object YouTube {
         val comments = allIds.mapNotNull { id ->
             val legacy = legacyCommentsMap[id]
             val modern = frameworkCommentsMap[id]
-            modern ?: legacy
+            val chosen = modern ?: legacy
+            val gifUrl = gifUrlsByCommentId[id]
+            if (gifUrl != null && chosen?.comment?.commentRenderer?.gifUrl.isNullOrBlank()) {
+                chosen?.copy(
+                    comment = chosen.comment?.copy(
+                        commentRenderer = chosen.comment.commentRenderer?.copy(gifUrl = gifUrl)
+                    )
+                )
+            } else {
+                chosen
+            }
         }.distinctBy { it.comment?.commentRenderer?.commentId ?: it.hashCode() }
 
         CommentsResult(
@@ -1254,6 +1474,7 @@ object YouTube {
         val rawText = httpResponse.bodyAsText()
         val response = commentJson.decodeFromString<CommentResponse>(rawText)
         val replyTokensByCommentId = extractActionTokensByCommentId(rawText)
+        val replyGifUrlsByCommentId = extractGifUrlsByCommentId(rawText)
 
         val endpoints = response.onResponseReceivedEndpoints.orEmpty()
         val continuationItems = endpoints.flatMap { endpoint ->
@@ -1354,7 +1575,8 @@ object YouTube {
                     },
                     actionMenu = finalMenu,
                     actionButtons = resolvedButtons,
-                    isAuthor = isAuthor
+                    isAuthor = isAuthor,
+                    gifUrl = replyGifUrlsByCommentId[replyId]
                 )
             }
         }
@@ -1366,6 +1588,7 @@ object YouTube {
         val mergedReplies = allIds.mapNotNull { id ->
             val legacy = allRepliesMap[id]
             val modern = allFrameworkRepliesMap[id]
+            val resolvedGifUrl = modern?.gifUrl ?: legacy?.gifUrl ?: replyGifUrlsByCommentId[id]
 
             if (legacy != null && modern != null) {
                 legacy.copy(
@@ -1374,7 +1597,8 @@ object YouTube {
                     replyCount = modern.replyCount ?: legacy.replyCount,
                     actionMenu = modern.actionMenu ?: legacy.actionMenu ?: replyMenusByCommentId[id],
                     actionButtons = modern.actionButtons ?: legacy.actionButtons ?: replyActionButtonsByCommentId[id],
-                    isAuthor = modern.isAuthor || legacy.isAuthor
+                    isAuthor = modern.isAuthor || legacy.isAuthor,
+                    gifUrl = resolvedGifUrl
                 )
             } else {
                 val single = modern ?: legacy
@@ -1384,7 +1608,8 @@ object YouTube {
                 single?.copy(
                     actionMenu = menu,
                     actionButtons = buttons,
-                    isAuthor = single.isAuthor || hasDelete
+                    isAuthor = single.isAuthor || hasDelete,
+                    gifUrl = resolvedGifUrl
                 )
             }
         }.distinctBy { it.commentId ?: it.hashCode() }

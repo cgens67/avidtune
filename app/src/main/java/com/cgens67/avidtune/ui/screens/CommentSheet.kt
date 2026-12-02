@@ -3,6 +3,10 @@ package com.cgens67.avidtune.ui.screens
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -10,10 +14,13 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -26,6 +33,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -34,6 +42,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
@@ -43,6 +52,7 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -54,6 +64,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -63,8 +74,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -86,9 +101,13 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.media3.common.C
 import coil.compose.AsyncImage
+import coil.compose.AsyncImagePainter
+import coil.request.ImageRequest
 import com.cgens67.avidtune.LocalPlayerConnection
 import com.cgens67.avidtune.R
 import com.cgens67.avidtune.constants.AccountChannelHandleKey
@@ -188,10 +207,14 @@ fun CommentSheet(
     val hasNextPage by commentViewModel.hasNextPage.collectAsState()
     val hasNextRepliesPage by commentViewModel.hasNextRepliesPage.collectAsState()
     val likedCommentIds by commentViewModel.likedCommentIds.collectAsState()
+    val translatedComments by commentViewModel.translatedComments.collectAsState()
+    val showingOriginalIds by commentViewModel.showingOriginalIds.collectAsState()
+    val translatingCommentIds by commentViewModel.translatingCommentIds.collectAsState()
     val context = LocalContext.current
     val guestLikePrompt = stringResource(R.string.sign_in_to_like)
     val fallbackAuthorLabel = stringResource(R.string.you)
     val justNowLabel = stringResource(R.string.just_now)
+    val translationFailedLabel = stringResource(R.string.translation_failed)
     val playerConnection = LocalPlayerConnection.current
     val onTimestampClick: (Long) -> Unit = { positionMs ->
         playerConnection?.player?.let { player ->
@@ -211,6 +234,7 @@ fun CommentSheet(
 
     var menuComment by remember { mutableStateOf<CommentRenderer?>(null) }
     var deleteCommentId by remember { mutableStateOf<String?>(null) }
+    var fullscreenGifUrl by remember { mutableStateOf<String?>(null) }
 
     val commentsListState = rememberLazyListState()
     val repliesListState = rememberLazyListState()
@@ -259,14 +283,6 @@ fun CommentSheet(
 
     LaunchedEffect(selectedThread) {
         commentViewModel.selectThread(selectedThread)
-    }
-
-    BackHandler(enabled = selectedThread != null) {
-        focusManager.clearFocus()
-        keyboardController?.hide()
-        selectedThread = null
-        textInput = ""
-        replyingToAuthor = null
     }
 
     val onSend: () -> Unit = {
@@ -359,8 +375,19 @@ fun CommentSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         dragHandle = { BottomSheetDefaults.DragHandle() },
-        containerColor = MaterialTheme.colorScheme.surfaceContainer
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        properties = ModalBottomSheetProperties(
+            shouldDismissOnBackPress = selectedThread == null
+        )
     ) {
+        BackHandler(enabled = selectedThread != null) {
+            focusManager.clearFocus()
+            keyboardController?.hide()
+            selectedThread = null
+            textInput = ""
+            replyingToAuthor = null
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxHeight()
@@ -636,6 +663,10 @@ fun CommentSheet(
                                         val liveReplyCount = commentViewModel.getLiveReplyCount(itemThread)
                                         val cid = renderer.commentId.orEmpty()
                                         val isLiked = likedCommentIds[cid] ?: (renderer.voteStatus == "UPVOTE")
+                                        val translatedText = translatedComments[cid]
+                                        val isShowingTranslated = translatedText != null && cid !in showingOriginalIds
+                                        val isTranslating = cid in translatingCommentIds
+                                        val commentRawText = renderer.contentText?.runs?.joinToString("") { it.text }.orEmpty()
 
                                         CommentCard(
                                             renderer = renderer,
@@ -645,6 +676,18 @@ fun CommentSheet(
                                             replyCount = liveReplyCount,
                                             isLoggedIn = isLoggedIn,
                                             isLiked = isLiked,
+                                            translatedText = translatedText,
+                                            isShowingTranslated = isShowingTranslated,
+                                            isTranslating = isTranslating,
+                                            onToggleTranslate = if (cid.isNotBlank() && commentRawText.isNotBlank()) {
+                                                {
+                                                    commentViewModel.toggleTranslateComment(cid, commentRawText) {
+                                                        Toast.makeText(context, translationFailedLabel, Toast.LENGTH_SHORT).show()
+                                                    }
+                                                }
+                                            } else {
+                                                null
+                                            },
                                             onLikeClick = { onLikeClick(renderer) },
                                             onCardClick = {
                                                 selectedThread = itemThread
@@ -662,6 +705,7 @@ fun CommentSheet(
                                                 null
                                             },
                                             onTimestampClick = onTimestampClick,
+                                            onGifClick = { url -> fullscreenGifUrl = url },
                                             onMoreClick = { menuComment = renderer }
                                         )
                                     }
@@ -708,6 +752,10 @@ fun CommentSheet(
                             ) {
                                 val mainCid = mainComment.commentId.orEmpty()
                                 val isMainLiked = likedCommentIds[mainCid] ?: (mainComment.voteStatus == "UPVOTE")
+                                val mainTranslatedText = translatedComments[mainCid]
+                                val isMainShowingTranslated = mainTranslatedText != null && mainCid !in showingOriginalIds
+                                val isMainTranslating = mainCid in translatingCommentIds
+                                val mainRawText = mainComment.contentText?.runs?.joinToString("") { it.text }.orEmpty()
 
                                 item {
                                     CommentCard(
@@ -719,6 +767,18 @@ fun CommentSheet(
                                         replyCount = 0,
                                         isLoggedIn = isLoggedIn,
                                         isLiked = isMainLiked,
+                                        translatedText = mainTranslatedText,
+                                        isShowingTranslated = isMainShowingTranslated,
+                                        isTranslating = isMainTranslating,
+                                        onToggleTranslate = if (mainCid.isNotBlank() && mainRawText.isNotBlank()) {
+                                            {
+                                                commentViewModel.toggleTranslateComment(mainCid, mainRawText) {
+                                                    Toast.makeText(context, translationFailedLabel, Toast.LENGTH_SHORT).show()
+                                                }
+                                            }
+                                        } else {
+                                            null
+                                        },
                                         onLikeClick = { onLikeClick(mainComment) },
                                         onReplyClick = if (isLoggedIn) {
                                             { onReplyToAuthor(parentAuthor) }
@@ -726,6 +786,7 @@ fun CommentSheet(
                                             null
                                         },
                                         onTimestampClick = onTimestampClick,
+                                        onGifClick = { url -> fullscreenGifUrl = url },
                                         onMoreClick = { menuComment = mainComment }
                                     )
                                 }
@@ -763,6 +824,10 @@ fun CommentSheet(
                                     val replyAuthor = replyRenderer.authorText?.runs?.firstOrNull()?.text ?: ""
                                     val replyCid = replyRenderer.commentId.orEmpty()
                                     val isReplyLiked = likedCommentIds[replyCid] ?: (replyRenderer.voteStatus == "UPVOTE")
+                                    val replyTranslatedText = translatedComments[replyCid]
+                                    val isReplyShowingTranslated = replyTranslatedText != null && replyCid !in showingOriginalIds
+                                    val isReplyTranslating = replyCid in translatingCommentIds
+                                    val replyRawText = replyRenderer.contentText?.runs?.joinToString("") { it.text }.orEmpty()
 
                                     Row(
                                         modifier = Modifier
@@ -778,6 +843,18 @@ fun CommentSheet(
                                             replyCount = 0,
                                             isLoggedIn = isLoggedIn,
                                             isLiked = isReplyLiked,
+                                            translatedText = replyTranslatedText,
+                                            isShowingTranslated = isReplyShowingTranslated,
+                                            isTranslating = isReplyTranslating,
+                                            onToggleTranslate = if (replyCid.isNotBlank() && replyRawText.isNotBlank()) {
+                                                {
+                                                    commentViewModel.toggleTranslateComment(replyCid, replyRawText) {
+                                                        Toast.makeText(context, translationFailedLabel, Toast.LENGTH_SHORT).show()
+                                                    }
+                                                }
+                                            } else {
+                                                null
+                                            },
                                             onLikeClick = { onLikeClick(replyRenderer) },
                                             onReplyClick = if (isLoggedIn) {
                                                 { onReplyToAuthor(replyAuthor) }
@@ -785,6 +862,7 @@ fun CommentSheet(
                                                 null
                                             },
                                             onTimestampClick = onTimestampClick,
+                                            onGifClick = { url -> fullscreenGifUrl = url },
                                             onMoreClick = { menuComment = replyRenderer }
                                         )
                                     }
@@ -1093,7 +1171,11 @@ fun CommentSheet(
             currentUserHandle,
             isLoggedIn
         )
+        val cid = comment.commentId.orEmpty()
         val commentText = comment.contentText?.runs?.joinToString("") { it.text }.orEmpty()
+        val translatedText = translatedComments[cid]
+        val isShowingTranslated = translatedText != null && cid !in showingOriginalIds
+        val displayedCommentText = if (isShowingTranslated) translatedText.orEmpty() else commentText
 
         ModalBottomSheet(
             onDismissRequest = { menuComment = null },
@@ -1111,7 +1193,7 @@ fun CommentSheet(
             ) {
                 MenuGroup(
                     items = listOfNotNull(
-                        if (commentText.isNotBlank()) {
+                        if (displayedCommentText.isNotBlank()) {
                             MenuItemData(
                                 icon = {
                                     Icon(
@@ -1124,7 +1206,34 @@ fun CommentSheet(
                                 title = { Text(stringResource(R.string.copy)) },
                                 onClick = {
                                     menuComment = null
-                                    clipboardManager.setText(AnnotatedString(commentText))
+                                    clipboardManager.setText(AnnotatedString(displayedCommentText))
+                                }
+                            )
+                        } else {
+                            null
+                        },
+                        if (commentText.isNotBlank() && cid.isNotBlank()) {
+                            MenuItemData(
+                                icon = {
+                                    Icon(
+                                        painter = painterResource(R.drawable.translate),
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                },
+                                title = {
+                                    Text(
+                                        stringResource(
+                                            if (isShowingTranslated) R.string.show_original_comment else R.string.Translate
+                                        )
+                                    )
+                                },
+                                onClick = {
+                                    menuComment = null
+                                    commentViewModel.toggleTranslateComment(cid, commentText) {
+                                        Toast.makeText(context, translationFailedLabel, Toast.LENGTH_SHORT).show()
+                                    }
                                 }
                             )
                         } else {
@@ -1147,7 +1256,6 @@ fun CommentSheet(
                                     )
                                 },
                                 onClick = {
-                                    val cid = comment.commentId
                                     menuComment = null
                                     deleteCommentId = cid
                                 }
@@ -1189,6 +1297,168 @@ fun CommentSheet(
             )
         }
     }
+
+    fullscreenGifUrl?.let { gifUrl ->
+        FullscreenGifDialog(
+            gifUrl = gifUrl,
+            onDismiss = { fullscreenGifUrl = null }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun FullscreenGifDialog(
+    gifUrl: String,
+    onDismiss: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
+    ) {
+        var imageState by remember(gifUrl) { mutableStateOf<AsyncImagePainter.State>(AsyncImagePainter.State.Empty) }
+        val isLoading = imageState is AsyncImagePainter.State.Loading || imageState is AsyncImagePainter.State.Empty
+        var scale by remember(gifUrl) { mutableFloatStateOf(1f) }
+        var offsetX by remember(gifUrl) { mutableFloatStateOf(0f) }
+        var offsetY by remember(gifUrl) { mutableFloatStateOf(0f) }
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.94f))
+                .pointerInput(Unit) {
+                    detectTapGestures(
+                        onTap = {
+                            if (scale <= 1.01f) {
+                                onDismiss()
+                            }
+                        }
+                    )
+                }
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(gifUrl) {
+                        detectTransformGestures { _, pan, zoom, _ ->
+                            val newScale = (scale * zoom).coerceIn(1f, 4f)
+                            scale = newScale
+                            if (newScale > 1f) {
+                                val maxOffsetX = (size.width * (newScale - 1f)) / 2f
+                                val maxOffsetY = (size.height * (newScale - 1f)) / 2f
+                                offsetX = (offsetX + pan.x).coerceIn(-maxOffsetX, maxOffsetX)
+                                offsetY = (offsetY + pan.y).coerceIn(-maxOffsetY, maxOffsetY)
+                            } else {
+                                offsetX = 0f
+                                offsetY = 0f
+                            }
+                        }
+                    }
+                    .pointerInput(gifUrl) {
+                        detectTapGestures(
+                            onDoubleTap = {
+                                if (scale > 1.05f) {
+                                    scale = 1f
+                                    offsetX = 0f
+                                    offsetY = 0f
+                                } else {
+                                    scale = 2.25f
+                                }
+                            },
+                            onTap = {
+                                if (scale <= 1.01f) {
+                                    onDismiss()
+                                }
+                            }
+                        )
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                AsyncImage(
+                    model = ImageRequest.Builder(LocalContext.current)
+                        .data(gifUrl)
+                        .crossfade(true)
+                        .build(),
+                    contentDescription = stringResource(R.string.comment_gif),
+                    contentScale = ContentScale.Fit,
+                    onState = { imageState = it },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 64.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                            translationX = offsetX
+                            translationY = offsetY
+                        }
+                )
+
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = isLoading,
+                    enter = fadeIn(),
+                    exit = fadeOut()
+                ) {
+                    LoadingIndicator(
+                        modifier = Modifier.size(52.dp),
+                        color = Color.White
+                    )
+                }
+
+                if (imageState is AsyncImagePainter.State.Error) {
+                    Icon(
+                        painter = painterResource(R.drawable.error),
+                        contentDescription = null,
+                        tint = Color.White.copy(alpha = 0.8f),
+                        modifier = Modifier.size(44.dp)
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = Color.White.copy(alpha = 0.16f)
+                ) {
+                    Text(
+                        text = "GIF",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = Color.White,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
+
+                Surface(
+                    onClick = onDismiss,
+                    shape = CircleShape,
+                    color = Color.White.copy(alpha = 0.18f),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .size(44.dp)
+                        .testTag("fullscreen_gif_close_button")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            painter = painterResource(R.drawable.close),
+                            contentDescription = stringResource(R.string.close),
+                            tint = Color.White,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -1203,10 +1473,15 @@ private fun CommentCard(
     replyCount: Int = 0,
     isLoggedIn: Boolean = false,
     isLiked: Boolean = false,
+    translatedText: String? = null,
+    isShowingTranslated: Boolean = false,
+    isTranslating: Boolean = false,
+    onToggleTranslate: (() -> Unit)? = null,
     onLikeClick: () -> Unit,
     onCardClick: (() -> Unit)? = null,
     onReplyClick: (() -> Unit)? = null,
     onTimestampClick: ((Long) -> Unit)? = null,
+    onGifClick: ((String) -> Unit)? = null,
     onMoreClick: () -> Unit
 ) {
     Surface(
@@ -1312,8 +1587,11 @@ private fun CommentCard(
                 Spacer(modifier = Modifier.height(3.dp))
 
                 val rawText = renderer.contentText?.runs?.joinToString("") { it.text } ?: ""
+                val displayText = if (isShowingTranslated && !translatedText.isNullOrBlank()) translatedText else rawText
+                val hasGif = !renderer.gifUrl.isNullOrBlank()
+                val hasMenuActions = rawText.isNotBlank() || isOwn
                 val primaryColor = MaterialTheme.colorScheme.primary
-                val styledText = remember(rawText, primaryColor, onTimestampClick) {
+                val styledText = remember(displayText, primaryColor, onTimestampClick) {
                     val timestampLinkStyles = TextLinkStyles(
                         style = SpanStyle(
                             color = primaryColor,
@@ -1323,9 +1601,9 @@ private fun CommentCard(
                     )
                     buildAnnotatedString {
                         var lastIndex = 0
-                        COMMENT_TOKEN_REGEX.findAll(rawText).forEach { match ->
+                        COMMENT_TOKEN_REGEX.findAll(displayText).forEach { match ->
                             if (match.range.first > lastIndex) {
-                                append(rawText.substring(lastIndex, match.range.first))
+                                append(displayText.substring(lastIndex, match.range.first))
                             }
                             val token = match.value
                             if (token.startsWith("@")) {
@@ -1360,17 +1638,170 @@ private fun CommentCard(
                             }
                             lastIndex = match.range.last + 1
                         }
-                        if (lastIndex < rawText.length) {
-                            append(rawText.substring(lastIndex))
+                        if (lastIndex < displayText.length) {
+                            append(displayText.substring(lastIndex))
                         }
                     }
                 }
 
-                Text(
-                    text = styledText,
-                    style = if (isHero) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium,
-                    lineHeight = if (isHero) 22.sp else 20.sp
-                )
+                if (displayText.isNotBlank() || !hasGif) {
+                    Text(
+                        text = styledText,
+                        style = if (isHero) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium,
+                        lineHeight = if (isHero) 22.sp else 20.sp
+                    )
+                }
+
+                if (isTranslating) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(12.dp),
+                            strokeWidth = 1.5.dp,
+                            color = primaryColor
+                        )
+                        Text(
+                            text = stringResource(R.string.translating),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else if (!translatedText.isNullOrBlank() && onToggleTranslate != null) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClick = onToggleTranslate)
+                            .padding(vertical = 2.dp, horizontal = 2.dp)
+                            .testTag("comment_translation_toggle")
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.translate),
+                            contentDescription = null,
+                            tint = primaryColor,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = if (isShowingTranslated) {
+                                "${stringResource(R.string.translated)} · ${stringResource(R.string.show_original_comment)}"
+                            } else {
+                                stringResource(R.string.Translate)
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = primaryColor
+                        )
+                    }
+                }
+
+                if (hasGif) {
+                    val gifUrl = renderer.gifUrl!!
+                    if (displayText.isNotBlank() || isTranslating || !translatedText.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+                    var gifState by remember(gifUrl) {
+                        mutableStateOf<AsyncImagePainter.State>(AsyncImagePainter.State.Empty)
+                    }
+                    val isGifLoading = gifState is AsyncImagePainter.State.Loading ||
+                        gifState is AsyncImagePainter.State.Empty
+                    val isGifError = gifState is AsyncImagePainter.State.Error
+                    val intrinsicSize = (gifState as? AsyncImagePainter.State.Success)?.painter?.intrinsicSize
+
+                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                        val maxW = minOf(maxWidth, 320.dp)
+                        val maxH = 300.dp
+                        val (targetW, targetH) = remember(intrinsicSize, maxW, maxH) {
+                            if (intrinsicSize != null && intrinsicSize.isSpecified &&
+                                intrinsicSize.width > 0f && intrinsicSize.height > 0f
+                            ) {
+                                val ratio = (intrinsicSize.width / intrinsicSize.height).coerceIn(0.45f, 2.5f)
+                                if (maxW / ratio <= maxH) {
+                                    maxW to (maxW / ratio)
+                                } else {
+                                    (maxH * ratio) to maxH
+                                }
+                            } else {
+                                maxW to 190.dp
+                            }
+                        }
+                        val animatedW by animateDpAsState(
+                            targetValue = targetW,
+                            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                            label = "CommentGifWidth"
+                        )
+                        val animatedH by animateDpAsState(
+                            targetValue = targetH,
+                            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                            label = "CommentGifHeight"
+                        )
+
+                        Box(
+                            modifier = Modifier
+                                .size(width = animatedW, height = animatedH)
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f))
+                                .clickable { onGifClick?.invoke(gifUrl) }
+                                .testTag("comment_gif_box")
+                        ) {
+                            AsyncImage(
+                                model = ImageRequest.Builder(LocalContext.current)
+                                    .data(gifUrl)
+                                    .crossfade(true)
+                                    .build(),
+                                contentDescription = stringResource(R.string.comment_gif),
+                                contentScale = ContentScale.Fit,
+                                onState = { gifState = it },
+                                modifier = Modifier.fillMaxSize()
+                            )
+
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = isGifLoading,
+                                enter = fadeIn(),
+                                exit = fadeOut(),
+                                modifier = Modifier.align(Alignment.Center)
+                            ) {
+                                LoadingIndicator(
+                                    modifier = Modifier.size(38.dp),
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+
+                            if (isGifError) {
+                                Icon(
+                                    painter = painterResource(R.drawable.error),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .align(Alignment.Center)
+                                )
+                            }
+
+                            Surface(
+                                shape = CircleShape,
+                                color = Color.Black.copy(alpha = 0.55f),
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(8.dp)
+                            ) {
+                                Text(
+                                    text = "GIF",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                    }
+                }
 
                 Spacer(modifier = Modifier.height(10.dp))
 
@@ -1498,21 +1929,23 @@ private fun CommentCard(
 
                     Spacer(modifier = Modifier.weight(1f))
 
-                    Surface(
-                        onClick = onMoreClick,
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f),
-                        modifier = Modifier
-                            .size(32.dp)
-                            .testTag("comment_more_button")
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                painter = painterResource(R.drawable.more_vert),
-                                contentDescription = stringResource(R.string.more_options),
-                                modifier = Modifier.size(16.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                    if (hasMenuActions) {
+                        Surface(
+                            onClick = onMoreClick,
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f),
+                            modifier = Modifier
+                                .size(32.dp)
+                                .testTag("comment_more_button")
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    painter = painterResource(R.drawable.more_vert),
+                                    contentDescription = stringResource(R.string.more_options),
+                                    modifier = Modifier.size(16.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }

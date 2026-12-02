@@ -36,6 +36,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
@@ -184,7 +185,7 @@ fun ExportDropdown(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ExportAudioBottomSheet(
     song: Song,
@@ -513,6 +514,10 @@ fun ExportAudioBottomSheet(
 
                                 Button(
                                     onClick = { launchExport(null) },
+                                    shapes = ButtonDefaults.shapes(
+                                        shape = CircleShape,
+                                        pressedShape = RoundedCornerShape(10.dp)
+                                    ),
                                     modifier = Modifier.weight(1f).height(50.dp).testTag("export_confirm_button"),
                                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                                 ) {

@@ -1881,4 +1881,8 @@
     <string name="like">点赞</string>
     <string name="copy">复制</string>
     <string name="send">发送</string>
+    <string name="show_original_comment">显示原文</string>
+    <string name="translating">正在翻译…</string>
+    <string name="translated">已翻译</string>
+    <string name="comment_gif">评论动图</string>
 </resources>

@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -53,25 +54,39 @@ constructor(
             .flatMapLatest { (sortType, descending) ->
                 when (playlist) {
                     "liked" -> database.likedSongs(sortType, descending).flowOn(Dispatchers.IO)
-                    "downloaded" -> combine(
-                        downloadUtil.downloads,
-                        database.allSongs().flowOn(Dispatchers.IO),
-                    ) { downloads, songs ->
-                        songs
-                            .filter { downloads[it.id]?.state == Download.STATE_COMPLETED }
-                            .let { completed ->
-                                when (sortType) {
-                                    SongSortType.CREATE_DATE -> completed.sortedBy {
-                                        downloads[it.id]?.updateTimeMs ?: 0L
+                    "downloaded" -> downloadUtil.downloads
+                        .map { downloads ->
+                            downloads.filterValues { it.state == Download.STATE_COMPLETED }
+                                .mapValues { it.value.updateTimeMs }
+                        }
+                        .distinctUntilChanged()
+                        .flatMapLatest { completedTimes ->
+                            val ids = completedTimes.keys.toList()
+                            if (ids.isEmpty()) {
+                                flowOf(emptyList())
+                            } else {
+                                val chunks = ids.chunked(500)
+                                val songsFlow = if (chunks.size == 1) {
+                                    database.songsByIds(chunks.first())
+                                } else {
+                                    combine(chunks.map { database.songsByIds(it) }) { lists ->
+                                        lists.flatMap { it }
                                     }
-                                    SongSortType.NAME -> completed.sortedBy { it.song.title }
-                                    SongSortType.ARTIST -> completed.sortedBy { song ->
-                                        song.artists.joinToString(separator = "") { it.name }
-                                    }
-                                    SongSortType.PLAY_TIME -> completed.sortedBy { it.song.totalPlayTime }
-                                }.reversed(descending)
+                                }
+                                songsFlow.map { songs ->
+                                    when (sortType) {
+                                        SongSortType.CREATE_DATE -> songs.sortedBy {
+                                            completedTimes[it.id] ?: 0L
+                                        }
+                                        SongSortType.NAME -> songs.sortedBy { it.song.title }
+                                        SongSortType.ARTIST -> songs.sortedBy { song ->
+                                            song.artists.joinToString(separator = "") { it.name }
+                                        }
+                                        SongSortType.PLAY_TIME -> songs.sortedBy { it.song.totalPlayTime }
+                                    }.reversed(descending)
+                                }
                             }
-                    }.flowOn(Dispatchers.IO)
+                        }.flowOn(Dispatchers.IO)
 
                     else -> MutableStateFlow(emptyList())
                 }

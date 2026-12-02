@@ -3,6 +3,7 @@ package com.cgens67.avidtune.viewmodels
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cgens67.avidtune.ui.screens.CommentSort
+import com.cgens67.avidtune.utils.TranslationHelper
 import com.cgens67.innertube.YouTube
 import com.cgens67.innertube.models.AccountInfo
 import com.cgens67.innertube.models.Run
@@ -12,6 +13,7 @@ import com.cgens67.innertube.models.Thumbnails
 import com.cgens67.innertube.models.comment.CommentRenderer
 import com.cgens67.innertube.models.comment.CommentThreadRenderer
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,6 +21,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -49,6 +52,15 @@ class YTMusicCommentViewModel @Inject constructor() : ViewModel() {
     private val _likedCommentIds = MutableStateFlow<Map<String, Boolean>>(emptyMap())
     val likedCommentIds: StateFlow<Map<String, Boolean>> = _likedCommentIds.asStateFlow()
 
+    private val _translatedComments = MutableStateFlow<Map<String, String>>(emptyMap())
+    val translatedComments: StateFlow<Map<String, String>> = _translatedComments.asStateFlow()
+
+    private val _showingOriginalIds = MutableStateFlow<Set<String>>(emptySet())
+    val showingOriginalIds: StateFlow<Set<String>> = _showingOriginalIds.asStateFlow()
+
+    private val _translatingCommentIds = MutableStateFlow<Set<String>>(emptySet())
+    val translatingCommentIds: StateFlow<Set<String>> = _translatingCommentIds.asStateFlow()
+
     private val _currentAccountInfo = MutableStateFlow<AccountInfo?>(null)
     val currentAccountInfo: StateFlow<AccountInfo?> = _currentAccountInfo.asStateFlow()
 
@@ -74,6 +86,39 @@ class YTMusicCommentViewModel @Inject constructor() : ViewModel() {
     fun toggleLikeComment(commentId: String, initialLiked: Boolean = false) {
         val current = _likedCommentIds.value[commentId] ?: initialLiked
         _likedCommentIds.value = _likedCommentIds.value + (commentId to !current)
+    }
+
+    fun toggleTranslateComment(
+        commentId: String,
+        originalText: String,
+        onFailure: () -> Unit = {}
+    ) {
+        if (commentId.isBlank() || originalText.isBlank()) return
+        if (commentId in _translatingCommentIds.value) return
+
+        if (_translatedComments.value.containsKey(commentId)) {
+            val currentOriginal = _showingOriginalIds.value
+            _showingOriginalIds.value = if (commentId in currentOriginal) {
+                currentOriginal - commentId
+            } else {
+                currentOriginal + commentId
+            }
+            return
+        }
+
+        _translatingCommentIds.value = _translatingCommentIds.value + commentId
+        viewModelScope.launch {
+            val translated = withContext(Dispatchers.IO) {
+                TranslationHelper.translate(originalText)
+            }
+            _translatingCommentIds.value = _translatingCommentIds.value - commentId
+            if (!translated.isNullOrBlank()) {
+                _translatedComments.value = _translatedComments.value + (commentId to translated)
+                _showingOriginalIds.value = _showingOriginalIds.value - commentId
+            } else {
+                onFailure()
+            }
+        }
     }
 
     fun getLiveReplyCount(thread: CommentThreadRenderer): Int {
@@ -155,6 +200,9 @@ class YTMusicCommentViewModel @Inject constructor() : ViewModel() {
 
         if (!sameVideo) {
             _likedCommentIds.value = emptyMap()
+            _translatedComments.value = emptyMap()
+            _showingOriginalIds.value = emptySet()
+            _translatingCommentIds.value = emptySet()
             topComments = emptyList()
             topNextToken = null
             newestComments = emptyList()

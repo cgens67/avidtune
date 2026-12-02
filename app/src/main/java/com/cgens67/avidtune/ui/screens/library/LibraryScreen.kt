@@ -254,7 +254,7 @@ import com.cgens67.avidtune.utils.joinByBullet
 import com.cgens67.avidtune.utils.makeTimeString
 import com.cgens67.avidtune.utils.rememberEnumPreference
 import com.cgens67.avidtune.utils.rememberPreference
-import com.cgens67.avidtune.viewmodels.HistoryViewModel
+import com.cgens67.avidtune.viewmodels.CachePlaylistViewModel
 import com.cgens67.avidtune.viewmodels.LibraryAlbumsViewModel
 import com.cgens67.avidtune.viewmodels.LibraryArtistsViewModel
 import com.cgens67.avidtune.viewmodels.LibraryMixViewModel
@@ -2707,10 +2707,9 @@ fun LibraryArtistsScreen(
 fun CachePlaylistScreen(
     navController: NavController,
     scrollBehavior: TopAppBarScrollBehavior,
-    viewModel: HistoryViewModel = hiltViewModel()
+    viewModel: CachePlaylistViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
-    val database = LocalDatabase.current
     val menuState = LocalMenuState.current
     val playerConnection = LocalPlayerConnection.current
     val haptic = LocalHapticFeedback.current
@@ -2718,9 +2717,8 @@ fun CachePlaylistScreen(
 
     val isPlaying by (playerConnection?.isPlaying?.collectAsState() ?: remember { mutableStateOf(false) })
     val mediaMetadata by (playerConnection?.mediaMetadata?.collectAsState() ?: remember { mutableStateOf(null) })
-    val events by viewModel.events.collectAsState()
-    val dbSongsState by database.allSongs().collectAsState(initial = null)
-    val dbSongs = dbSongsState.orEmpty()
+    val cachedSongsState by viewModel.cachedSongs.collectAsState()
+    val allSongs = cachedSongsState.orEmpty()
     val downloads by LocalDownloadUtil.current.downloads.collectAsState()
 
     val (coverResolution) = rememberEnumPreference(
@@ -2728,25 +2726,16 @@ fun CachePlaylistScreen(
         defaultValue = CoverResolution.RES_1080
     )
 
-    var cachedSongIds by remember { mutableStateOf<Set<String>?>(null) }
-    LaunchedEffect(playerConnection) {
-        cachedSongIds = if (playerConnection == null) {
-            null
-        } else {
-            withContext(Dispatchers.IO) {
-                runCatching {
-                    playerConnection.service.playerCache.keys.map { it.toString() }.toSet()
-                }.getOrDefault(emptySet())
-            }
+    LaunchedEffect(Unit) {
+        viewModel.refreshCachedSongs()
+    }
+    LaunchedEffect(menuState.isVisible) {
+        if (!menuState.isVisible) {
+            viewModel.refreshCachedSongs()
         }
     }
-
-    val allSongs = remember(events, dbSongs, cachedSongIds) {
-        val ids = cachedSongIds ?: return@remember emptyList()
-        val fromEvents = events.values.flatten().map { it.song }
-        (fromEvents + dbSongs)
-            .distinctBy { it.id }
-            .filter { it.id in ids }
+    LaunchedEffect(mediaMetadata?.id) {
+        viewModel.refreshCachedSongs()
     }
 
     var isSearching by rememberSaveable { mutableStateOf(false) }
@@ -2882,7 +2871,7 @@ fun CachePlaylistScreen(
     }
 
     val cacheTrackList: LazyListScope.() -> Unit = {
-        if (dbSongsState == null || cachedSongIds == null) {
+        if (cachedSongsState == null) {
             item(key = "cache_loading") {
                 PlaylistInlineLoadingSkeleton()
             }

@@ -1904,4 +1904,8 @@
     <string name="like">Like</string>
     <string name="copy">Copy</string>
     <string name="send">Send</string>
+    <string name="show_original_comment">Show original</string>
+    <string name="translating">Translating…</string>
+    <string name="translated">Translated</string>
+    <string name="comment_gif">Comment GIF</string>
 </resources>

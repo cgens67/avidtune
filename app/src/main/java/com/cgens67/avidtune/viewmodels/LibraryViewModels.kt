@@ -50,6 +50,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -83,38 +84,53 @@ constructor(
                     SongFilter.LIBRARY -> database.songs(sortType, descending).flowOn(Dispatchers.IO)
                     SongFilter.LIKED -> database.likedSongs(sortType, descending).flowOn(Dispatchers.IO)
                     SongFilter.DOWNLOADED ->
-                        combine(
-                            downloadUtil.downloads,
-                            database.allSongs().flowOn(Dispatchers.IO),
-                        ) { downloads, songs ->
-                            val downloaded = songs.filter {
-                                downloads[it.id]?.state == Download.STATE_COMPLETED
+                        downloadUtil.downloads
+                            .map { downloads ->
+                                downloads.filterValues { it.state == Download.STATE_COMPLETED }
+                                    .mapValues { it.value.updateTimeMs }
                             }
-                            when (sortType) {
-                                SongSortType.CREATE_DATE -> downloaded.sortedBy {
-                                    downloads[it.id]?.updateTimeMs ?: 0L
-                                }
-
-                                SongSortType.NAME -> downloaded.sortedBy { it.song.title }
-                                SongSortType.ARTIST -> {
-                                    val collator = Collator.getInstance(Locale.getDefault())
-                                    collator.strength = Collator.PRIMARY
-                                    downloaded
-                                        .sortedWith(
-                                            compareBy(collator) { song ->
-                                                song.artists.joinToString("") { it.name }
-                                            },
-                                        ).groupBy { it.album?.title }
-                                        .flatMap { (_, songsByAlbum) ->
-                                            songsByAlbum.sortedBy { album ->
-                                                album.artists.joinToString("") { it.name }
-                                            }
+                            .distinctUntilChanged()
+                            .flatMapLatest { completedTimes ->
+                                val ids = completedTimes.keys.toList()
+                                if (ids.isEmpty()) {
+                                    flowOf(emptyList())
+                                } else {
+                                    val chunks = ids.chunked(500)
+                                    val songsFlow = if (chunks.size == 1) {
+                                        database.songsByIds(chunks.first())
+                                    } else {
+                                        combine(chunks.map { database.songsByIds(it) }) { lists ->
+                                            lists.flatMap { it }
                                         }
-                                }
+                                    }
+                                    songsFlow.map { downloaded ->
+                                        when (sortType) {
+                                            SongSortType.CREATE_DATE -> downloaded.sortedBy {
+                                                completedTimes[it.id] ?: 0L
+                                            }
 
-                                SongSortType.PLAY_TIME -> downloaded.sortedBy { it.song.totalPlayTime }
-                            }.reversed(descending)
-                        }.flowOn(Dispatchers.IO)
+                                            SongSortType.NAME -> downloaded.sortedBy { it.song.title }
+                                            SongSortType.ARTIST -> {
+                                                val collator = Collator.getInstance(Locale.getDefault())
+                                                collator.strength = Collator.PRIMARY
+                                                downloaded
+                                                    .sortedWith(
+                                                        compareBy(collator) { song ->
+                                                            song.artists.joinToString("") { it.name }
+                                                        },
+                                                    ).groupBy { it.album?.title }
+                                                    .flatMap { (_, songsByAlbum) ->
+                                                        songsByAlbum.sortedBy { album ->
+                                                            album.artists.joinToString("") { it.name }
+                                                        }
+                                                    }
+                                            }
+
+                                            SongSortType.PLAY_TIME -> downloaded.sortedBy { it.song.totalPlayTime }
+                                        }.reversed(descending)
+                                    }
+                                }
+                            }.flowOn(Dispatchers.IO)
                 }
             }.stateIn(viewModelScope, SharingStarted.Lazily, null)
 

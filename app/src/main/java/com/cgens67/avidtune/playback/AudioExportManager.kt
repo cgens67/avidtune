@@ -3,9 +3,13 @@ package com.cgens67.avidtune.playback
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.ContextCompat
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.cache.SimpleCache
 import com.cgens67.avidtune.R
 import com.cgens67.avidtune.db.MusicDatabase
 import com.cgens67.avidtune.db.entities.Song
+import com.cgens67.avidtune.di.DownloadCache
+import com.cgens67.avidtune.di.PlayerCache
 import com.cgens67.avidtune.lyrics.LyricsHelper
 import com.cgens67.avidtune.models.toMediaMetadata
 import com.cgens67.avidtune.models.toSong
@@ -108,10 +112,13 @@ sealed interface ExportNotificationEvent {
 }
 
 @Singleton
+@OptIn(UnstableApi::class)
 class AudioExportManager @Inject constructor(
     @ApplicationContext private val context: Context,
     private val database: MusicDatabase,
     private val lyricsHelper: LyricsHelper,
+    @DownloadCache private val downloadCache: SimpleCache,
+    @PlayerCache private val playerCache: SimpleCache,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -302,6 +309,67 @@ class AudioExportManager @Inject constructor(
 
         val job = scope.launch {
             try {
+                val cachedOutcome = AudioExportHelper.tryExportFromLocalCache(
+                    context = context,
+                    database = database,
+                    lyricsHelper = lyricsHelper,
+                    downloadCache = downloadCache,
+                    playerCache = playerCache,
+                    song = song,
+                    options = options,
+                    onCacheHit = { _, totalBytes, sourceLabel ->
+                        _singleTasks.update { current ->
+                            current + (song.id to (current[song.id] ?: SingleExportTaskState(song)).copy(
+                                state = ExportState.DOWNLOADING,
+                                phase = ExportPhase.DOWNLOADING,
+                                progress = 0f,
+                                downloadedBytes = 0L,
+                                totalSizeBytes = totalBytes,
+                                source = sourceLabel,
+                                errorMessage = "",
+                            ))
+                        }
+                    },
+                    onPhase = { phase ->
+                        _singleTasks.update { current ->
+                            val existing = current[song.id] ?: return@update current
+                            current + (song.id to existing.copy(phase = phase))
+                        }
+                    },
+                    onProgress = { dlBytes, totalBytes, fraction ->
+                        _singleTasks.update { current ->
+                            val existing = current[song.id] ?: return@update current
+                            current + (song.id to existing.copy(
+                                downloadedBytes = dlBytes,
+                                totalSizeBytes = if (totalBytes > 0) totalBytes else existing.totalSizeBytes,
+                                progress = fraction,
+                            ))
+                        }
+                    },
+                )
+                coroutineContext.ensureActive()
+
+                if (cachedOutcome != null) {
+                    _singleTasks.update { current ->
+                        val existing = current[song.id] ?: SingleExportTaskState(song)
+                        current + (song.id to existing.copy(
+                            state = ExportState.SUCCESS,
+                            progress = 1f,
+                            totalSizeBytes = cachedOutcome.bytesWritten.coerceAtLeast(existing.totalSizeBytes),
+                            tagsEmbedded = cachedOutcome.tagsEmbedded,
+                            source = cachedOutcome.source,
+                        ))
+                    }
+                    _notificationEvents.tryEmit(
+                        ExportNotificationEvent.SingleCompleted(
+                            songId = song.id,
+                            title = song.song.title,
+                            success = true,
+                        )
+                    )
+                    return@launch
+                }
+
                 val streams = AudioExportHelper.fetchCandidateStreams(
                     context = context,
                     database = database,
@@ -563,25 +631,13 @@ class AudioExportManager @Inject constructor(
                     val totalTrackNum = if (preserveTrackNumbers) allSongs.size else null
 
                     try {
-                        val streams = AudioExportHelper.fetchCandidateStreams(
-                            context = context,
-                            database = database,
-                            songId = song.song.id,
-                        )
-                        val match = AudioExportHelper.selectBestStream(
-                            streams = streams,
-                            preferredFormat = options.format,
-                            preferredQuality = options.quality,
-                        ) ?: throw IllegalStateException(
-                            context.getString(R.string.export_error_extraction_failed)
-                        )
-
-                        AudioExportHelper.exportSongWithStream(
+                        val cachedOutcome = AudioExportHelper.tryExportFromLocalCache(
                             context = context,
                             database = database,
                             lyricsHelper = lyricsHelper,
+                            downloadCache = downloadCache,
+                            playerCache = playerCache,
                             song = song,
-                            stream = match,
                             options = options,
                             trackNumber = trackNum,
                             totalTracks = totalTrackNum,
@@ -594,8 +650,44 @@ class AudioExportManager @Inject constructor(
                                 _batchTask.update { state ->
                                     state?.copy(currentTrackProgress = fraction)
                                 }
-                            }
+                            },
                         )
+
+                        if (cachedOutcome == null) {
+                            val streams = AudioExportHelper.fetchCandidateStreams(
+                                context = context,
+                                database = database,
+                                songId = song.song.id,
+                            )
+                            val match = AudioExportHelper.selectBestStream(
+                                streams = streams,
+                                preferredFormat = options.format,
+                                preferredQuality = options.quality,
+                            ) ?: throw IllegalStateException(
+                                context.getString(R.string.export_error_extraction_failed)
+                            )
+
+                            AudioExportHelper.exportSongWithStream(
+                                context = context,
+                                database = database,
+                                lyricsHelper = lyricsHelper,
+                                song = song,
+                                stream = match,
+                                options = options,
+                                trackNumber = trackNum,
+                                totalTracks = totalTrackNum,
+                                onPhase = { phase ->
+                                    _batchTask.update { state ->
+                                        state?.copy(currentPhase = phase)
+                                    }
+                                },
+                                onProgress = { _, _, fraction ->
+                                    _batchTask.update { state ->
+                                        state?.copy(currentTrackProgress = fraction)
+                                    }
+                                }
+                            )
+                        }
 
                         succeeded++
                         _batchTask.update { state ->

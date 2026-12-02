@@ -66,6 +66,7 @@ data class CommentRenderer(
     val actionButtons: ActionButtons? = null,
     val isAuthor: Boolean = false,
     val actionMenu: ActionMenu? = null,
+    val gifUrl: String? = null,
 ) {
     fun getDeleteActionToken(): String? {
         val menuAction = actionMenu?.getDeleteActionToken()

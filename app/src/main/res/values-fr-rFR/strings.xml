@@ -1901,4 +1901,8 @@
     <string name="like">J\'aime</string>
     <string name="copy">Copier</string>
     <string name="send">Envoyer</string>
+    <string name="show_original_comment">Afficher l\'original</string>
+    <string name="translating">Traduction…</string>
+    <string name="translated">Traduit</string>
+    <string name="comment_gif">GIF du commentaire</string>
 </resources>

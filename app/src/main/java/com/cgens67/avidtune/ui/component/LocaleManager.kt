@@ -153,7 +153,7 @@ class LocaleManager private constructor(private val context: Context) {
         // Flag and translation state mapping
         private val LANGUAGE_METADATA = mapOf(
             "en" to LanguageMetadata("🇺🇸", CompletionStatus.COMPLETE, "v1.6.0"),
-            "es" to LanguageMetadata("🇪🇸", CompletionStatus.INCOMPLETE, "v0.9.4"),
+            "es" to LanguageMetadata("🇪🇸", CompletionStatus.COMPLETE, "v1.6.0"),
             "fr" to LanguageMetadata("🇫🇷", CompletionStatus.COMPLETE, "v1.6.0"),
             "de" to LanguageMetadata("🇩🇪", CompletionStatus.COMPLETE, "v1.6.0"),
             "it" to LanguageMetadata("🇮🇹", CompletionStatus.INCOMPLETE, "v0.9.4"),
@@ -161,7 +161,7 @@ class LocaleManager private constructor(private val context: Context) {
             "pt-PT" to LanguageMetadata("🇵🇹", CompletionStatus.INCOMPLETE, "v0.9.4"),
             "ru" to LanguageMetadata("🇷🇺", CompletionStatus.INCOMPLETE, "v0.9.4"),
             "zh-CN" to LanguageMetadata("🇨🇳", CompletionStatus.COMPLETE, "v1.6.0"),
-            "zh-TW" to LanguageMetadata("🇹🇼", CompletionStatus.INCOMPLETE, "v1.5.0-rc1"),
+            "zh-TW" to LanguageMetadata("🇹🇼", CompletionStatus.COMPLETE, "v1.6.0"),
             "ja" to LanguageMetadata("🇯🇵", CompletionStatus.INCOMPLETE, "v0.9.4"),
             "ko" to LanguageMetadata("🇰🇷", CompletionStatus.INCOMPLETE, "v0.9.4"),
             "ar" to LanguageMetadata("🇸🇦", CompletionStatus.BETA, "v0.9.4"),

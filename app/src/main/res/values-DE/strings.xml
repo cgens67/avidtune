@@ -1898,4 +1898,8 @@
     <string name="like">Gefällt mir</string>
     <string name="copy">Kopieren</string>
     <string name="send">Senden</string>
+    <string name="show_original_comment">Original anzeigen</string>
+    <string name="translating">Wird übersetzt…</string>
+    <string name="translated">Übersetzt</string>
+    <string name="comment_gif">Kommentar-GIF</string>
 </resources>
