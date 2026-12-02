@@ -20,6 +20,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
@@ -51,30 +52,26 @@ constructor(
             .distinctUntilChanged()
             .flatMapLatest { (sortType, descending) ->
                 when (playlist) {
-                    "liked" -> database.likedSongs(sortType, descending)
-                    "downloaded" -> downloadUtil.downloads.flatMapLatest { downloads ->
-                        database.allSongs()
-                            .flowOn(Dispatchers.IO)
-                            .map { songs ->
-                                songs.filter {
-                                    downloads[it.id]?.state == Download.STATE_COMPLETED
-                                }
-                            }
-                            .map { songs ->
+                    "liked" -> database.likedSongs(sortType, descending).flowOn(Dispatchers.IO)
+                    "downloaded" -> combine(
+                        downloadUtil.downloads,
+                        database.allSongs().flowOn(Dispatchers.IO),
+                    ) { downloads, songs ->
+                        songs
+                            .filter { downloads[it.id]?.state == Download.STATE_COMPLETED }
+                            .let { completed ->
                                 when (sortType) {
-                                    SongSortType.CREATE_DATE -> songs.sortedBy {
+                                    SongSortType.CREATE_DATE -> completed.sortedBy {
                                         downloads[it.id]?.updateTimeMs ?: 0L
                                     }
-
-                                    SongSortType.NAME -> songs.sortedBy { it.song.title }
-                                    SongSortType.ARTIST -> songs.sortedBy { song ->
+                                    SongSortType.NAME -> completed.sortedBy { it.song.title }
+                                    SongSortType.ARTIST -> completed.sortedBy { song ->
                                         song.artists.joinToString(separator = "") { it.name }
                                     }
-
-                                    SongSortType.PLAY_TIME -> songs.sortedBy { it.song.totalPlayTime }
+                                    SongSortType.PLAY_TIME -> completed.sortedBy { it.song.totalPlayTime }
                                 }.reversed(descending)
                             }
-                    }
+                    }.flowOn(Dispatchers.IO)
 
                     else -> MutableStateFlow(emptyList())
                 }

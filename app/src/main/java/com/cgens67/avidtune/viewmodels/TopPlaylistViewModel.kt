@@ -8,10 +8,12 @@ import com.cgens67.avidtune.constants.MyTopFilter
 import com.cgens67.avidtune.db.MusicDatabase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
@@ -32,5 +34,7 @@ constructor(
         topPeriod
             .flatMapLatest { period ->
                 database.mostPlayedSongs(period.toTimeMillis(), top.toInt())
-            }.stateIn(viewModelScope, SharingStarted.Lazily, null)
+            }
+            .flowOn(Dispatchers.IO)
+            .stateIn(viewModelScope, SharingStarted.Lazily, null)
 }

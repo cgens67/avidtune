@@ -957,10 +957,10 @@ fun LibraryMixScreen(
     val downloadUtil = LocalDownloadUtil.current
     val menuState = LocalMenuState.current
     val haptic = LocalHapticFeedback.current
-    val playerConnection = LocalPlayerConnection.current ?: return
+    val playerConnection = LocalPlayerConnection.current
 
-    val isPlaying by playerConnection.isPlaying.collectAsState()
-    val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
+    val isPlaying by (playerConnection?.isPlaying?.collectAsState() ?: remember { mutableStateOf(false) })
+    val mediaMetadata by (playerConnection?.mediaMetadata?.collectAsState() ?: remember { mutableStateOf(null) })
 
     var viewType by rememberEnumPreference(AlbumViewTypeKey, LibraryViewType.GRID)
     val (sortType, onSortTypeChange) = rememberEnumPreference(MixSortTypeKey, MixSortType.CREATE_DATE)
@@ -974,8 +974,8 @@ fun LibraryMixScreen(
     val downloadedCount = remember(downloads) {
         downloads.values.count { it.state == Download.STATE_COMPLETED }
     }
-    val cachedCount = remember(playerConnection.service.playerCache) {
-        runCatching { playerConnection.service.playerCache.keys.size }.getOrDefault(0)
+    val cachedCount = remember(playerConnection) {
+        runCatching { playerConnection?.service?.playerCache?.keys?.size ?: 0 }.getOrDefault(0)
     }
 
     val artistsState by viewModel.artists.collectAsState()
@@ -1235,7 +1235,7 @@ fun LibraryMixScreen(
                                             onPlay = {
                                                 coroutineScope.launch {
                                                     database.albumWithSongs(item.id).firstOrNull()?.let { albumWithSongs ->
-                                                        playerConnection.playQueue(LocalAlbumRadio(albumWithSongs))
+                                                        playerConnection?.playQueue(LocalAlbumRadio(albumWithSongs))
                                                     }
                                                 }
                                             },
@@ -1683,10 +1683,10 @@ fun LibrarySongsScreen(
     val context = LocalContext.current
     val menuState = LocalMenuState.current
     val haptic = LocalHapticFeedback.current
-    val playerConnection = LocalPlayerConnection.current ?: return
+    val playerConnection = LocalPlayerConnection.current
 
-    val isPlaying by playerConnection.isPlaying.collectAsState()
-    val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
+    val isPlaying by (playerConnection?.isPlaying?.collectAsState() ?: remember { mutableStateOf(false) })
+    val mediaMetadata by (playerConnection?.mediaMetadata?.collectAsState() ?: remember { mutableStateOf(null) })
     val downloads by LocalDownloadUtil.current.downloads.collectAsState()
 
     val (sortType, onSortTypeChange) = rememberEnumPreference(SongSortTypeKey, SongSortType.CREATE_DATE)
@@ -1878,9 +1878,9 @@ fun LibrarySongsScreen(
                                         }
                                     } else {
                                         if (isActive) {
-                                            playerConnection.player.togglePlayPause()
+                                            playerConnection?.player?.togglePlayPause()
                                         } else {
-                                            playerConnection.playQueue(
+                                            playerConnection?.playQueue(
                                                 ListQueue(
                                                     title = context.getString(R.string.queue_all_songs),
                                                     items = songs.map { it.toMediaItem() },
@@ -1922,7 +1922,7 @@ fun LibrarySongsScreen(
             lazyListState = lazyListState,
             icon = R.drawable.shuffle
         ) {
-            playerConnection.playQueue(
+            playerConnection?.playQueue(
                 ListQueue(
                     title = context.getString(R.string.queue_all_songs),
                     items = songs.shuffled().map { it.toMediaItem() }
@@ -2205,10 +2205,10 @@ fun LibraryAlbumsScreen(
     val database = LocalDatabase.current
     val menuState = LocalMenuState.current
     val haptic = LocalHapticFeedback.current
-    val playerConnection = LocalPlayerConnection.current ?: return
+    val playerConnection = LocalPlayerConnection.current
 
-    val isPlaying by playerConnection.isPlaying.collectAsState()
-    val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
+    val isPlaying by (playerConnection?.isPlaying?.collectAsState() ?: remember { mutableStateOf(false) })
+    val mediaMetadata by (playerConnection?.mediaMetadata?.collectAsState() ?: remember { mutableStateOf(null) })
 
     var viewType by rememberEnumPreference(AlbumViewTypeKey, LibraryViewType.GRID)
     var filter by rememberEnumPreference(AlbumFilterKey, AlbumFilter.LIKED)
@@ -2223,7 +2223,8 @@ fun LibraryAlbumsScreen(
         }
     }
 
-    val albums by viewModel.allAlbums.collectAsState()
+    val albumsState by viewModel.allAlbums.collectAsState()
+    val albums = albumsState.orEmpty()
     val coroutineScope = rememberCoroutineScope()
     val lazyListState = rememberLazyListState()
     val lazyGridState = rememberLazyGridState()
@@ -2326,7 +2327,11 @@ fun LibraryAlbumsScreen(
                     item(key = "subfilter", contentType = CONTENT_TYPE_HEADER) { subFilterRow() }
                     item(key = "header", contentType = CONTENT_TYPE_HEADER) { headerContent() }
 
-                    if (albums.isEmpty()) {
+                    if (albumsState == null) {
+                        item(key = "albums_loading") {
+                            PlaylistInlineLoadingSkeleton()
+                        }
+                    } else if (albums.isEmpty()) {
                         item(key = "albums_empty") {
                             LibraryEmptyStateCard(
                                 iconRes = R.drawable.album,
@@ -2352,7 +2357,7 @@ fun LibraryAlbumsScreen(
                                     onPlay = {
                                         coroutineScope.launch {
                                             database.albumWithSongs(album.id).firstOrNull()?.let { albumWithSongs ->
-                                                playerConnection.playQueue(LocalAlbumRadio(albumWithSongs))
+                                                playerConnection?.playQueue(LocalAlbumRadio(albumWithSongs))
                                             }
                                         }
                                     },
@@ -2411,7 +2416,11 @@ fun LibraryAlbumsScreen(
                         headerContent()
                     }
 
-                    if (albums.isEmpty()) {
+                    if (albumsState == null) {
+                        item(key = "albums_loading", span = { GridItemSpan(maxLineSpan) }) {
+                            PlaylistInlineLoadingSkeleton()
+                        }
+                    } else if (albums.isEmpty()) {
                         item(key = "albums_empty", span = { GridItemSpan(maxLineSpan) }) {
                             LibraryEmptyStateCard(
                                 iconRes = R.drawable.album,
@@ -2472,7 +2481,8 @@ fun LibraryArtistsScreen(
         }
     }
 
-    val artists by viewModel.allArtists.collectAsState()
+    val artistsState by viewModel.allArtists.collectAsState()
+    val artists = artistsState.orEmpty()
     val coroutineScope = rememberCoroutineScope()
     val lazyListState = rememberLazyListState()
     val lazyGridState = rememberLazyGridState()
@@ -2572,7 +2582,11 @@ fun LibraryArtistsScreen(
                     item(key = "subfilter", contentType = CONTENT_TYPE_HEADER) { subFilterRow() }
                     item(key = "header", contentType = CONTENT_TYPE_HEADER) { headerContent() }
 
-                    if (artists.isEmpty()) {
+                    if (artistsState == null) {
+                        item(key = "artists_loading") {
+                            PlaylistInlineLoadingSkeleton()
+                        }
+                    } else if (artists.isEmpty()) {
                         item(key = "artists_empty") {
                             LibraryEmptyStateCard(
                                 iconRes = R.drawable.artist,
@@ -2647,7 +2661,11 @@ fun LibraryArtistsScreen(
                         headerContent()
                     }
 
-                    if (artists.isEmpty()) {
+                    if (artistsState == null) {
+                        item(key = "artists_loading", span = { GridItemSpan(maxLineSpan) }) {
+                            PlaylistInlineLoadingSkeleton()
+                        }
+                    } else if (artists.isEmpty()) {
                         item(key = "artists_empty", span = { GridItemSpan(maxLineSpan) }) {
                             LibraryEmptyStateCard(
                                 iconRes = R.drawable.artist,
@@ -2694,12 +2712,12 @@ fun CachePlaylistScreen(
     val context = LocalContext.current
     val database = LocalDatabase.current
     val menuState = LocalMenuState.current
-    val playerConnection = LocalPlayerConnection.current ?: return
+    val playerConnection = LocalPlayerConnection.current
     val haptic = LocalHapticFeedback.current
     val focusManager = LocalFocusManager.current
 
-    val isPlaying by playerConnection.isPlaying.collectAsState()
-    val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
+    val isPlaying by (playerConnection?.isPlaying?.collectAsState() ?: remember { mutableStateOf(false) })
+    val mediaMetadata by (playerConnection?.mediaMetadata?.collectAsState() ?: remember { mutableStateOf(null) })
     val events by viewModel.events.collectAsState()
     val dbSongsState by database.allSongs().collectAsState(initial = null)
     val dbSongs = dbSongsState.orEmpty()
@@ -2710,17 +2728,25 @@ fun CachePlaylistScreen(
         defaultValue = CoverResolution.RES_1080
     )
 
-    val cachedSongIds = remember(playerConnection.service.playerCache) {
-        runCatching {
-            playerConnection.service.playerCache.keys.map { it.toString() }.toSet()
-        }.getOrDefault(emptySet())
+    var cachedSongIds by remember { mutableStateOf<Set<String>?>(null) }
+    LaunchedEffect(playerConnection) {
+        cachedSongIds = if (playerConnection == null) {
+            null
+        } else {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    playerConnection.service.playerCache.keys.map { it.toString() }.toSet()
+                }.getOrDefault(emptySet())
+            }
+        }
     }
 
     val allSongs = remember(events, dbSongs, cachedSongIds) {
+        val ids = cachedSongIds ?: return@remember emptyList()
         val fromEvents = events.values.flatten().map { it.song }
         (fromEvents + dbSongs)
             .distinctBy { it.id }
-            .filter { it.id in cachedSongIds }
+            .filter { it.id in ids }
     }
 
     var isSearching by rememberSaveable { mutableStateOf(false) }
@@ -2830,11 +2856,11 @@ fun CachePlaylistScreen(
     val onPlayClick: () -> Unit = {
         if (allSongs.isNotEmpty()) {
             if (isPlaying && isCurrentCachePlaying) {
-                playerConnection.player.pause()
+                playerConnection?.player?.pause()
             } else if (isCurrentCachePlaying) {
-                playerConnection.player.play()
+                playerConnection?.player?.play()
             } else {
-                playerConnection.playQueue(
+                playerConnection?.playQueue(
                     ListQueue(
                         title = playlistTitle,
                         items = allSongs.map { it.toMediaItem() }
@@ -2846,7 +2872,7 @@ fun CachePlaylistScreen(
 
     val onShuffleClick: () -> Unit = {
         if (allSongs.isNotEmpty()) {
-            playerConnection.playQueue(
+            playerConnection?.playQueue(
                 ListQueue(
                     title = playlistTitle,
                     items = allSongs.shuffled().map { it.toMediaItem() }
@@ -2856,7 +2882,7 @@ fun CachePlaylistScreen(
     }
 
     val cacheTrackList: LazyListScope.() -> Unit = {
-        if (dbSongsState == null) {
+        if (dbSongsState == null || cachedSongIds == null) {
             item(key = "cache_loading") {
                 PlaylistInlineLoadingSkeleton()
             }
@@ -2935,9 +2961,9 @@ fun CachePlaylistScreen(
                                 }
                             } else {
                                 if (isActive) {
-                                    playerConnection.player.togglePlayPause()
+                                    playerConnection?.player?.togglePlayPause()
                                 } else {
-                                    playerConnection.playQueue(
+                                    playerConnection?.playQueue(
                                         ListQueue(
                                             title = playlistTitle,
                                             items = filteredSongs.map { it.toMediaItem() },

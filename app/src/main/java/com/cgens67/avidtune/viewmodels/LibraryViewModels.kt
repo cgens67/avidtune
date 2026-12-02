@@ -42,9 +42,11 @@ import com.cgens67.avidtune.utils.dataStore
 import com.cgens67.avidtune.utils.reportException
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
@@ -78,49 +80,41 @@ constructor(
             }.distinctUntilChanged()
             .flatMapLatest { (filter, sortType, descending) ->
                 when (filter) {
-                    SongFilter.LIBRARY -> database.songs(sortType, descending)
-                    SongFilter.LIKED -> database.likedSongs(sortType, descending)
+                    SongFilter.LIBRARY -> database.songs(sortType, descending).flowOn(Dispatchers.IO)
+                    SongFilter.LIKED -> database.likedSongs(sortType, descending).flowOn(Dispatchers.IO)
                     SongFilter.DOWNLOADED ->
-                        downloadUtil.downloads.flatMapLatest { downloads ->
-                            database
-                                .allSongs()
-                                .flowOn(Dispatchers.IO)
-                                .map { songs ->
-                                    songs.filter {
-                                        downloads[it.id]?.state == Download.STATE_COMPLETED
-                                    }
-                                }.map { songs ->
-                                    when (sortType) {
-                                        SongSortType.CREATE_DATE -> songs.sortedBy {
-                                            downloads[it.id]?.updateTimeMs ?: 0L
-                                        }
-
-                                        SongSortType.NAME -> songs.sortedBy { it.song.title }
-                                        SongSortType.ARTIST -> {
-                                            val collator =
-                                                Collator.getInstance(Locale.getDefault())
-                                            collator.strength = Collator.PRIMARY
-                                            songs
-                                                .sortedWith(
-                                                    compareBy(collator) { song ->
-                                                        song.artists.joinToString(
-                                                            "",
-                                                        ) { it.name }
-                                                    },
-                                                ).groupBy { it.album?.title }
-                                                .flatMap { (_, songsByAlbum) ->
-                                                    songsByAlbum.sortedBy { album ->
-                                                        album.artists.joinToString(
-                                                            "",
-                                                        ) { it.name }
-                                                    }
-                                                }
-                                        }
-
-                                        SongSortType.PLAY_TIME -> songs.sortedBy { it.song.totalPlayTime }
-                                    }.reversed(descending)
+                        combine(
+                            downloadUtil.downloads,
+                            database.allSongs().flowOn(Dispatchers.IO),
+                        ) { downloads, songs ->
+                            val downloaded = songs.filter {
+                                downloads[it.id]?.state == Download.STATE_COMPLETED
+                            }
+                            when (sortType) {
+                                SongSortType.CREATE_DATE -> downloaded.sortedBy {
+                                    downloads[it.id]?.updateTimeMs ?: 0L
                                 }
-                        }
+
+                                SongSortType.NAME -> downloaded.sortedBy { it.song.title }
+                                SongSortType.ARTIST -> {
+                                    val collator = Collator.getInstance(Locale.getDefault())
+                                    collator.strength = Collator.PRIMARY
+                                    downloaded
+                                        .sortedWith(
+                                            compareBy(collator) { song ->
+                                                song.artists.joinToString("") { it.name }
+                                            },
+                                        ).groupBy { it.album?.title }
+                                        .flatMap { (_, songsByAlbum) ->
+                                            songsByAlbum.sortedBy { album ->
+                                                album.artists.joinToString("") { it.name }
+                                            }
+                                        }
+                                }
+
+                                SongSortType.PLAY_TIME -> downloaded.sortedBy { it.song.totalPlayTime }
+                            }.reversed(descending)
+                        }.flowOn(Dispatchers.IO)
                 }
             }.stateIn(viewModelScope, SharingStarted.Lazily, null)
 
@@ -152,10 +146,10 @@ constructor(
             }.distinctUntilChanged()
             .flatMapLatest { (filter, sortType, descending) ->
                 when (filter) {
-                    ArtistFilter.LIBRARY -> database.artists(sortType, descending)
-                    ArtistFilter.LIKED -> database.artistsBookmarked(sortType, descending)
+                    ArtistFilter.LIBRARY -> database.artists(sortType, descending).flowOn(Dispatchers.IO)
+                    ArtistFilter.LIKED -> database.artistsBookmarked(sortType, descending).flowOn(Dispatchers.IO)
                 }
-            }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+            }.stateIn(viewModelScope, SharingStarted.Lazily, null)
 
     fun sync() {
         viewModelScope.launch(Dispatchers.IO) { syncUtils.syncArtistsSubscriptions() }
@@ -163,21 +157,29 @@ constructor(
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
-            allArtists.collect { artists ->
-                artists
-                    .map { it.artist }
-                    .filter {
-                        it.thumbnailUrl == null || Duration.between(
-                            it.lastUpdateTime,
-                            LocalDateTime.now()
-                        ) > Duration.ofDays(10)
-                    }.forEach { artist ->
-                        YouTube.artist(artist.id).onSuccess { artistPage ->
-                            database.query {
-                                update(artist, artistPage)
+            try {
+                allArtists.filterNotNull().collect { artists ->
+                    artists
+                        .map { it.artist }
+                        .filter {
+                            it.thumbnailUrl == null || Duration.between(
+                                it.lastUpdateTime,
+                                LocalDateTime.now()
+                            ) > Duration.ofDays(10)
+                        }.forEach { artist ->
+                            YouTube.artist(artist.id).onSuccess { artistPage ->
+                                database.query {
+                                    update(artist, artistPage)
+                                }
+                            }.onFailure {
+                                reportException(it)
                             }
                         }
-                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                reportException(e)
             }
         }
     }
@@ -202,10 +204,10 @@ constructor(
             }.distinctUntilChanged()
             .flatMapLatest { (filter, sortType, descending) ->
                 when (filter) {
-                    AlbumFilter.LIBRARY -> database.albums(sortType, descending)
-                    AlbumFilter.LIKED -> database.albumsLiked(sortType, descending)
+                    AlbumFilter.LIBRARY -> database.albums(sortType, descending).flowOn(Dispatchers.IO)
+                    AlbumFilter.LIKED -> database.albumsLiked(sortType, descending).flowOn(Dispatchers.IO)
                 }
-            }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+            }.stateIn(viewModelScope, SharingStarted.Lazily, null)
 
     fun sync() {
         viewModelScope.launch(Dispatchers.IO) { syncUtils.syncLikedAlbums() }
@@ -213,26 +215,32 @@ constructor(
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
-            allAlbums.collect { albums ->
-                albums
-                    .filter {
-                        it.album.songCount == 0
-                    }.forEach { album ->
-                        YouTube
-                            .album(album.id)
-                            .onSuccess { albumPage ->
-                                database.query {
-                                    update(album.album, albumPage, album.artists)
-                                }
-                            }.onFailure {
-                                reportException(it)
-                                if (it.message?.contains("NOT_FOUND") == true) {
+            try {
+                allAlbums.filterNotNull().collect { albums ->
+                    albums
+                        .filter {
+                            it.album.songCount == 0
+                        }.forEach { album ->
+                            YouTube
+                                .album(album.id)
+                                .onSuccess { albumPage ->
                                     database.query {
-                                        delete(album.album)
+                                        update(album.album, albumPage, album.artists)
+                                    }
+                                }.onFailure {
+                                    reportException(it)
+                                    if (it.message?.contains("NOT_FOUND") == true) {
+                                        database.query {
+                                            delete(album.album)
+                                        }
                                     }
                                 }
-                            }
-                    }
+                        }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                reportException(e)
             }
         }
     }
@@ -315,45 +323,59 @@ constructor(
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
-            albums.filterNotNull().collect { albums ->
-                albums
-                    .filter {
-                        it.album.songCount == 0
-                    }.forEach { album ->
-                        YouTube
-                            .album(album.id)
-                            .onSuccess { albumPage ->
-                                database.query {
-                                    update(album.album, albumPage, album.artists)
-                                }
-                            }.onFailure {
-                                reportException(it)
-                                if (it.message?.contains("NOT_FOUND") == true) {
+            try {
+                albums.filterNotNull().collect { albums ->
+                    albums
+                        .filter {
+                            it.album.songCount == 0
+                        }.forEach { album ->
+                            YouTube
+                                .album(album.id)
+                                .onSuccess { albumPage ->
                                     database.query {
-                                        delete(album.album)
+                                        update(album.album, albumPage, album.artists)
+                                    }
+                                }.onFailure {
+                                    reportException(it)
+                                    if (it.message?.contains("NOT_FOUND") == true) {
+                                        database.query {
+                                            delete(album.album)
+                                        }
                                     }
                                 }
-                            }
-                    }
+                        }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                reportException(e)
             }
         }
         viewModelScope.launch(Dispatchers.IO) {
-            artists.filterNotNull().collect { artists ->
-                artists
-                    .map { it.artist }
-                    .filter {
-                        it.thumbnailUrl == null ||
-                                Duration.between(
-                                    it.lastUpdateTime,
-                                    LocalDateTime.now(),
-                                ) > Duration.ofDays(10)
-                    }.forEach { artist ->
-                        YouTube.artist(artist.id).onSuccess { artistPage ->
-                            database.query {
-                                update(artist, artistPage)
+            try {
+                artists.filterNotNull().collect { artists ->
+                    artists
+                        .map { it.artist }
+                        .filter {
+                            it.thumbnailUrl == null ||
+                                    Duration.between(
+                                        it.lastUpdateTime,
+                                        LocalDateTime.now(),
+                                    ) > Duration.ofDays(10)
+                        }.forEach { artist ->
+                            YouTube.artist(artist.id).onSuccess { artistPage ->
+                                database.query {
+                                    update(artist, artistPage)
+                                }
+                            }.onFailure {
+                                reportException(it)
                             }
                         }
-                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                reportException(e)
             }
         }
     }

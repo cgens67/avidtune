@@ -69,6 +69,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -165,9 +166,9 @@ fun StatsScreen(
 ) {
     val menuState = LocalMenuState.current
     val haptic = LocalHapticFeedback.current
-    val playerConnection = LocalPlayerConnection.current ?: return
-    val isPlaying by playerConnection.isPlaying.collectAsState()
-    val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
+    val playerConnection = LocalPlayerConnection.current
+    val isPlaying by (playerConnection?.isPlaying?.collectAsState() ?: remember { mutableStateOf(false) })
+    val mediaMetadata by (playerConnection?.mediaMetadata?.collectAsState() ?: remember { mutableStateOf(null) })
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -178,12 +179,21 @@ fun StatsScreen(
     val fabOffset = if (playerBottom > systemBottom) playerBottom - systemBottom else 0.dp
 
     val indexChips by viewModel.indexChips.collectAsState()
-    val mostPlayedSongs by viewModel.mostPlayedSongs.collectAsState()
-    val mostPlayedSongsStats by viewModel.mostPlayedSongsStats.collectAsState()
-    val mostPlayedArtists by viewModel.mostPlayedArtists.collectAsState()
-    val mostPlayedAlbums by viewModel.mostPlayedAlbums.collectAsState()
+    val mostPlayedSongsState by viewModel.mostPlayedSongs.collectAsState()
+    val mostPlayedSongsStatsState by viewModel.mostPlayedSongsStats.collectAsState()
+    val mostPlayedArtistsState by viewModel.mostPlayedArtists.collectAsState()
+    val mostPlayedAlbumsState by viewModel.mostPlayedAlbums.collectAsState()
     val firstEvent by viewModel.firstEvent.collectAsState()
     val selectedOption by viewModel.selectedOption.collectAsState()
+
+    val isStatsLoading = mostPlayedSongsStatsState == null ||
+        mostPlayedSongsState == null ||
+        mostPlayedArtistsState == null ||
+        mostPlayedAlbumsState == null
+    val mostPlayedSongs = mostPlayedSongsState.orEmpty()
+    val mostPlayedSongsStats = mostPlayedSongsStatsState.orEmpty()
+    val mostPlayedArtists = mostPlayedArtistsState.orEmpty()
+    val mostPlayedAlbums = mostPlayedAlbumsState.orEmpty()
 
     val songsById = remember(mostPlayedSongs) { mostPlayedSongs.associateBy { it.id } }
 
@@ -309,7 +319,7 @@ fun StatsScreen(
 
     val shuffleMostPlayedAction: () -> Unit = {
         if (mostPlayedSongs.isNotEmpty()) {
-            playerConnection.playQueue(
+            playerConnection?.playQueue(
                 ListQueue(
                     title = context.getString(R.string.most_played_songs),
                     items = mostPlayedSongs.map { it.toMediaMetadata().toMediaItem() }.shuffled()
@@ -324,7 +334,18 @@ fun StatsScreen(
     }
 
     val statsSectionsContent: LazyListScope.() -> Unit = {
-        if (!hasAnyStats) {
+        if (isStatsLoading) {
+            item(key = "stats_loading") {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(260.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    ContainedLoadingIndicator()
+                }
+            }
+        } else if (!hasAnyStats) {
             item(key = "stats_empty") {
                 StatsEmptyStateCard(
                     modifier = Modifier
@@ -396,9 +417,9 @@ fun StatsScreen(
                                             isPlaying = isPlaying,
                                             onClick = {
                                                 if (isActive) {
-                                                    playerConnection.player.togglePlayPause()
+                                                    playerConnection?.player?.togglePlayPause()
                                                 } else {
-                                                    playerConnection.playQueue(
+                                                    playerConnection?.playQueue(
                                                         YouTubeQueue(
                                                             endpoint = WatchEndpoint(songStat.id),
                                                             preloadItem = matchedSong?.toMediaMetadata(),

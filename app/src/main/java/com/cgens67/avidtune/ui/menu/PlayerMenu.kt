@@ -127,6 +127,7 @@ import com.cgens67.avidtune.ui.component.NewAction
 import com.cgens67.avidtune.ui.component.NewActionGrid
 import com.cgens67.avidtune.ui.player.MusicVideoEngine
 import com.cgens67.avidtune.ui.player.VideoQualitySheet
+import com.cgens67.avidtune.ui.screens.CommentSheet
 import com.cgens67.avidtune.utils.ShareUtils
 import com.cgens67.avidtune.utils.joinByBullet
 import com.cgens67.avidtune.utils.makeTimeString
@@ -216,6 +217,22 @@ fun ColumnScope.PlayerMenu(
         MediaInfoBottomSheet(
             videoId = mediaMetadata.id,
             onDismiss = { showMediaInfoSheet = false }
+        )
+    }
+
+    var showCommentsSheet by rememberSaveable {
+        mutableStateOf(false)
+    }
+
+    if (showCommentsSheet) {
+        CommentSheet(
+            videoId = mediaMetadata.id,
+            onDismiss = { showCommentsSheet = false },
+            onNavigateToLogin = {
+                playerBottomSheetState.collapseSoft()
+                onDismiss()
+                navController.navigate("login")
+            }
         )
     }
 
@@ -896,6 +913,22 @@ fun ColumnScope.PlayerMenu(
                             },
                             onClick = {
                                 showMediaInfoSheet = true
+                            }
+                        )
+                    )
+
+                    add(
+                        MenuItemData(
+                            title = { Text(text = stringResource(R.string.comments)) },
+                            icon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.chat_msg),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            },
+                            onClick = {
+                                showCommentsSheet = true
                             }
                         )
                     )

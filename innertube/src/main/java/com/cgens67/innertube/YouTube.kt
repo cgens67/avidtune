@@ -67,6 +67,11 @@ import com.cgens67.innertube.pages.PodcastPage
 import com.cgens67.innertube.pages.RelatedPage
 import com.cgens67.innertube.pages.SearchPage
 import com.cgens67.innertube.pages.SearchResult
+import com.cgens67.innertube.models.Thumbnail
+import com.cgens67.innertube.models.Thumbnails
+import com.cgens67.innertube.models.comment.CommentRenderer
+import com.cgens67.innertube.models.comment.CommentResponse
+import com.cgens67.innertube.models.comment.CommentThreadRenderer
 import com.cgens67.innertube.pages.SearchSuggestionPage
 import com.cgens67.innertube.pages.SearchSummary
 import com.cgens67.innertube.pages.SearchSummaryPage
@@ -77,11 +82,17 @@ import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
 import timber.log.Timber
+import java.io.ByteArrayOutputStream
 import java.io.FilterInputStream
 import java.io.InputStream
 import java.net.Proxy
+import java.net.URLDecoder
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
+import java.util.Base64
 import kotlinx.coroutines.CancellationException
 
 object YouTube {
@@ -891,6 +902,561 @@ object YouTube {
         return coroutineScope {
             missingNames.map { name -> async { val res = search(name, SearchFilter.FILTER_ARTIST).getOrNull(); name to (res?.items?.filterIsInstance<ArtistItem>()?.firstOrNull { it.title.trim().equals(name.trim(), ignoreCase = true) }?.id) } }.awaitAll().filter { it.second != null }.associate { it.first to it.second!! }
         }
+    }
+
+    data class CommentsResult(
+        val comments: List<CommentThreadRenderer>,
+        val nextToken: String?,
+        val totalComments: String? = null,
+        val topToken: String? = null,
+        val newestToken: String? = null,
+    )
+
+    fun createCommentsContinuationToken(videoId: String, sortBy: Int = 0): String {
+        val vidBytes = videoId.toByteArray(Charsets.UTF_8)
+        val vidLen = vidBytes.size.toByte()
+
+        val part1 = byteArrayOf(0x12, (2 + vidBytes.size).toByte(), 0x12, vidLen) +
+            vidBytes +
+            byteArrayOf(0x18, 0x06)
+
+        val secBytes = "comments-section".toByteArray(Charsets.UTF_8)
+        val f4 = byteArrayOf(0x22, (2 + vidBytes.size + 4).toByte(), 0x22, vidLen) +
+            vidBytes +
+            byteArrayOf(0x30, sortBy.toByte(), 0x78, 0x02)
+        val f8 = byteArrayOf(0x42, secBytes.size.toByte()) + secBytes
+        val f6Content = f4 + f8
+        val part2 = byteArrayOf(0x32, f6Content.size.toByte()) + f6Content
+
+        val proto = part1 + part2
+        return Base64.getEncoder().encodeToString(proto)
+    }
+
+    suspend fun comments(videoId: String): Result<CommentsResult> = runCatching {
+        try {
+            val directToken = createCommentsContinuationToken(videoId)
+            val directResult = commentContinuation(directToken).getOrNull()
+            if (directResult != null && (directResult.comments.isNotEmpty() || directResult.totalComments != null)) {
+                return@runCatching directResult
+            }
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            Timber.w(e, "Direct comment continuation failed for $videoId, falling back to watch-next lookup")
+        }
+
+        val response = innerTube.next(WEB, videoId, null, null, null, null, null).body<NextResponse>()
+
+        val commentsPanel = response.engagementPanels?.firstOrNull {
+            it.engagementPanelSectionListRenderer?.panelIdentifier == "engagement-panel-comments-section"
+        }
+        val tokenFromEngagementPanels = commentsPanel?.engagementPanelSectionListRenderer?.content?.sectionListRenderer?.contents
+            ?.mapNotNull { it.itemSectionRenderer }
+            ?.flatMap { it.contents.orEmpty() }
+            ?.mapNotNull { it?.continuationItemRenderer }
+            ?.firstOrNull()?.continuationEndpoint?.continuationCommand?.token
+
+        val contentList = response.contents?.twoColumnWatchNextResults?.results?.results?.content
+
+        val token =
+            contentList?.mapNotNull { it?.continuationItemRenderer }
+                ?.firstOrNull()
+                ?.continuationEndpoint?.continuationCommand?.token
+                ?: contentList?.mapNotNull { it?.itemSectionRenderer }
+                    ?.flatMap { it.contents.orEmpty() }
+                    ?.mapNotNull { it?.continuationItemRenderer }
+                    ?.firstOrNull()
+                    ?.continuationEndpoint?.continuationCommand?.token
+                ?: tokenFromEngagementPanels
+                ?: throw Exception("No comment continuation token found for videoId=$videoId")
+
+        commentContinuation(token).getOrThrow()
+    }
+
+    @OptIn(ExperimentalSerializationApi::class)
+    private val commentJson = Json {
+        ignoreUnknownKeys = true
+        explicitNulls = false
+        encodeDefaults = true
+        isLenient = true
+        coerceInputValues = true
+    }
+
+    private fun extractActionTokensByCommentId(rawText: String): Map<String, String> {
+        val actionRegex = Regex(""""performCommentActionEndpoint"\s*:\s*\{\s*"action"\s*:\s*"([^"]+)"""")
+        val tokensByCommentId = mutableMapOf<String, String>()
+
+        actionRegex.findAll(rawText).forEach { matchResult ->
+            val token = matchResult.groupValues[1]
+            try {
+                val urlDecoded = URLDecoder.decode(token, "UTF-8")
+                val decodedBytes = Base64.getMimeDecoder().decode(urlDecoded)
+                val decodedString = String(decodedBytes, StandardCharsets.ISO_8859_1)
+
+                val idMatch = Regex("""(Ug[a-zA-Z0-9_-]{24,})""").find(decodedString)
+                if (idMatch != null) {
+                    val foundId = idMatch.groupValues[1]
+                    tokensByCommentId[foundId] = token
+                }
+            } catch (_: Exception) {
+            }
+        }
+
+        if (tokensByCommentId.isEmpty()) {
+            actionRegex.findAll(rawText).forEach { matchResult ->
+                val token = matchResult.groupValues[1]
+                val start = maxOf(0, matchResult.range.first - 1000)
+                val end = minOf(rawText.length, matchResult.range.last + 1000)
+                val window = rawText.substring(start, end)
+                val idMatch = Regex("""(Ug[a-zA-Z0-9_-]{24,})""").find(window)
+                if (idMatch != null) {
+                    val foundId = idMatch.groupValues[1]
+                    tokensByCommentId[foundId] = token
+                }
+            }
+        }
+        return tokensByCommentId
+    }
+
+    private fun createSyntheticActionMenu(actionToken: String): CommentRenderer.ActionMenu {
+        return CommentRenderer.ActionMenu(
+            menuRenderer = CommentRenderer.ActionMenu.MenuRenderer(
+                items = listOf(
+                    CommentRenderer.ActionMenu.MenuRenderer.Item(
+                        menuServiceItemRenderer = CommentRenderer.ActionMenu.MenuRenderer.Item.MenuServiceItemRenderer(
+                            text = Runs(runs = listOf(Run(text = "Delete", navigationEndpoint = null))),
+                            serviceEndpoint = CommentRenderer.ActionMenu.MenuRenderer.Item.MenuServiceItemRenderer.ServiceEndpoint(
+                                performCommentActionEndpoint = CommentRenderer.ActionMenu.MenuRenderer.Item.MenuServiceItemRenderer.ServiceEndpoint.PerformCommentActionEndpoint(
+                                    action = actionToken
+                                )
+                            )
+                        )
+                    )
+                )
+            )
+        )
+    }
+
+    fun buildDeleteActionToken(commentId: String, videoId: String = ""): String {
+        val baos = ByteArrayOutputStream()
+        baos.write(0x08); baos.write(0x05)
+        baos.write(0x10); baos.write(0x01)
+        baos.write(0x1a)
+        val cidBytes = commentId.toByteArray(Charsets.UTF_8)
+        baos.write(cidBytes.size)
+        baos.write(cidBytes)
+        if (videoId.isNotBlank()) {
+            baos.write(0x2a)
+            val vidBytes = videoId.toByteArray(Charsets.UTF_8)
+            baos.write(vidBytes.size)
+            baos.write(vidBytes)
+        }
+        baos.write(
+            byteArrayOf(
+                0x30, 0x00, 0x38, 0x00, 0xf0.toByte(), 0x01, 0x00, 0xf8.toByte(), 0x02, 0x01,
+                0xb0.toByte(), 0x03, 0x00, 0xc0.toByte(), 0x03, 0x02, 0xc8.toByte(), 0x03, 0x00
+            )
+        )
+        val b64 = Base64.getEncoder().encodeToString(baos.toByteArray())
+        return URLEncoder.encode(b64, "UTF-8")
+    }
+
+    fun buildReplyParams(videoId: String, commentId: String): String {
+        val vidBytes = videoId.toByteArray(Charsets.UTF_8)
+        val cidBytes = commentId.toByteArray(Charsets.UTF_8)
+        val buffer = ByteArrayOutputStream()
+        buffer.write(0x12)
+        buffer.write(vidBytes.size)
+        buffer.write(vidBytes)
+        buffer.write(0x22)
+        buffer.write(cidBytes.size)
+        buffer.write(cidBytes)
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(buffer.toByteArray())
+    }
+
+    suspend fun commentContinuation(continuationToken: String): Result<CommentsResult> = runCatching {
+        val httpResponse = innerTube.next(WEB, null, null, null, null, null, continuationToken)
+        val rawText = httpResponse.bodyAsText()
+        val response = commentJson.decodeFromString<CommentResponse>(rawText)
+        val tokensByCommentId = extractActionTokensByCommentId(rawText)
+
+        val endpoints = response.onResponseReceivedEndpoints.orEmpty()
+        val continuationItems = endpoints.flatMap { endpoint ->
+            endpoint.reloadContinuationItemsCommand?.continuationItems.orEmpty() +
+                endpoint.appendContinuationItemsAction?.continuationItems.orEmpty()
+        }
+
+        val header = continuationItems.mapNotNull { it.commentsHeaderRenderer }.firstOrNull()
+        val totalComments = header?.countText?.runs?.joinToString("") { it.text }?.takeIf { it.isNotBlank() }
+        val subMenuItems = header?.sortMenu?.sortFilterSubMenuRenderer?.subMenuItems.orEmpty()
+        val topToken = subMenuItems.firstOrNull { it.title?.contains("Top", ignoreCase = true) == true }?.let {
+            it.continuation?.reloadContinuationItemsCommand?.token ?: it.serviceEndpoint?.continuationCommand?.token
+        }
+        val newestToken = subMenuItems.firstOrNull { it.title?.contains("New", ignoreCase = true) == true }?.let {
+            it.continuation?.reloadContinuationItemsCommand?.token ?: it.serviceEndpoint?.continuationCommand?.token
+        }
+
+        val legacyThreads = continuationItems.mapNotNull { it.commentThreadRenderer }
+        val legacyCommentsMap = legacyThreads.associateBy { thread ->
+            thread.comment?.commentRenderer?.commentId
+                ?: thread.commentViewModel?.commentViewModel?.commentId
+                ?: "legacy-${thread.hashCode()}"
+        }
+
+        val menusByCommentId = mutableMapOf<String, CommentRenderer.ActionMenu>()
+        val actionButtonsByCommentId = mutableMapOf<String, CommentRenderer.ActionButtons>()
+
+        continuationItems.forEach { item ->
+            item.commentThreadRenderer?.let { thread ->
+                val id = thread.comment?.commentRenderer?.commentId
+                    ?: thread.commentViewModel?.commentViewModel?.commentId
+                val menu = thread.comment?.commentRenderer?.actionMenu
+                    ?: thread.commentViewModel?.commentViewModel?.actionMenu
+                    ?: thread.commentViewModel?.commentViewModel?.menu
+                    ?: thread.menu
+                    ?: thread.actionMenu
+                val buttons = thread.comment?.commentRenderer?.actionButtons
+                    ?: thread.commentViewModel?.commentViewModel?.actionButtons
+                    ?: thread.actionButtons
+                if (id != null) {
+                    if (menu != null) menusByCommentId[id] = menu
+                    if (buttons != null) actionButtonsByCommentId[id] = buttons
+                }
+            }
+            item.commentViewModel?.let { vm ->
+                val id = vm.commentId
+                val menu = vm.actionMenu ?: vm.menu
+                val buttons = vm.actionButtons
+                if (id != null) {
+                    if (menu != null) menusByCommentId[id] = menu
+                    if (buttons != null) actionButtonsByCommentId[id] = buttons
+                }
+            }
+            item.commentRenderer?.let { cr ->
+                val id = cr.commentId
+                val menu = cr.actionMenu
+                val buttons = cr.actionButtons
+                if (id != null) {
+                    if (menu != null) menusByCommentId[id] = menu
+                    if (buttons != null) actionButtonsByCommentId[id] = buttons
+                }
+            }
+        }
+
+        val mutations = response.frameworkUpdates?.entityBatchUpdate?.mutations.orEmpty()
+        val toolbarMap = mutations.mapNotNull { it.payload?.engagementToolbarStateEntityPayload }.associateBy { it.key }
+        val surfaceMap = mutations.mapNotNull { it.payload?.engagementToolbarSurfaceEntityPayload }.associateBy { it.key }
+
+        val commentsFromFramework = mutations.mapNotNull { mutation ->
+            mutation.payload?.commentEntityPayload?.let { payload ->
+                val toolbarKey = payload.properties?.toolbarStateKey
+                val surfaceKey = payload.properties?.toolbarSurfaceKey
+                val toolbarState = toolbarMap[toolbarKey]
+                val surface = surfaceMap[surfaceKey]
+                val likeCount = payload.toolbar?.likeCountNotliked
+                    ?: surface?.toolbar?.likeCountNotliked
+                    ?: "0"
+                val replyCount = payload.toolbar?.replyCount
+                    ?: surface?.toolbar?.replyCount
+                    ?: "0"
+
+                val commentId = payload.properties?.commentId ?: "framework-${mutation.hashCode()}"
+                val legacyMatch = legacyCommentsMap[commentId]
+                val resolvedMenu = menusByCommentId[commentId]
+                    ?: legacyMatch?.comment?.commentRenderer?.actionMenu
+                    ?: legacyMatch?.commentViewModel?.commentViewModel?.actionMenu
+                    ?: legacyMatch?.commentViewModel?.commentViewModel?.menu
+                    ?: legacyMatch?.menu
+                    ?: legacyMatch?.actionMenu
+                val resolvedButtons = actionButtonsByCommentId[commentId]
+                    ?: legacyMatch?.comment?.commentRenderer?.actionButtons
+                    ?: legacyMatch?.commentViewModel?.commentViewModel?.actionButtons
+                    ?: legacyMatch?.actionButtons
+
+                val hasDeleteAction = resolvedMenu?.getDeleteActionToken() != null ||
+                    resolvedButtons?.commentActionButtonsRenderer?.deleteButton != null
+                val isAuthor = legacyMatch?.comment?.commentRenderer?.isAuthor == true ||
+                    payload.author?.isCurrentUser == true ||
+                    hasDeleteAction
+
+                val finalMenu = resolvedMenu ?: if (isAuthor) {
+                    val rawActionToken = tokensByCommentId[commentId] ?: buildDeleteActionToken(commentId)
+                    createSyntheticActionMenu(rawActionToken)
+                } else null
+
+                CommentThreadRenderer(
+                    comment = CommentThreadRenderer.Comment(
+                        commentRenderer = CommentRenderer(
+                            authorText = Runs(
+                                runs = listOf(Run(text = payload.author?.displayName ?: "Unknown", navigationEndpoint = null))
+                            ),
+                            authorThumbnail = Thumbnails(
+                                thumbnails = listOf(Thumbnail(url = payload.author?.avatarThumbnailUrl ?: "", width = 0, height = 0))
+                            ),
+                            contentText = Runs(
+                                runs = listOf(Run(text = payload.properties?.content?.content ?: "", navigationEndpoint = null))
+                            ),
+                            publishedTimeText = Runs(
+                                runs = listOf(Run(text = payload.properties?.publishedTime ?: "", navigationEndpoint = null))
+                            ),
+                            commentId = commentId,
+                            voteCount = Runs(
+                                runs = listOf(Run(text = likeCount, navigationEndpoint = null))
+                            ),
+                            voteStatus = when (toolbarState?.likeState) {
+                                "TOOLBAR_LIKE_STATE_LIKE" -> "UPVOTE"
+                                "TOOLBAR_LIKE_STATE_INDIFFERENT" -> "INDIFFERENT"
+                                else -> "INDIFFERENT"
+                            },
+                            replyCount = replyCount.toIntOrNull() ?: 0,
+                            actionButtons = resolvedButtons,
+                            actionMenu = finalMenu,
+                            isAuthor = isAuthor
+                        )
+                    ),
+                    replies = legacyMatch?.replies
+                )
+            }
+        }
+
+        val nextToken = continuationItems.mapNotNull { item ->
+            item.continuationItemRenderer?.let { renderer ->
+                renderer.continuationEndpoint?.continuationCommand?.token
+                    ?: renderer.button?.buttonRenderer?.command?.continuationCommand?.token
+                    ?: renderer.button?.buttonRenderer?.navigationEndpoint?.continuationCommand?.token
+            }
+        }.firstOrNull()
+            ?: endpoints.mapNotNull { endpoint ->
+                endpoint.appendContinuationItemsAction?.continuationItems?.mapNotNull {
+                    it.continuationItemRenderer?.continuationEndpoint?.continuationCommand?.token
+                }
+            }.flatten().firstOrNull()
+
+        val frameworkCommentsMap = commentsFromFramework.associateBy { it.comment?.commentRenderer?.commentId }
+        val allIds = (legacyCommentsMap.keys + frameworkCommentsMap.keys).distinct()
+
+        val comments = allIds.mapNotNull { id ->
+            val legacy = legacyCommentsMap[id]
+            val modern = frameworkCommentsMap[id]
+            modern ?: legacy
+        }.distinctBy { it.comment?.commentRenderer?.commentId ?: it.hashCode() }
+
+        CommentsResult(
+            comments = comments,
+            nextToken = nextToken,
+            totalComments = totalComments,
+            topToken = topToken,
+            newestToken = newestToken
+        )
+    }
+
+    suspend fun commentReplies(replyToken: String): Result<Pair<List<CommentRenderer>, String?>> = runCatching {
+        val httpResponse = innerTube.next(WEB, null, null, null, null, null, replyToken)
+        val rawText = httpResponse.bodyAsText()
+        val response = commentJson.decodeFromString<CommentResponse>(rawText)
+        val replyTokensByCommentId = extractActionTokensByCommentId(rawText)
+
+        val endpoints = response.onResponseReceivedEndpoints.orEmpty()
+        val continuationItems = endpoints.flatMap { endpoint ->
+            endpoint.reloadContinuationItemsCommand?.continuationItems.orEmpty() +
+                endpoint.appendContinuationItemsAction?.continuationItems.orEmpty()
+        }
+
+        val legacyReplies = continuationItems.mapNotNull { it.commentRenderer ?: it.commentThreadRenderer?.comment?.commentRenderer }
+        val replyMenusByCommentId = mutableMapOf<String, CommentRenderer.ActionMenu>()
+        val replyActionButtonsByCommentId = mutableMapOf<String, CommentRenderer.ActionButtons>()
+
+        continuationItems.forEach { item ->
+            item.commentThreadRenderer?.let { thread ->
+                val id = thread.comment?.commentRenderer?.commentId
+                    ?: thread.commentViewModel?.commentViewModel?.commentId
+                val menu = thread.comment?.commentRenderer?.actionMenu
+                    ?: thread.commentViewModel?.commentViewModel?.actionMenu
+                    ?: thread.commentViewModel?.commentViewModel?.menu
+                    ?: thread.menu
+                    ?: thread.actionMenu
+                val buttons = thread.comment?.commentRenderer?.actionButtons
+                    ?: thread.commentViewModel?.commentViewModel?.actionButtons
+                    ?: thread.actionButtons
+                if (id != null) {
+                    if (menu != null) replyMenusByCommentId[id] = menu
+                    if (buttons != null) replyActionButtonsByCommentId[id] = buttons
+                }
+            }
+            item.commentViewModel?.let { vm ->
+                val id = vm.commentId
+                val menu = vm.actionMenu ?: vm.menu
+                val buttons = vm.actionButtons
+                if (id != null) {
+                    if (menu != null) replyMenusByCommentId[id] = menu
+                    if (buttons != null) replyActionButtonsByCommentId[id] = buttons
+                }
+            }
+            item.commentRenderer?.let { cr ->
+                val id = cr.commentId
+                val menu = cr.actionMenu
+                val buttons = cr.actionButtons
+                if (id != null) {
+                    if (menu != null) replyMenusByCommentId[id] = menu
+                    if (buttons != null) replyActionButtonsByCommentId[id] = buttons
+                }
+            }
+        }
+
+        val mutations = response.frameworkUpdates?.entityBatchUpdate?.mutations.orEmpty()
+        val toolbarMap = mutations.mapNotNull { it.payload?.engagementToolbarStateEntityPayload }.associateBy { it.key }
+        val surfaceMap = mutations.mapNotNull { it.payload?.engagementToolbarSurfaceEntityPayload }.associateBy { it.key }
+
+        val frameworkReplies = mutations.mapNotNull { mutation ->
+            mutation.payload?.commentEntityPayload?.let { payload ->
+                val toolbarKey = payload.properties?.toolbarStateKey
+                val surfaceKey = payload.properties?.toolbarSurfaceKey
+                val toolbarState = toolbarMap[toolbarKey]
+                val surface = surfaceMap[surfaceKey]
+                val likeCount = payload.toolbar?.likeCountNotliked
+                    ?: surface?.toolbar?.likeCountNotliked
+                    ?: "0"
+
+                val replyId = payload.properties?.commentId ?: "reply-${mutation.hashCode()}"
+                val resolvedMenu = replyMenusByCommentId[replyId]
+                val resolvedButtons = replyActionButtonsByCommentId[replyId]
+                val hasDeleteAction = resolvedMenu?.getDeleteActionToken() != null ||
+                    resolvedButtons?.commentActionButtonsRenderer?.deleteButton != null
+                val isAuthor = payload.author?.isCurrentUser == true ||
+                    legacyReplies.find { it.commentId == replyId }?.isAuthor == true ||
+                    hasDeleteAction
+
+                val finalMenu = resolvedMenu ?: if (isAuthor) {
+                    val rawActionToken = replyTokensByCommentId[replyId] ?: buildDeleteActionToken(replyId)
+                    createSyntheticActionMenu(rawActionToken)
+                } else null
+
+                CommentRenderer(
+                    authorText = Runs(
+                        runs = listOf(Run(text = payload.author?.displayName ?: "Unknown", navigationEndpoint = null))
+                    ),
+                    authorThumbnail = Thumbnails(
+                        thumbnails = listOf(Thumbnail(url = payload.author?.avatarThumbnailUrl ?: "", width = 0, height = 0))
+                    ),
+                    contentText = Runs(
+                        runs = listOf(Run(text = payload.properties?.content?.content ?: "", navigationEndpoint = null))
+                    ),
+                    publishedTimeText = Runs(
+                        runs = listOf(Run(text = payload.properties?.publishedTime ?: "", navigationEndpoint = null))
+                    ),
+                    commentId = replyId,
+                    voteCount = Runs(
+                        runs = listOf(Run(text = likeCount, navigationEndpoint = null))
+                    ),
+                    voteStatus = when (toolbarState?.likeState) {
+                        "TOOLBAR_LIKE_STATE_LIKE" -> "UPVOTE"
+                        "TOOLBAR_LIKE_STATE_INDIFFERENT" -> "INDIFFERENT"
+                        else -> "INDIFFERENT"
+                    },
+                    actionMenu = finalMenu,
+                    actionButtons = resolvedButtons,
+                    isAuthor = isAuthor
+                )
+            }
+        }
+
+        val allRepliesMap = legacyReplies.associateBy { it.commentId }
+        val allFrameworkRepliesMap = frameworkReplies.associateBy { it.commentId }
+        val allIds = (allRepliesMap.keys + allFrameworkRepliesMap.keys).filterNotNull().distinct()
+
+        val mergedReplies = allIds.mapNotNull { id ->
+            val legacy = allRepliesMap[id]
+            val modern = allFrameworkRepliesMap[id]
+
+            if (legacy != null && modern != null) {
+                legacy.copy(
+                    voteCount = modern.voteCount ?: legacy.voteCount,
+                    voteStatus = modern.voteStatus ?: legacy.voteStatus,
+                    replyCount = modern.replyCount ?: legacy.replyCount,
+                    actionMenu = modern.actionMenu ?: legacy.actionMenu ?: replyMenusByCommentId[id],
+                    actionButtons = modern.actionButtons ?: legacy.actionButtons ?: replyActionButtonsByCommentId[id],
+                    isAuthor = modern.isAuthor || legacy.isAuthor
+                )
+            } else {
+                val single = modern ?: legacy
+                val menu = replyMenusByCommentId[id] ?: single?.actionMenu
+                val buttons = replyActionButtonsByCommentId[id] ?: single?.actionButtons
+                val hasDelete = menu?.getDeleteActionToken() != null || buttons?.commentActionButtonsRenderer?.deleteButton != null
+                single?.copy(
+                    actionMenu = menu,
+                    actionButtons = buttons,
+                    isAuthor = single.isAuthor || hasDelete
+                )
+            }
+        }.distinctBy { it.commentId ?: it.hashCode() }
+
+        val nextToken = continuationItems.mapNotNull { item ->
+            item.continuationItemRenderer?.let { renderer ->
+                renderer.continuationEndpoint?.continuationCommand?.token
+                    ?: renderer.button?.buttonRenderer?.command?.continuationCommand?.token
+                    ?: renderer.button?.buttonRenderer?.navigationEndpoint?.continuationCommand?.token
+            }
+        }.firstOrNull()
+            ?: endpoints.mapNotNull { endpoint ->
+                endpoint.appendContinuationItemsAction?.continuationItems?.mapNotNull {
+                    it.continuationItemRenderer?.continuationEndpoint?.continuationCommand?.token
+                }
+            }.flatten().firstOrNull()
+
+        Pair(mergedReplies, nextToken)
+    }
+
+    suspend fun createComment(
+        videoId: String,
+        commentText: String,
+        createCommentParams: String? = null,
+    ): Result<Boolean> = runCatching {
+        val params = createCommentParams ?: run {
+            val videoBytes = videoId.toByteArray(Charsets.UTF_8)
+            val buffer = ByteArrayOutputStream()
+            buffer.write(0x12)
+            buffer.write(videoBytes.size)
+            buffer.write(videoBytes)
+            Base64.getUrlEncoder().withoutPadding().encodeToString(buffer.toByteArray())
+        }
+        val response = innerTube.createComment(
+            client = WEB_REMIX,
+            commentText = commentText,
+            createCommentParams = params
+        )
+        response.bodyAsText()
+        response.status.value in 200..299
+    }
+
+    suspend fun createCommentReply(
+        commentText: String,
+        createReplyParams: String? = null,
+        videoId: String? = null,
+        commentId: String? = null,
+    ): Result<Boolean> = runCatching {
+        val params = createReplyParams ?: run {
+            require(!videoId.isNullOrBlank() && !commentId.isNullOrBlank()) {
+                "Either createReplyParams or both videoId and commentId must be provided"
+            }
+            buildReplyParams(videoId, commentId)
+        }
+        val response = innerTube.createCommentReply(
+            client = WEB_REMIX,
+            commentText = commentText,
+            createReplyParams = params
+        )
+        response.bodyAsText()
+        response.status.value in 200..299
+    }
+
+    suspend fun deleteComment(
+        actionToken: String,
+    ): Result<Boolean> = runCatching {
+        val response = innerTube.performCommentAction(
+            client = WEB,
+            action = actionToken
+        )
+        response.bodyAsText()
+        response.status.value in 200..299
     }
 }
 

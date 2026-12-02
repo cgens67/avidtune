@@ -201,11 +201,11 @@ fun AutoPlaylistScreen(
     val database = LocalDatabase.current
     val haptic = LocalHapticFeedback.current
     val focusManager = LocalFocusManager.current
-    val playerConnection = LocalPlayerConnection.current ?: return
+    val playerConnection = LocalPlayerConnection.current
     val coroutineScope = rememberCoroutineScope()
 
-    val isPlaying by playerConnection.isPlaying.collectAsState()
-    val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
+    val isPlaying by (playerConnection?.isPlaying?.collectAsState() ?: remember { mutableStateOf(false) })
+    val mediaMetadata by (playerConnection?.mediaMetadata?.collectAsState() ?: remember { mutableStateOf(null) })
 
     val (coverResolution) = rememberEnumPreference(
         key = CoverResolutionKey,
@@ -429,11 +429,11 @@ fun AutoPlaylistScreen(
         val songList = songs
         if (!songList.isNullOrEmpty()) {
             if (isPlaying && isCurrentPlaylist) {
-                playerConnection.player.pause()
+                playerConnection?.player?.pause()
             } else if (isCurrentPlaylist) {
-                playerConnection.player.play()
+                playerConnection?.player?.play()
             } else {
-                playerConnection.playQueue(
+                playerConnection?.playQueue(
                     ListQueue(
                         title = playlistTitle,
                         items = songList.map { it.toMediaItem() }
@@ -446,7 +446,7 @@ fun AutoPlaylistScreen(
     val onShuffleClick: () -> Unit = {
         val songList = songs
         if (!songList.isNullOrEmpty()) {
-            playerConnection.playQueue(
+            playerConnection?.playQueue(
                 ListQueue(
                     title = playlistTitle,
                     items = songList.shuffled().map { it.toMediaItem() }
@@ -617,9 +617,9 @@ fun AutoPlaylistScreen(
                                 onClick = {
                                     if (!selection) {
                                         if (songWrapper.item.song.id == mediaMetadata?.id) {
-                                            playerConnection.player.togglePlayPause()
+                                            playerConnection?.player?.togglePlayPause()
                                         } else {
-                                            playerConnection.playQueue(
+                                            playerConnection?.playQueue(
                                                 ListQueue(
                                                     title = playlistTitle,
                                                     items = filteredSongs.map { it.toMediaItem() },

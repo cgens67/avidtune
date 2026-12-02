@@ -50,6 +50,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.LinkAnnotation
@@ -88,6 +89,7 @@ import com.cgens67.avidtune.ui.component.*
 import com.cgens67.avidtune.ui.menu.LyricsMenu
 import com.cgens67.avidtune.ui.menu.PlayerMenu
 import com.cgens67.avidtune.ui.menu.ShowMediaInfo
+import com.cgens67.avidtune.ui.screens.CommentSheet
 import com.cgens67.avidtune.ui.utils.resize
 import com.cgens67.avidtune.utils.makeTimeString
 import com.cgens67.avidtune.utils.rememberEnumPreference
@@ -649,6 +651,18 @@ fun PlayerV2(
         playerState = PlayerInternalState.COVER
     }
 
+    var showCommentsSheet by rememberSaveable { mutableStateOf(false) }
+    if (showCommentsSheet && !currentMediaId.isNullOrBlank()) {
+        CommentSheet(
+            videoId = currentMediaId,
+            onDismiss = { showCommentsSheet = false },
+            onNavigateToLogin = {
+                state.collapseSoft()
+                navController.navigate("login")
+            }
+        )
+    }
+
     var controlsVisible by remember { mutableStateOf(true) }
 
     LaunchedEffect(playerState) {
@@ -803,6 +817,8 @@ fun PlayerV2(
             showRomanized = isRomanizedV2,
             onOpenFullscreenVideo = onOpenFullscreenVideo,
             onOpenVideoQuality = onOpenVideoQuality,
+            showCommentsSheet = showCommentsSheet,
+            onOpenComments = { showCommentsSheet = true },
             modifier = modifier
         )
     } else {
@@ -849,6 +865,8 @@ fun PlayerV2(
             onToggleRomanized = { isRomanizedV2 = !isRomanizedV2 },
             onOpenFullscreenVideo = onOpenFullscreenVideo,
             onOpenVideoQuality = onOpenVideoQuality,
+            showCommentsSheet = showCommentsSheet,
+            onOpenComments = { showCommentsSheet = true },
             modifier = modifier
         )
     }
@@ -948,6 +966,8 @@ private fun PlayerV2Landscape(
     showRomanized: Boolean = false,
     onOpenFullscreenVideo: () -> Unit = {},
     onOpenVideoQuality: () -> Unit = {},
+    showCommentsSheet: Boolean = false,
+    onOpenComments: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
@@ -1507,6 +1527,20 @@ private fun PlayerV2Landscape(
                             )
                         }
 
+                        if (!mediaMetadata?.id.isNullOrBlank()) {
+                            IconButton(
+                                onClick = onOpenComments,
+                                modifier = Modifier.testTag("player_v2_comments_button_landscape")
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.chat_msg),
+                                    contentDescription = stringResource(R.string.comments),
+                                    tint = if (showCommentsSheet) adaptivePrimary else adaptiveSecondary,
+                                    modifier = Modifier.size(if (minimalPlayerDesign) 22.dp else 24.dp)
+                                )
+                            }
+                        }
+
                         IconButton(
                             onClick = { playerConnection.player.toggleRepeatMode() },
                             enabled = !isListenTogetherGuest
@@ -1814,6 +1848,8 @@ private fun PlayerV2Portrait(
     onToggleRomanized: () -> Unit = {},
     onOpenFullscreenVideo: () -> Unit = {},
     onOpenVideoQuality: () -> Unit = {},
+    showCommentsSheet: Boolean = false,
+    onOpenComments: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
@@ -2774,6 +2810,20 @@ private fun PlayerV2Portrait(
                                 tint = if (isLyricsActive) adaptivePrimary else adaptiveSecondary,
                                 modifier = Modifier.size(if (minimalPlayerDesign) 24.dp else 28.dp)
                             )
+                        }
+
+                        if (!mediaMetadata?.id.isNullOrBlank()) {
+                            IconButton(
+                                onClick = onOpenComments,
+                                modifier = Modifier.testTag("player_v2_comments_button")
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.chat_msg),
+                                    contentDescription = stringResource(R.string.comments),
+                                    tint = if (showCommentsSheet) adaptivePrimary else adaptiveSecondary,
+                                    modifier = Modifier.size(if (minimalPlayerDesign) 24.dp else 28.dp)
+                                )
+                            }
                         }
 
                         val repeatMode by playerConnection.repeatMode.collectAsState()

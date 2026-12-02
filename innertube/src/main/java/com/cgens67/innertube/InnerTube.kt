@@ -4,7 +4,13 @@ import com.cgens67.innertube.models.MediaInfo
 import com.cgens67.innertube.models.ReturnYouTubeDislikeResponse
 import com.cgens67.innertube.models.YouTubeClient
 import com.cgens67.innertube.models.YouTubeLocale
+import com.cgens67.innertube.models.body.CreateCommentBody
+import com.cgens67.innertube.models.body.CreateCommentReplyBody
+import com.cgens67.innertube.models.body.PerformCommentActionBody
+import com.cgens67.innertube.models.body.toCommentContext
 import com.cgens67.innertube.models.response.NextResponse
+import com.cgens67.innertube.utils.parseCookieString
+import com.cgens67.innertube.utils.sha1
 import com.metrolist.innertubex.InnerTube as InnerTubeX
 import com.metrolist.innertubex.models.YouTubeClient as InnerTubeXClient
 import com.metrolist.innertubex.InnerTubeHttpException
@@ -16,8 +22,13 @@ import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.compression.ContentEncoding
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.defaultRequest
+import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.headers
+import io.ktor.client.request.parameter
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
 import io.ktor.client.request.url
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsChannel
@@ -25,6 +36,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.Url
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
+import io.ktor.http.userAgent
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.utils.io.jvm.javaio.toByteReadChannel
 import kotlinx.coroutines.Dispatchers
@@ -390,6 +402,86 @@ class InnerTube(
         innerTubeX
             .deletePrivatelyOwnedEntity(YouTubeClient.WEB_REMIX.toInnerTubeX(), entityId)
             .requireSuccess("deletePrivatelyOwnedEntity")
+
+    private fun HttpRequestBuilder.ytClientHeaders(
+        client: YouTubeClient,
+        setLogin: Boolean = false,
+    ) {
+        contentType(ContentType.Application.Json)
+        headers {
+            append("X-Goog-Api-Format-Version", "1")
+            append("X-YouTube-Client-Name", client.clientId)
+            append("X-YouTube-Client-Version", client.clientVersion)
+            append("X-Origin", YouTubeClient.ORIGIN_YOUTUBE_MUSIC)
+            append("Referer", YouTubeClient.REFERER_YOUTUBE_MUSIC)
+            visitorData?.let { append("X-Goog-Visitor-Id", it) }
+            val activeCookie = cookie
+            if (setLogin && client.loginSupported && !activeCookie.isNullOrBlank()) {
+                append("cookie", activeCookie)
+                if (authUser.isNotBlank()) {
+                    append("X-Goog-AuthUser", authUser)
+                }
+                val cookieMap = parseCookieString(activeCookie)
+                val sapisid = cookieMap["SAPISID"] ?: cookieMap["__Secure-3PAPISID"] ?: cookieMap["__Secure-1PAPISID"]
+                if (sapisid != null) {
+                    val currentTime = System.currentTimeMillis() / 1000
+                    val sapisidHash = sha1("$currentTime $sapisid ${YouTubeClient.ORIGIN_YOUTUBE_MUSIC}")
+                    append("Authorization", "SAPISIDHASH ${currentTime}_$sapisidHash")
+                }
+            }
+        }
+        userAgent(client.userAgent)
+        parameter("prettyPrint", false)
+    }
+
+    suspend fun createComment(
+        client: YouTubeClient = YouTubeClient.WEB_REMIX,
+        commentText: String,
+        createCommentParams: String,
+    ) = withRetry {
+        httpClient.post("comment/create_comment") {
+            ytClientHeaders(client, setLogin = true)
+            setBody(
+                CreateCommentBody(
+                    context = client.toCommentContext(locale, visitorData, dataSyncId),
+                    commentText = commentText,
+                    createCommentParams = createCommentParams,
+                )
+            )
+        }
+    }
+
+    suspend fun createCommentReply(
+        client: YouTubeClient = YouTubeClient.WEB_REMIX,
+        commentText: String,
+        createReplyParams: String,
+    ) = withRetry {
+        httpClient.post("comment/create_comment_reply") {
+            ytClientHeaders(client, setLogin = true)
+            setBody(
+                CreateCommentReplyBody(
+                    context = client.toCommentContext(locale, visitorData, dataSyncId),
+                    commentText = commentText,
+                    createReplyParams = createReplyParams,
+                )
+            )
+        }
+    }
+
+    suspend fun performCommentAction(
+        client: YouTubeClient = YouTubeClient.WEB,
+        action: String,
+    ) = withRetry {
+        httpClient.post("comment/perform_comment_action") {
+            ytClientHeaders(client, setLogin = true)
+            setBody(
+                PerformCommentActionBody(
+                    context = client.toCommentContext(locale, visitorData, dataSyncId),
+                    actions = listOf(action),
+                )
+            )
+        }
+    }
 
     private suspend fun HttpResponse.requireSuccess(operation: String): HttpResponse {
         if (!status.isSuccess()) {

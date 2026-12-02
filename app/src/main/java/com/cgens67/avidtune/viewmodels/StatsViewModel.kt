@@ -8,11 +8,15 @@ import com.cgens67.avidtune.db.MusicDatabase
 import com.cgens67.avidtune.ui.screens.OptionStats
 import com.cgens67.avidtune.utils.reportException
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -52,7 +56,9 @@ constructor(
                                 statToPeriod(selection, t - 1)
                             },
                     )
-            }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+            }
+            .flowOn(Dispatchers.IO)
+            .stateIn(viewModelScope, SharingStarted.Lazily, null)
 
     val mostPlayedSongs =
         combine(
@@ -75,7 +81,9 @@ constructor(
                                 statToPeriod(selection, t - 1)
                             },
                     )
-            }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+            }
+            .flowOn(Dispatchers.IO)
+            .stateIn(viewModelScope, SharingStarted.Lazily, null)
 
     val mostPlayedArtists =
         combine(
@@ -100,7 +108,9 @@ constructor(
                     ).map { artists ->
                         artists.filter { it.artist.isYouTubeArtist }
                     }
-            }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+            }
+            .flowOn(Dispatchers.IO)
+            .stateIn(viewModelScope, SharingStarted.Lazily, null)
 
     val mostPlayedAlbums =
         combine(
@@ -122,53 +132,70 @@ constructor(
                             statToPeriod(selection, t - 1)
                         },
                 )
-            }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+            }
+            .flowOn(Dispatchers.IO)
+            .stateIn(viewModelScope, SharingStarted.Lazily, null)
 
     val firstEvent =
         database
             .firstEvent()
+            .flowOn(Dispatchers.IO)
             .stateIn(viewModelScope, SharingStarted.Lazily, null)
 
     init {
-        viewModelScope.launch {
-            mostPlayedArtists.collect { artists ->
-                artists
-                    .map { it.artist }
-                    .filter {
-                        it.thumbnailUrl == null || Duration.between(
-                            it.lastUpdateTime,
-                            LocalDateTime.now()
-                        ) > Duration.ofDays(10)
-                    }.forEach { artist ->
-                        YouTube.artist(artist.id).onSuccess { artistPage ->
-                            database.query {
-                                update(artist, artistPage)
-                            }
-                        }
-                    }
-            }
-        }
-        viewModelScope.launch {
-            mostPlayedAlbums.collect { albums ->
-                albums
-                    .filter {
-                        it.album.songCount == 0
-                    }.forEach { album ->
-                        YouTube
-                            .album(album.id)
-                            .onSuccess { albumPage ->
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                mostPlayedArtists.filterNotNull().collect { artists ->
+                    artists
+                        .map { it.artist }
+                        .filter {
+                            it.thumbnailUrl == null || Duration.between(
+                                it.lastUpdateTime,
+                                LocalDateTime.now()
+                            ) > Duration.ofDays(10)
+                        }.forEach { artist ->
+                            YouTube.artist(artist.id).onSuccess { artistPage ->
                                 database.query {
-                                    update(album.album, albumPage, album.artists)
+                                    update(artist, artistPage)
                                 }
                             }.onFailure {
                                 reportException(it)
-                                if (it.message?.contains("NOT_FOUND") == true) {
+                            }
+                        }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                reportException(e)
+            }
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                mostPlayedAlbums.filterNotNull().collect { albums ->
+                    albums
+                        .filter {
+                            it.album.songCount == 0
+                        }.forEach { album ->
+                            YouTube
+                                .album(album.id)
+                                .onSuccess { albumPage ->
                                     database.query {
-                                        delete(album.album)
+                                        update(album.album, albumPage, album.artists)
+                                    }
+                                }.onFailure {
+                                    reportException(it)
+                                    if (it.message?.contains("NOT_FOUND") == true) {
+                                        database.query {
+                                            delete(album.album)
+                                        }
                                     }
                                 }
-                            }
-                    }
+                        }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                reportException(e)
             }
         }
     }

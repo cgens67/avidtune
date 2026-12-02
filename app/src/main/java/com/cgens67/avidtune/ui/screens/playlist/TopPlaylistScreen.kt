@@ -177,11 +177,11 @@ fun TopPlaylistScreen(
     val menuState = LocalMenuState.current
     val haptic = LocalHapticFeedback.current
     val focusManager = LocalFocusManager.current
-    val playerConnection = LocalPlayerConnection.current ?: return
+    val playerConnection = LocalPlayerConnection.current
     val coroutineScope = rememberCoroutineScope()
 
-    val isPlaying by playerConnection.isPlaying.collectAsState()
-    val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
+    val isPlaying by (playerConnection?.isPlaying?.collectAsState() ?: remember { mutableStateOf(false) })
+    val mediaMetadata by (playerConnection?.mediaMetadata?.collectAsState() ?: remember { mutableStateOf(null) })
     val maxSize = viewModel.top
 
     val (coverResolution) = rememberEnumPreference(
@@ -380,11 +380,11 @@ fun TopPlaylistScreen(
         val songList = songs
         if (!songList.isNullOrEmpty()) {
             if (isPlaying && isCurrentPlaylist) {
-                playerConnection.player.pause()
+                playerConnection?.player?.pause()
             } else if (isCurrentPlaylist) {
-                playerConnection.player.play()
+                playerConnection?.player?.play()
             } else {
-                playerConnection.playQueue(
+                playerConnection?.playQueue(
                     ListQueue(
                         title = name,
                         items = songList.map { it.toMediaItem() }
@@ -397,7 +397,7 @@ fun TopPlaylistScreen(
     val onShuffleClick: () -> Unit = {
         val songList = songs
         if (!songList.isNullOrEmpty()) {
-            playerConnection.playQueue(
+            playerConnection?.playQueue(
                 ListQueue(
                     title = name,
                     items = songList.shuffled().map { it.toMediaItem() }
@@ -541,9 +541,9 @@ fun TopPlaylistScreen(
                                 onClick = {
                                     if (!selection) {
                                         if (isActive) {
-                                            playerConnection.player.togglePlayPause()
+                                            playerConnection?.player?.togglePlayPause()
                                         } else {
-                                            playerConnection.playQueue(
+                                            playerConnection?.playQueue(
                                                 ListQueue(
                                                     title = name,
                                                     items = filteredSongs.map { it.toMediaItem() },
@@ -1048,7 +1048,7 @@ fun TopPlaylistScreen(
                                 onShuffleClick = onShuffleClick,
                                 onDownloadClick = onDownloadClick,
                                 onAddToQueueClick = {
-                                    playerConnection.addToQueue(songs!!.map { it.toMediaItem() })
+                                    playerConnection?.addToQueue(songs!!.map { it.toMediaItem() })
                                 },
                                 onAddToPlaylistClick = { showAddToPlaylistDialog = true },
                                 onMoreOptionsClick = onMoreOptionsClick,
@@ -1109,7 +1109,7 @@ fun TopPlaylistScreen(
                                         onShuffleClick = onShuffleClick,
                                         onDownloadClick = onDownloadClick,
                                         onAddToQueueClick = {
-                                            playerConnection.addToQueue(songs!!.map { it.toMediaItem() })
+                                            playerConnection?.addToQueue(songs!!.map { it.toMediaItem() })
                                         },
                                         onAddToPlaylistClick = { showAddToPlaylistDialog = true },
                                         onMoreOptionsClick = onMoreOptionsClick,

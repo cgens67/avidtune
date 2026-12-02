@@ -94,6 +94,19 @@ class App : Application(), ImageLoaderFactory {
             YouTube.useLoginForBrowse = true
         }
 
+        // Seed YouTube session state synchronously before any screen/ViewModel launches network requests
+        YouTube.visitorData = dataStore[VisitorDataKey]?.takeIf { it != "null" }
+        YouTube.dataSyncId = dataStore[DataSyncIdKey]?.let {
+            it.takeIf { !it.contains("||") }
+                ?: it.takeIf { it.endsWith("||") }?.substringBefore("||")
+                ?: it.substringAfter("||")
+        }
+        try {
+            YouTube.cookie = dataStore[InnerTubeCookieKey]
+        } catch (e: Exception) {
+            Timber.e("Could not parse initial cookie: %s", e.message)
+        }
+
         GlobalScope.launch {
             dataStore.data
                 .map { it[ShowMusicVideosKey] ?: true }

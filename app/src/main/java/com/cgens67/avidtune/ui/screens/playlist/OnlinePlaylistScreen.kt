@@ -191,9 +191,9 @@ fun OnlinePlaylistScreen(
     val database = LocalDatabase.current
     val haptic = LocalHapticFeedback.current
     val focusManager = LocalFocusManager.current
-    val playerConnection = LocalPlayerConnection.current ?: return
-    val isPlaying by playerConnection.isPlaying.collectAsState()
-    val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
+    val playerConnection = LocalPlayerConnection.current
+    val isPlaying by (playerConnection?.isPlaying?.collectAsState() ?: remember { mutableStateOf(false) })
+    val mediaMetadata by (playerConnection?.mediaMetadata?.collectAsState() ?: remember { mutableStateOf(null) })
 
     val playlist by viewModel.playlist.collectAsState()
     val songs by viewModel.playlistSongs.collectAsState()
@@ -385,14 +385,14 @@ fun OnlinePlaylistScreen(
         val currentPlaylist = playlist
         if (currentPlaylist != null) {
             if (isPlaying && isCurrentPlaylist) {
-                playerConnection.player.pause()
+                playerConnection?.player?.pause()
             } else if (isCurrentPlaylist) {
-                playerConnection.player.play()
+                playerConnection?.player?.play()
             } else {
                 currentPlaylist.playEndpoint?.let {
-                    playerConnection.playQueue(YouTubeQueue(it))
+                    playerConnection?.playQueue(YouTubeQueue(it))
                 } ?: if (songs.isNotEmpty()) {
-                    playerConnection.playQueue(
+                    playerConnection?.playQueue(
                         ListQueue(
                             title = currentPlaylist.title,
                             items = songs.map { it.toMediaItem() }
@@ -407,9 +407,9 @@ fun OnlinePlaylistScreen(
         val currentPlaylist = playlist
         if (currentPlaylist != null) {
             currentPlaylist.shuffleEndpoint?.let {
-                playerConnection.playQueue(YouTubeQueue(it))
+                playerConnection?.playQueue(YouTubeQueue(it))
             } ?: if (songs.isNotEmpty()) {
-                playerConnection.playQueue(
+                playerConnection?.playQueue(
                     ListQueue(
                         title = currentPlaylist.title,
                         items = songs.shuffled().map { it.toMediaItem() }
@@ -479,7 +479,7 @@ fun OnlinePlaylistScreen(
 
     val onRadioClick: () -> Unit = {
         playlist?.radioEndpoint?.let { radioEndpoint ->
-            playerConnection.playQueue(YouTubeQueue(radioEndpoint, isRadio = true))
+            playerConnection?.playQueue(YouTubeQueue(radioEndpoint, isRadio = true))
         }
     }
 
@@ -628,10 +628,10 @@ fun OnlinePlaylistScreen(
                                 onClick = {
                                     if (!selection) {
                                         if (isActive) {
-                                            playerConnection.player.togglePlayPause()
+                                            playerConnection?.player?.togglePlayPause()
                                         } else {
-                                            playerConnection.service.getAutomix(playlistId = currentPlaylist.id)
-                                            playerConnection.playQueue(
+                                            playerConnection?.service?.getAutomix(playlistId = currentPlaylist.id)
+                                            playerConnection?.playQueue(
                                                 YouTubeQueue(
                                                     song.endpoint ?: WatchEndpoint(videoId = song.id),
                                                     song.toMediaMetadata(),

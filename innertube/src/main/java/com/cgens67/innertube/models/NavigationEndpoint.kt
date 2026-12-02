@@ -14,7 +14,13 @@ data class NavigationEndpoint(
     val urlEndpoint: UrlEndpoint? = null,
     val deletePrivatelyOwnedEntityCommand: DeletePrivatelyOwnedEntityCommand? = null,
     val confirmDialogEndpoint: ConfirmDialogEndpoint? = null,
+    val continuationCommand: ContinuationCommand? = null,
 ) {
+    @Serializable
+    data class ContinuationCommand(
+        val token: String? = null,
+    )
+
     @Serializable
     data class DeletePrivatelyOwnedEntityCommand(
         val entityId: String,

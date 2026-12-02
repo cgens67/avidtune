@@ -198,10 +198,10 @@ fun HistoryScreen(
     val haptic = LocalHapticFeedback.current
     val focusManager = LocalFocusManager.current
     val coroutineScope = rememberCoroutineScope()
-    val playerConnection = LocalPlayerConnection.current ?: return
+    val playerConnection = LocalPlayerConnection.current
 
-    val isPlaying by playerConnection.isPlaying.collectAsState()
-    val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
+    val isPlaying by (playerConnection?.isPlaying?.collectAsState() ?: remember { mutableStateOf(false) })
+    val mediaMetadata by (playerConnection?.mediaMetadata?.collectAsState() ?: remember { mutableStateOf(null) })
 
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -213,6 +213,8 @@ fun HistoryScreen(
     val historySource by viewModel.historySource.collectAsState()
     val events by viewModel.events.collectAsState()
     val historyPage by viewModel.historyPage
+    val isLoadingRemote by viewModel.isLoadingRemote.collectAsState()
+    val remoteHistoryError by viewModel.remoteHistoryError.collectAsState()
 
     val innerTubeCookie by rememberPreference(InnerTubeCookieKey, "")
     val isLoggedIn = remember(innerTubeCookie) {
@@ -224,9 +226,11 @@ fun HistoryScreen(
         defaultValue = false
     )
 
-    LaunchedEffect(isLoggedIn) {
+    LaunchedEffect(isLoggedIn, historySource) {
         if (!isLoggedIn && historySource == HistorySource.REMOTE) {
             viewModel.historySource.value = HistorySource.LOCAL
+        } else if (isLoggedIn && historySource == HistorySource.REMOTE && historyPage == null && !isLoadingRemote) {
+            viewModel.fetchRemoteHistory()
         }
     }
 
@@ -397,7 +401,7 @@ fun HistoryScreen(
     val shuffleAllAction: () -> Unit = {
         if (isRemote) {
             if (allFilteredRemoteSongs.isNotEmpty()) {
-                playerConnection.playQueue(
+                playerConnection?.playQueue(
                     ListQueue(
                         title = context.getString(R.string.history),
                         items = allFilteredRemoteSongs.shuffled().map { it.toMediaItem() }
@@ -406,7 +410,7 @@ fun HistoryScreen(
             }
         } else {
             if (allFilteredLocalEvents.isNotEmpty()) {
-                playerConnection.playQueue(
+                playerConnection?.playQueue(
                     ListQueue(
                         title = context.getString(R.string.history),
                         items = allFilteredLocalEvents.shuffled().map { it.song.toMediaItem() }
@@ -440,7 +444,7 @@ fun HistoryScreen(
     val timelineListContent: LazyListScope.() -> Unit = {
         if (isRemote) {
             when {
-                historyPage == null -> {
+                isLoadingRemote || (historyPage == null && !remoteHistoryError) -> {
                     item(key = "remote_loading") {
                         Box(
                             modifier = Modifier
@@ -449,6 +453,34 @@ fun HistoryScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             ContainedLoadingIndicator()
+                        }
+                    }
+                }
+
+                remoteHistoryError && historyPage == null -> {
+                    item(key = "remote_error") {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 40.dp, horizontal = 24.dp)
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.error),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(36.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.error_loading),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                textAlign = TextAlign.Center
+                            )
+                            Button(onClick = { viewModel.fetchRemoteHistory() }) {
+                                Text(text = stringResource(R.string.retry))
+                            }
                         }
                     }
                 }
@@ -514,9 +546,9 @@ fun HistoryScreen(
                                         }
                                     } else {
                                         if (song.id == mediaMetadata?.id) {
-                                            playerConnection.player.togglePlayPause()
+                                            playerConnection?.player?.togglePlayPause()
                                         } else {
-                                            playerConnection.playQueue(
+                                            playerConnection?.playQueue(
                                                 YouTubeQueue.radio(song.toMediaMetadata())
                                             )
                                         }
@@ -652,12 +684,12 @@ fun HistoryScreen(
                                         }
                                     } else {
                                         if (eventWithSong.song.id == mediaMetadata?.id) {
-                                            playerConnection.player.togglePlayPause()
+                                            playerConnection?.player?.togglePlayPause()
                                         } else {
                                             val startIdx = allFilteredLocalEvents.indexOfFirst {
                                                 it.event.id == eventWithSong.event.id
                                             }.coerceAtLeast(0)
-                                            playerConnection.playQueue(
+                                            playerConnection?.playQueue(
                                                 ListQueue(
                                                     title = formatDateAgoTitle(context, dateAgo),
                                                     items = allFilteredLocalEvents.map { it.song.toMediaItem() },

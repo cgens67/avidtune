@@ -11,7 +11,34 @@ data class NextResponse(
     val contents: Contents? = null,
     val continuationContents: ContinuationContents? = null,
     val currentVideoEndpoint: NavigationEndpoint? = null,
+    val engagementPanels: List<EngagementPanel>? = null,
 ) {
+    @Serializable
+    data class EngagementPanel(
+        val engagementPanelSectionListRenderer: EngagementPanelSectionListRenderer? = null,
+    ) {
+        @Serializable
+        data class EngagementPanelSectionListRenderer(
+            val panelIdentifier: String? = null,
+            val content: Content? = null,
+        ) {
+            @Serializable
+            data class Content(
+                val sectionListRenderer: SectionListRenderer? = null,
+            ) {
+                @Serializable
+                data class SectionListRenderer(
+                    val contents: List<ItemContent>? = null,
+                ) {
+                    @Serializable
+                    data class ItemContent(
+                        val itemSectionRenderer: YouTubeDataPage.Contents.TwoColumnWatchNextResults.Results.Results.Content.ItemSectionRenderer? = null,
+                    )
+                }
+            }
+        }
+    }
+
     @Serializable
     data class Contents(
         val singleColumnMusicWatchNextResultsRenderer: SingleColumnMusicWatchNextResultsRenderer? = null,

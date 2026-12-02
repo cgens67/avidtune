@@ -1884,4 +1884,24 @@
     <string name="wear_os_section">Smartwatch &amp; Wear OS</string>
     <string name="show_watch_quick_actions">Watch quick actions</string>
     <string name="show_watch_quick_actions_desc">Show like, shuffle, and repeat controls on paired Wear OS watches</string>
+
+    <!-- Comments -->
+    <string name="comments">Comments</string>
+    <string name="comments_header">Comments</string>
+    <string name="top_comments">Top</string>
+    <string name="newest_comments">Newest</string>
+    <string name="no_comments">No comments yet</string>
+    <string name="replies">Replies</string>
+    <string name="reply">Reply</string>
+    <string name="replying_to">Replying to @%1$s</string>
+    <string name="reply_to_comment">Reply to %1$s…</string>
+    <string name="add_a_comment">Add a comment…</string>
+    <string name="sign_in_to_comment">Sign in to comment</string>
+    <string name="sign_in_to_like">Sign in to like comments</string>
+    <string name="delete_comment">Delete comment</string>
+    <string name="delete_comment_confirm">Delete your comment permanently?</string>
+    <string name="you">You</string>
+    <string name="like">Like</string>
+    <string name="copy">Copy</string>
+    <string name="send">Send</string>
 </resources>

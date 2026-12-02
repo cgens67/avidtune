@@ -12,6 +12,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -33,6 +34,8 @@ constructor(
     private val lastMonday = thisMonday.minusDays(7)
 
     val historyPage = mutableStateOf<HistoryPage?>(null)
+    val isLoadingRemote = MutableStateFlow(false)
+    val remoteHistoryError = MutableStateFlow(false)
 
     val events =
         database
@@ -62,18 +65,31 @@ constructor(
                     ).mapValues { entry ->
                         entry.value.distinctBy { it.song.id }
                     }
-            }.stateIn(viewModelScope, SharingStarted.Lazily, emptyMap())
+            }
+            .flowOn(Dispatchers.IO)
+            .stateIn(viewModelScope, SharingStarted.Lazily, emptyMap())
 
     init {
         fetchRemoteHistory()
     }
 
     fun fetchRemoteHistory() {
+        if (isLoadingRemote.value) return
         viewModelScope.launch(Dispatchers.IO) {
-            YouTube.musicHistory().onSuccess {
-                historyPage.value = it
-            }.onFailure {
-                reportException(it)
+            isLoadingRemote.value = true
+            remoteHistoryError.value = false
+            try {
+                YouTube.musicHistory().onSuccess {
+                    historyPage.value = it
+                }.onFailure {
+                    remoteHistoryError.value = true
+                    reportException(it)
+                }
+            } catch (e: Exception) {
+                remoteHistoryError.value = true
+                reportException(e)
+            } finally {
+                isLoadingRemote.value = false
             }
         }
     }
