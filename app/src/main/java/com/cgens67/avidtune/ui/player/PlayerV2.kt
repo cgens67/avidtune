@@ -46,6 +46,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -789,37 +790,98 @@ fun PlayerV2(
         label = "adaptiveSurface"
     )
 
+    val isDefaultBg = playerBackground == PlayerBackgroundStyle.DEFAULT
+    val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+
+    val targetButtonAccentColor = when (playerButtonsStyle) {
+        PlayerButtonsStyle.DEFAULT -> adaptivePrimary
+        PlayerButtonsStyle.PRIMARY -> when {
+            isDefaultBg -> MaterialTheme.colorScheme.secondary
+            isDarkTheme -> MaterialTheme.colorScheme.secondary
+            else -> MaterialTheme.colorScheme.secondaryContainer
+        }
+        PlayerButtonsStyle.TERTIARY -> when {
+            isDefaultBg -> MaterialTheme.colorScheme.tertiary
+            isDarkTheme -> MaterialTheme.colorScheme.tertiary
+            else -> MaterialTheme.colorScheme.tertiaryContainer
+        }
+    }
+    val targetButtonContainerColor = when (playerButtonsStyle) {
+        PlayerButtonsStyle.DEFAULT -> adaptivePrimary.copy(alpha = 0.15f)
+        PlayerButtonsStyle.PRIMARY -> when {
+            isDefaultBg -> MaterialTheme.colorScheme.secondary
+            isDarkTheme -> MaterialTheme.colorScheme.secondary
+            else -> MaterialTheme.colorScheme.secondaryContainer
+        }
+        PlayerButtonsStyle.TERTIARY -> when {
+            isDefaultBg -> MaterialTheme.colorScheme.tertiary
+            isDarkTheme -> MaterialTheme.colorScheme.tertiary
+            else -> MaterialTheme.colorScheme.tertiaryContainer
+        }
+    }
+    val targetButtonContentColor = when (playerButtonsStyle) {
+        PlayerButtonsStyle.DEFAULT -> adaptivePrimary
+        PlayerButtonsStyle.PRIMARY -> when {
+            isDefaultBg -> MaterialTheme.colorScheme.onSecondary
+            isDarkTheme -> MaterialTheme.colorScheme.onSecondary
+            else -> MaterialTheme.colorScheme.onSecondaryContainer
+        }
+        PlayerButtonsStyle.TERTIARY -> when {
+            isDefaultBg -> MaterialTheme.colorScheme.onTertiary
+            isDarkTheme -> MaterialTheme.colorScheme.onTertiary
+            else -> MaterialTheme.colorScheme.onTertiaryContainer
+        }
+    }
+    val targetPillBgColor = when (playerButtonsStyle) {
+        PlayerButtonsStyle.DEFAULT -> adaptivePrimary.copy(alpha = 0.1f)
+        PlayerButtonsStyle.PRIMARY -> if (isDefaultBg) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            Color.White.copy(alpha = 0.14f)
+        }
+        PlayerButtonsStyle.TERTIARY -> if (isDefaultBg) {
+            MaterialTheme.colorScheme.tertiaryContainer
+        } else {
+            Color.White.copy(alpha = 0.14f)
+        }
+    }
+    val targetPillContentColor = when (playerButtonsStyle) {
+        PlayerButtonsStyle.DEFAULT -> adaptivePrimary
+        PlayerButtonsStyle.PRIMARY -> if (isDefaultBg) {
+            MaterialTheme.colorScheme.onSecondaryContainer
+        } else {
+            targetButtonAccentColor
+        }
+        PlayerButtonsStyle.TERTIARY -> if (isDefaultBg) {
+            MaterialTheme.colorScheme.onTertiaryContainer
+        } else {
+            targetButtonAccentColor
+        }
+    }
+
     val buttonAccentColor by animateColorAsState(
-        targetValue = when (playerButtonsStyle) {
-            PlayerButtonsStyle.DEFAULT -> adaptivePrimary
-            PlayerButtonsStyle.PRIMARY -> MaterialTheme.colorScheme.primary
-            PlayerButtonsStyle.TERTIARY -> MaterialTheme.colorScheme.tertiary
-        },
+        targetValue = targetButtonAccentColor,
         label = "buttonAccentColor"
     )
     val buttonContainerColor by animateColorAsState(
-        targetValue = when (playerButtonsStyle) {
-            PlayerButtonsStyle.DEFAULT -> adaptivePrimary.copy(alpha = 0.15f)
-            PlayerButtonsStyle.PRIMARY -> MaterialTheme.colorScheme.primary
-            PlayerButtonsStyle.TERTIARY -> MaterialTheme.colorScheme.tertiary
-        },
+        targetValue = targetButtonContainerColor,
         label = "buttonContainerColor"
     )
     val buttonContentColor by animateColorAsState(
-        targetValue = when (playerButtonsStyle) {
-            PlayerButtonsStyle.DEFAULT -> adaptivePrimary
-            PlayerButtonsStyle.PRIMARY -> MaterialTheme.colorScheme.onPrimary
-            PlayerButtonsStyle.TERTIARY -> MaterialTheme.colorScheme.onTertiary
-        },
+        targetValue = targetButtonContentColor,
         label = "buttonContentColor"
     )
     val secondaryButtonColor by animateColorAsState(
-        targetValue = when (playerButtonsStyle) {
-            PlayerButtonsStyle.DEFAULT -> adaptiveSecondary
-            PlayerButtonsStyle.PRIMARY -> MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
-            PlayerButtonsStyle.TERTIARY -> MaterialTheme.colorScheme.tertiary.copy(alpha = 0.65f)
-        },
+        targetValue = adaptiveSecondary,
         label = "secondaryButtonColor"
+    )
+    val tonalPillBgColor by animateColorAsState(
+        targetValue = targetPillBgColor,
+        label = "tonalPillBgColor"
+    )
+    val tonalPillContentColor by animateColorAsState(
+        targetValue = targetPillContentColor,
+        label = "tonalPillContentColor"
     )
 
     if (isLandscape) {
@@ -863,6 +925,8 @@ fun PlayerV2(
             buttonContainerColor = buttonContainerColor,
             buttonContentColor = buttonContentColor,
             secondaryButtonColor = secondaryButtonColor,
+            tonalPillBgColor = tonalPillBgColor,
+            tonalPillContentColor = tonalPillContentColor,
             currentSkipSegments = currentSkipSegments,
             sponsorBlockEnabled = sponsorBlockEnabled,
             showRomanized = isRomanizedV2,
@@ -915,6 +979,8 @@ fun PlayerV2(
             buttonContainerColor = buttonContainerColor,
             buttonContentColor = buttonContentColor,
             secondaryButtonColor = secondaryButtonColor,
+            tonalPillBgColor = tonalPillBgColor,
+            tonalPillContentColor = tonalPillContentColor,
             currentSkipSegments = currentSkipSegments,
             sponsorBlockEnabled = sponsorBlockEnabled,
             showRomanized = isRomanizedV2,
@@ -1022,6 +1088,8 @@ private fun PlayerV2Landscape(
     buttonContainerColor: Color = adaptivePrimary.copy(alpha = 0.15f),
     buttonContentColor: Color = adaptivePrimary,
     secondaryButtonColor: Color = adaptiveSecondary,
+    tonalPillBgColor: Color = adaptivePrimary.copy(alpha = 0.1f),
+    tonalPillContentColor: Color = adaptivePrimary,
     currentSkipSegments: List<Pair<Long, Long>> = emptyList(),
     sponsorBlockEnabled: Boolean = false,
     showRomanized: Boolean = false,
@@ -1417,7 +1485,7 @@ private fun PlayerV2Landscape(
                             Icon(
                                 painter = painterResource(R.drawable.shuffle),
                                 contentDescription = stringResource(R.string.shuffle),
-                                tint = if (shuffleModeEnabled) buttonAccentColor else secondaryButtonColor.copy(alpha = 0.55f),
+                                tint = if (shuffleModeEnabled) buttonAccentColor else secondaryButtonColor.copy(alpha = 0.8f),
                                 modifier = Modifier.size(if (minimalPlayerDesign) 18.dp else 20.dp)
                             )
                         }
@@ -1500,7 +1568,7 @@ private fun PlayerV2Landscape(
                                     }
                                 ),
                                 contentDescription = null,
-                                tint = if (repeatMode != Player.REPEAT_MODE_OFF) buttonAccentColor else secondaryButtonColor.copy(alpha = 0.55f),
+                                tint = if (repeatMode != Player.REPEAT_MODE_OFF) buttonAccentColor else secondaryButtonColor.copy(alpha = 0.8f),
                                 modifier = Modifier.size(if (minimalPlayerDesign) 18.dp else 20.dp)
                             )
                         }
@@ -1614,7 +1682,7 @@ private fun PlayerV2Landscape(
                                     }
                                 ),
                                 contentDescription = null,
-                                tint = if (repeatMode != Player.REPEAT_MODE_OFF) buttonAccentColor else secondaryButtonColor.copy(alpha = 0.6f),
+                                tint = if (repeatMode != Player.REPEAT_MODE_OFF) buttonAccentColor else secondaryButtonColor.copy(alpha = 0.85f),
                                 modifier = Modifier.size(if (minimalPlayerDesign) 22.dp else 24.dp)
                             )
                         }
@@ -1659,7 +1727,7 @@ private fun PlayerV2Landscape(
                                         }
                                     ),
                                     contentDescription = null,
-                                    tint = if (repeatMode != Player.REPEAT_MODE_OFF) buttonAccentColor else secondaryButtonColor.copy(alpha = 0.6f)
+                                    tint = if (repeatMode != Player.REPEAT_MODE_OFF) buttonAccentColor else secondaryButtonColor.copy(alpha = 0.85f)
                                 )
                             }
 
@@ -1908,6 +1976,8 @@ private fun PlayerV2Portrait(
     buttonContainerColor: Color = adaptivePrimary.copy(alpha = 0.15f),
     buttonContentColor: Color = adaptivePrimary,
     secondaryButtonColor: Color = adaptiveSecondary,
+    tonalPillBgColor: Color = adaptivePrimary.copy(alpha = 0.1f),
+    tonalPillContentColor: Color = adaptivePrimary,
     currentSkipSegments: List<Pair<Long, Long>> = emptyList(),
     sponsorBlockEnabled: Boolean = false,
     showRomanized: Boolean = false,
@@ -2301,22 +2371,17 @@ private fun PlayerV2Portrait(
                                             )
                                         }
                                     } else {
-                                        val pillBg = if (playerButtonsStyle == PlayerButtonsStyle.DEFAULT) {
-                                            adaptivePrimary.copy(alpha = 0.1f)
-                                        } else {
-                                            buttonContainerColor.copy(alpha = 0.22f)
-                                        }
                                         Box(
                                             modifier = Modifier
                                                 .size(40.dp)
-                                                .background(pillBg, CircleShape),
+                                                .background(tonalPillBgColor, CircleShape),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             IconButton(onClick = playerConnection::toggleLike) {
                                                 Icon(
                                                     painter = painterResource(if (isLiked) R.drawable.favorite else R.drawable.favorite_border),
                                                     contentDescription = if (isLiked) stringResource(R.string.remove_from_library) else stringResource(R.string.add_to_library),
-                                                    tint = if (isLiked) MaterialTheme.colorScheme.error else buttonAccentColor,
+                                                    tint = if (isLiked) MaterialTheme.colorScheme.error else tonalPillContentColor,
                                                 )
                                             }
                                         }
@@ -2326,7 +2391,7 @@ private fun PlayerV2Portrait(
                                         Box(
                                             modifier = Modifier
                                                 .size(40.dp)
-                                                .background(pillBg, CircleShape),
+                                                .background(tonalPillBgColor, CircleShape),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             IconButton(
@@ -2353,7 +2418,7 @@ private fun PlayerV2Portrait(
                                                 Icon(
                                                     painter = painterResource(R.drawable.more_vert),
                                                     contentDescription = stringResource(R.string.more_options),
-                                                    tint = buttonAccentColor,
+                                                    tint = tonalPillContentColor,
                                                 )
                                             }
                                         }
@@ -2888,64 +2953,94 @@ private fun PlayerV2Portrait(
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        val activeTabPill = if (playerButtonsStyle != PlayerButtonsStyle.DEFAULT) tonalPillBgColor else Color.Transparent
                         val isQueueActive = playerState == PlayerInternalState.QUEUE
-                        IconButton(
-                            onClick = {
-                                onPlayerStateChange(if (isQueueActive) PlayerInternalState.COVER else PlayerInternalState.QUEUE)
-                            }
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(if (isQueueActive) activeTabPill else Color.Transparent),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                painter = painterResource(R.drawable.queue_music),
-                                contentDescription = stringResource(R.string.queue),
-                                tint = if (isQueueActive) buttonAccentColor else secondaryButtonColor,
-                                modifier = Modifier.size(if (minimalPlayerDesign) 24.dp else 28.dp)
-                            )
-                        }
-
-                        val isLyricsActive = playerState == PlayerInternalState.LYRICS
-                        IconButton(
-                            onClick = {
-                                onPlayerStateChange(if (isLyricsActive) PlayerInternalState.COVER else PlayerInternalState.LYRICS)
-                            }
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.lyrics),
-                                contentDescription = stringResource(R.string.lyrics),
-                                tint = if (isLyricsActive) buttonAccentColor else secondaryButtonColor,
-                                modifier = Modifier.size(if (minimalPlayerDesign) 24.dp else 28.dp)
-                            )
-                        }
-
-                        if (!mediaMetadata?.id.isNullOrBlank()) {
                             IconButton(
-                                onClick = onOpenComments,
-                                modifier = Modifier.testTag("player_v2_comments_button")
+                                onClick = {
+                                    onPlayerStateChange(if (isQueueActive) PlayerInternalState.COVER else PlayerInternalState.QUEUE)
+                                }
                             ) {
                                 Icon(
-                                    painter = painterResource(R.drawable.chat_msg),
-                                    contentDescription = stringResource(R.string.comments),
-                                    tint = if (showCommentsSheet) buttonAccentColor else secondaryButtonColor,
+                                    painter = painterResource(R.drawable.queue_music),
+                                    contentDescription = stringResource(R.string.queue),
+                                    tint = if (isQueueActive) tonalPillContentColor else secondaryButtonColor,
                                     modifier = Modifier.size(if (minimalPlayerDesign) 24.dp else 28.dp)
                                 )
                             }
                         }
 
-                        val repeatMode by playerConnection.repeatMode.collectAsState()
-                        IconButton(
-                            onClick = { playerConnection.player.toggleRepeatMode() },
-                            enabled = !isListenTogetherGuest
+                        val isLyricsActive = playerState == PlayerInternalState.LYRICS
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(if (isLyricsActive) activeTabPill else Color.Transparent),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                painter = painterResource(
-                                    when (repeatMode) {
-                                        Player.REPEAT_MODE_ONE -> R.drawable.repeat_one
-                                        else -> R.drawable.repeat
-                                    }
-                                ),
-                                contentDescription = null,
-                                tint = if (repeatMode != Player.REPEAT_MODE_OFF) buttonAccentColor else secondaryButtonColor.copy(alpha = 0.6f),
-                                modifier = Modifier.size(if (minimalPlayerDesign) 24.dp else 28.dp)
-                            )
+                            IconButton(
+                                onClick = {
+                                    onPlayerStateChange(if (isLyricsActive) PlayerInternalState.COVER else PlayerInternalState.LYRICS)
+                                }
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.lyrics),
+                                    contentDescription = stringResource(R.string.lyrics),
+                                    tint = if (isLyricsActive) tonalPillContentColor else secondaryButtonColor,
+                                    modifier = Modifier.size(if (minimalPlayerDesign) 24.dp else 28.dp)
+                                )
+                            }
+                        }
+
+                        if (!mediaMetadata?.id.isNullOrBlank()) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(if (showCommentsSheet) activeTabPill else Color.Transparent),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                IconButton(
+                                    onClick = onOpenComments,
+                                    modifier = Modifier.testTag("player_v2_comments_button")
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.chat_msg),
+                                        contentDescription = stringResource(R.string.comments),
+                                        tint = if (showCommentsSheet) tonalPillContentColor else secondaryButtonColor,
+                                        modifier = Modifier.size(if (minimalPlayerDesign) 24.dp else 28.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        val repeatMode by playerConnection.repeatMode.collectAsState()
+                        val isRepeatActive = repeatMode != Player.REPEAT_MODE_OFF
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(if (isRepeatActive) activeTabPill else Color.Transparent),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            IconButton(
+                                onClick = { playerConnection.player.toggleRepeatMode() },
+                                enabled = !isListenTogetherGuest
+                            ) {
+                                Icon(
+                                    painter = painterResource(
+                                        when (repeatMode) {
+                                            Player.REPEAT_MODE_ONE -> R.drawable.repeat_one
+                                            else -> R.drawable.repeat
+                                        }
+                                    ),
+                                    contentDescription = null,
+                                    tint = if (isRepeatActive) tonalPillContentColor else secondaryButtonColor.copy(alpha = 0.85f),
+                                    modifier = Modifier.size(if (minimalPlayerDesign) 24.dp else 28.dp)
+                                )
+                            }
                         }
                     }
                 }

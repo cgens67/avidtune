@@ -101,6 +101,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -114,6 +115,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
@@ -925,12 +927,20 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     val baseBg = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer
-                    val insetBg = if (playerBottomSheetState.progress > 0f) Color.Transparent else baseBg
 
                     val configuration = LocalConfiguration.current
                     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
                     val shouldShowBottomNav = !isLandscape
                     val backdropState = rememberFloatingToolbarBackdropState()
+                    val showLandscapeNavRail by remember(isLandscape, shouldShowNavigationBar, showFullscreenLyrics) {
+                        derivedStateOf {
+                            isLandscape && shouldShowNavigationBar &&
+                                !playerBottomSheetState.isExpandedOrExpanding &&
+                                !playerBottomSheetState.isExpanded &&
+                                (playerBottomSheetState.progress.takeIf { !it.isNaN() } ?: 0f) <= 0.5f &&
+                                !showFullscreenLyrics
+                        }
+                    }
 
                     CompositionLocalProvider(
                         LocalDatabase provides database,
@@ -945,7 +955,7 @@ class MainActivity : ComponentActivity() {
                     ) {
                         Row(modifier = Modifier.fillMaxSize()) {
                             AnimatedVisibility(
-                                visible = isLandscape && shouldShowNavigationBar && !playerBottomSheetState.isExpandedOrExpanding && !playerBottomSheetState.isExpanded && (playerBottomSheetState.progress.takeIf { !it.isNaN() } ?: 0f) <= 0.5f && !showFullscreenLyrics,
+                                visible = showLandscapeNavRail,
                                 enter = expandHorizontally() + slideInHorizontally { -it } + fadeIn(),
                                 exit = shrinkHorizontally() + slideOutHorizontally { -it } + fadeOut()
                             ) {
@@ -1545,7 +1555,11 @@ class MainActivity : ComponentActivity() {
 
                                                 Box(
                                                     modifier = Modifier
-                                                        .background(insetBg)
+                                                        .drawBehind {
+                                                            if (playerBottomSheetState.progress <= 0f) {
+                                                                drawRect(baseBg)
+                                                            }
+                                                        }
                                                         .fillMaxWidth()
                                                         .align(Alignment.BottomCenter)
                                                         .height(bottomInsetDp)
@@ -1553,7 +1567,11 @@ class MainActivity : ComponentActivity() {
                                             } else {
                                                 Box(
                                                     modifier = Modifier
-                                                        .background(insetBg)
+                                                        .drawBehind {
+                                                            if (playerBottomSheetState.progress <= 0f) {
+                                                                drawRect(baseBg)
+                                                            }
+                                                        }
                                                         .fillMaxWidth()
                                                         .align(Alignment.BottomCenter)
                                                         .height(bottomInsetDp)

@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
+
 package com.cgens67.avidtune.ui.player
 
 import android.app.Activity
@@ -5,18 +7,29 @@ import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -33,18 +46,21 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.FastForward
+import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.FullscreenExit
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.rounded.HighQuality
+import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
@@ -52,6 +68,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -66,17 +83,21 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
@@ -86,7 +107,7 @@ import androidx.media3.common.C
 import androidx.media3.common.Player
 import com.cgens67.avidtune.LocalPlayerConnection
 import com.cgens67.avidtune.R
-import com.cgens67.avidtune.ui.component.SponsorBlockOverlay
+import com.cgens67.avidtune.ui.component.PlayerSliderTrack
 import com.cgens67.avidtune.utils.makeTimeString
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -117,7 +138,134 @@ internal fun HideSystemBars(hidden: Boolean) {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun MorphingPillSurface(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    restingShape: Shape,
+    pressedCorner: Dp = 12.dp,
+    containerColor: Color,
+    contentColor: Color,
+    border: BorderStroke? = null,
+    pressedScale: Float = 0.93f,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed && enabled) pressedScale else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "morphPillScale",
+    )
+    val morphCorner by animateDpAsState(
+        targetValue = if (isPressed && enabled) pressedCorner else 0.dp,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "morphPillCorner",
+    )
+    val activeShape = if (isPressed && enabled) {
+        RoundedCornerShape(morphCorner.coerceAtLeast(pressedCorner))
+    } else {
+        restingShape
+    }
+
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        interactionSource = interactionSource,
+        shape = activeShape,
+        color = containerColor,
+        contentColor = contentColor,
+        border = border,
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .alpha(if (enabled) 1f else 0.4f),
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.fillMaxSize(),
+            content = content,
+        )
+    }
+}
+
+@Composable
+private fun ExpressiveActionPill(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    startCorner: Dp = 28.dp,
+    endCorner: Dp = 28.dp,
+    pressedCorner: Dp = 12.dp,
+    containerColor: Color,
+    contentColor: Color,
+    border: BorderStroke? = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val animatedStart by animateDpAsState(
+        targetValue = if (isPressed && enabled) pressedCorner else startCorner,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "expressiveStartCorner",
+    )
+    val animatedEnd by animateDpAsState(
+        targetValue = if (isPressed && enabled) pressedCorner else endCorner,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "expressiveEndCorner",
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed && enabled) 0.92f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "expressiveActionScale",
+    )
+
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        interactionSource = interactionSource,
+        shape = RoundedCornerShape(
+            topStart = animatedStart,
+            bottomStart = animatedStart,
+            topEnd = animatedEnd,
+            bottomEnd = animatedEnd,
+        ),
+        color = containerColor,
+        contentColor = contentColor,
+        border = border,
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .alpha(if (enabled) 1f else 0.38f),
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.fillMaxSize(),
+            content = content,
+        )
+    }
+}
+
 @Composable
 internal fun FullscreenVideoPlayer(
     onExitFullscreen: () -> Unit,
@@ -165,14 +313,19 @@ internal fun FullscreenVideoPlayer(
     }
     var sliderPosition by remember { mutableStateOf<Long?>(null) }
 
-    LaunchedEffect(playbackState, isPlaying) {
-        while (isActive) {
-            if (sliderPosition == null) {
+    LaunchedEffect(playbackState, isPlaying, sliderPosition == null) {
+        if (sliderPosition == null) {
+            val rawDuration = playerConnection.player.duration
+            position = playerConnection.player.currentPosition.coerceAtLeast(0L)
+            duration = if (rawDuration == C.TIME_UNSET || rawDuration < 0L) 0L else rawDuration
+        }
+        if (isPlaying && sliderPosition == null) {
+            while (isActive) {
+                delay(150L)
                 val rawDuration = playerConnection.player.duration
                 position = playerConnection.player.currentPosition.coerceAtLeast(0L)
                 duration = if (rawDuration == C.TIME_UNSET || rawDuration < 0L) 0L else rawDuration
             }
-            delay(100)
         }
     }
 
@@ -235,8 +388,8 @@ internal fun FullscreenVideoPlayer(
 
         AnimatedVisibility(
             visible = controlsShown,
-            enter = fadeIn(tween(200)),
-            exit = fadeOut(tween(300)),
+            enter = fadeIn(tween(220)),
+            exit = fadeOut(tween(280)),
             modifier = Modifier.fillMaxSize(),
         ) {
             Box(
@@ -244,10 +397,10 @@ internal fun FullscreenVideoPlayer(
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            0f to Color.Black.copy(alpha = 0.62f),
-                            0.30f to Color.Transparent,
-                            0.55f to Color.Transparent,
-                            1f to Color.Black.copy(alpha = 0.78f),
+                            0f to Color.Black.copy(alpha = 0.72f),
+                            0.28f to Color.Transparent,
+                            0.58f to Color.Transparent,
+                            1f to Color.Black.copy(alpha = 0.84f),
                         ),
                     )
                     .pointerInput(Unit) {
@@ -259,28 +412,32 @@ internal fun FullscreenVideoPlayer(
                         }
                     }
                     .windowInsetsPadding(WindowInsets.displayCutout)
+                    .navigationBarsPadding()
                     .padding(horizontal = 24.dp, vertical = 16.dp),
             ) {
-                // Top Bar: Title, Artists & Corner Controls
+                // Expressive Top Header & Floating Pill Action Cluster
                 Row(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = currentMetadata.title,
                             color = Color.White,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.basicMarquee(),
                         )
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = currentMetadata.artists.joinToString { it.name },
-                            color = Color.White.copy(alpha = 0.7f),
-                            fontSize = 14.sp,
+                            color = Color.White.copy(alpha = 0.78f),
+                            style = MaterialTheme.typography.bodyMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -292,7 +449,7 @@ internal fun FullscreenVideoPlayer(
                     )
                 }
 
-                // Center Transport Controls or Error Banner
+                // M3 Expressive Center Morphing Transport Controls or Error Banner
                 if (error != null) {
                     Box(
                         Modifier
@@ -309,80 +466,280 @@ internal fun FullscreenVideoPlayer(
                         )
                     }
                 } else {
-                    Row(
+                    BoxWithConstraints(
                         modifier = Modifier
                             .align(Alignment.Center)
-                            .widthIn(max = 420.dp),
-                        horizontalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally),
-                        verticalAlignment = Alignment.CenterVertically,
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        IconButton(
-                            onClick = { playerConnection.seekToPrevious() },
-                            enabled = canSkipPrevious && !playerConnection.isGuestPlaybackRestricted,
-                            modifier = Modifier.size(56.dp),
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.skip_previous),
-                                contentDescription = null,
-                                tint = Color.White.copy(alpha = if (canSkipPrevious) 1f else 0.35f),
-                                modifier = Modifier.size(34.dp),
-                            )
-                        }
+                        val showSeekPair = maxWidth >= 380.dp && !playerConnection.isGuestPlaybackRestricted
+                        val heroInteraction = remember { MutableInteractionSource() }
+                        val isHeroPressed by heroInteraction.collectIsPressedAsState()
 
-                        Surface(
-                            onClick = {
-                                if (playbackState == Player.STATE_ENDED) {
-                                    playerConnection.player.seekTo(0, 0)
-                                    playerConnection.player.playWhenReady = true
-                                } else {
-                                    playerConnection.togglePlayPause()
-                                }
+                        val heroWidth by animateDpAsState(
+                            targetValue = when {
+                                isHeroPressed -> 86.dp
+                                isPlaying -> 92.dp
+                                else -> 78.dp
                             },
-                            enabled = !playerConnection.isGuestPlaybackRestricted,
-                            shape = CircleShape,
-                            color = Color.Black.copy(alpha = 0.45f),
-                            modifier = Modifier.size(72.dp),
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMediumLow,
+                            ),
+                            label = "heroWidthMorph",
+                        )
+                        val heroCorner by animateDpAsState(
+                            targetValue = when {
+                                isHeroPressed -> 16.dp
+                                isPlaying -> 24.dp
+                                else -> 39.dp
+                            },
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMediumLow,
+                            ),
+                            label = "heroCornerMorph",
+                        )
+                        val heroScale by animateFloatAsState(
+                            targetValue = if (isHeroPressed) 0.93f else 1f,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMedium,
+                            ),
+                            label = "heroScale",
+                        )
+                        val heroContainerColor by animateColorAsState(
+                            targetValue = if (isPlaying) {
+                                MaterialTheme.colorScheme.secondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.primaryContainer
+                            },
+                            animationSpec = tween(260),
+                            label = "heroContainerColor",
+                        )
+                        val heroContentColor by animateColorAsState(
+                            targetValue = if (isPlaying) {
+                                MaterialTheme.colorScheme.onSecondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            },
+                            animationSpec = tween(260),
+                            label = "heroContentColor",
+                        )
+
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                if (playbackState == Player.STATE_BUFFERING) {
-                                    CircularProgressIndicator(
-                                        color = Color.White,
-                                        strokeWidth = 3.dp,
-                                        modifier = Modifier.size(34.dp),
-                                    )
-                                } else {
+                            if (showSeekPair) {
+                                // Connected Leading Group: [ Skip Previous | Rewind ]
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    ExpressiveActionPill(
+                                        onClick = { playerConnection.seekToPrevious() },
+                                        enabled = canSkipPrevious && !playerConnection.isGuestPlaybackRestricted,
+                                        startCorner = 28.dp,
+                                        endCorner = 10.dp,
+                                        pressedCorner = 14.dp,
+                                        containerColor = Color.White.copy(alpha = 0.16f),
+                                        contentColor = Color.White,
+                                        modifier = Modifier
+                                            .size(width = 56.dp, height = 56.dp)
+                                            .testTag("fullscreen_video_prev"),
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.skip_previous),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(28.dp),
+                                        )
+                                    }
+
+                                    ExpressiveActionPill(
+                                        onClick = {
+                                            playerConnection.rewind()
+                                            position = playerConnection.player.currentPosition.coerceAtLeast(0L)
+                                            seekDirectionText = "-${playerConnection.seekIncrementMs / 1000}s"
+                                            seekIsRewind = true
+                                            showSeekFeedback = true
+                                            seekFeedbackNonce++
+                                        },
+                                        enabled = !playerConnection.isGuestPlaybackRestricted,
+                                        startCorner = 10.dp,
+                                        endCorner = 28.dp,
+                                        pressedCorner = 14.dp,
+                                        containerColor = Color.White.copy(alpha = 0.16f),
+                                        contentColor = Color.White,
+                                        modifier = Modifier
+                                            .size(width = 52.dp, height = 56.dp)
+                                            .testTag("fullscreen_video_rewind"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.FastRewind,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(26.dp),
+                                        )
+                                    }
+                                }
+                            } else {
+                                ExpressiveActionPill(
+                                    onClick = { playerConnection.seekToPrevious() },
+                                    enabled = canSkipPrevious && !playerConnection.isGuestPlaybackRestricted,
+                                    startCorner = 28.dp,
+                                    endCorner = 28.dp,
+                                    pressedCorner = 14.dp,
+                                    containerColor = Color.White.copy(alpha = 0.18f),
+                                    contentColor = Color.White,
+                                    modifier = Modifier
+                                        .size(width = 60.dp, height = 56.dp)
+                                        .testTag("fullscreen_video_prev"),
+                                ) {
                                     Icon(
-                                        painter = painterResource(
-                                            when {
-                                                playbackState == Player.STATE_ENDED -> R.drawable.replay
-                                                isPlaying -> R.drawable.pause
-                                                else -> R.drawable.play
-                                            }
-                                        ),
+                                        painter = painterResource(R.drawable.skip_previous),
                                         contentDescription = null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(38.dp),
+                                        modifier = Modifier.size(30.dp),
+                                    )
+                                }
+                            }
+
+                            // Hero Play/Pause/Replay Shape-Morphing Pill
+                            Surface(
+                                onClick = {
+                                    if (playbackState == Player.STATE_ENDED) {
+                                        playerConnection.player.seekTo(0, 0)
+                                        playerConnection.player.playWhenReady = true
+                                    } else {
+                                        playerConnection.togglePlayPause()
+                                    }
+                                },
+                                enabled = !playerConnection.isGuestPlaybackRestricted,
+                                interactionSource = heroInteraction,
+                                shape = RoundedCornerShape(heroCorner),
+                                color = heroContainerColor,
+                                contentColor = heroContentColor,
+                                shadowElevation = 8.dp,
+                                modifier = Modifier
+                                    .size(width = heroWidth, height = 78.dp)
+                                    .graphicsLayer {
+                                        scaleX = heroScale
+                                        scaleY = heroScale
+                                    }
+                                    .testTag("fullscreen_video_play_pause"),
+                            ) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                                    if (playbackState == Player.STATE_BUFFERING) {
+                                        CircularWavyProgressIndicator(
+                                            color = heroContentColor,
+                                            modifier = Modifier.size(36.dp),
+                                        )
+                                    } else {
+                                        AnimatedContent(
+                                            targetState = when {
+                                                playbackState == Player.STATE_ENDED -> 2
+                                                isPlaying -> 1
+                                                else -> 0
+                                            },
+                                            transitionSpec = {
+                                                (fadeIn(tween(180)) + scaleIn(initialScale = 0.72f)) togetherWith
+                                                    (fadeOut(tween(140)) + scaleOut(targetScale = 0.72f))
+                                            },
+                                            label = "heroPlayPauseIcon",
+                                        ) { mode ->
+                                            Icon(
+                                                painter = painterResource(
+                                                    when (mode) {
+                                                        2 -> R.drawable.replay
+                                                        1 -> R.drawable.pause
+                                                        else -> R.drawable.play
+                                                    }
+                                                ),
+                                                contentDescription = stringResource(
+                                                    if (isPlaying) R.string.media3_controls_pause_description else R.string.play
+                                                ),
+                                                modifier = Modifier.size(38.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (showSeekPair) {
+                                // Connected Trailing Group: [ Fast Forward | Skip Next ]
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    ExpressiveActionPill(
+                                        onClick = {
+                                            playerConnection.fastForward()
+                                            position = playerConnection.player.currentPosition.coerceAtLeast(0L)
+                                            seekDirectionText = "+${playerConnection.seekIncrementMs / 1000}s"
+                                            seekIsRewind = false
+                                            showSeekFeedback = true
+                                            seekFeedbackNonce++
+                                        },
+                                        enabled = !playerConnection.isGuestPlaybackRestricted,
+                                        startCorner = 28.dp,
+                                        endCorner = 10.dp,
+                                        pressedCorner = 14.dp,
+                                        containerColor = Color.White.copy(alpha = 0.16f),
+                                        contentColor = Color.White,
+                                        modifier = Modifier
+                                            .size(width = 52.dp, height = 56.dp)
+                                            .testTag("fullscreen_video_forward"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.FastForward,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(26.dp),
+                                        )
+                                    }
+
+                                    ExpressiveActionPill(
+                                        onClick = { playerConnection.seekToNext() },
+                                        enabled = canSkipNext && !playerConnection.isGuestPlaybackRestricted,
+                                        startCorner = 10.dp,
+                                        endCorner = 28.dp,
+                                        pressedCorner = 14.dp,
+                                        containerColor = Color.White.copy(alpha = 0.16f),
+                                        contentColor = Color.White,
+                                        modifier = Modifier
+                                            .size(width = 56.dp, height = 56.dp)
+                                            .testTag("fullscreen_video_next"),
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.skip_next),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(28.dp),
+                                        )
+                                    }
+                                }
+                            } else {
+                                ExpressiveActionPill(
+                                    onClick = { playerConnection.seekToNext() },
+                                    enabled = canSkipNext && !playerConnection.isGuestPlaybackRestricted,
+                                    startCorner = 28.dp,
+                                    endCorner = 28.dp,
+                                    pressedCorner = 14.dp,
+                                    containerColor = Color.White.copy(alpha = 0.18f),
+                                    contentColor = Color.White,
+                                    modifier = Modifier
+                                        .size(width = 60.dp, height = 56.dp)
+                                        .testTag("fullscreen_video_next"),
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.skip_next),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(30.dp),
                                     )
                                 }
                             }
                         }
-
-                        IconButton(
-                            onClick = { playerConnection.seekToNext() },
-                            enabled = canSkipNext && !playerConnection.isGuestPlaybackRestricted,
-                            modifier = Modifier.size(56.dp),
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.skip_next),
-                                contentDescription = null,
-                                tint = Color.White.copy(alpha = if (canSkipNext) 1f else 0.35f),
-                                modifier = Modifier.size(34.dp),
-                            )
-                        }
                     }
                 }
 
-                // Bottom Scrubber & Timestamps
+                // Bottom Expressive Expanding Track Scrubber & Tonal Timestamp Pills
                 Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -390,29 +747,42 @@ internal fun FullscreenVideoPlayer(
                     verticalArrangement = Arrangement.Bottom,
                 ) {
                     if (isVideoFailed) {
+                        val retryInteraction = remember { MutableInteractionSource() }
+                        val isRetryPressed by retryInteraction.collectIsPressedAsState()
+                        val retryCorner by animateDpAsState(
+                            targetValue = if (isRetryPressed) 10.dp else 22.dp,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMedium,
+                            ),
+                            label = "retryMorphCorner",
+                        )
                         Surface(
                             onClick = { MusicVideoEngine.retry(currentMetadata.id) },
-                            shape = RoundedCornerShape(18.dp),
-                            color = Color.White.copy(alpha = 0.16f),
-                            contentColor = Color.White,
+                            interactionSource = retryInteraction,
+                            shape = RoundedCornerShape(retryCorner),
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
                             modifier = Modifier
                                 .align(Alignment.CenterHorizontally)
-                                .padding(bottom = 12.dp),
+                                .padding(bottom = 12.dp)
+                                .height(48.dp)
+                                .testTag("fullscreen_video_retry"),
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                modifier = Modifier.padding(horizontal = 18.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.replay),
                                     contentDescription = stringResource(R.string.action_retry),
-                                    modifier = Modifier.size(16.dp),
+                                    modifier = Modifier.size(18.dp),
                                 )
                                 Text(
                                     text = stringResource(R.string.action_retry),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.SemiBold,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
                                 )
                             }
                         }
@@ -426,52 +796,114 @@ internal fun FullscreenVideoPlayer(
                             (startMs.toFloat() / duration).coerceIn(0f, 1f) to (endMs.toFloat() / duration).coerceIn(0f, 1f)
                         }
                     }
-                    val progressFrac = if (maxRange > 0f) (displayPos / maxRange).coerceIn(0f, 1f) else 0f
 
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth()) {
-                        Slider(
-                            value = displayPos,
-                            valueRange = 0f..maxRange,
-                            enabled = !playerConnection.isGuestPlaybackRestricted && maxRange > 0f,
-                            onValueChange = { sliderPosition = it.toLong() },
-                            onValueChangeFinished = {
-                                sliderPosition?.let { pos ->
-                                    playerConnection.seekTo(pos)
-                                    position = pos
-                                }
-                                sliderPosition = null
-                            },
-                            colors = SliderDefaults.colors(
-                                activeTrackColor = Color.White,
-                                inactiveTrackColor = Color.White.copy(alpha = 0.3f),
-                                thumbColor = Color.White,
-                            ),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        SponsorBlockOverlay(
-                            sponsorSegments = sponsorFractions,
-                            activeProgress = progressFrac,
-                            trackHeight = 4.dp,
-                            thumbOffset = 10.dp,
-                        )
-                    }
+                    val trackInteraction = remember { MutableInteractionSource() }
+                    val isTrackDragged by trackInteraction.collectIsDraggedAsState()
+                    val isTrackPressed by trackInteraction.collectIsPressedAsState()
+                    val isTrackActive = isTrackDragged || isTrackPressed
+
+                    val trackHeight by animateDpAsState(
+                        targetValue = if (isTrackActive) 12.dp else 6.dp,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMedium,
+                        ),
+                        label = "videoTrackHeight",
+                    )
+
+                    val thumbWidth by animateDpAsState(
+                        targetValue = if (isTrackActive) 6.dp else 4.dp,
+                        animationSpec = spring(stiffness = Spring.StiffnessMedium),
+                        label = "videoThumbWidth",
+                    )
+                    val thumbHeight by animateDpAsState(
+                        targetValue = if (isTrackActive) 26.dp else 20.dp,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMedium,
+                        ),
+                        label = "videoThumbHeight",
+                    )
+
+                    Slider(
+                        value = displayPos,
+                        valueRange = 0f..maxRange,
+                        enabled = !playerConnection.isGuestPlaybackRestricted && maxRange > 0f,
+                        onValueChange = { sliderPosition = it.toLong() },
+                        onValueChangeFinished = {
+                            sliderPosition?.let { pos ->
+                                playerConnection.seekTo(pos)
+                                position = pos
+                            }
+                            sliderPosition = null
+                        },
+                        interactionSource = trackInteraction,
+                        thumb = {
+                            Box(
+                                modifier = Modifier
+                                    .padding(horizontal = 2.dp)
+                                    .size(width = thumbWidth, height = thumbHeight)
+                                    .background(
+                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                        shape = CircleShape,
+                                    )
+                            )
+                        },
+                        track = { sliderState ->
+                            PlayerSliderTrack(
+                                sliderState = sliderState,
+                                trackHeight = trackHeight,
+                                colors = SliderDefaults.colors(
+                                    activeTrackColor = Color.White,
+                                    inactiveTrackColor = Color.White.copy(alpha = 0.28f),
+                                    thumbColor = MaterialTheme.colorScheme.primaryContainer,
+                                ),
+                                sponsorSegments = sponsorFractions,
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
 
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 6.dp),
+                            .padding(horizontal = 4.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = makeTimeString(sliderPosition ?: position),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Color.White.copy(alpha = 0.85f),
-                        )
-                        Text(
-                            text = if (duration > 0L) makeTimeString(duration) else "",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Color.White.copy(alpha = 0.85f),
-                        )
+                        Surface(
+                            shape = CircleShape,
+                            color = Color.White.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
+                        ) {
+                            Text(
+                                text = makeTimeString(sliderPosition ?: position),
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontFeatureSettings = "tnum",
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
+
+                        if (duration > 0L) {
+                            Surface(
+                                shape = CircleShape,
+                                color = Color.White.copy(alpha = 0.14f),
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
+                            ) {
+                                Text(
+                                    text = makeTimeString(duration),
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontFeatureSettings = "tnum",
+                                        fontWeight = FontWeight.SemiBold,
+                                    ),
+                                    color = Color.White.copy(alpha = 0.9f),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -479,25 +911,42 @@ internal fun FullscreenVideoPlayer(
 
         AnimatedVisibility(
             visible = showSeekFeedback,
-            enter = fadeIn(tween(150)) + scaleIn(animationSpec = tween(150)),
-            exit = fadeOut(tween(250)) + scaleOut(animationSpec = tween(250)),
+            enter = fadeIn(tween(150)) + scaleIn(
+                initialScale = 0.85f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+            ),
+            exit = fadeOut(tween(220)) + scaleOut(targetScale = 0.88f),
             modifier = Modifier
                 .align(if (seekIsRewind) Alignment.CenterStart else Alignment.CenterEnd)
                 .windowInsetsPadding(WindowInsets.displayCutout)
                 .padding(horizontal = 48.dp),
         ) {
             Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = Color.Black.copy(alpha = 0.75f),
+                shape = CircleShape,
+                color = Color.Black.copy(alpha = 0.72f),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
                 shadowElevation = 8.dp,
             ) {
-                Text(
-                    text = seekDirectionText,
-                    color = Color.White,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                ) {
+                    Icon(
+                        imageVector = if (seekIsRewind) Icons.Rounded.FastRewind else Icons.Rounded.FastForward,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Text(
+                        text = seekDirectionText,
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFeatureSettings = "tnum",
+                            fontWeight = FontWeight.Bold,
+                        ),
+                    )
+                }
             }
         }
     }
@@ -516,10 +965,9 @@ internal fun VideoLoadingBackdrop(
     val isFailed = if (videoId != null) videoId in failedIds else failedIds.isNotEmpty()
     Box(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
         if (!isFailed) {
-            CircularProgressIndicator(
+            CircularWavyProgressIndicator(
                 color = Color.White,
-                strokeWidth = 3.dp,
-                modifier = Modifier.size(36.dp),
+                modifier = Modifier.size(40.dp),
             )
         }
     }
@@ -532,25 +980,34 @@ internal fun VideoCornerControls(
     onOpenQuality: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val pillHeight = if (fullscreen) 48.dp else 36.dp
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (fullscreen) 8.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        VideoQualityBox(onClick = onOpenQuality)
-        Box(
+        VideoQualityBox(
+            onClick = onOpenQuality,
+            fullscreen = fullscreen,
+            pillHeight = pillHeight,
+        )
+
+        MorphingPillSurface(
+            onClick = onToggleFullscreen,
+            restingShape = CircleShape,
+            pressedCorner = if (fullscreen) 12.dp else 9.dp,
+            containerColor = if (fullscreen) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.56f),
+            contentColor = Color.White,
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
             modifier = Modifier
-                .size(30.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(Color.Black.copy(alpha = 0.45f))
-                .clickable(onClick = onToggleFullscreen),
-            contentAlignment = Alignment.Center,
+                .size(pillHeight)
+                .testTag(if (fullscreen) "fullscreen_video_exit" else "inline_video_fullscreen"),
         ) {
             Icon(
                 imageVector = if (fullscreen) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
-                contentDescription = null,
+                contentDescription = stringResource(R.string.toggle_fullscreen),
                 tint = Color.White,
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(if (fullscreen) 24.dp else 20.dp),
             )
         }
     }
@@ -560,39 +1017,82 @@ private fun MusicVideoQualityUi.selected(): Int? =
     if (held == null || held !in heights) activeHeight else held
 
 @Composable
-private fun VideoQualityBox(onClick: () -> Unit) {
+private fun VideoQualityBox(
+    onClick: () -> Unit,
+    fullscreen: Boolean = false,
+    pillHeight: Dp = 36.dp,
+) {
     val quality by MusicVideoEngine.quality.collectAsState()
     if (quality.heights.size < 2) return
     val label = quality.selected()?.let(::videoQualityLabel)
         ?: stringResource(R.string.video_quality_auto)
-    Box(
+
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val corner by animateDpAsState(
+        targetValue = if (isPressed) (if (fullscreen) 12.dp else 8.dp) else (pillHeight / 2),
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "qualityPillCorner",
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.93f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "qualityPillScale",
+    )
+
+    Surface(
+        onClick = onClick,
+        interactionSource = interactionSource,
+        shape = RoundedCornerShape(corner),
+        color = if (fullscreen) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.56f),
+        contentColor = Color.White,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
         modifier = Modifier
-            .height(30.dp)
-            .widthIn(min = 44.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(Color.Black.copy(alpha = 0.45f))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp),
-        contentAlignment = Alignment.Center,
+            .height(pillHeight)
+            .widthIn(min = if (fullscreen) 64.dp else 48.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .testTag(if (fullscreen) "fullscreen_video_quality" else "inline_video_quality"),
     ) {
-        AnimatedContent(
-            targetState = label,
-            transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(220)) },
-            label = "videoQualityLabel",
-        ) { text ->
-            Text(
-                text = text,
-                color = Color.White.copy(alpha = 0.9f),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.4.sp,
-                maxLines = 1,
-            )
+        Row(
+            modifier = Modifier.padding(horizontal = if (fullscreen) 14.dp else 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(if (fullscreen) 6.dp else 4.dp),
+        ) {
+            if (fullscreen) {
+                Icon(
+                    imageVector = Icons.Rounded.HighQuality,
+                    contentDescription = stringResource(R.string.video_quality),
+                    tint = Color.White.copy(alpha = 0.9f),
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            AnimatedContent(
+                targetState = label,
+                transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(180)) },
+                label = "videoQualityLabel",
+            ) { text ->
+                Text(
+                    text = text,
+                    color = Color.White,
+                    fontSize = if (fullscreen) 12.sp else 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.4.sp,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun VideoQualitySheet(onDismiss: () -> Unit) {
     val quality by MusicVideoEngine.quality.collectAsState()
@@ -625,13 +1125,13 @@ internal fun VideoQualitySheet(onDismiss: () -> Unit) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = if (isLandscape) 10.dp else 14.dp),
+                    .padding(bottom = if (isLandscape) 12.dp else 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
                     text = stringResource(R.string.video_quality),
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -648,14 +1148,20 @@ internal fun VideoQualitySheet(onDismiss: () -> Unit) {
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.secondaryContainer,
                     ) {
-                        Text(
-                            text = badgeLabel,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            maxLines = 1,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        )
+                        AnimatedContent(
+                            targetState = badgeLabel,
+                            transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(150)) },
+                            label = "sheetActiveQuality",
+                        ) { badge ->
+                            Text(
+                                text = badge,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -675,6 +1181,7 @@ internal fun VideoQualitySheet(onDismiss: () -> Unit) {
                     },
                     active = quality.held == null,
                     compact = isLandscape,
+                    modifier = Modifier.testTag("video_quality_auto"),
                 ) {
                     MusicVideoEngine.setQuality(null)
                     dismissWithAnimation()
@@ -692,7 +1199,9 @@ internal fun VideoQualitySheet(onDismiss: () -> Unit) {
                                     detail = if (height >= 720) "${height}p" else null,
                                     active = quality.held != null && selected == height,
                                     compact = true,
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("video_quality_option_${height}"),
                                 ) {
                                     MusicVideoEngine.setQuality(height)
                                     dismissWithAnimation()
@@ -710,6 +1219,7 @@ internal fun VideoQualitySheet(onDismiss: () -> Unit) {
                             detail = if (height >= 720) "${height}p" else null,
                             active = quality.held != null && selected == height,
                             compact = false,
+                            modifier = Modifier.testTag("video_quality_option_${height}"),
                         ) {
                             MusicVideoEngine.setQuality(height)
                             dismissWithAnimation()
@@ -730,33 +1240,73 @@ private fun QualityRow(
     modifier: Modifier = Modifier,
     onSelect: () -> Unit,
 ) {
-    Surface(
-        onClick = onSelect,
-        enabled = !active,
-        shape = RoundedCornerShape(16.dp),
-        color = if (active) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val cornerRadius by animateDpAsState(
+        targetValue = when {
+            isPressed -> 10.dp
+            active -> 28.dp
+            else -> 16.dp
+        },
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "qualityRowCorner",
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed && !active) 0.97f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "qualityRowScale",
+    )
+    val containerColor by animateColorAsState(
+        targetValue = if (active) {
             MaterialTheme.colorScheme.primaryContainer
         } else {
             MaterialTheme.colorScheme.surfaceContainer
         },
-        modifier = modifier.fillMaxWidth(),
+        animationSpec = tween(200),
+        label = "qualityRowContainer",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (active) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        },
+        animationSpec = tween(200),
+        label = "qualityRowContent",
+    )
+
+    Surface(
+        onClick = onSelect,
+        enabled = !active,
+        interactionSource = interactionSource,
+        shape = RoundedCornerShape(cornerRadius),
+        color = containerColor,
+        contentColor = contentColor,
+        modifier = modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            },
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = if (compact) 11.dp else 14.dp),
+                .padding(horizontal = 16.dp, vertical = if (compact) 12.dp else 15.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = name,
-                style = MaterialTheme.typography.bodyLarge.copy(
+                style = MaterialTheme.typography.titleMedium.copy(
                     fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                 ),
-                color = if (active) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
+                color = contentColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
@@ -764,24 +1314,30 @@ private fun QualityRow(
             if (detail != null) {
                 Text(
                     text = detail,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (active) {
-                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f)
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
+                    style = MaterialTheme.typography.labelLarge,
+                    color = contentColor.copy(alpha = if (active) 0.85f else 0.7f),
                     maxLines = 1,
                     modifier = Modifier.padding(start = 8.dp),
                 )
             }
             if (active) {
-                Spacer(Modifier.width(8.dp))
-                Icon(
-                    imageVector = Icons.Rounded.Check,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(18.dp),
-                )
+                Spacer(Modifier.width(10.dp))
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(28.dp)
+                        .background(
+                            color = MaterialTheme.colorScheme.primary,
+                            shape = MaterialShapes.Cookie4Sided.toShape(),
+                        ),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
             }
         }
     }

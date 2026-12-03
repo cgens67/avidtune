@@ -76,6 +76,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -329,11 +330,15 @@ fun BottomSheetPlayer(
         }
     }
 
-    LaunchedEffect(state.progress, playerBackground, useDarkTheme) {
+    val isOverHalfExpanded by remember {
+        derivedStateOf { state.progress > 0.5f }
+    }
+
+    LaunchedEffect(isOverHalfExpanded, playerBackground, useDarkTheme) {
         val window = (context as? Activity)?.window
         if (window != null) {
             val insetsController = WindowCompat.getInsetsController(window, view)
-            if (state.progress > 0.5f && playerBackground != PlayerBackgroundStyle.DEFAULT) {
+            if (isOverHalfExpanded && playerBackground != PlayerBackgroundStyle.DEFAULT) {
                 insetsController.isAppearanceLightStatusBars = false
             } else {
                 insetsController.isAppearanceLightStatusBars = !useDarkTheme
@@ -453,14 +458,13 @@ fun BottomSheetPlayer(
         expandedBound = state.expandedBound,
     )
 
-    LaunchedEffect(playbackState, isPlaying, state.isCollapsed) {
+    LaunchedEffect(playbackState, isPlaying) {
         if (playbackState == STATE_READY) {
             position = playerConnection.player.currentPosition
             duration = playerConnection.player.duration
             if (isPlaying) {
-                val pollInterval = if (state.isCollapsed) 500L else 150L
                 while (isActive) {
-                    delay(pollInterval)
+                    delay(150L)
                     position = playerConnection.player.currentPosition
                     duration = playerConnection.player.duration
                 }
@@ -488,6 +492,7 @@ fun BottomSheetPlayer(
                             gradientColors = gradientColors,
                             disableBlur = disableBlur,
                             isPlaying = isPlaying,
+                            isSheetVisibleProvider = { !state.isCollapsed },
                         )
                         if (playerBackground != PlayerBackgroundStyle.APPLE_MUSIC && playerBackground != PlayerBackgroundStyle.IMMERSIVE_ARTWORK) {
                             Box(
@@ -554,6 +559,7 @@ fun BottomSheetPlayer(
                             gradientColors = gradientColors,
                             disableBlur = disableBlur,
                             isPlaying = isPlaying,
+                            isSheetVisibleProvider = { !state.isCollapsed },
                         )
                         if (playerBackground != PlayerBackgroundStyle.APPLE_MUSIC && playerBackground != PlayerBackgroundStyle.IMMERSIVE_ARTWORK) {
                             Box(
@@ -626,6 +632,7 @@ fun BottomSheetPlayer(
                         gradientColors = gradientColors,
                         disableBlur = disableBlur,
                         isPlaying = isPlaying,
+                        isSheetVisibleProvider = { !state.isCollapsed },
                     )
                     if (playerBackground != PlayerBackgroundStyle.APPLE_MUSIC && playerBackground != PlayerBackgroundStyle.IMMERSIVE_ARTWORK) {
                         Box(
@@ -1012,7 +1019,8 @@ fun PlayerBackground(
     mediaMetadata: MediaMetadata?,
     gradientColors: List<Color>,
     disableBlur: Boolean,
-    isPlaying: Boolean = true
+    isPlaying: Boolean = true,
+    isSheetVisibleProvider: () -> Boolean = { true },
 ) {
     val context = LocalContext.current
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -1150,7 +1158,10 @@ fun PlayerBackground(
                 }
             }
             PlayerBackgroundStyle.IMMERSIVE_ARTWORK -> {
-                val coverScale = if (isPlaying) {
+                val isBgAnimating by remember(isPlaying) {
+                    derivedStateOf { isPlaying && isSheetVisibleProvider() }
+                }
+                val coverScale = if (isBgAnimating) {
                     val immersiveTransition = rememberInfiniteTransition(label = "immersiveArtworkScale")
                     val maxCoverScale = 1.035f
                     val animatedScale by immersiveTransition.animateFloat(
@@ -1427,7 +1438,10 @@ fun PlayerBackground(
                         val anchorRotation: Float
                         val fastRotation: Float
                         val slowRotation: Float
-                        if (isPlaying) {
+                        val isBgAnimating by remember(isPlaying) {
+                            derivedStateOf { isPlaying && isSheetVisibleProvider() }
+                        }
+                        if (isBgAnimating) {
                             val infiniteTransition = rememberInfiniteTransition(label = "mesh")
                             val a by infiniteTransition.animateFloat(
                                 initialValue = 0f, targetValue = -360f,
