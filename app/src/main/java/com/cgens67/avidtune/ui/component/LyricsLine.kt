@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
@@ -370,10 +371,25 @@ private fun WordLevelLyrics(
     val density = LocalDensity.current
     val textMeasurer = rememberTextMeasurer()
     
+    val isPlaying by playerConnection.isPlaying.collectAsState()
     var smoothPosition by remember { mutableLongStateOf(entryTime + lyricsOffset) }
-    
-    LaunchedEffect(isTracking, currentSkipSegments, sponsorBlockEnabled) {
-        if (isTracking) {
+
+    LaunchedEffect(isTracking, isPlaying, currentSkipSegments, sponsorBlockEnabled) {
+        fun computeSmoothPos(currentVideoPos: Long): Long {
+            var sponsorBlockOffset = 0L
+            if (sponsorBlockEnabled) {
+                for (segment in currentSkipSegments) {
+                    if (currentVideoPos >= segment.second) {
+                        sponsorBlockOffset += (segment.second - segment.first)
+                    } else if (currentVideoPos > segment.first) {
+                        sponsorBlockOffset += (currentVideoPos - segment.first)
+                    }
+                }
+            }
+            return currentVideoPos - sponsorBlockOffset + lyricsOffset
+        }
+
+        if (isTracking && isPlaying) {
             var lastPlayerPos = playerConnection.player.currentPosition
             var lastUpdateTime = System.currentTimeMillis()
             while (isActive) {
@@ -386,34 +402,11 @@ private fun WordLevelLyrics(
                     }
                     val elapsed = now - lastUpdateTime
                     val currentVideoPos = lastPlayerPos + (if (playerConnection.player.isPlaying) elapsed else 0)
-                    
-                    var sponsorBlockOffset = 0L
-                    if (sponsorBlockEnabled) {
-                        for (segment in currentSkipSegments) {
-                            if (currentVideoPos >= segment.second) {
-                                sponsorBlockOffset += (segment.second - segment.first)
-                            } else if (currentVideoPos > segment.first) {
-                                sponsorBlockOffset += (currentVideoPos - segment.first)
-                            }
-                        }
-                    }
-                    
-                    smoothPosition = currentVideoPos - sponsorBlockOffset + lyricsOffset
+                    smoothPosition = computeSmoothPos(currentVideoPos)
                 }
             }
         } else {
-            val currentVideoPos = playerConnection.player.currentPosition
-            var sponsorBlockOffset = 0L
-            if (sponsorBlockEnabled) {
-                for (segment in currentSkipSegments) {
-                    if (currentVideoPos >= segment.second) {
-                        sponsorBlockOffset += (segment.second - segment.first)
-                    } else if (currentVideoPos > segment.first) {
-                        sponsorBlockOffset += (currentVideoPos - segment.first)
-                    }
-                }
-            }
-            smoothPosition = currentVideoPos - sponsorBlockOffset + lyricsOffset
+            smoothPosition = computeSmoothPos(playerConnection.player.currentPosition)
         }
     }
 

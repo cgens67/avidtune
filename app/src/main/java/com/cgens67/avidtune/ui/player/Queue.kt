@@ -40,8 +40,8 @@ import androidx.media3.common.Timeline
 import androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder
 import androidx.navigation.NavController
 import androidx.palette.graphics.Palette
-import coil.ImageLoader
 import coil.compose.AsyncImage
+import coil.imageLoader
 import coil.request.ImageRequest
 import com.cgens67.avidtune.LocalPlayerConnection
 import com.cgens67.avidtune.R
@@ -117,9 +117,10 @@ fun Queue(
         ) {
             withContext(Dispatchers.IO) {
                 val result = runCatching {
-                    ImageLoader(context).execute(
+                    context.imageLoader.execute(
                         ImageRequest.Builder(context)
                             .data(mediaMetadata?.thumbnailUrl)
+                            .size(128, 128)
                             .allowHardware(false)
                             .build()
                     ).drawable as? BitmapDrawable
@@ -243,7 +244,8 @@ fun Queue(
                         playerBackground = playerBackground,
                         mediaMetadata = mediaMetadata,
                         gradientColors = gradientColors,
-                        disableBlur = disableBlur
+                        disableBlur = disableBlur,
+                        isPlaying = isPlaying,
                     )
                     Box(
                         modifier = Modifier

@@ -86,9 +86,12 @@ private fun LivePositionText(playerConnection: PlayerConnection) {
     val isPlaying by playerConnection.isPlaying.collectAsState()
 
     LaunchedEffect(isPlaying) {
-        while (isActive) {
-            position = playerConnection.player.currentPosition
-            delay(100)
+        position = playerConnection.player.currentPosition
+        if (isPlaying) {
+            while (isActive) {
+                delay(150)
+                position = playerConnection.player.currentPosition
+            }
         }
     }
 

@@ -72,6 +72,7 @@ class PlayerConnection(
     companion object {
         private const val TAG = "PlayerConnection"
         private const val PROGRESS_UPDATE_INTERVAL = 1000L
+        private const val WIDGET_PROGRESS_INTERVAL = 3000L
         private const val WIDGET_UPDATE_DEBOUNCE = 100L
 
         @Volatile
@@ -184,6 +185,7 @@ class PlayerConnection(
     private var lastPlayWhenReady: Boolean = observedPlayer.playWhenReady
     private var lastMediaItemIndex: Int = observedPlayer.currentMediaItemIndex
     private var lastPosition: Long = 0L
+    private var lastWidgetProgressBroadcastTime: Long = 0L
 
     var seekIncrementMs: Long = 5000L
         private set
@@ -233,6 +235,7 @@ class PlayerConnection(
                     observedPlayer.addListener(widgetEventsListener)
                     initializeStates(observedPlayer)
                     updateConnectionState(observedPlayer.playbackState)
+                    syncProgressUpdatesWithPlayer(observedPlayer)
                     scheduleWidgetUpdate()
                 }
             }
@@ -429,6 +432,19 @@ class PlayerConnection(
             newConnectionState == ConnectionState.BUFFERING
     }
 
+    private fun syncProgressUpdatesWithPlayer(target: Player = activePlayer) {
+        val shouldPoll = target.playWhenReady &&
+            (target.playbackState == STATE_READY || target.playbackState == Player.STATE_BUFFERING)
+        if (shouldPoll) {
+            if (progressUpdateRunnable == null) {
+                startProgressUpdates()
+            }
+        } else {
+            stopProgressUpdates()
+            updateProgressStates(broadcastToWidget = false)
+        }
+    }
+
     private fun startProgressUpdates() {
         stopProgressUpdates()
 
@@ -436,12 +452,14 @@ class PlayerConnection(
             override fun run() {
                 if (isUpdatingProgress.compareAndSet(false, true)) {
                     try {
-                        updateProgressStates()
+                        updateProgressStates(broadcastToWidget = true)
                         val target = activePlayer
-                        if (target.playWhenReady && target.playbackState == STATE_READY) {
+                        if (target.playWhenReady &&
+                            (target.playbackState == STATE_READY || target.playbackState == Player.STATE_BUFFERING)
+                        ) {
                             progressUpdateHandler.postDelayed(this, PROGRESS_UPDATE_INTERVAL)
                         } else {
-                            progressUpdateHandler.postDelayed(this, PROGRESS_UPDATE_INTERVAL * 2)
+                            progressUpdateRunnable = null
                         }
                     } finally {
                         isUpdatingProgress.set(false)
@@ -462,7 +480,7 @@ class PlayerConnection(
         }
     }
 
-    private fun updateProgressStates() {
+    private fun updateProgressStates(broadcastToWidget: Boolean = true) {
         try {
             val target = activePlayer
             val currentPos = target.currentPosition.coerceAtLeast(0L)
@@ -478,7 +496,13 @@ class PlayerConnection(
 
                 lastPosition = currentPos
 
-                sendProgressUpdateBroadcast()
+                if (broadcastToWidget) {
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    if (now - lastWidgetProgressBroadcastTime >= WIDGET_PROGRESS_INTERVAL) {
+                        lastWidgetProgressBroadcastTime = now
+                        sendProgressUpdateBroadcast()
+                    }
+                }
             }
         } catch (e: Exception) {
             Log.e(TAG, "Error updating progress states", e)
@@ -486,6 +510,7 @@ class PlayerConnection(
     }
 
     private fun scheduleWidgetUpdate() {
+        if (!MusicWidget.hasActiveWidgets(context)) return
         pendingWidgetUpdate?.let { widgetUpdateHandler.removeCallbacks(it) }
 
         pendingWidgetUpdate = Runnable {
@@ -848,6 +873,7 @@ class PlayerConnection(
         Log.d(TAG, "Playback state changed: $lastPlaybackState -> $state")
         _playbackState.value = state
         _error.value = activePlayer.playerError
+        syncProgressUpdatesWithPlayer()
 
         if (lastPlaybackState != state) {
             lastPlaybackState = state
@@ -861,6 +887,7 @@ class PlayerConnection(
             "PlayWhenReady changed: $lastPlayWhenReady -> $newPlayWhenReady (reason: $reason)"
         )
         _playWhenReady.value = newPlayWhenReady
+        syncProgressUpdatesWithPlayer()
 
         if (lastPlayWhenReady != newPlayWhenReady) {
             lastPlayWhenReady = newPlayWhenReady
@@ -977,6 +1004,7 @@ class PlayerConnection(
     }
 
     private fun sendStateChangedBroadcast() {
+        if (!MusicWidget.hasActiveWidgets(context)) return
         try {
             val intent = Intent(context, MusicWidget::class.java).apply {
                 action = ACTION_STATE_CHANGED
@@ -988,6 +1016,7 @@ class PlayerConnection(
     }
 
     private fun sendProgressUpdateBroadcast() {
+        if (!MusicWidget.hasActiveWidgets(context)) return
         try {
             val intent = Intent(context, MusicWidget::class.java).apply {
                 action = ACTION_UPDATE_PROGRESS

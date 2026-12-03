@@ -369,15 +369,16 @@ fun LyricsV2(
     var currentMainLineIndex by remember(songId) { mutableIntStateOf(-1) }
     var previousMainLineIndex by remember(songId) { mutableIntStateOf(-1) }
     val lazyListState = rememberLazyListState()
+    val isPlaying by playerConnection.isPlaying.collectAsState()
 
     // Sync position tracking
-    LaunchedEffect(songId, originalLyrics, lyricsOffsetMs, currentSkipSegments, sponsorBlockEnabled) {
+    LaunchedEffect(songId, originalLyrics, lyricsOffsetMs, currentSkipSegments, sponsorBlockEnabled, isPlaying) {
         if (originalLyrics.isNullOrEmpty() || !isSynced) {
             currentMainLineIndex = -1
             return@LaunchedEffect
         }
-        while (isActive) {
-            delay(50)
+
+        fun updateCurrentLine() {
             val basePosition = currentPositionProvider() ?: playerConnection.player.currentPosition
             var sponsorBlockOffset = 0L
             if (sponsorBlockEnabled) {
@@ -399,6 +400,14 @@ fun LyricsV2(
                 mainIdx--
             }
             currentMainLineIndex = mainIdx
+        }
+
+        updateCurrentLine()
+        if (isPlaying) {
+            while (isActive) {
+                delay(50)
+                updateCurrentLine()
+            }
         }
     }
 

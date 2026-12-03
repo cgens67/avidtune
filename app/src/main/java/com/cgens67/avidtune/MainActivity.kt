@@ -1031,7 +1031,11 @@ class MainActivity : ComponentActivity() {
 
                                                         mediaMetadata?.thumbnailUrl?.let { imageUrl ->
                                                             AsyncImage(
-                                                                model = imageUrl,
+                                                                model = ImageRequest.Builder(LocalContext.current)
+                                                                    .data(imageUrl)
+                                                                    .size(96, 96)
+                                                                    .allowHardware(true)
+                                                                    .build(),
                                                                 contentDescription = null,
                                                                 contentScale = ContentScale.FillBounds,
                                                                 modifier = Modifier
@@ -1066,27 +1070,17 @@ class MainActivity : ComponentActivity() {
                                                     }
                                                 }
 
-                                                val infiniteTransition = rememberInfiniteTransition(label = "header_transition")
-                                                
-                                                val gradientOffset by infiniteTransition.animateFloat(
-                                                    initialValue = 0f,
-                                                    targetValue = 1000f,
-                                                    animationSpec = infiniteRepeatable(
-                                                        animation = tween(3000, easing = LinearEasing),
-                                                        repeatMode = RepeatMode.Restart
-                                                    ),
-                                                    label = "gradient_offset"
-                                                )
-                                                val titleGradient = Brush.linearGradient(
-                                                    colors = listOf(
-                                                        MaterialTheme.colorScheme.primary,
-                                                        MaterialTheme.colorScheme.tertiary,
-                                                        MaterialTheme.colorScheme.primary
-                                                    ),
-                                                    start = Offset(gradientOffset, 0f),
-                                                    end = Offset(gradientOffset + 1000f, 0f),
-                                                    tileMode = TileMode.Repeated
-                                                )
+                                                val primaryColor = MaterialTheme.colorScheme.primary
+                                                val tertiaryColor = MaterialTheme.colorScheme.tertiary
+                                                val titleGradient = remember(primaryColor, tertiaryColor) {
+                                                    Brush.linearGradient(
+                                                        colors = listOf(
+                                                            primaryColor,
+                                                            tertiaryColor,
+                                                            primaryColor
+                                                        )
+                                                    )
+                                                }
 
                                                 TopAppBar(
                                                     title = {
@@ -1160,7 +1154,8 @@ class MainActivity : ComponentActivity() {
                                                                 }
 
                                                                 if (hasNewReleases) {
-                                                                    val badgeScale by infiniteTransition.animateFloat(
+                                                                    val badgeTransition = rememberInfiniteTransition(label = "new_release_badge_transition")
+                                                                    val badgeScale by badgeTransition.animateFloat(
                                                                         initialValue = 0.8f,
                                                                         targetValue = 1.2f,
                                                                         animationSpec = infiniteRepeatable(
@@ -2030,27 +2025,6 @@ fun ProfileIconWithUpdateBadge(
     var showUpdateBadge by remember { mutableStateOf(false) }
     val updatedOnClick = rememberUpdatedState(onProfileClick)
 
-    val infiniteTransition = rememberInfiniteTransition(label = "badge_animation")
-    val scale by infiniteTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.15f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1000, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "scale"
-    )
-
-    val alpha by infiniteTransition.animateFloat(
-        initialValue = 0.6f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1000, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "alpha"
-    )
-
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
@@ -2130,6 +2104,25 @@ fun ProfileIconWithUpdateBadge(
         }
 
         if (showUpdateBadge) {
+            val infiniteTransition = rememberInfiniteTransition(label = "badge_animation")
+            val scale by infiniteTransition.animateFloat(
+                initialValue = 1f,
+                targetValue = 1.15f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(1000, easing = FastOutSlowInEasing),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "scale"
+            )
+            val alpha by infiniteTransition.animateFloat(
+                initialValue = 0.6f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(1000, easing = FastOutSlowInEasing),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "alpha"
+            )
             Box(
                 modifier = Modifier
                     .align(Alignment.Center)

@@ -313,12 +313,19 @@ fun PlayerV3(
     }
 
     LaunchedEffect(isPlaying) {
-        while (isActive) {
-            delay(100)
-            if (scrubbedPosition == null) {
-                val rawDuration = playerConnection.player.duration
-                position = playerConnection.player.currentPosition.coerceAtLeast(0L)
-                duration = if (rawDuration == C.TIME_UNSET || rawDuration < 0) 0L else rawDuration
+        if (scrubbedPosition == null) {
+            val rawDuration = playerConnection.player.duration
+            position = playerConnection.player.currentPosition.coerceAtLeast(0L)
+            duration = if (rawDuration == C.TIME_UNSET || rawDuration < 0) 0L else rawDuration
+        }
+        if (isPlaying) {
+            while (isActive) {
+                delay(150)
+                if (scrubbedPosition == null) {
+                    val rawDuration = playerConnection.player.duration
+                    position = playerConnection.player.currentPosition.coerceAtLeast(0L)
+                    duration = if (rawDuration == C.TIME_UNSET || rawDuration < 0) 0L else rawDuration
+                }
             }
         }
     }

@@ -197,6 +197,7 @@ fun MiniPlayer(
         defaultValue = PlayerBackgroundStyle.DEFAULT
     )
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
+    val isPlaying by playerConnection.isPlaying.collectAsState()
     val currentSong by playerConnection.currentSong.collectAsState(initial = null)
     val rawMediaMetadata = mediaMetadata ?: playerConnection.player.currentMediaItem?.metadata ?: playerConnection.player.currentMetadata
     val currentSongMetadata = currentSong?.toMediaMetadata()
@@ -303,21 +304,26 @@ fun MiniPlayer(
                         )
                 ) {
                     if (playerBackground == PlayerBackgroundStyle.LIVE_MESH && mediaMetadata?.thumbnailUrl != null) {
-                        val infiniteTransition = rememberInfiniteTransition(label = "mini_mesh")
-                        val rotation by infiniteTransition.animateFloat(
-                            initialValue = 0f,
-                            targetValue = 360f,
-                            animationSpec = infiniteRepeatable(tween(60000, easing = LinearEasing)),
-                            label = "mini_mesh_rot"
-                        )
+                        val rotation = if (isPlaying) {
+                            val infiniteTransition = rememberInfiniteTransition(label = "mini_mesh")
+                            val animatedRot by infiniteTransition.animateFloat(
+                                initialValue = 0f,
+                                targetValue = 360f,
+                                animationSpec = infiniteRepeatable(tween(60000, easing = LinearEasing)),
+                                label = "mini_mesh_rot"
+                            )
+                            animatedRot
+                        } else {
+                            0f
+                        }
                         val saturationMatrix = remember { ColorMatrix().apply { setToSaturation(1.6f) } }
 
                         Box(modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.5f; scaleY = 1.5f }) {
                             AsyncImage(
                                 model = ImageRequest.Builder(LocalContext.current)
                                     .data(mediaMetadata?.thumbnailUrl)
-                                    .size(128, 128)
-                                    .allowHardware(false)
+                                    .size(64, 64)
+                                    .allowHardware(true)
                                     .build(),
                                 contentDescription = null,
                                 contentScale = ContentScale.Crop,
@@ -387,21 +393,26 @@ fun ModernMiniPlayerContent(
             .background(color = backgroundColor)
     ) {
         if (isLiveMesh && mediaMetadata?.thumbnailUrl != null) {
-            val infiniteTransition = rememberInfiniteTransition(label = "mini_mesh")
-            val rotation by infiniteTransition.animateFloat(
-                initialValue = 0f,
-                targetValue = 360f,
-                animationSpec = infiniteRepeatable(tween(60000, easing = LinearEasing)),
-                label = "mini_mesh_rot"
-            )
+            val rotation = if (isPlaying) {
+                val infiniteTransition = rememberInfiniteTransition(label = "mini_mesh")
+                val animatedRot by infiniteTransition.animateFloat(
+                    initialValue = 0f,
+                    targetValue = 360f,
+                    animationSpec = infiniteRepeatable(tween(60000, easing = LinearEasing)),
+                    label = "mini_mesh_rot"
+                )
+                animatedRot
+            } else {
+                0f
+            }
             val saturationMatrix = remember { ColorMatrix().apply { setToSaturation(1.6f) } }
 
             Box(modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.5f; scaleY = 1.5f }) {
                 AsyncImage(
                     model = ImageRequest.Builder(LocalContext.current)
                         .data(mediaMetadata?.thumbnailUrl)
-                        .size(128, 128)
-                        .allowHardware(false)
+                        .size(64, 64)
+                        .allowHardware(true)
                         .build(),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
@@ -576,21 +587,26 @@ fun AppleMiniPlayerContent(
             .background(color = backgroundColor)
     ) {
         if (isLiveMesh && mediaMetadata?.thumbnailUrl != null) {
-            val infiniteTransition = rememberInfiniteTransition(label = "mini_mesh")
-            val rotation by infiniteTransition.animateFloat(
-                initialValue = 0f,
-                targetValue = 360f,
-                animationSpec = infiniteRepeatable(tween(60000, easing = LinearEasing)),
-                label = "mini_mesh_rot"
-            )
+            val rotation = if (isPlaying) {
+                val infiniteTransition = rememberInfiniteTransition(label = "mini_mesh")
+                val animatedRot by infiniteTransition.animateFloat(
+                    initialValue = 0f,
+                    targetValue = 360f,
+                    animationSpec = infiniteRepeatable(tween(60000, easing = LinearEasing)),
+                    label = "mini_mesh_rot"
+                )
+                animatedRot
+            } else {
+                0f
+            }
             val saturationMatrix = remember { ColorMatrix().apply { setToSaturation(1.6f) } }
 
             Box(modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.5f; scaleY = 1.5f }) {
                 AsyncImage(
                     model = ImageRequest.Builder(LocalContext.current)
                         .data(mediaMetadata?.thumbnailUrl)
-                        .size(128, 128)
-                        .allowHardware(false)
+                        .size(64, 64)
+                        .allowHardware(true)
                         .build(),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,

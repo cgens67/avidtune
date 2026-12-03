@@ -123,8 +123,8 @@ import androidx.media3.common.Player.STATE_ENDED
 import androidx.media3.common.Player.STATE_READY
 import androidx.navigation.NavController
 import androidx.palette.graphics.Palette
-import coil.ImageLoader
 import coil.compose.AsyncImage
+import coil.imageLoader
 import coil.request.ImageRequest
 import com.cgens67.avidtune.LocalDatabase
 import com.cgens67.avidtune.LocalDownloadUtil
@@ -295,11 +295,12 @@ fun BottomSheetPlayer(
 
             withContext(Dispatchers.IO) {
                 val result = runCatching {
-                    ImageLoader(context)
+                    context.imageLoader
                         .execute(
                             ImageRequest
                                 .Builder(context)
                                 .data(thumbUrl)
+                                .size(128, 128)
                                 .allowHardware(false)
                                 .build(),
                         ).drawable as? BitmapDrawable
@@ -452,12 +453,17 @@ fun BottomSheetPlayer(
         expandedBound = state.expandedBound,
     )
 
-    LaunchedEffect(playbackState) {
+    LaunchedEffect(playbackState, isPlaying, state.isCollapsed) {
         if (playbackState == STATE_READY) {
-            while (isActive) {
-                delay(100)
-                position = playerConnection.player.currentPosition
-                duration = playerConnection.player.duration
+            position = playerConnection.player.currentPosition
+            duration = playerConnection.player.duration
+            if (isPlaying) {
+                val pollInterval = if (state.isCollapsed) 500L else 150L
+                while (isActive) {
+                    delay(pollInterval)
+                    position = playerConnection.player.currentPosition
+                    duration = playerConnection.player.duration
+                }
             }
         }
     }
@@ -480,7 +486,8 @@ fun BottomSheetPlayer(
                             playerBackground = playerBackground,
                             mediaMetadata = mediaMetadata,
                             gradientColors = gradientColors,
-                            disableBlur = disableBlur
+                            disableBlur = disableBlur,
+                            isPlaying = isPlaying,
                         )
                         if (playerBackground != PlayerBackgroundStyle.APPLE_MUSIC && playerBackground != PlayerBackgroundStyle.IMMERSIVE_ARTWORK) {
                             Box(
@@ -545,7 +552,8 @@ fun BottomSheetPlayer(
                             playerBackground = playerBackground,
                             mediaMetadata = mediaMetadata,
                             gradientColors = gradientColors,
-                            disableBlur = disableBlur
+                            disableBlur = disableBlur,
+                            isPlaying = isPlaying,
                         )
                         if (playerBackground != PlayerBackgroundStyle.APPLE_MUSIC && playerBackground != PlayerBackgroundStyle.IMMERSIVE_ARTWORK) {
                             Box(
@@ -616,7 +624,8 @@ fun BottomSheetPlayer(
                         playerBackground = playerBackground,
                         mediaMetadata = mediaMetadata,
                         gradientColors = gradientColors,
-                        disableBlur = disableBlur
+                        disableBlur = disableBlur,
+                        isPlaying = isPlaying,
                     )
                     if (playerBackground != PlayerBackgroundStyle.APPLE_MUSIC && playerBackground != PlayerBackgroundStyle.IMMERSIVE_ARTWORK) {
                         Box(
@@ -1002,7 +1011,8 @@ fun PlayerBackground(
     playerBackground: PlayerBackgroundStyle,
     mediaMetadata: MediaMetadata?,
     gradientColors: List<Color>,
-    disableBlur: Boolean
+    disableBlur: Boolean,
+    isPlaying: Boolean = true
 ) {
     val context = LocalContext.current
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -1023,11 +1033,11 @@ fun PlayerBackground(
                             AsyncImage(
                                 model = ImageRequest.Builder(context)
                                     .data(thumbnailUrl)
+                                    .size(if (disableBlur) 512 else 128)
                                     .allowHardware(true)
                                     .build(),
                                 contentDescription = stringResource(R.string.blurred_background),
                                 contentScale = ContentScale.Crop,
-                                filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .let { if (!disableBlur) it.blur(if (useDarkTheme) 48.dp else 40.dp) else it }
@@ -1097,11 +1107,11 @@ fun PlayerBackground(
                             AsyncImage(
                                 model = ImageRequest.Builder(context)
                                     .data(thumbnailUrl)
+                                    .size(if (disableBlur) 512 else 128)
                                     .allowHardware(true)
                                     .build(),
                                 contentDescription = null,
                                 contentScale = ContentScale.Crop,
-                                filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .let { if (!disableBlur) it.blur(48.dp) else it }
@@ -1140,17 +1150,22 @@ fun PlayerBackground(
                 }
             }
             PlayerBackgroundStyle.IMMERSIVE_ARTWORK -> {
-                val immersiveTransition = rememberInfiniteTransition(label = "immersiveArtworkScale")
-                val maxCoverScale = 1.035f
-                val coverScale by immersiveTransition.animateFloat(
-                    initialValue = 1.0f,
-                    targetValue = maxCoverScale,
-                    animationSpec = infiniteRepeatable(
-                        animation = tween(durationMillis = 8000, easing = FastOutSlowInEasing),
-                        repeatMode = RepeatMode.Reverse
-                    ),
-                    label = "coverScale"
-                )
+                val coverScale = if (isPlaying) {
+                    val immersiveTransition = rememberInfiniteTransition(label = "immersiveArtworkScale")
+                    val maxCoverScale = 1.035f
+                    val animatedScale by immersiveTransition.animateFloat(
+                        initialValue = 1.0f,
+                        targetValue = maxCoverScale,
+                        animationSpec = infiniteRepeatable(
+                            animation = tween(durationMillis = 8000, easing = FastOutSlowInEasing),
+                            repeatMode = RepeatMode.Reverse
+                        ),
+                        label = "coverScale"
+                    )
+                    animatedScale
+                } else {
+                    1.0f
+                }
 
                 AnimatedContent(
                     targetState = mediaMetadata?.thumbnailUrl,
@@ -1409,23 +1424,34 @@ fun PlayerBackground(
                     label = "liveMeshBackground"
                 ) { thumbnailUrl ->
                     if (thumbnailUrl != null) {
-                        val infiniteTransition = rememberInfiniteTransition(label = "mesh")
-                        
-                        val anchorRotation by infiniteTransition.animateFloat(
-                            initialValue = 0f, targetValue = -360f,
-                            animationSpec = infiniteRepeatable(tween(80000, easing = LinearEasing), RepeatMode.Restart),
-                            label = "anchor"
-                        )
-                        val fastRotation by infiniteTransition.animateFloat(
-                            initialValue = 0f, targetValue = 360f,
-                            animationSpec = infiniteRepeatable(tween(40000, easing = LinearEasing), RepeatMode.Restart),
-                            label = "fast"
-                        )
-                        val slowRotation by infiniteTransition.animateFloat(
-                            initialValue = 0f, targetValue = 360f,
-                            animationSpec = infiniteRepeatable(tween(60000, easing = LinearEasing), RepeatMode.Restart),
-                            label = "slow"
-                        )
+                        val anchorRotation: Float
+                        val fastRotation: Float
+                        val slowRotation: Float
+                        if (isPlaying) {
+                            val infiniteTransition = rememberInfiniteTransition(label = "mesh")
+                            val a by infiniteTransition.animateFloat(
+                                initialValue = 0f, targetValue = -360f,
+                                animationSpec = infiniteRepeatable(tween(80000, easing = LinearEasing), RepeatMode.Restart),
+                                label = "anchor"
+                            )
+                            val f by infiniteTransition.animateFloat(
+                                initialValue = 0f, targetValue = 360f,
+                                animationSpec = infiniteRepeatable(tween(40000, easing = LinearEasing), RepeatMode.Restart),
+                                label = "fast"
+                            )
+                            val s by infiniteTransition.animateFloat(
+                                initialValue = 0f, targetValue = 360f,
+                                animationSpec = infiniteRepeatable(tween(60000, easing = LinearEasing), RepeatMode.Restart),
+                                label = "slow"
+                            )
+                            anchorRotation = a
+                            fastRotation = f
+                            slowRotation = s
+                        } else {
+                            anchorRotation = 0f
+                            fastRotation = 35f
+                            slowRotation = 140f
+                        }
                         
                         Box(
                             modifier = Modifier.fillMaxSize(),
@@ -1434,7 +1460,7 @@ fun PlayerBackground(
                             val imageRequest = remember(thumbnailUrl) {
                                 ImageRequest.Builder(context)
                                     .data(thumbnailUrl)
-                                    .size(128, 128)
+                                    .size(96, 96)
                                     .allowHardware(true)
                                     .build()
                             }
@@ -1446,14 +1472,13 @@ fun PlayerBackground(
                                 contentDescription = null,
                                 contentScale = ContentScale.Crop,
                                 colorFilter = ColorFilter.colorMatrix(saturationMatrix),
-                                filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
                                 modifier = Modifier
                                     .graphicsLayer { 
                                         scaleX = 10f
                                         scaleY = 10f
                                         rotationZ = anchorRotation
                                     }
-                                    .blur(baseBlur)
+                                    .let { if (baseBlur > 0.dp) it.blur(baseBlur) else it }
                                     .size(200.dp)
                             )
 
@@ -1463,7 +1488,6 @@ fun PlayerBackground(
                                 contentScale = ContentScale.Crop,
                                 alignment = Alignment.TopStart,
                                 colorFilter = ColorFilter.colorMatrix(saturationMatrix),
-                                filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
                                 modifier = Modifier
                                     .graphicsLayer { 
                                         scaleX = 10f
@@ -1471,7 +1495,7 @@ fun PlayerBackground(
                                         rotationZ = fastRotation
                                         alpha = 0.6f
                                     }
-                                    .blur(baseBlur)
+                                    .let { if (baseBlur > 0.dp) it.blur(baseBlur) else it }
                                     .size(200.dp)
                             )
 
@@ -1481,7 +1505,6 @@ fun PlayerBackground(
                                 contentScale = ContentScale.Crop,
                                 alignment = Alignment.BottomEnd,
                                 colorFilter = ColorFilter.colorMatrix(saturationMatrix),
-                                filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
                                 modifier = Modifier
                                     .graphicsLayer { 
                                         scaleX = 10f
@@ -1489,7 +1512,7 @@ fun PlayerBackground(
                                         rotationZ = slowRotation
                                         alpha = 0.5f
                                     }
-                                    .blur(baseBlur)
+                                    .let { if (baseBlur > 0.dp) it.blur(baseBlur) else it }
                                     .size(200.dp)
                             )
                             

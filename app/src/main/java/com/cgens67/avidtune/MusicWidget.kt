@@ -50,6 +50,10 @@ class MusicWidget : AppWidgetProvider() {
             return
         }
 
+        if ((action == ACTION_UPDATE_PROGRESS || action == ACTION_STATE_CHANGED) && !hasActiveWidgets(context)) {
+            return
+        }
+
         val pendingResult = goAsync()
         widgetScope.launch {
             try {
@@ -141,11 +145,27 @@ class MusicWidget : AppWidgetProvider() {
         }
     }
 
+    override fun onEnabled(context: Context) {
+        super.onEnabled(context)
+        cachedHasActiveWidgets = true
+    }
+
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        cachedHasActiveWidgets = false
+    }
+
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        super.onDeleted(context, appWidgetIds)
+        cachedHasActiveWidgets = null
+    }
+
     override fun onUpdate(
         context: Context,
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray,
     ) {
+        cachedHasActiveWidgets = appWidgetIds.isNotEmpty()
         val pendingResult = goAsync()
         widgetScope.launch {
             try {
@@ -242,8 +262,22 @@ class MusicWidget : AppWidgetProvider() {
         @Volatile
         private var cachedPlaceholder: Bitmap? = null
 
+        @Volatile
+        private var cachedHasActiveWidgets: Boolean? = null
+
+        fun hasActiveWidgets(context: Context): Boolean {
+            cachedHasActiveWidgets?.let { return it }
+            val hasWidgets = runCatching {
+                val mgr = AppWidgetManager.getInstance(context.applicationContext)
+                mgr.getAppWidgetIds(ComponentName(context.applicationContext, MusicWidget::class.java)).isNotEmpty()
+            }.getOrDefault(false)
+            cachedHasActiveWidgets = hasWidgets
+            return hasWidgets
+        }
+
         fun updateAllWidgets(context: Context) {
             val appContext = context.applicationContext
+            if (!hasActiveWidgets(appContext)) return
             widgetScope.launch {
                 try {
                     updateAllWidgets(appContext, forceFull = false, specificIds = null, likedOverride = null)
@@ -323,6 +357,7 @@ class MusicWidget : AppWidgetProvider() {
         }
 
         private suspend fun updateProgressOnly(context: Context) {
+            if (!hasActiveWidgets(context)) return
             if (!updateMutex.tryLock()) return
             val needsFullUpdate = try {
                 if (!hasFullRenderedInProcess) {
@@ -332,6 +367,7 @@ class MusicWidget : AppWidgetProvider() {
                     val widgetIds = appWidgetManager.getAppWidgetIds(
                         ComponentName(context, MusicWidget::class.java)
                     )
+                    cachedHasActiveWidgets = widgetIds.isNotEmpty()
                     if (widgetIds.isNotEmpty()) {
                         val snapshot = readPlayerSnapshot(context)
                         val views = RemoteViews(context.packageName, R.layout.widget_music)
@@ -362,6 +398,9 @@ class MusicWidget : AppWidgetProvider() {
             val widgetIds = specificIds ?: appWidgetManager.getAppWidgetIds(
                 ComponentName(context, MusicWidget::class.java)
             )
+            if (specificIds == null) {
+                cachedHasActiveWidgets = widgetIds.isNotEmpty()
+            }
             if (widgetIds.isEmpty()) return
 
             val snapshot = readPlayerSnapshot(context, likedOverride)

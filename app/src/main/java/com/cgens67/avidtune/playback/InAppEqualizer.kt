@@ -85,17 +85,22 @@ class BiquadFilter(sr:Int,fq:Double,g:Double,q:Double=1.41,type:FilterType=Filte
             FilterType.HSC->{b0=sqA*(aP+aM*c+tA);b1=-2.0*sqA*(aM+aP*c);b2=sqA*(aP+aM*c-tA);a0=aP-aM*c+tA;a1=2.0*(aM-aP*c);a2=aP-aM*c-tA}
             else->{b0=1.0+al*a;b1=-2.0*c;b2=1.0-al*a;a0=1.0+al/a;a1=-2.0*c;a2=1.0-al/a}};b0/=a0;b1/=a0;b2/=a0;a1/=a0;a2/=a0}
     fun p(i:Double)=(b0*i+b1*x1L+b2*x2L-a1*y1L-a2*y2L).also{x2L=x1L;x1L=i;y2L=y1L;y1L=it}
-    fun pS(l:Double,r:Double)=Pair(p(l),(b0*r+b1*x1R+b2*x2R-a1*y1R-a2*y2R).also{x2R=x1R;x1R=r;y2R=y1R;y1R=it})
+    fun pR(i:Double)=(b0*i+b1*x1R+b2*x2R-a1*y1R-a2*y2R).also{x2R=x1R;x1R=i;y2R=y1R;y1R=it}
+    fun pS(l:Double,r:Double)=Pair(p(l),pR(r))
     fun rst(){x1L=0.0;x2L=0.0;y1L=0.0;y2L=0.0;x1R=0.0;x2R=0.0;y1R=0.0;y2R=0.0}
 }
 
 @UnstableApi class CustomEqualizerAudioProcessor:AudioProcessor{
-    private var sr=0;private var ch=0;private var enc=C.ENCODING_INVALID;private var act=false;private var en=false;private var end=false
+    private var sr=0;private var ch=0;private var enc=C.ENCODING_INVALID;private var act=false
+    @Volatile private var en=false
+    private var end=false
     private var buffer=AudioProcessor.EMPTY_BUFFER
     private var outputBuffer=AudioProcessor.EMPTY_BUFFER
-    private var f=emptyList<BiquadFilter>();private var pA=1.0;private var pEq:ParametricEQ?=null
-    @Synchronized fun apply(p:ParametricEQ){if(sr==0){pEq=p;return};pA=10.0.pow(p.preamp/20.0);f=p.bands.filter{it.enabled&&it.frequency<sr/2.0}.map{BiquadFilter(sr,it.frequency,it.gain,it.q,it.filterType)};en=true;f.forEach{it.rst()}}
-    @Synchronized fun disable(){en=false;f=emptyList();pA=1.0;pEq=null};fun isEnabled()=en
+    @Volatile private var f=emptyArray<BiquadFilter>()
+    @Volatile private var pA=1.0
+    private var pEq:ParametricEQ?=null
+    @Synchronized fun apply(p:ParametricEQ){if(sr==0){pEq=p;return};pA=10.0.pow(p.preamp/20.0);val arr=p.bands.filter{it.enabled&&it.frequency<sr/2.0}.map{BiquadFilter(sr,it.frequency,it.gain,it.q,it.filterType)}.toTypedArray();for(idx in arr.indices){arr[idx].rst()};f=arr;en=true}
+    @Synchronized fun disable(){en=false;f=emptyArray();pA=1.0;pEq=null};fun isEnabled()=en
     override fun configure(a:AudioProcessor.AudioFormat):AudioProcessor.AudioFormat{sr=a.sampleRate;ch=a.channelCount;enc=a.encoding;pEq?.let{apply(it);pEq=null};if(enc!=C.ENCODING_PCM_16BIT||ch==0||ch>2)throw AudioProcessor.UnhandledAudioFormatException(a);act=true;return a}
     override fun isActive()=act
     override fun getOutput(): ByteBuffer {
@@ -109,14 +114,15 @@ class BiquadFilter(sr:Int,fq:Double,g:Double,q:Double=1.41,type:FilterType=Filte
         if(rm==0)return
         val frameSize = ch * 2
         rm -= rm % frameSize
-        
+
         if(buffer.capacity()<rm){
             buffer=ByteBuffer.allocateDirect(rm).order(ByteOrder.nativeOrder())
         }else {
             buffer.clear()
         }
-        
-        if(!en||f.isEmpty()){
+
+        val filters = f
+        if(!en||filters.isEmpty()){
             val oldLimit = i.limit()
             i.limit(i.position() + rm)
             buffer.put(i)
@@ -126,19 +132,29 @@ class BiquadFilter(sr:Int,fq:Double,g:Double,q:Double=1.41,type:FilterType=Filte
             outputBuffer = buffer
             return
         }
-        
+
+        val preamp = pA
         val frames = rm / frameSize
-        repeat(frames){
-            if(ch==1){
+        val filterCount = filters.size
+        if(ch==1){
+            for(frame in 0 until frames){
                 var s=i.short.toDouble()/32768.0
-                f.forEach{s=it.p(s)}
-                buffer.putShort(((s*pA)*32768.0).coerceIn(-32768.0,32767.0).toInt().toShort())
-            }else{
+                for(idx in 0 until filterCount){
+                    s=filters[idx].p(s)
+                }
+                buffer.putShort(((s*preamp)*32768.0).coerceIn(-32768.0,32767.0).toInt().toShort())
+            }
+        }else{
+            for(frame in 0 until frames){
                 var l=i.short.toDouble()/32768.0
                 var r=i.short.toDouble()/32768.0
-                f.forEach{val(pl,pr)=it.pS(l,r);l=pl;r=pr}
-                buffer.putShort(((l*pA)*32768.0).coerceIn(-32768.0,32767.0).toInt().toShort())
-                buffer.putShort(((r*pA)*32768.0).coerceIn(-32768.0,32767.0).toInt().toShort())
+                for(idx in 0 until filterCount){
+                    val filter = filters[idx]
+                    l=filter.p(l)
+                    r=filter.pR(r)
+                }
+                buffer.putShort(((l*preamp)*32768.0).coerceIn(-32768.0,32767.0).toInt().toShort())
+                buffer.putShort(((r*preamp)*32768.0).coerceIn(-32768.0,32767.0).toInt().toShort())
             }
         }
         i.position(i.limit()) // discard any incomplete frame remainder
@@ -150,7 +166,8 @@ class BiquadFilter(sr:Int,fq:Double,g:Double,q:Double=1.41,type:FilterType=Filte
     override fun flush(){
         outputBuffer=AudioProcessor.EMPTY_BUFFER
         end=false
-        f.forEach{it.rst()}
+        val filters=f
+        for(idx in filters.indices){filters[idx].rst()}
     }
     override fun reset(){
         flush()

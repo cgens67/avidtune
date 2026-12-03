@@ -244,7 +244,11 @@ class MultiDeviceController(
             enableCastFlow.collect { enabled ->
                 if (enabled) {
                     initializeCastIfNeeded()
-                    attachMediaRouter(activeScan = isDiscoveryActive)
+                    if (isDiscoveryActive || _isCasting.value) {
+                        attachMediaRouter(activeScan = isDiscoveryActive)
+                    } else {
+                        detachMediaRouter()
+                    }
                 } else {
                     if (_isCasting.value) {
                         disconnectCast()
@@ -273,7 +277,11 @@ class MultiDeviceController(
     fun setRouteDiscoveryActive(active: Boolean) {
         isDiscoveryActive = active
         if (ecosystemStatus.value.castEnabled) {
-            attachMediaRouter(activeScan = active)
+            if (active || _isCasting.value) {
+                attachMediaRouter(activeScan = active)
+            } else {
+                detachMediaRouter()
+            }
         }
     }
 
@@ -320,7 +328,7 @@ class MultiDeviceController(
                 MediaRouter.CALLBACK_FLAG_PERFORM_ACTIVE_SCAN or
                     MediaRouter.CALLBACK_FLAG_REQUEST_DISCOVERY
             } else {
-                MediaRouter.CALLBACK_FLAG_REQUEST_DISCOVERY
+                0
             }
             router.addCallback(castSelector, routerCallback, flags)
             refreshCastRoutes(router)
@@ -454,6 +462,9 @@ class MultiDeviceController(
         _isCasting.value = false
         _castDeviceName.value = null
         mediaRouter?.let { refreshCastRoutes(it) }
+        if (!isDiscoveryActive) {
+            detachMediaRouter()
+        }
         onCastStateChanged()
     }
 

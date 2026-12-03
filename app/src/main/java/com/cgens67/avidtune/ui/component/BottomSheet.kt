@@ -65,7 +65,7 @@ fun BottomSheet(
 ) {
     val currentOnDismiss by rememberUpdatedState(onDismiss)
 
-    if (!slidingBackground) {
+    if (!slidingBackground && (!state.isCollapsed || state.progress > 0.001f)) {
         Box(
             modifier = modifier
                 .graphicsLayer {
@@ -93,7 +93,7 @@ fun BottomSheet(
                 )
             )
     ) {
-        if (slidingBackground) {
+        if (slidingBackground && (!state.isCollapsed || state.progress > 0.001f)) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()

@@ -714,12 +714,16 @@ fun Lyrics(
         }
     }
 
-    LaunchedEffect(playbackState) {
+    LaunchedEffect(playbackState, isPlaying, isAppMinimized) {
         if (isFullscreen && playbackState == Player.STATE_READY) {
-            while (isActive) {
-                delay(100)
-                position = playerConnection.player.currentPosition
-                duration = playerConnection.player.duration
+            position = playerConnection.player.currentPosition
+            duration = playerConnection.player.duration
+            if (isPlaying && !isAppMinimized) {
+                while (isActive) {
+                    delay(150)
+                    position = playerConnection.player.currentPosition
+                    duration = playerConnection.player.duration
+                }
             }
         }
     }
@@ -755,18 +759,18 @@ fun Lyrics(
         }
     }
 
-    LaunchedEffect(originalLyrics, lyricsOffsetMs, currentSkipSegments, sponsorBlockEnabled) {
+    LaunchedEffect(originalLyrics, lyricsOffsetMs, currentSkipSegments, sponsorBlockEnabled, isPlaying, isAppMinimized) {
         if (originalLyrics.isNullOrEmpty() || !isSynced) {
             currentLineIndex = -1
             currentMainLineIndex = -1
             return@LaunchedEffect
         }
-        while (isActive) {
-            delay(50)
+
+        fun updateCurrentLine() {
             val sliderPos = sliderPositionProvider()
             isSeeking = sliderPos != null
             val basePosition = sliderPos ?: playerConnection.player.currentPosition
-            
+
             var sponsorBlockOffset = 0L
             if (sponsorBlockEnabled) {
                 for (segment in currentSkipSegments) {
@@ -777,7 +781,7 @@ fun Lyrics(
                     }
                 }
             }
-            
+
             val rawIndex = findCurrentLineIndex(
                 lines,
                 basePosition - sponsorBlockOffset + lyricsOffsetMs
@@ -789,6 +793,14 @@ fun Lyrics(
                 mainIdx--
             }
             currentMainLineIndex = mainIdx
+        }
+
+        updateCurrentLine()
+        if (isPlaying && !isAppMinimized) {
+            while (isActive) {
+                delay(50)
+                updateCurrentLine()
+            }
         }
     }
 
@@ -881,7 +893,11 @@ fun Lyrics(
                     PlayerBackgroundStyle.BLUR -> {
                         currentMetadata?.let { metadata ->
                             AsyncImage(
-                                model = metadata.thumbnailUrl,
+                                model = ImageRequest.Builder(context)
+                                    .data(metadata.thumbnailUrl)
+                                    .size(if (disableBlur) 512 else 128)
+                                    .allowHardware(true)
+                                    .build(),
                                 contentDescription = null,
                                 contentScale = ContentScale.FillBounds,
                                 modifier = Modifier
@@ -994,23 +1010,34 @@ fun Lyrics(
                     }
                     PlayerBackgroundStyle.LIVE_MESH -> {
                         currentMetadata?.let { metadata ->
-                            val infiniteTransition = rememberInfiniteTransition(label = "live_mesh")
-                            
-                            val anchorRotation by infiniteTransition.animateFloat(
-                                initialValue = 0f, targetValue = -360f,
-                                animationSpec = infiniteRepeatable(tween(80000, easing = LinearEasing), RepeatMode.Restart),
-                                label = "anchor"
-                            )
-                            val fastRotation by infiniteTransition.animateFloat(
-                                initialValue = 0f, targetValue = 360f,
-                                animationSpec = infiniteRepeatable(tween(40000, easing = LinearEasing), RepeatMode.Restart),
-                                label = "fast"
-                            )
-                            val slowRotation by infiniteTransition.animateFloat(
-                                initialValue = 0f, targetValue = 360f,
-                                animationSpec = infiniteRepeatable(tween(60000, easing = LinearEasing), RepeatMode.Restart),
-                                label = "slow"
-                            )
+                            val anchorRotation: Float
+                            val fastRotation: Float
+                            val slowRotation: Float
+                            if (isPlaying && !isAppMinimized) {
+                                val infiniteTransition = rememberInfiniteTransition(label = "live_mesh")
+                                val a by infiniteTransition.animateFloat(
+                                    initialValue = 0f, targetValue = -360f,
+                                    animationSpec = infiniteRepeatable(tween(80000, easing = LinearEasing), RepeatMode.Restart),
+                                    label = "anchor"
+                                )
+                                val f by infiniteTransition.animateFloat(
+                                    initialValue = 0f, targetValue = 360f,
+                                    animationSpec = infiniteRepeatable(tween(40000, easing = LinearEasing), RepeatMode.Restart),
+                                    label = "fast"
+                                )
+                                val s by infiniteTransition.animateFloat(
+                                    initialValue = 0f, targetValue = 360f,
+                                    animationSpec = infiniteRepeatable(tween(60000, easing = LinearEasing), RepeatMode.Restart),
+                                    label = "slow"
+                                )
+                                anchorRotation = a
+                                fastRotation = f
+                                slowRotation = s
+                            } else {
+                                anchorRotation = 0f
+                                fastRotation = 35f
+                                slowRotation = 140f
+                            }
 
                             val saturationMatrix = remember { ColorMatrix().apply { setToSaturation(1.8f) } }
                             
@@ -1057,7 +1084,6 @@ fun Lyrics(
                                     contentScale = ContentScale.Crop,
                                     alignment = Alignment.BottomEnd,
                                     colorFilter = ColorFilter.colorMatrix(saturationMatrix),
-                                    filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .let { if (blurAmount > 0.dp) it.blur(blurAmount) else it }
@@ -1330,6 +1356,7 @@ fun Lyrics(
                                             playerConnection = playerConnection,
                                             lyricsOffset = lyricsOffsetMs,
                                             color = expressiveAccent,
+                                            isPlaying = isPlaying && !isAppMinimized,
                                             currentSkipSegments = currentSkipSegments,
                                             sponsorBlockEnabled = sponsorBlockEnabled
                                         )
@@ -1954,38 +1981,45 @@ fun GapIndicator(
     playerConnection: PlayerConnection,
     lyricsOffset: Long,
     color: Color,
+    isPlaying: Boolean = true,
     currentSkipSegments: List<Pair<Long, Long>> = emptyList(),
     sponsorBlockEnabled: Boolean = false
 ) {
     var smoothPosition by remember { mutableLongStateOf(gapStart) }
 
-    LaunchedEffect(Unit, currentSkipSegments, sponsorBlockEnabled) {
-        var lastPlayerPos = playerConnection.player.currentPosition
-        var lastUpdateTime = System.currentTimeMillis()
-        while (isActive) {
-            withFrameMillis {
-                val now = System.currentTimeMillis()
-                val playerPos = playerConnection.player.currentPosition
-                if (playerPos != lastPlayerPos) {
-                    lastPlayerPos = playerPos
-                    lastUpdateTime = now
-                }
-                val elapsed = now - lastUpdateTime
-                val currentVideoPos = lastPlayerPos + (if (playerConnection.player.isPlaying) elapsed else 0)
-                
-                var sponsorBlockOffset = 0L
-                if (sponsorBlockEnabled) {
-                    for (segment in currentSkipSegments) {
-                        if (currentVideoPos >= segment.second) {
-                            sponsorBlockOffset += (segment.second - segment.first)
-                        } else if (currentVideoPos > segment.first) {
-                            sponsorBlockOffset += (currentVideoPos - segment.first)
-                        }
+    LaunchedEffect(isPlaying, currentSkipSegments, sponsorBlockEnabled) {
+        fun computeSmoothPos(currentVideoPos: Long): Long {
+            var sponsorBlockOffset = 0L
+            if (sponsorBlockEnabled) {
+                for (segment in currentSkipSegments) {
+                    if (currentVideoPos >= segment.second) {
+                        sponsorBlockOffset += (segment.second - segment.first)
+                    } else if (currentVideoPos > segment.first) {
+                        sponsorBlockOffset += (currentVideoPos - segment.first)
                     }
                 }
-                
-                smoothPosition = currentVideoPos - sponsorBlockOffset + lyricsOffset
             }
+            return currentVideoPos - sponsorBlockOffset + lyricsOffset
+        }
+
+        if (isPlaying) {
+            var lastPlayerPos = playerConnection.player.currentPosition
+            var lastUpdateTime = System.currentTimeMillis()
+            while (isActive) {
+                withFrameMillis {
+                    val now = System.currentTimeMillis()
+                    val playerPos = playerConnection.player.currentPosition
+                    if (playerPos != lastPlayerPos) {
+                        lastPlayerPos = playerPos
+                        lastUpdateTime = now
+                    }
+                    val elapsed = now - lastUpdateTime
+                    val currentVideoPos = lastPlayerPos + (if (playerConnection.player.isPlaying) elapsed else 0)
+                    smoothPosition = computeSmoothPos(currentVideoPos)
+                }
+            }
+        } else {
+            smoothPosition = computeSmoothPos(playerConnection.player.currentPosition)
         }
     }
 

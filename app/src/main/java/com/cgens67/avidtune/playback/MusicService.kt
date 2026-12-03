@@ -130,6 +130,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -250,6 +251,12 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     private var discordRpc: DiscordRPC? = null
     private var lastPlaybackSpeed = 1.0f
     private var discordUpdateJob: Job? = null
+    private val isPlayerPlayingFlow = MutableStateFlow(false)
+    private var saveQueueJob: Job? = null
+    private var lastSavedQueueIds: List<String>? = null
+    private var lastSavedQueueTitle: String? = null
+    private var lastSavedAutomixIds: List<String>? = null
+    private var currentWakeMode: Int = C.WAKE_MODE_LOCAL
     val automixItems = MutableStateFlow<List<MediaItem>>(emptyList())
     private var consecutivePlaybackErr = 0
 
@@ -276,7 +283,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             .setMediaSourceFactory(createMediaSourceFactory())
             .setRenderersFactory(createRenderersFactory())
             .setHandleAudioBecomingNoisy(true)
-            .setWakeMode(C.WAKE_MODE_NETWORK)
+            .setWakeMode(C.WAKE_MODE_LOCAL)
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
@@ -382,9 +389,15 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             }
         }
 
-        currentSong.collect(scope) {
-            MusicWidget.updateAllWidgets(this@MusicService)
-        }
+        currentSong
+            .distinctUntilChangedBy { song ->
+                song?.let {
+                    "${it.song.id}|${it.song.title}|${it.song.liked}|${it.song.thumbnailUrl}|${it.artists.joinToString { a -> a.name }}"
+                }
+            }
+            .collect(scope) {
+                MusicWidget.updateAllWidgets(this@MusicService)
+            }
 
         currentSong.debounce(1000).collect(scope) { song ->
             updateNotification()
@@ -452,23 +465,34 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             }
         }
 
-        scope.launch(Dispatchers.Main) {
-            while (isActive) {
-                delay(200)
-                if (sponsorBlockEnabled.value && player.isPlaying && currentSkipSegments.value.isNotEmpty()) {
-                    val currentPos = player.currentPosition
-                    val segmentToSkip = currentSkipSegments.value.find { (start, end) ->
-                        currentPos in start..(end - 100)
-                    }
-                    if (segmentToSkip != null && segmentToSkip != lastSkippedSegment) {
-                        player.seekTo(segmentToSkip.second)
-                        lastSkippedSegment = segmentToSkip
-                        android.widget.Toast.makeText(this@MusicService, R.string.skipped_sponsor, android.widget.Toast.LENGTH_SHORT).show()
-                    }
-                    if (lastSkippedSegment != null && currentPos !in (lastSkippedSegment!!.first - 2000)..(lastSkippedSegment!!.second + 2000)) {
-                        lastSkippedSegment = null
-                    }
+        combine(
+            sponsorBlockEnabled,
+            isPlayerPlayingFlow,
+            currentSkipSegments,
+        ) { enabled, playing, segments ->
+            Triple(enabled, playing, segments)
+        }.collectLatest(scope) { (enabled, playing, segments) ->
+            if (!enabled || !playing || segments.isEmpty()) return@collectLatest
+            while (currentCoroutineContext().isActive) {
+                val currentPos = player.currentPosition
+                val segmentToSkip = segments.find { (start, end) ->
+                    currentPos in start..(end - 100)
                 }
+                if (segmentToSkip != null && segmentToSkip != lastSkippedSegment) {
+                    player.seekTo(segmentToSkip.second)
+                    lastSkippedSegment = segmentToSkip
+                    android.widget.Toast.makeText(this@MusicService, R.string.skipped_sponsor, android.widget.Toast.LENGTH_SHORT).show()
+                }
+                if (lastSkippedSegment != null && currentPos !in (lastSkippedSegment!!.first - 2000)..(lastSkippedSegment!!.second + 2000)) {
+                    lastSkippedSegment = null
+                }
+                val nextStart = segments.filter { it.first > currentPos }.minOfOrNull { it.first }
+                val waitMs = when {
+                    segmentToSkip != null -> 500L
+                    nextStart != null -> (nextStart - currentPos).coerceIn(250L, 500L)
+                    else -> 500L
+                }
+                delay(waitMs)
             }
         }
 
@@ -564,18 +588,9 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
 
         scope.launch {
             while (isActive) {
-                delay(30.seconds)
-                if (dataStore.get(PersistentQueueKey, true)) {
-                    saveQueueToDisk()
-                }
-            }
-        }
-
-        scope.launch {
-            while (isActive) {
-                delay(10.seconds)
-                if (dataStore.get(PersistentQueueKey, true) && player.isPlaying) {
-                    saveQueueToDisk()
+                delay(60.seconds)
+                if (player.isPlaying && dataStore.get(PersistentQueueKey, true)) {
+                    saveQueueToDiskAsync()
                 }
             }
         }
@@ -1205,20 +1220,16 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             }
         }
 
+        updateWakeModeForCurrentTrack()
+
         if (dataStore.get(PersistentQueueKey, true)) {
-            scope.launch {
-                delay(500)
-                saveQueueToDisk()
-            }
+            scheduleSaveQueueToDisk(500L)
         }
     }
 
     override fun onPlaybackStateChanged(@Player.State playbackState: Int) {
         if (dataStore.get(PersistentQueueKey, true) && playbackState != Player.STATE_BUFFERING) {
-            scope.launch {
-                delay(500)
-                saveQueueToDisk()
-            }
+            scheduleSaveQueueToDisk(500L)
         }
         if (playbackState == Player.STATE_ENDED) {
             scope.launch {
@@ -1234,6 +1245,9 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
         if (playWhenReady) {
             setupLoudnessEnhancer()
+            updateWakeModeForCurrentTrack()
+        } else if (dataStore.get(PersistentQueueKey, true)) {
+            scheduleSaveQueueToDisk(300L)
         }
         scope.launch {
             delay(300)
@@ -1279,6 +1293,8 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         }
 
         if (events.containsAny(Player.EVENT_IS_PLAYING_CHANGED)) {
+            isPlayerPlayingFlow.value = player.isPlaying
+            updateWakeModeForCurrentTrack()
             if (player.isPlaying) {
                 currentSong.value?.let { song ->
                     scope.launch {
@@ -1304,10 +1320,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             player.setShuffleOrder(DefaultShuffleOrder(shuffledIndices, System.currentTimeMillis()))
         }
         if (dataStore.get(PersistentQueueKey, true)) {
-            scope.launch {
-                delay(300)
-                saveQueueToDisk()
-            }
+            scheduleSaveQueueToDisk(300L)
         }
     }
 
@@ -1319,10 +1332,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             }
         }
         if (dataStore.get(PersistentQueueKey, true)) {
-            scope.launch {
-                delay(300)
-                saveQueueToDisk()
-            }
+            scheduleSaveQueueToDisk(300L)
         }
     }
 
@@ -1574,62 +1584,154 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         }
     }
 
-    private fun saveQueueToDisk() {
-        if (player.playbackState == STATE_IDLE && player.mediaItemCount == 0) {
-            filesDir.resolve(PERSISTENT_AUTOMIX_FILE).delete()
-            filesDir.resolve(PERSISTENT_QUEUE_FILE).delete()
-            filesDir.resolve(PERSISTENT_PLAYER_STATE_FILE).delete()
+    private fun updateWakeModeForCurrentTrack() {
+        val mediaId = player.currentMediaItem?.mediaId
+        val targetMode = if (!player.playWhenReady || mediaId == null) {
+            C.WAKE_MODE_LOCAL
+        } else {
+            val isDownloaded = runCatching {
+                val len = ContentMetadata.getContentLength(downloadCache.getContentMetadata(mediaId))
+                len > 0L && downloadCache.isCached(mediaId, 0L, len)
+            }.getOrDefault(false)
+            val isCached = isDownloaded || runCatching {
+                val len = ContentMetadata.getContentLength(playerCache.getContentMetadata(mediaId))
+                len > 0L && playerCache.isCached(mediaId, 0L, len)
+            }.getOrDefault(false)
+            if (isCached) C.WAKE_MODE_LOCAL else C.WAKE_MODE_NETWORK
+        }
+        if (currentWakeMode != targetMode) {
+            currentWakeMode = targetMode
+            player.setWakeMode(targetMode)
+        }
+    }
+
+    private fun scheduleSaveQueueToDisk(delayMs: Long = 500L) {
+        saveQueueJob?.cancel()
+        saveQueueJob = scope.launch {
+            delay(delayMs)
+            saveQueueToDiskAsync()
+        }
+    }
+
+    private suspend fun saveQueueToDiskAsync() {
+        val snapshot = captureQueueSnapshot() ?: run {
+            withContext(Dispatchers.IO) {
+                deletePersistentQueueFiles()
+            }
             return
         }
-        try {
-            val persistQueue = PersistQueue(
-                title = queueTitle,
-                items = player.mediaItems.mapNotNull { it.metadata },
-                mediaItemIndex = player.currentMediaItemIndex.coerceAtLeast(0),
-                position = if (player.currentPosition >= 0) player.currentPosition else 0,
+        withContext(Dispatchers.IO) {
+            writeQueueSnapshot(snapshot)
+        }
+    }
+
+    private data class QueueSaveSnapshot(
+        val persistQueue: PersistQueue?,
+        val queueIds: List<String>,
+        val queueTitle: String?,
+        val persistAutomix: PersistQueue?,
+        val automixIds: List<String>,
+        val playerState: PersistPlayerState,
+    )
+
+    private fun captureQueueSnapshot(): QueueSaveSnapshot? {
+        if (player.playbackState == STATE_IDLE && player.mediaItemCount == 0) {
+            lastSavedQueueIds = null
+            lastSavedQueueTitle = null
+            lastSavedAutomixIds = null
+            return null
+        }
+        val mediaItemsSnapshot = player.mediaItems
+        val queueIds = mediaItemsSnapshot.map { it.mediaId }
+        val currentQueueTitle = queueTitle
+        val queueChanged = lastSavedQueueIds != queueIds || lastSavedQueueTitle != currentQueueTitle
+
+        val automixSnapshot = automixItems.value
+        val automixIds = automixSnapshot.map { it.mediaId }
+        val automixChanged = lastSavedAutomixIds != automixIds
+
+        val currentPos = if (player.currentPosition >= 0) player.currentPosition else 0L
+        val currentIdx = player.currentMediaItemIndex.coerceAtLeast(0)
+
+        val persistQueue = if (queueChanged) {
+            PersistQueue(
+                title = currentQueueTitle,
+                items = mediaItemsSnapshot.mapNotNull { it.metadata },
+                mediaItemIndex = currentIdx,
+                position = currentPos,
             )
-            val persistAutomix = PersistQueue(
+        } else null
+
+        val persistAutomix = if (automixChanged) {
+            PersistQueue(
                 title = "automix",
-                items = automixItems.value.mapNotNull { it.metadata },
+                items = automixSnapshot.mapNotNull { it.metadata },
                 mediaItemIndex = 0,
                 position = 0,
             )
-            val playerState = PersistPlayerState(
-                repeatMode = player.repeatMode,
-                shuffleModeEnabled = player.shuffleModeEnabled,
-                volume = player.volume,
-                currentMediaItemIndex = player.currentMediaItemIndex.coerceAtLeast(0),
-                currentPosition = if (player.currentPosition >= 0) player.currentPosition else 0,
-                playWhenReady = player.playWhenReady,
-                playbackState = player.playbackState
-            )
+        } else null
 
-            runCatching {
-                filesDir.resolve(PERSISTENT_QUEUE_FILE).outputStream().use { fos ->
-                    ObjectOutputStream(fos).use { oos ->
-                        oos.writeObject(persistQueue)
+        val playerState = PersistPlayerState(
+            repeatMode = player.repeatMode,
+            shuffleModeEnabled = player.shuffleModeEnabled,
+            volume = player.volume,
+            currentMediaItemIndex = currentIdx,
+            currentPosition = currentPos,
+            playWhenReady = player.playWhenReady,
+            playbackState = player.playbackState,
+        )
+
+        return QueueSaveSnapshot(
+            persistQueue = persistQueue,
+            queueIds = queueIds,
+            queueTitle = currentQueueTitle,
+            persistAutomix = persistAutomix,
+            automixIds = automixIds,
+            playerState = playerState,
+        )
+    }
+
+    private fun deletePersistentQueueFiles() {
+        filesDir.resolve(PERSISTENT_AUTOMIX_FILE).delete()
+        filesDir.resolve(PERSISTENT_QUEUE_FILE).delete()
+        filesDir.resolve(PERSISTENT_PLAYER_STATE_FILE).delete()
+    }
+
+    private fun writeQueueSnapshot(snapshot: QueueSaveSnapshot) {
+        try {
+            snapshot.persistQueue?.let { persistQueue ->
+                runCatching {
+                    filesDir.resolve(PERSISTENT_QUEUE_FILE).outputStream().use { fos ->
+                        ObjectOutputStream(fos).use { oos ->
+                            oos.writeObject(persistQueue)
+                        }
                     }
+                    lastSavedQueueIds = snapshot.queueIds
+                    lastSavedQueueTitle = snapshot.queueTitle
+                }.onFailure {
+                    Log.e(TAG, "Error saving queue to disk", it)
+                    reportException(it)
                 }
-            }.onFailure {
-                Log.e(TAG, "Error saving queue to disk", it)
-                reportException(it)
             }
 
-            runCatching {
-                filesDir.resolve(PERSISTENT_AUTOMIX_FILE).outputStream().use { fos ->
-                    ObjectOutputStream(fos).use { oos ->
-                        oos.writeObject(persistAutomix)
+            snapshot.persistAutomix?.let { persistAutomix ->
+                runCatching {
+                    filesDir.resolve(PERSISTENT_AUTOMIX_FILE).outputStream().use { fos ->
+                        ObjectOutputStream(fos).use { oos ->
+                            oos.writeObject(persistAutomix)
+                        }
                     }
+                    lastSavedAutomixIds = snapshot.automixIds
+                }.onFailure {
+                    Log.e(TAG, "Error saving automix to disk", it)
+                    reportException(it)
                 }
-            }.onFailure {
-                Log.e(TAG, "Error saving automix to disk", it)
-                reportException(it)
             }
 
             runCatching {
                 filesDir.resolve(PERSISTENT_PLAYER_STATE_FILE).outputStream().use { fos ->
                     ObjectOutputStream(fos).use { oos ->
-                        oos.writeObject(playerState)
+                        oos.writeObject(snapshot.playerState)
                     }
                 }
             }.onFailure {
@@ -1637,9 +1739,17 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                 reportException(it)
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Error in saveQueueToDisk", e)
+            Log.e(TAG, "Error in writeQueueSnapshot", e)
             reportException(e)
         }
+    }
+
+    private fun saveQueueToDisk() {
+        val snapshot = captureQueueSnapshot() ?: run {
+            deletePersistentQueueFiles()
+            return
+        }
+        writeQueueSnapshot(snapshot)
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
