@@ -204,8 +204,10 @@ import com.cgens67.avidtune.ui.component.AudioExportSheetHost
 import com.cgens67.avidtune.ui.component.AvatarPreferenceManager
 import com.cgens67.avidtune.ui.component.AvatarSelection
 import com.cgens67.avidtune.ui.component.BottomSheetMenu
+import com.cgens67.avidtune.ui.component.BottomSheetPage
 import com.cgens67.avidtune.ui.component.FloatingNavigationToolbar
 import com.cgens67.avidtune.ui.component.IconButton
+import com.cgens67.avidtune.ui.component.LocalBottomSheetPageState
 import com.cgens67.avidtune.ui.component.LocalFloatingToolbarBackdrop
 import com.cgens67.avidtune.ui.component.LocalMenuState
 import com.cgens67.avidtune.ui.component.Lyrics
@@ -1695,6 +1697,10 @@ class MainActivity : ComponentActivity() {
                                 BottomSheetMenu(
                                     state = LocalMenuState.current,
                                     modifier = Modifier.align(Alignment.BottomCenter)
+                                )
+
+                                BottomSheetPage(
+                                    state = LocalBottomSheetPageState.current
                                 )
 
                                 AudioExportSheetHost(audioExportManager = audioExportManager)

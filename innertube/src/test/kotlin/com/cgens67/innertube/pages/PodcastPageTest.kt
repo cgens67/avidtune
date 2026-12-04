@@ -143,5 +143,63 @@ class PodcastPageTest {
                 episode.copy(secondSubtitle = Runs(listOf(Run("canción", null), Run("14 m reproducciones", null)))),
             ),
         )
+        assertEquals(
+            emptyList<Artist>(),
+            PodcastPage.extractPodcastArtists(
+                episode.copy(secondSubtitle = Runs(listOf(Run("Jun 17", null)))),
+            ),
+        )
+        assertEquals(
+            emptyList<Artist>(),
+            PodcastPage.extractPodcastArtists(
+                episode.copy(secondSubtitle = Runs(listOf(Run("16h ago", null)))),
+            ),
+        )
+    }
+
+    @Test
+    fun `episode dates and relative timestamps are not parsed as podcast authors`() {
+        val dateSamples = listOf("Jun 17", "June 17", "17 Jun", "May 3, 2025", "16h ago", "2 days ago", "Yesterday", "25 min", "1 hr 5 min", "42:10", "Episode")
+        for (sample in dateSamples) {
+            assertEquals(
+                "Expected empty artists for '$sample'",
+                emptyList<Artist>(),
+                PodcastPage.extractPodcastByline(listOf(Run(sample, null))),
+            )
+        }
+
+        assertEquals(
+            emptyList<Artist>(),
+            PodcastPage.extractPodcastByline(listOf(Run("Jun 17", null), Run(" • ", null), Run("25 min", null))),
+        )
+        assertEquals(
+            emptyList<Artist>(),
+            PodcastPage.extractPodcastByline(listOf(Run("16h ago", null), Run(" • ", null), Run("42:10", null))),
+        )
+        assertEquals(
+            listOf(Artist("Known Show", null)),
+            PodcastPage.extractPodcastByline(listOf(Run("Episode", null), Run(" • ", null), Run("Known Show", null), Run(" • ", null), Run("Jun 17", null))),
+        )
+    }
+
+    @Test
+    fun `episode metadata extracts publishDateText and human duration cleanly`() {
+        val junMetadata = PodcastPage.extractEpisodeSubtitleMetadata(
+            listOf(Run("Jun 17", null), Run(" • ", null), Run("25 min", null))
+        )
+        assertEquals("Jun 17", junMetadata.publishDateText)
+        assertEquals(1500, junMetadata.duration)
+
+        val agoMetadata = PodcastPage.extractEpisodeSubtitleMetadata(
+            listOf(Run("16h ago", null), Run(" • ", null), Run("1 hr 5 min", null))
+        )
+        assertEquals("16h ago", agoMetadata.publishDateText)
+        assertEquals(3900, agoMetadata.duration)
+
+        val prefixedMetadata = PodcastPage.extractEpisodeSubtitleMetadata(
+            listOf(Run("Episode", null), Run(" • ", null), Run("2 days ago", null), Run(" • ", null), Run("42:10", null))
+        )
+        assertEquals("2 days ago", prefixedMetadata.publishDateText)
+        assertEquals(2530, prefixedMetadata.duration)
     }
 }

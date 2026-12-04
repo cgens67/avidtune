@@ -52,16 +52,16 @@ object SearchSuggestionPage {
                 )
             }
             renderer.isEpisode -> {
-                val secondaryLine =
+                val secondaryRuns =
                     renderer.flexColumns
                         .getOrNull(1)
                         ?.musicResponsiveListItemFlexColumnRenderer
                         ?.text
                         ?.runs
-                        ?.splitBySeparator()
+                val secondaryLine = secondaryRuns?.splitBySeparator()
+                val subtitleMetadata = PodcastPage.extractEpisodeSubtitleMetadata(secondaryRuns)
                 val firstSubtitle = secondaryLine?.getOrNull(0)?.firstOrNull()?.text
                 val isUnfilteredSearch = firstSubtitle == "Episode"
-                val dateIndex = if (isUnfilteredSearch) 1 else 0
                 val podcastIndex = if (isUnfilteredSearch) 2 else 1
                 EpisodeItem(
                     id = renderer.videoId ?: return null,
@@ -82,8 +82,8 @@ object SearchSuggestionPage {
                             id = it.navigationEndpoint?.browseEndpoint?.browseId!!,
                         )
                     },
-                    duration = secondaryLine?.lastOrNull()?.firstOrNull()?.text?.parseTime(),
-                    publishDateText = secondaryLine?.getOrNull(dateIndex)?.firstOrNull()?.text,
+                    duration = subtitleMetadata.duration,
+                    publishDateText = subtitleMetadata.publishDateText,
                     thumbnail = renderer.thumbnail?.getThumbnailUrl() ?: return null,
                     endpoint = renderer.overlay
                         ?.musicItemThumbnailOverlayRenderer

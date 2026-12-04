@@ -39,6 +39,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -49,6 +50,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -70,21 +72,26 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.offline.Download
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import coil.compose.SubcomposeAsyncImage
 import coil.compose.SubcomposeAsyncImageContent
 import coil.request.ImageRequest
 import com.cgens67.avidtune.App
+import com.cgens67.avidtune.LocalDatabase
+import com.cgens67.avidtune.LocalDownloadUtil
 import com.cgens67.avidtune.LocalPlayerAwareWindowInsets
 import com.cgens67.avidtune.LocalPlayerConnection
 import com.cgens67.avidtune.R
+import com.cgens67.avidtune.db.entities.Song
 import com.cgens67.avidtune.playback.MusicService
 import com.cgens67.avidtune.ui.component.AvatarPreferenceManager
 import com.cgens67.avidtune.ui.component.AvatarSelection
 import com.cgens67.avidtune.ui.component.AvatarUtils
 import com.cgens67.avidtune.ui.component.IconButton as AtIconButton
 import com.cgens67.avidtune.ui.utils.backToMain
+import com.cgens67.avidtune.utils.makeTimeString
 import com.cgens67.avidtune.utils.rememberPreference
 import com.cgens67.innertube.YouTube
 import com.cgens67.innertube.models.SongItem
@@ -4052,18 +4059,106 @@ private fun RequestedTracksCard(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+private enum class RequestTrackTabContentState {
+    LOADING, EMPTY, RESULTS
+}
+
+@Composable
+private fun RequestTrackEmptyState(
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(64.dp)
+                .background(
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    shape = CircleShape
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painter = painterResource(id = R.drawable.search),
+                contentDescription = null,
+                modifier = Modifier.size(32.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center
+        )
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SearchAndRequestTrackDialog(
     onDismiss: () -> Unit,
     onRequestTrack: (TogetherTrack) -> Unit
 ) {
+    val database = LocalDatabase.current
+    val downloadUtil = LocalDownloadUtil.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val coroutineScope = rememberCoroutineScope()
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+
+    var selectedTab by remember { mutableStateOf(0) }
     var query by remember { mutableStateOf("") }
     var searchResults by remember { mutableStateOf<List<SongItem>>(emptyList()) }
     var isSearching by remember { mutableStateOf(false) }
-    val coroutineScope = rememberCoroutineScope()
     val focusRequester = remember { FocusRequester() }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    val allLibrarySongsState by database.allSongs().collectAsState(initial = null)
+    val downloads by downloadUtil.downloads.collectAsState()
+
+    val filteredLibrarySongs = remember(allLibrarySongsState, downloads, query) {
+        val allSongs = allLibrarySongsState ?: return@remember emptyList()
+        val q = query.trim()
+        val base = allSongs.sortedByDescending { downloads[it.id]?.state == Download.STATE_COMPLETED }
+        if (q.isBlank()) base else base.filter { song ->
+            song.song.title.contains(q, ignoreCase = true) ||
+                song.artists.any { it.name.contains(q, ignoreCase = true) }
+        }
+    }
+
+    LaunchedEffect(query, selectedTab) {
+        if (selectedTab != 1) return@LaunchedEffect
+        val trimmed = query.trim()
+        if (trimmed.isBlank()) {
+            searchResults = emptyList()
+            isSearching = false
+            return@LaunchedEffect
+        }
+        isSearching = true
+        delay(450L)
+        val result = withContext(Dispatchers.IO) {
+            YouTube.search(trimmed, YouTube.SearchFilter.FILTER_SONG).getOrNull()
+        }
+        searchResults = result?.items?.filterIsInstance<SongItem>().orEmpty()
+        isSearching = false
+    }
 
     val nestedScrollConnection = remember {
         object : NestedScrollConnection {
@@ -4089,6 +4184,7 @@ private fun SearchAndRequestTrackDialog(
                 .fillMaxWidth()
                 .fillMaxHeight(0.85f)
                 .nestedScroll(nestedScrollConnection)
+                .imePadding()
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 20.dp)
@@ -4099,13 +4195,14 @@ private fun SearchAndRequestTrackDialog(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Box(
                         modifier = Modifier
                             .size(40.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.primaryContainer),
                         contentAlignment = Alignment.Center
                     ) {
@@ -4125,16 +4222,18 @@ private fun SearchAndRequestTrackDialog(
                         Text(
                             text = stringResource(R.string.together_search_ytm_desc),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
 
-                AtIconButton(
+                IconButton(
                     onClick = {
                         coroutineScope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
                     },
-                    onLongClick = {}
+                    modifier = Modifier.testTag("together_request_close_button")
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.close),
@@ -4144,17 +4243,34 @@ private fun SearchAndRequestTrackDialog(
                 }
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(12.dp))
+
+            TabRow(selectedTabIndex = selectedTab, containerColor = Color.Transparent) {
+                Tab(
+                    selected = selectedTab == 0,
+                    onClick = { selectedTab = 0 },
+                    text = { Text(stringResource(R.string.filter_library)) },
+                    modifier = Modifier.testTag("together_request_tab_library")
+                )
+                Tab(
+                    selected = selectedTab == 1,
+                    onClick = { selectedTab = 1 },
+                    text = { Text(stringResource(R.string.search)) },
+                    modifier = Modifier.testTag("together_request_tab_search")
+                )
+            }
+
+            Spacer(Modifier.height(12.dp))
 
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = CircleShape,
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
@@ -4167,43 +4283,21 @@ private fun SearchAndRequestTrackDialog(
 
                     BasicTextField(
                         value = query,
-                        onValueChange = { newQuery ->
-                            query = newQuery
-                            if (newQuery.isNotBlank()) {
-                                isSearching = true
-                                coroutineScope.launch(Dispatchers.IO) {
-                                    delay(300)
-                                    YouTube.search(newQuery, YouTube.SearchFilter.FILTER_SONG).onSuccess { res ->
-                                        withContext(Dispatchers.Main) {
-                                            searchResults = res.items.filterIsInstance<SongItem>()
-                                            isSearching = false
-                                        }
-                                    }.onFailure { withContext(Dispatchers.Main) { isSearching = false } }
-                                }
-                            } else {
-                                searchResults = emptyList()
-                                isSearching = false
+                        onValueChange = {
+                            query = it
+                            if (selectedTab == 1) {
+                                isSearching = it.trim().isNotBlank()
                             }
                         },
                         singleLine = true,
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                         textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = {
-                            if (query.isNotBlank()) {
-                                isSearching = true
-                                coroutineScope.launch(Dispatchers.IO) {
-                                    YouTube.search(query, YouTube.SearchFilter.FILTER_SONG).onSuccess { res ->
-                                        withContext(Dispatchers.Main) {
-                                            searchResults = res.items.filterIsInstance<SongItem>()
-                                            isSearching = false
-                                        }
-                                    }.onFailure { withContext(Dispatchers.Main) { isSearching = false } }
-                                }
-                            }
-                        }),
+                        keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
                         modifier = Modifier
                             .weight(1f)
-                            .focusRequester(focusRequester),
+                            .focusRequester(focusRequester)
+                            .testTag("together_request_search_input"),
                         decorationBox = { innerTextField ->
                             if (query.isEmpty()) {
                                 Text(
@@ -4224,7 +4318,11 @@ private fun SearchAndRequestTrackDialog(
                             modifier = Modifier
                                 .size(18.dp)
                                 .clip(CircleShape)
-                                .clickable { query = ""; searchResults = emptyList() }
+                                .clickable {
+                                    query = ""
+                                    searchResults = emptyList()
+                                    isSearching = false
+                                }
                         )
                     }
                 }
@@ -4232,120 +4330,183 @@ private fun SearchAndRequestTrackDialog(
 
             Spacer(Modifier.height(16.dp))
 
-            if (isSearching) {
-                Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+            if (selectedTab == 0) {
+                val libraryState = when {
+                    allLibrarySongsState == null -> RequestTrackTabContentState.LOADING
+                    filteredLibrarySongs.isEmpty() -> RequestTrackTabContentState.EMPTY
+                    else -> RequestTrackTabContentState.RESULTS
                 }
-            } else if (searchResults.isEmpty()) {
-                Box(
+
+                AnimatedContent(
+                    targetState = libraryState,
+                    transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(180)) },
+                    label = "together_library_tab_state",
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.search),
-                            contentDescription = null,
-                            modifier = Modifier.size(48.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-                        )
-                        Text(
-                            text = if (query.isBlank()) stringResource(R.string.together_search_empty_prompt) else stringResource(R.string.together_no_songs_found, query),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        .weight(1f)
+                ) { state ->
+                    when (state) {
+                        RequestTrackTabContentState.LOADING -> {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                ContainedLoadingIndicator()
+                            }
+                        }
+
+                        RequestTrackTabContentState.EMPTY -> {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                RequestTrackEmptyState(
+                                    title = stringResource(R.string.no_results_found),
+                                    subtitle = stringResource(R.string.try_another_term)
+                                )
+                            }
+                        }
+
+                        RequestTrackTabContentState.RESULTS -> {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                items(filteredLibrarySongs, key = { it.id }) { song ->
+                                    val isDownloaded = downloads[song.id]?.state == Download.STATE_COMPLETED
+                                    TogetherLocalSongRow(
+                                        song = song,
+                                        isDownloaded = isDownloaded,
+                                        onClick = {
+                                            val track = TogetherTrack(
+                                                id = song.id,
+                                                title = song.song.title,
+                                                artists = song.artists.map { it.name },
+                                                durationSec = song.song.duration,
+                                                thumbnailUrl = song.song.thumbnailUrl
+                                            )
+                                            coroutineScope.launch { sheetState.hide() }.invokeOnCompletion {
+                                                onRequestTrack(track)
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             } else {
-                LazyColumn(
+                val searchTabState = when {
+                    isSearching -> RequestTrackTabContentState.LOADING
+                    searchResults.isEmpty() -> RequestTrackTabContentState.EMPTY
+                    else -> RequestTrackTabContentState.RESULTS
+                }
+
+                AnimatedContent(
+                    targetState = searchTabState,
+                    transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(180)) },
+                    label = "together_search_tab_state",
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(searchResults, key = { it.id }) { song ->
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    val track = TogetherTrack(
-                                        id = song.id,
-                                        title = song.title,
-                                        artists = song.artists.map { it.name },
-                                        durationSec = song.duration ?: -1,
-                                        thumbnailUrl = song.thumbnail
-                                    )
-                                    coroutineScope.launch { sheetState.hide() }.invokeOnCompletion { 
-                                        onRequestTrack(track) 
-                                    }
-                                }
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                AsyncImage(
-                                    model = song.thumbnail,
-                                    contentDescription = null,
-                                    modifier = Modifier
-                                        .size(52.dp)
-                                        .clip(RoundedCornerShape(12.dp)),
-                                    contentScale = ContentScale.Crop
-                                )
-
-                                Spacer(Modifier.width(12.dp))
-
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = song.title,
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Spacer(Modifier.height(2.dp))
-                                    Text(
-                                        text = song.artists.joinToString(", ") { it.name },
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-
-                                Spacer(Modifier.width(8.dp))
-
-                                Button(
-                                    onClick = {
-                                        val track = TogetherTrack(
-                                            id = song.id,
-                                            title = song.title,
-                                            artists = song.artists.map { it.name },
-                                            durationSec = song.duration ?: -1,
-                                            thumbnailUrl = song.thumbnail
-                                        )
-                                        coroutineScope.launch { sheetState.hide() }.invokeOnCompletion { 
-                                            onRequestTrack(track) 
-                                        }
-                                    },
-                                    shape = RoundedCornerShape(12.dp),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                        .weight(1f)
+                ) { state ->
+                    when (state) {
+                        RequestTrackTabContentState.LOADING -> {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.add),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
+                                    ContainedLoadingIndicator()
+                                    Text(
+                                        text = "${stringResource(R.string.search)}...",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(stringResource(R.string.together_request_button), style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+                        }
+
+                        RequestTrackTabContentState.EMPTY -> {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                if (query.isBlank()) {
+                                    RequestTrackEmptyState(
+                                        title = stringResource(R.string.together_search_empty_prompt),
+                                        subtitle = stringResource(R.string.together_search_ytm_desc)
+                                    )
+                                } else {
+                                    RequestTrackEmptyState(
+                                        title = stringResource(R.string.no_results_found),
+                                        subtitle = stringResource(R.string.together_no_songs_found, query)
+                                    )
+                                }
+                            }
+                        }
+
+                        RequestTrackTabContentState.RESULTS -> {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                items(searchResults, key = { it.id }) { song ->
+                                    Surface(
+                                        onClick = {
+                                            val track = TogetherTrack(
+                                                id = song.id,
+                                                title = song.title,
+                                                artists = song.artists.map { it.name },
+                                                durationSec = song.duration ?: -1,
+                                                thumbnailUrl = song.thumbnail
+                                            )
+                                            coroutineScope.launch { sheetState.hide() }.invokeOnCompletion {
+                                                onRequestTrack(track)
+                                            }
+                                        },
+                                        shape = RoundedCornerShape(20.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainer,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(12.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            AsyncImage(
+                                                model = song.thumbnail,
+                                                contentDescription = null,
+                                                modifier = Modifier
+                                                    .size(52.dp)
+                                                    .clip(RoundedCornerShape(14.dp)),
+                                                contentScale = ContentScale.Crop
+                                            )
+
+                                            Spacer(Modifier.width(12.dp))
+
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = song.title,
+                                                    style = MaterialTheme.typography.bodyLarge,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Spacer(Modifier.height(2.dp))
+                                                Text(
+                                                    text = song.artists.joinToString(", ") { it.name },
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+
+                                            Spacer(Modifier.width(8.dp))
+
+                                            val durationText = song.duration?.let { makeTimeString(it * 1000L) } ?: ""
+                                            if (durationText.isNotEmpty()) {
+                                                Text(
+                                                    text = durationText,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -4354,9 +4515,70 @@ private fun SearchAndRequestTrackDialog(
             }
         }
     }
+}
 
-    LaunchedEffect(Unit) {
-        delay(150)
-        focusRequester.requestFocus()
+@Composable
+private fun TogetherLocalSongRow(
+    song: Song,
+    isDownloaded: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AsyncImage(
+                model = song.song.thumbnailUrl,
+                contentDescription = null,
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(RoundedCornerShape(14.dp)),
+                contentScale = ContentScale.Crop
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = song.song.title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = song.artists.joinToString(", ") { it.name },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (isDownloaded) {
+                Spacer(Modifier.width(8.dp))
+                Icon(
+                    painter = painterResource(R.drawable.offline),
+                    contentDescription = stringResource(R.string.downloaded_songs),
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            val durationText = song.song.duration.takeIf { it > 0 }?.let { makeTimeString(it * 1000L) } ?: ""
+            if (durationText.isNotEmpty()) {
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = durationText,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
     }
 }

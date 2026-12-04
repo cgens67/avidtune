@@ -232,6 +232,7 @@ data class ArtistPage(
                         ?.musicItemThumbnailOverlayRenderer?.content
                         ?.musicPlayButtonRenderer?.playNavigationEndpoint
                         ?.watchEndpoint?.videoId ?: return null
+                    val subtitleMetadata = PodcastPage.extractEpisodeSubtitleMetadata(renderer.subtitle?.runs)
                     EpisodeItem(
                         id = videoId,
                         title =
@@ -239,9 +240,10 @@ data class ArtistPage(
                                 ?.firstOrNull()
                                 ?.text ?: return null,
                         author = PodcastPage.extractPodcastByline(renderer.subtitle?.runs).firstOrNull(),
+                        duration = subtitleMetadata.duration,
                         thumbnail = renderer.thumbnailRenderer.getThumbnailUrl() ?: return null,
                         endpoint = WatchEndpoint(videoId = videoId),
-                        publishDateText = renderer.subtitle?.runs?.lastOrNull()?.text,
+                        publishDateText = subtitleMetadata.publishDateText,
                         views = PageHelper.extractViews(renderer.subtitle?.runs)
                     )
                 }

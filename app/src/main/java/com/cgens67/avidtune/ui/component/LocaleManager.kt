@@ -260,7 +260,7 @@ class LocaleManager private constructor(private val context: Context) {
             code == "ja" || code == "ja-JP" || code == "ja-rJP" -> Locale.JAPAN
             code == "ko" || code == "ko-KR" || code == "ko-rKR" -> Locale.KOREA
             code == "fr" || code == "fr-FR" || code == "fr-rFR" -> Locale.FRANCE
-            code == "id" || code == "in" -> Locale("id")
+            code == "id" || code == "in" -> Locale("id", "ID")
             code.contains("-r") -> {
                 val parts = code.split("-r")
                 Locale(parts[0], parts[1])
@@ -392,16 +392,24 @@ class LocaleManager private constructor(private val context: Context) {
         _cachedSystemLanguage = null
     }
 
+    private fun buildLocaleList(locale: Locale): LocaleList {
+        return if (locale.language == "in" || locale.language == "id") {
+            LocaleList.forLanguageTags("in-ID,in,id-ID,id")
+        } else {
+            LocaleList(locale)
+        }
+    }
+
     private fun applyLocaleToApp(locale: Locale) {
         try {
             Locale.setDefault(locale)
             val config = Configuration(context.resources.configuration)
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                val localeList = LocaleList(locale)
+                config.setLocale(locale)
+                val localeList = buildLocaleList(locale)
                 LocaleList.setDefault(localeList)
                 config.setLocales(localeList)
-                config.setLocale(locale)
             } else {
                 config.locale = locale
             }
@@ -423,7 +431,7 @@ class LocaleManager private constructor(private val context: Context) {
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 config.setLocale(locale)
-                val localeList = LocaleList(locale)
+                val localeList = buildLocaleList(locale)
                 LocaleList.setDefault(localeList)
                 config.setLocales(localeList)
                 baseContext.createConfigurationContext(config)

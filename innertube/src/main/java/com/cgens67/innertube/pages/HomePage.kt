@@ -88,19 +88,21 @@ data class HomePage(
             }
 
             private fun fromMusicMultiRowListItemRenderer(renderer: MusicMultiRowListItemRenderer): EpisodeItem? {
-                val subtitleRuns = renderer.subtitle?.runs?.splitBySeparator()
+                val subtitleMetadata = PodcastPage.extractEpisodeSubtitleMetadata(renderer.subtitle?.runs)
                 val libraryTokens = PageHelper.extractLibraryTokensFromMenuItems(renderer.menu?.menuRenderer?.items)
+                val watchEndpoint = renderer.onTap?.anyWatchEndpoint ?: return null
+                val videoId = watchEndpoint.videoId ?: return null
 
                 return EpisodeItem(
-                    id = renderer.onTap?.watchEndpoint?.videoId ?: return null,
+                    id = videoId,
                     title = renderer.title?.runs?.firstOrNull()?.text ?: return null,
-                    author = null,
+                    author = PodcastPage.extractPodcastArtists(renderer).firstOrNull(),
                     podcast = null,
-                    duration = subtitleRuns?.lastOrNull()?.firstOrNull()?.text?.parseTime(),
-                    publishDateText = subtitleRuns?.firstOrNull()?.firstOrNull()?.text,
+                    duration = subtitleMetadata.duration,
+                    publishDateText = subtitleMetadata.publishDateText,
                     thumbnail = renderer.thumbnail?.getThumbnailUrl() ?: return null,
                     explicit = false,
-                    endpoint = renderer.onTap.watchEndpoint,
+                    endpoint = watchEndpoint,
                     libraryAddToken = libraryTokens.addToken,
                     libraryRemoveToken = libraryTokens.removeToken,
                     views = PageHelper.extractViews(renderer.subtitle?.runs)
@@ -300,7 +302,7 @@ data class HomePage(
                             return null
                         }
 
-                        val subtitleRuns = renderer.subtitle?.runs?.splitBySeparator()
+                        val subtitleMetadata = PodcastPage.extractEpisodeSubtitleMetadata(renderer.subtitle?.runs)
                         val libraryTokens = PageHelper.extractLibraryTokensFromMenuItems(renderer.menu?.menuRenderer?.items)
 
                         val podcastRun = renderer.subtitle?.runs?.find {
@@ -318,13 +320,8 @@ data class HomePage(
                             title = titleText,
                             author = PodcastPage.extractPodcastByline(renderer.subtitle?.runs).firstOrNull(),
                             podcast = podcastAlbum,
-                            duration =
-                                subtitleRuns
-                                    ?.lastOrNull()
-                                    ?.firstOrNull()
-                                    ?.text
-                                    ?.parseTime(),
-                            publishDateText = subtitleRuns?.getOrNull(1)?.firstOrNull()?.text,
+                            duration = subtitleMetadata.duration,
+                            publishDateText = subtitleMetadata.publishDateText,
                             thumbnail = thumbnail,
                             explicit = renderer.subtitleBadges?.any {
                                 it.musicInlineBadgeRenderer?.icon?.iconType == "MUSIC_EXPLICIT_BADGE"

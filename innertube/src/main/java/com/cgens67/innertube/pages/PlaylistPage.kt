@@ -58,10 +58,14 @@ data class PlaylistPage(
                     emptyList()
                 }
             }.ifEmpty {
-                val bylineText = secondaryLineRuns?.splitBySeparator()?.firstOrNull()?.joinToString("") { it.text }?.trim()
-                if (!bylineText.isNullOrBlank()) {
-                    PageHelper.splitArtistNames(bylineText).map { Artist(it, null) }
-                } else emptyList()
+                if (renderer.isEpisode) {
+                    emptyList()
+                } else {
+                    val bylineText = secondaryLineRuns?.splitBySeparator()?.firstOrNull()?.joinToString("") { it.text }?.trim()
+                    if (!bylineText.isNullOrBlank() && !PodcastPage.isNonAuthorMetadata(bylineText)) {
+                        PageHelper.splitArtistNames(bylineText).map { Artist(it, null) }
+                    } else emptyList()
+                }
             }
 
             return SongItem(
@@ -84,7 +88,8 @@ data class PlaylistPage(
                         ?.firstOrNull()
                         ?.text
                         ?.parseTime()
-                        ?: PageHelper.extractDuration(secondaryLineRuns),
+                        ?: PageHelper.extractDuration(secondaryLineRuns)
+                        ?: if (renderer.isEpisode) PodcastPage.extractEpisodeSubtitleMetadata(secondaryLineRuns).duration else null,
                 musicVideoType = renderer.musicVideoType,
                 thumbnail = renderer.thumbnail?.getThumbnailUrl() ?: return null,
                 explicit =

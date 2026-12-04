@@ -76,8 +76,9 @@ object NextPage {
             .ifEmpty { PageHelper.extractArtists(renderer.shortBylineText?.runs) }
             .ifEmpty {
                 val bylineRuns = renderer.shortBylineText?.runs ?: renderer.longBylineText?.runs
-                val fallbackName = bylineRuns?.joinToString("") { it.text }?.trim()
-                if (!fallbackName.isNullOrBlank()) {
+                val firstSegment = bylineRuns?.splitBySeparator()?.firstOrNull()?.joinToString("") { it.text }?.trim()
+                val fallbackName = firstSegment ?: bylineRuns?.joinToString("") { it.text }?.trim()
+                if (!fallbackName.isNullOrBlank() && !PodcastPage.isNonAuthorMetadata(fallbackName)) {
                     PageHelper.splitArtistNames(fallbackName).map { Artist(it, null) }
                 } else emptyList()
             }

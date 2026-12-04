@@ -54,9 +54,18 @@ object SearchPage {
                     }
                 } else null
 
-                val publishDateText = if (podcastSectionIndex > 0)
-                    secondaryLine.getOrNull(podcastSectionIndex - 1)?.firstOrNull()?.text
-                else null
+                val secondaryRuns = renderer.flexColumns
+                    .getOrNull(1)
+                    ?.musicResponsiveListItemFlexColumnRenderer
+                    ?.text
+                    ?.runs
+                val subtitleMetadata = PodcastPage.extractEpisodeSubtitleMetadata(secondaryRuns)
+                val publishDateText = subtitleMetadata.publishDateText ?: if (podcastSectionIndex > 0) {
+                    secondaryLine.getOrNull(podcastSectionIndex - 1)
+                        ?.firstOrNull()
+                        ?.text
+                        ?.takeUnless { PodcastPage.isNonAuthorMetadata(it) && !PodcastPage.isPublishDateText(it) }
+                } else null
 
                 EpisodeItem(
                     id = renderer.playlistItemData?.videoId
@@ -79,12 +88,7 @@ object SearchPage {
                             ?.text ?: return null,
                     author = null,
                     podcast = podcast,
-                    duration =
-                        secondaryLine
-                            .lastOrNull()
-                            ?.firstOrNull()
-                            ?.text
-                            ?.parseTime(),
+                    duration = subtitleMetadata.duration,
                     publishDateText = publishDateText,
                     thumbnail = renderer.thumbnail?.getThumbnailUrl() ?: return null,
                     explicit =

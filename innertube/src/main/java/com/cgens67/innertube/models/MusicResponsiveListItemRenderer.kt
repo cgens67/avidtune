@@ -49,6 +49,9 @@ data class MusicResponsiveListItemRenderer(
             if (navigationEndpoint?.browseEndpoint?.browseEndpointContextSupportedConfigs?.browseEndpointContextMusicConfig?.pageType == MUSIC_PAGE_TYPE_NON_MUSIC_AUDIO_TRACK_PAGE) {
                 return true
             }
+            if (musicVideoType == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE") {
+                return true
+            }
             val firstSubtitleText = flexColumns.getOrNull(1)
                 ?.musicResponsiveListItemFlexColumnRenderer
                 ?.text?.runs?.firstOrNull()?.text

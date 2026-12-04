@@ -120,4 +120,42 @@ class ParserRegressionTest {
             assertEquals(Artist("Owner & Friends", null), (artist.items.single() as EpisodeItem).author)
         }
     }
+
+    @Test
+    fun `episode rows and tiles do not treat dates like Jun 17 or 16h ago as authors`() {
+        for ((dateText, durText, expectedSec) in listOf(
+            Triple("Jun 17", "25 min", 1500),
+            Triple("16h ago", "42:10", 2530),
+        )) {
+            val playlistEpisodeRenderer = json.decodeFromString<MusicResponsiveListItemRenderer>("""{
+                "flexColumns":[
+                    {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Episode Title"}]}}},
+                    {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"$dateText"},{"text":" • "},{"text":"$durText"}]}}}
+                ],
+                "badges":[{"musicInlineBadgeRenderer":{"icon":{"iconType":"PODCAST"}}}],
+                "playlistItemData":{"videoId":"ep1"},
+                "navigationEndpoint":{"watchEndpoint":{"videoId":"ep1","watchEndpointMusicSupportedConfigs":{"watchEndpointMusicConfig":{"musicVideoType":"MUSIC_VIDEO_TYPE_PODCAST_EPISODE"}}}},
+                "thumbnail":$cover
+            }""")
+            val parsedPlaylistEpisode = PlaylistPage.fromMusicResponsiveListItemRenderer(playlistEpisodeRenderer)!!
+            assertEquals(emptyList<Artist>(), parsedPlaylistEpisode.artists)
+            assertEquals(expectedSec, parsedPlaylistEpisode.duration)
+
+            val episodeTile = tile("NON_MUSIC_AUDIO_TRACK_PAGE", """[{"text":"$dateText"},{"text":" • "},{"text":"$durText"}]""")
+                .replace("\"playNavigationEndpoint\":$play", "\"playNavigationEndpoint\":{\"watchEndpoint\":{\"videoId\":\"episode\"}}")
+            val carouselJson = """{
+                "itemSize":"MUSIC_CAROUSEL_SHELF_ITEM_SIZE_LARGE",
+                "header":{"musicCarouselShelfBasicHeaderRenderer":{"title":{"runs":[{"text":"Episodes"}]}}},
+                "contents":[{"musicTwoRowItemRenderer":$episodeTile}]
+            }"""
+            val homeEpisode = HomePage.Section.fromMusicCarouselShelfRenderer(json.decodeFromString<MusicCarouselShelfRenderer>(carouselJson))!!.items.single() as EpisodeItem
+            val artistEpisode = ArtistPage.fromSectionListRendererContent(json.decodeFromString<SectionListRenderer.Content>("""{"musicCarouselShelfRenderer":$carouselJson}"""))!!.items.single() as EpisodeItem
+            assertEquals(null, homeEpisode.author)
+            assertEquals(dateText, homeEpisode.publishDateText)
+            assertEquals(expectedSec, homeEpisode.duration)
+            assertEquals(null, artistEpisode.author)
+            assertEquals(dateText, artistEpisode.publishDateText)
+            assertEquals(expectedSec, artistEpisode.duration)
+        }
+    }
 }
