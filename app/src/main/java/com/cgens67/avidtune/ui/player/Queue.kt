@@ -194,45 +194,12 @@ fun Queue(
     }
 
     if (showDetailsDialog) {
-        AlertDialog(
-            properties = DialogProperties(usePlatformDefaultWidth = false),
-            onDismissRequest = { showDetailsDialog = false },
-            icon = { Icon(painterResource(R.drawable.info), null) },
-            confirmButton = {
-                TextButton(onClick = { showDetailsDialog = false }) {
-                    Text(stringResource(android.R.string.ok))
-                }
-            },
-            text = {
-                Column(modifier = Modifier.sizeIn(minWidth = 280.dp, maxWidth = 560.dp).verticalScroll(rememberScrollState())) {
-                    listOf(
-                        stringResource(R.string.song_title) to mediaMetadata?.title,
-                        stringResource(R.string.song_artists) to mediaMetadata?.artists?.joinToString { it.name },
-                        stringResource(R.string.media_id) to mediaMetadata?.id,
-                        stringResource(R.string.mime_type) to currentFormat?.mimeType,
-                        stringResource(R.string.codecs) to currentFormat?.codecs,
-                        stringResource(R.string.bitrate) to currentFormat?.bitrate?.let { "${it / 1000} Kbps" },
-                        stringResource(R.string.sample_rate) to currentFormat?.sampleRate?.let { "$it Hz" },
-                        stringResource(R.string.volume) to "${(playerConnection.player.volume * 100).toInt()}%"
-                    ).forEach { (label, text) ->
-                        val displayText = text ?: stringResource(R.string.unknown)
-                        Text(label, style = MaterialTheme.typography.labelMedium)
-                        Text(
-                            displayText,
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null
-                            ) {
-                                clipboardManager.setText(AnnotatedString(displayText))
-                                Toast.makeText(context, R.string.copied, Toast.LENGTH_SHORT).show()
-                            }
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                    }
-                }
-            }
-        )
+        mediaMetadata?.id?.let { mediaId ->
+            MediaInfoBottomSheet(
+                videoId = mediaId,
+                onDismiss = { showDetailsDialog = false }
+            )
+        } ?: run { showDetailsDialog = false }
     }
 
     BottomSheet(

@@ -52,6 +52,12 @@ data class PlaylistPage(
             }
 
             val artists = PageHelper.extractArtists(secondaryLineRuns).ifEmpty {
+                if (renderer.isEpisode) {
+                    PodcastPage.extractPodcastByline(secondaryLineRuns)
+                } else {
+                    emptyList()
+                }
+            }.ifEmpty {
                 val bylineText = secondaryLineRuns?.splitBySeparator()?.firstOrNull()?.joinToString("") { it.text }?.trim()
                 if (!bylineText.isNullOrBlank()) {
                     PageHelper.splitArtistNames(bylineText).map { Artist(it, null) }
@@ -77,7 +83,8 @@ data class PlaylistPage(
                         ?.runs
                         ?.firstOrNull()
                         ?.text
-                        ?.parseTime(),
+                        ?.parseTime()
+                        ?: PageHelper.extractDuration(secondaryLineRuns),
                 musicVideoType = renderer.musicVideoType,
                 thumbnail = renderer.thumbnail?.getThumbnailUrl() ?: return null,
                 explicit =
@@ -90,8 +97,9 @@ data class PlaylistPage(
                         ?.content
                         ?.musicPlayButtonRenderer
                         ?.playNavigationEndpoint
-                        ?.watchEndpoint,
-                setVideoId = renderer.playlistSetVideoId ?: return null,
+                        ?.watchEndpoint
+                        ?: renderer.navigationEndpoint?.watchEndpoint,
+                setVideoId = renderer.playlistSetVideoId,
                 libraryAddToken = libraryTokens.addToken,
                 libraryRemoveToken = libraryTokens.removeToken,
                 isEpisode = renderer.isEpisode,

@@ -82,6 +82,7 @@ fun ArtistItemsScreen(
     val coroutineScope = rememberCoroutineScope()
 
     val title by viewModel.title.collectAsState()
+    val artistName by viewModel.artistName.collectAsState()
     val itemsPage by viewModel.itemsPage.collectAsState()
 
     LaunchedEffect(lazyListState) {
@@ -192,11 +193,18 @@ fun ArtistItemsScreen(
                                         if (item.id == mediaMetadata?.id) {
                                             playerConnection.player.togglePlayPause()
                                         } else {
+                                            val resolvedArtist = artistName?.takeIf { it.isNotBlank() }
+                                                ?: item.artists.firstOrNull()?.name?.takeIf { it.isNotBlank() }
+                                            val queueFallback = listOfNotNull(
+                                                resolvedArtist,
+                                                title.takeIf { it.isNotBlank() },
+                                            ).joinToString(" - ").ifBlank { item.title }
                                             playerConnection.playQueue(
                                                 YouTubeQueue(
-                                                    item.endpoint
+                                                    endpoint = item.endpoint
                                                         ?: WatchEndpoint(videoId = item.id),
-                                                    item.toMediaMetadata()
+                                                    preloadItem = item.toMediaMetadata(),
+                                                    fallbackTitle = queueFallback,
                                                 ),
                                             )
                                         }
@@ -205,11 +213,18 @@ fun ArtistItemsScreen(
                                         if (item.id == mediaMetadata?.id) {
                                             playerConnection.player.togglePlayPause()
                                         } else {
+                                            val resolvedArtist = artistName?.takeIf { it.isNotBlank() }
+                                                ?: item.author?.name?.takeIf { it.isNotBlank() }
+                                            val queueFallback = listOfNotNull(
+                                                resolvedArtist,
+                                                title.takeIf { it.isNotBlank() },
+                                            ).joinToString(" - ").ifBlank { item.title }
                                             playerConnection.playQueue(
                                                 YouTubeQueue(
-                                                    item.endpoint
+                                                    endpoint = item.endpoint
                                                         ?: WatchEndpoint(videoId = item.id),
-                                                    item.asSongItem().toMediaMetadata()
+                                                    preloadItem = item.asSongItem().toMediaMetadata(),
+                                                    fallbackTitle = queueFallback,
                                                 ),
                                             )
                                         }
@@ -259,18 +274,36 @@ fun ArtistItemsScreen(
                         .combinedClickable(
                             onClick = {
                                 when (item) {
-                                    is SongItem -> playerConnection.playQueue(
-                                        YouTubeQueue(
-                                            item.endpoint ?: WatchEndpoint(videoId = item.id),
-                                            item.toMediaMetadata()
+                                    is SongItem -> {
+                                        val resolvedArtist = artistName?.takeIf { it.isNotBlank() }
+                                            ?: item.artists.firstOrNull()?.name?.takeIf { it.isNotBlank() }
+                                        val queueFallback = listOfNotNull(
+                                            resolvedArtist,
+                                            title.takeIf { it.isNotBlank() },
+                                        ).joinToString(" - ").ifBlank { item.title }
+                                        playerConnection.playQueue(
+                                            YouTubeQueue(
+                                                endpoint = item.endpoint ?: WatchEndpoint(videoId = item.id),
+                                                preloadItem = item.toMediaMetadata(),
+                                                fallbackTitle = queueFallback,
+                                            )
                                         )
-                                    )
-                                    is EpisodeItem -> playerConnection.playQueue(
-                                        YouTubeQueue(
-                                            item.endpoint ?: WatchEndpoint(videoId = item.id),
-                                            item.asSongItem().toMediaMetadata()
+                                    }
+                                    is EpisodeItem -> {
+                                        val resolvedArtist = artistName?.takeIf { it.isNotBlank() }
+                                            ?: item.author?.name?.takeIf { it.isNotBlank() }
+                                        val queueFallback = listOfNotNull(
+                                            resolvedArtist,
+                                            title.takeIf { it.isNotBlank() },
+                                        ).joinToString(" - ").ifBlank { item.title }
+                                        playerConnection.playQueue(
+                                            YouTubeQueue(
+                                                endpoint = item.endpoint ?: WatchEndpoint(videoId = item.id),
+                                                preloadItem = item.asSongItem().toMediaMetadata(),
+                                                fallbackTitle = queueFallback,
+                                            )
                                         )
-                                    )
+                                    }
 
                                     is AlbumItem -> navController.navigate("album/${item.id}")
                                     is ArtistItem -> navController.navigate("artist/${item.id}")

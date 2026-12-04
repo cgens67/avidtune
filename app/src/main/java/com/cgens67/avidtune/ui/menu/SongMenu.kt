@@ -686,7 +686,9 @@ fun SongMenu(
                             onClick = {
                                 onDismiss()
                                 bottomSheetPageState.show {
-                                    (song.id)
+                                    ShowMediaInfo(song.id) {
+                                        bottomSheetPageState.dismiss()
+                                    }
                                 }
                             }
                         )

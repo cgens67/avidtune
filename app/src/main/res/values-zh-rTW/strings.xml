@@ -1486,6 +1486,7 @@
     <string name="video_audio_only">此曲目僅提供音訊</string>
     <string name="video_show_picture">顯示影片畫面</string>
     <string name="video_not_found">找不到音樂影片</string>
+    <string name="brightness">亮度</string>
     <string name="switch_to_video">切換至影片</string>
     <string name="synced_songs">已同步歌曲</string>
     <string name="local_playlist">本機播放清單</string>

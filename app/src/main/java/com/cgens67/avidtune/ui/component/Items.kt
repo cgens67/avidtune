@@ -1511,7 +1511,7 @@ fun YouTubeGridItem(
             Icon.Download(download?.state, percent = download?.percentDownloaded ?: -1f)
         }
     },
-    thumbnailRatio: Float = if (item is SongItem) 16f / 9 else 1f,
+    thumbnailRatio: Float = if (item is SongItem && item.isVideoSong) 16f / 9 else 1f,
     isActive: Boolean = false,
     isPlaying: Boolean = false,
     fillMaxWidth: Boolean = false,
@@ -1790,7 +1790,7 @@ fun ItemThumbnail(
                 AsyncImage(
                     model = request,
                     contentDescription = null,
-                    contentScale = if (shouldApplySquareCrop) ContentScale.Crop else ContentScale.Fit,
+                    contentScale = if (shouldApplySquareCrop || thumbnailRatio > 1.05f) ContentScale.Crop else ContentScale.Fit,
                     modifier =
                         Modifier
                             .fillMaxSize()

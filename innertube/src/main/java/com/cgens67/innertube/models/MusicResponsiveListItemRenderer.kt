@@ -90,6 +90,7 @@ data class MusicResponsiveListItemRenderer(
             ?: overlay?.musicItemThumbnailOverlayRenderer
                 ?.content?.musicPlayButtonRenderer
                 ?.playNavigationEndpoint?.watchEndpoint?.videoId
+            ?: navigationEndpoint?.watchEndpoint?.videoId
 
     val playlistSetVideoId: String?
         get() = playlistItemData?.playlistSetVideoId

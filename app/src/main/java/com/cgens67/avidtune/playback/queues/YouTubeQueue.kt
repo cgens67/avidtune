@@ -13,6 +13,7 @@ class YouTubeQueue(
     override val preloadItem: MediaMetadata? = null,
     private val startPosition: Long = 0L,
     val isRadio: Boolean = false,
+    val fallbackTitle: String? = null,
 ) : Queue {
     private var continuation: String? = null
 
@@ -32,11 +33,13 @@ class YouTubeQueue(
             ?: nextResult.items.firstOrNull()?.title
 
         val resolvedTitle = when {
-            isRadio -> nextResult.title ?: "Radio"
+            isRadio -> nextResult.title?.takeIf { it.isNotBlank() } ?: fallbackTitle?.takeIf { it.isNotBlank() } ?: "Radio"
             nextResult.title.equals("Radio", ignoreCase = true) || isSongRadioQueue -> {
-                if (!songTitle.isNullOrBlank()) "$songTitle Mix" else nextResult.title
+                if (!songTitle.isNullOrBlank()) "$songTitle Mix" else nextResult.title?.takeIf { it.isNotBlank() } ?: fallbackTitle
             }
-            else -> nextResult.title
+            else -> nextResult.title?.takeIf { it.isNotBlank() }
+                ?: fallbackTitle?.takeIf { it.isNotBlank() }
+                ?: songTitle?.takeIf { it.isNotBlank() }?.let { "$it Mix" }
         }
 
         return Queue.Status(

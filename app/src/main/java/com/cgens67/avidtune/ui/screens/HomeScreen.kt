@@ -114,6 +114,8 @@ import com.cgens67.innertube.models.PodcastItem
 import com.cgens67.innertube.models.SongItem
 import com.cgens67.innertube.models.WatchEndpoint
 import com.cgens67.innertube.models.YTItem
+import com.cgens67.innertube.YouTube
+import com.cgens67.innertube.utils.completed
 import com.cgens67.innertube.utils.parseCookieString
 import com.cgens67.avidtune.LocalDatabase
 import com.cgens67.avidtune.LocalPlayerAwareWindowInsets
@@ -136,10 +138,12 @@ import com.cgens67.avidtune.db.entities.Artist
 import com.cgens67.avidtune.db.entities.LocalItem
 import com.cgens67.avidtune.db.entities.Playlist
 import com.cgens67.avidtune.db.entities.Song
+import com.cgens67.avidtune.extensions.toMediaItem
 import com.cgens67.avidtune.extensions.togglePlayPause
 import com.cgens67.avidtune.models.MediaMetadata
 import com.cgens67.avidtune.models.toMediaMetadata
 import com.cgens67.avidtune.playback.PlayerConnection
+import com.cgens67.avidtune.playback.queues.ListQueue
 import com.cgens67.avidtune.playback.queues.LocalAlbumRadio
 import com.cgens67.avidtune.playback.queues.YouTubeAlbumRadio
 import com.cgens67.avidtune.playback.queues.YouTubeQueue
@@ -605,9 +609,41 @@ fun HomeScreen(
                                 is SongItem -> playerConnection.playQueue(YouTubeQueue.radio(luckyItem.toMediaMetadata()))
                                 is AlbumItem -> playerConnection.playQueue(YouTubeAlbumRadio(luckyItem.playlistId))
                                 is ArtistItem -> luckyItem.radioEndpoint?.let { playerConnection.playQueue(YouTubeQueue(it, isRadio = true)) }
-                                is PlaylistItem -> luckyItem.playEndpoint?.let { playerConnection.playQueue(YouTubeQueue(it)) }
+                                is PlaylistItem -> {
+                                    if (luckyItem.isPodcast || luckyItem.id.startsWith("MPSP") || luckyItem.id == "SE" || luckyItem.playEndpoint == null) {
+                                        val songs = withContext(Dispatchers.IO) {
+                                            YouTube.playlist(luckyItem.id).completed().getOrNull()?.songs.orEmpty()
+                                        }
+                                        if (songs.isNotEmpty()) {
+                                            playerConnection.playQueue(
+                                                ListQueue(
+                                                    title = luckyItem.title,
+                                                    items = songs.map { it.toMediaItem() }
+                                                )
+                                            )
+                                        } else {
+                                            luckyItem.playEndpoint?.let { playerConnection.playQueue(YouTubeQueue(it)) }
+                                        }
+                                    } else {
+                                        playerConnection.playQueue(YouTubeQueue(luckyItem.playEndpoint!!))
+                                    }
+                                }
                                 is EpisodeItem -> playerConnection.playQueue(YouTubeQueue.radio(luckyItem.asSongItem().toMediaMetadata()))
-                                is PodcastItem -> luckyItem.playEndpoint?.let { playerConnection.playQueue(YouTubeQueue(it)) }
+                                is PodcastItem -> {
+                                    val songs = withContext(Dispatchers.IO) {
+                                        YouTube.playlist(luckyItem.id).completed().getOrNull()?.songs.orEmpty()
+                                    }
+                                    if (songs.isNotEmpty()) {
+                                        playerConnection.playQueue(
+                                            ListQueue(
+                                                title = luckyItem.title,
+                                                items = songs.map { it.toMediaItem() }
+                                            )
+                                        )
+                                    } else {
+                                        luckyItem.playEndpoint?.let { playerConnection.playQueue(YouTubeQueue(it)) }
+                                    }
+                                }
                             }
                         }
                     }

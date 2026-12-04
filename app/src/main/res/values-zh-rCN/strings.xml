@@ -1520,6 +1520,7 @@
     <string name="video_audio_only">仅播放此曲目的音频</string>
     <string name="video_show_picture">显示视频画面</string>
     <string name="video_not_found">未找到音乐视频</string>
+    <string name="brightness">亮度</string>
     
     <string name="switch_to_video">切换到视频</string>
     

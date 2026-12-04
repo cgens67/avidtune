@@ -1550,7 +1550,7 @@ class MainActivity : ComponentActivity() {
                                                                 )
                                                             }
                                                         }
-                                                        .padding(bottom = bottomInsetDp + 12.dp)
+                                                        .padding(bottom = 12.dp)
                                                 )
 
                                                 Box(

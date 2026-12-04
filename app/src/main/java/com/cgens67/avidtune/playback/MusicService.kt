@@ -905,8 +905,13 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         currentQueue = queue
         queueTitle = if (togetherSessionState.value is TogetherSessionState.Hosting || togetherSessionState.value is TogetherSessionState.Joined) {
             getString(R.string.music_together)
-        } else if (queue is YouTubeQueue && queue.isSongRadioQueue && queue.preloadItem != null) {
-            if (queue.isRadio) getString(R.string.radio) else getString(R.string.song_mix, queue.preloadItem.title)
+        } else if (queue is YouTubeQueue) {
+            when {
+                queue.isSongRadioQueue && queue.preloadItem != null ->
+                    if (queue.isRadio) getString(R.string.radio) else getString(R.string.song_mix, queue.preloadItem.title)
+                !queue.fallbackTitle.isNullOrBlank() -> queue.fallbackTitle
+                else -> null
+            }
         } else {
             null
         }
@@ -927,7 +932,8 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             if (togetherSessionState.value is TogetherSessionState.Hosting || togetherSessionState.value is TogetherSessionState.Joined) {
                 queueTitle = getString(R.string.music_together)
             } else {
-                queueTitle = initialStatus.title
+                queueTitle = initialStatus.title?.takeIf { it.isNotBlank() }
+                    ?: (queue as? YouTubeQueue)?.fallbackTitle?.takeIf { it.isNotBlank() }
             }
 
             if (initialStatus.items.isEmpty()) return@launch

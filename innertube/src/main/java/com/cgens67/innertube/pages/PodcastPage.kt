@@ -74,17 +74,20 @@ data class PodcastPage(
         ): EpisodeItem? {
             val subtitleRuns = renderer.subtitle?.runs?.splitBySeparator()
             val libraryTokens = PageHelper.extractLibraryTokensFromMenuItems(renderer.menu?.menuRenderer?.items)
+            val watchEndpoint = renderer.onTap?.anyWatchEndpoint ?: return null
+            val episodeId = watchEndpoint.videoId ?: return null
 
             return EpisodeItem(
-                id = renderer.onTap?.watchEndpoint?.videoId ?: return null,
+                id = episodeId,
                 title = renderer.title?.runs?.firstOrNull()?.text ?: return null,
-                author = podcast?.author,
+                author = podcast?.author ?: extractPodcastArtists(renderer).firstOrNull(),
                 podcast = podcast?.let { Album(name = it.title, id = it.id) },
-                duration = subtitleRuns?.lastOrNull()?.firstOrNull()?.text?.parseTime(),
+                duration = subtitleRuns?.lastOrNull()?.firstOrNull()?.text?.parseTime()
+                    ?: PageHelper.extractDuration(renderer.subtitle?.runs),
                 publishDateText = subtitleRuns?.firstOrNull()?.firstOrNull()?.text,
                 thumbnail = renderer.thumbnail?.getThumbnailUrl() ?: return null,
                 explicit = false,
-                endpoint = renderer.onTap.watchEndpoint,
+                endpoint = watchEndpoint,
                 libraryAddToken = libraryTokens.addToken,
                 libraryRemoveToken = libraryTokens.removeToken,
             )

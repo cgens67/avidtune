@@ -71,6 +71,7 @@ import com.cgens67.avidtune.playback.ExoDownloadService
 import com.cgens67.avidtune.playback.queues.YouTubeQueue
 import com.cgens67.avidtune.ui.component.ListDialog
 import com.cgens67.avidtune.ui.component.ListItem
+import com.cgens67.avidtune.ui.component.LocalBottomSheetPageState
 import com.cgens67.avidtune.ui.component.MenuItemData
 import com.cgens67.avidtune.ui.component.MenuGroup
 import com.cgens67.avidtune.ui.component.NewAction
@@ -93,6 +94,7 @@ fun YouTubeSongMenu(
     val database = LocalDatabase.current
     val audioExportManager = LocalAudioExportManager.current
     val playerConnection = LocalPlayerConnection.current ?: return
+    val bottomSheetPageState = LocalBottomSheetPageState.current
     val librarySong by database.song(song.id).collectAsState(initial = null)
     val download by LocalDownloadUtil.current.getDownload(song.id).collectAsState(initial = null)
     val coroutineScope = rememberCoroutineScope()
@@ -522,7 +524,26 @@ fun YouTubeSongMenu(
                                 }
                             }
                         )
-                    }
+                    },
+                    MenuItemData(
+                        title = { Text(text = stringResource(R.string.details)) },
+                        description = { Text(text = stringResource(R.string.details_desc)) },
+                        icon = {
+                            Icon(
+                                painter = painterResource(R.drawable.info),
+                                contentDescription = null,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        },
+                        onClick = {
+                            onDismiss()
+                            bottomSheetPageState.show {
+                                ShowMediaInfo(song.id) {
+                                    bottomSheetPageState.dismiss()
+                                }
+                            }
+                        }
+                    )
                 )
             )
         }

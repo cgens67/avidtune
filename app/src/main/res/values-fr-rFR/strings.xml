@@ -1519,6 +1519,7 @@
     <string name="video_audio_only">Audio uniquement pour ce titre</string>
     <string name="video_show_picture">Afficher l\'image vidéo</string>
     <string name="video_not_found">Aucun clip vidéo trouvé</string>
+    <string name="brightness">Luminosité</string>
     
     <string name="switch_to_video">Passer à la vidéo</string>
     
@@ -1885,7 +1886,7 @@
     <!-- Commentaires -->
     <string name="comments">Commentaires</string>
     <string name="comments_header">Commentaires</string>
-    <string name="top_comments">Top</string>
+    <string name="top_comments">Populaires</string>
     <string name="newest_comments">Plus récents</string>
     <string name="no_comments">Aucun commentaire pour l\'instant</string>
     <string name="replies">Réponses</string>

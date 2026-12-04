@@ -70,7 +70,7 @@
     <string name="retry">Reintentar</string>
     <string name="radio">Radio</string>
     <string name="shuffle">Mezclar</string>
-    <string name="reset">Reset</string>
+    <string name="reset">Restablecer</string>
 
     <!-- Menu -->
     <string name="details">Detalles</string>
@@ -95,7 +95,7 @@
     <string name="remove_from_history">Eliminar del historial</string>
     <string name="search_online">Buscar online</string>
     <string name="sync">Sincronizar</string>
-    <string name="advanced">Advanced</string>
+    <string name="advanced">Avanzado</string>
 
     <!-- Sort menu -->
     <string name="tempo_and_pitch">Tiempo y tono</string>
@@ -204,11 +204,11 @@
     <string name="seek_forward">5 segundos hacia adelante</string>
     <string name="action_like">Dar me gusta</string>
     <string name="action_remove_like">Quitar me gusta</string>
-    <string name="action_shuffle_on">Shuffle on</string>
-    <string name="action_shuffle_off">Shuffle off</string>
-    <string name="repeat_mode_off">Repeat mode off</string>
-    <string name="repeat_mode_one">Repeat current song</string>
-    <string name="repeat_mode_all">Repeat queue</string>
+    <string name="action_shuffle_on">Aleatorio activado</string>
+    <string name="action_shuffle_off">Aleatorio desactivado</string>
+    <string name="repeat_mode_off">Repetición desactivada</string>
+    <string name="repeat_mode_one">Repetir canción actual</string>
+    <string name="repeat_mode_all">Repetir cola</string>
 
     <!-- Queue Title -->
     <string name="queue_all_songs">Todas las canciones</string>
@@ -307,9 +307,9 @@
     <string name="about">Acerca de</string>
     <string name="app_version">Versión de la app</string>
 
-    <string name="new_version_available">New version available</string>
-    <string name="translation_models">Translation Models</string>
-    <string name="clear_translation_models">Clear translation models</string>
+    <string name="new_version_available">Nueva versión disponible</string>
+    <string name="translation_models">Modelos de traducción</string>
+    <string name="clear_translation_models">Borrar modelos de traducción</string>
     <string name="forgotten_favorites">Favoritos olvidados</string>
     <string name="similar_to">Similar a</string>
     <string name="local_history">Local</string>
@@ -1733,4 +1733,5 @@
     <string name="translating">Traduciendo…</string>
     <string name="translated">Traducido</string>
     <string name="comment_gif">GIF del comentario</string>
+    <string name="brightness">Brillo</string>
 </resources>

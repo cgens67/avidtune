@@ -3,7 +3,11 @@
 package com.cgens67.avidtune.ui.player
 
 import android.app.Activity
+import android.content.Context
 import android.content.res.Configuration
+import android.media.AudioManager
+import android.provider.Settings
+import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -23,6 +27,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -35,6 +40,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -50,6 +56,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeDown
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.BrightnessHigh
+import androidx.compose.material.icons.rounded.BrightnessLow
+import androidx.compose.material.icons.rounded.BrightnessMedium
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FastRewind
@@ -74,6 +86,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -84,6 +97,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -91,6 +105,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -112,8 +127,14 @@ import com.cgens67.avidtune.utils.makeTimeString
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 private const val VIDEO_CONTROLS_IDLE_MS = 3_500L
+
+private enum class VideoDragGestureMode {
+    BRIGHTNESS,
+    VOLUME,
+}
 
 @Composable
 internal fun HideSystemBars(hidden: Boolean) {
@@ -306,6 +327,38 @@ internal fun FullscreenVideoPlayer(
     var seekIsRewind by remember { mutableStateOf(false) }
     var seekFeedbackNonce by remember { mutableIntStateOf(0) }
 
+    val context = LocalContext.current
+    val view = LocalView.current
+    val audioManager = remember(context) {
+        context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    }
+
+    var activeGestureMode by remember { mutableStateOf<VideoDragGestureMode?>(null) }
+    var gestureHudVisible by remember { mutableStateOf(false) }
+    var gestureHudLevel by remember { mutableFloatStateOf(0.5f) }
+    var gestureHudNonce by remember { mutableIntStateOf(0) }
+    var isDraggingGesture by remember { mutableStateOf(false) }
+
+    DisposableEffect(view, active) {
+        val window = (view.context as? Activity)?.window
+        val previousBrightness = window?.attributes?.screenBrightness
+            ?: WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        onDispose {
+            if (window != null) {
+                val attrs = window.attributes
+                attrs.screenBrightness = previousBrightness
+                window.attributes = attrs
+            }
+        }
+    }
+
+    LaunchedEffect(gestureHudVisible, gestureHudNonce, isDraggingGesture) {
+        if (gestureHudVisible && !isDraggingGesture) {
+            delay(1_000L)
+            gestureHudVisible = false
+        }
+    }
+
     var position by remember(playbackState) { mutableLongStateOf(playerConnection.player.currentPosition.coerceAtLeast(0L)) }
     var duration by remember(playbackState) {
         val raw = playerConnection.player.duration
@@ -366,6 +419,93 @@ internal fun FullscreenVideoPlayer(
                             seekFeedbackNonce++
                         }
                     }
+                )
+            }
+            .pointerInput(audioManager, view) {
+                var draggingMode: VideoDragGestureMode? = null
+                var currentLevel = 0.5f
+                var lastVolumeStep = -1
+
+                detectVerticalDragGestures(
+                    onDragStart = { startOffset ->
+                        val edgeGuardPx = 32.dp.toPx()
+                        if (startOffset.y < edgeGuardPx || startOffset.y > size.height - edgeGuardPx) {
+                            draggingMode = null
+                            return@detectVerticalDragGestures
+                        }
+                        val isLeft = startOffset.x < size.width / 2f
+                        draggingMode = if (isLeft) {
+                            val window = (view.context as? Activity)?.window
+                            val winBrightness = window?.attributes?.screenBrightness
+                                ?: WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                            currentLevel = if (winBrightness in 0f..1f) {
+                                winBrightness.coerceIn(0.01f, 1f)
+                            } else {
+                                val systemBrightness = runCatching {
+                                    Settings.System.getInt(
+                                        context.contentResolver,
+                                        Settings.System.SCREEN_BRIGHTNESS,
+                                        128
+                                    )
+                                }.getOrDefault(128)
+                                (systemBrightness / 255f).coerceIn(0.01f, 1f)
+                            }
+                            VideoDragGestureMode.BRIGHTNESS
+                        } else {
+                            val maxVolume = audioManager
+                                .getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                                .coerceAtLeast(1)
+                            val curVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+                            lastVolumeStep = curVolume
+                            currentLevel = (curVolume.toFloat() / maxVolume).coerceIn(0f, 1f)
+                            VideoDragGestureMode.VOLUME
+                        }
+                        isDraggingGesture = true
+                        activeGestureMode = draggingMode
+                        gestureHudLevel = currentLevel
+                        gestureHudVisible = true
+                        gestureHudNonce++
+                    },
+                    onVerticalDrag = { change, dragAmount ->
+                        val mode = draggingMode ?: return@detectVerticalDragGestures
+                        change.consume()
+                        val dragRangePx = (size.height * 0.65f).coerceAtLeast(240f)
+                        when (mode) {
+                            VideoDragGestureMode.BRIGHTNESS -> {
+                                currentLevel = (currentLevel - (dragAmount / dragRangePx)).coerceIn(0.01f, 1f)
+                                val window = (view.context as? Activity)?.window
+                                if (window != null) {
+                                    val attrs = window.attributes
+                                    attrs.screenBrightness = currentLevel
+                                    window.attributes = attrs
+                                }
+                            }
+                            VideoDragGestureMode.VOLUME -> {
+                                currentLevel = (currentLevel - (dragAmount / dragRangePx)).coerceIn(0f, 1f)
+                                val maxVolume = audioManager
+                                    .getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                                    .coerceAtLeast(1)
+                                val targetVolume = (currentLevel * maxVolume).roundToInt().coerceIn(0, maxVolume)
+                                if (targetVolume != lastVolumeStep) {
+                                    lastVolumeStep = targetVolume
+                                    audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, targetVolume, 0)
+                                }
+                            }
+                        }
+                        gestureHudLevel = currentLevel
+                        gestureHudVisible = true
+                        gestureHudNonce++
+                    },
+                    onDragEnd = {
+                        draggingMode = null
+                        isDraggingGesture = false
+                        gestureHudNonce++
+                    },
+                    onDragCancel = {
+                        draggingMode = null
+                        isDraggingGesture = false
+                        gestureHudNonce++
+                    },
                 )
             },
     ) {
@@ -945,6 +1085,99 @@ internal fun FullscreenVideoPlayer(
                             fontFeatureSettings = "tnum",
                             fontWeight = FontWeight.Bold,
                         ),
+                    )
+                }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = gestureHudVisible && activeGestureMode != null,
+            enter = fadeIn(tween(150)) + scaleIn(
+                initialScale = 0.86f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+            ),
+            exit = fadeOut(tween(220)) + scaleOut(targetScale = 0.90f),
+            modifier = Modifier
+                .align(Alignment.Center)
+                .windowInsetsPadding(WindowInsets.displayCutout),
+        ) {
+            val mode = activeGestureMode ?: VideoDragGestureMode.VOLUME
+            val animatedProgress by animateFloatAsState(
+                targetValue = gestureHudLevel.coerceIn(0f, 1f),
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessHigh,
+                ),
+                label = "videoGestureHudProgress",
+            )
+            val pct = (gestureHudLevel.coerceIn(0f, 1f) * 100f).roundToInt()
+            val hudIcon = when (mode) {
+                VideoDragGestureMode.BRIGHTNESS -> when {
+                    pct >= 66 -> Icons.Rounded.BrightnessHigh
+                    pct >= 33 -> Icons.Rounded.BrightnessMedium
+                    else -> Icons.Rounded.BrightnessLow
+                }
+                VideoDragGestureMode.VOLUME -> when {
+                    pct == 0 -> Icons.AutoMirrored.Rounded.VolumeOff
+                    pct < 50 -> Icons.AutoMirrored.Rounded.VolumeDown
+                    else -> Icons.AutoMirrored.Rounded.VolumeUp
+                }
+            }
+            val hudLabel = stringResource(
+                if (mode == VideoDragGestureMode.BRIGHTNESS) R.string.brightness else R.string.volume
+            )
+
+            Surface(
+                shape = CircleShape,
+                color = Color.Black.copy(alpha = 0.78f),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.20f)),
+                shadowElevation = 10.dp,
+                modifier = Modifier.testTag("fullscreen_video_gesture_hud"),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                ) {
+                    Icon(
+                        imageVector = hudIcon,
+                        contentDescription = hudLabel,
+                        tint = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = hudLabel,
+                            color = Color.White.copy(alpha = 0.85f),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Box(
+                            modifier = Modifier
+                                .width(116.dp)
+                                .height(8.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.22f)),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .fillMaxWidth(animatedProgress.coerceAtLeast(0.02f))
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primaryContainer),
+                            )
+                        }
+                    }
+                    Text(
+                        text = "$pct%",
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontFeatureSettings = "tnum",
+                            fontWeight = FontWeight.Bold,
+                        ),
+                        modifier = Modifier.widthIn(min = 38.dp),
                     )
                 }
             }

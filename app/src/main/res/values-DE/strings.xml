@@ -1536,6 +1536,7 @@
     <string name="video_audio_only">Nur Audio für diesen Titel</string>
     <string name="video_show_picture">Videobild anzeigen</string>
     <string name="video_not_found">Kein Musikvideo gefunden</string>
+    <string name="brightness">Helligkeit</string>
     
     <string name="switch_to_video">Zum Video wechseln</string>
     

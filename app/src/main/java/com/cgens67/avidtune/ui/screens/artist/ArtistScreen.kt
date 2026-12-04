@@ -1772,7 +1772,8 @@ private fun LazyListScope.artistLandscapeSectionsContent(
                                                 playerConnection.playQueue(
                                                     YouTubeQueue(
                                                         WatchEndpoint(videoId = song.id),
-                                                        song.toMediaMetadata()
+                                                        song.toMediaMetadata(),
+                                                        fallbackTitle = artistName.ifBlank { null },
                                                     ),
                                                 )
                                             }
@@ -1845,14 +1846,16 @@ private fun LazyListScope.artistLandscapeSectionsContent(
                                                     playerConnection.playQueue(
                                                         YouTubeQueue(
                                                             WatchEndpoint(videoId = item.id),
-                                                            item.toMediaMetadata()
+                                                            item.toMediaMetadata(),
+                                                            fallbackTitle = artistName.ifBlank { null },
                                                         ),
                                                     )
                                                 is EpisodeItem ->
                                                     playerConnection.playQueue(
                                                         YouTubeQueue(
                                                             WatchEndpoint(videoId = item.id),
-                                                            item.asSongItem().toMediaMetadata()
+                                                            item.asSongItem().toMediaMetadata(),
+                                                            fallbackTitle = artistName.ifBlank { null },
                                                         ),
                                                     )
                                                 is AlbumItem -> navController.navigate("album/${item.id}")
@@ -2145,7 +2148,8 @@ private fun LazyListScope.artistSectionsContent(
                                     playerConnection.playQueue(
                                         YouTubeQueue(
                                             WatchEndpoint(videoId = song.id),
-                                            song.toMediaMetadata()
+                                            song.toMediaMetadata(),
+                                            fallbackTitle = artistName.ifBlank { null },
                                         ),
                                     )
                                 }
@@ -2205,14 +2209,16 @@ private fun LazyListScope.artistSectionsContent(
                                                 playerConnection.playQueue(
                                                     YouTubeQueue(
                                                         WatchEndpoint(videoId = item.id),
-                                                        item.toMediaMetadata()
+                                                        item.toMediaMetadata(),
+                                                        fallbackTitle = artistName.ifBlank { null },
                                                     ),
                                                 )
                                             is EpisodeItem ->
                                                 playerConnection.playQueue(
                                                     YouTubeQueue(
                                                         WatchEndpoint(videoId = item.id),
-                                                        item.asSongItem().toMediaMetadata()
+                                                        item.asSongItem().toMediaMetadata(),
+                                                        fallbackTitle = artistName.ifBlank { null },
                                                     ),
                                                 )
 

@@ -384,10 +384,21 @@ fun OnlinePlaylistScreen(
     val onPlayClick: () -> Unit = {
         val currentPlaylist = playlist
         if (currentPlaylist != null) {
+            val isPodcastOrEpisodes = currentPlaylist.isPodcast ||
+                currentPlaylist.id.startsWith("MPSP") ||
+                currentPlaylist.id == "SE" ||
+                songs.any { it.isEpisode }
             if (isPlaying && isCurrentPlaylist) {
                 playerConnection?.player?.pause()
             } else if (isCurrentPlaylist) {
                 playerConnection?.player?.play()
+            } else if (isPodcastOrEpisodes && songs.isNotEmpty()) {
+                playerConnection?.playQueue(
+                    ListQueue(
+                        title = currentPlaylist.title,
+                        items = songs.map { it.toMediaItem() }
+                    )
+                )
             } else {
                 currentPlaylist.playEndpoint?.let {
                     playerConnection?.playQueue(YouTubeQueue(it))
@@ -406,22 +417,35 @@ fun OnlinePlaylistScreen(
     val onShuffleClick: () -> Unit = {
         val currentPlaylist = playlist
         if (currentPlaylist != null) {
-            currentPlaylist.shuffleEndpoint?.let {
-                playerConnection?.playQueue(YouTubeQueue(it))
-            } ?: if (songs.isNotEmpty()) {
+            val isPodcastOrEpisodes = currentPlaylist.isPodcast ||
+                currentPlaylist.id.startsWith("MPSP") ||
+                currentPlaylist.id == "SE" ||
+                songs.any { it.isEpisode }
+            if (isPodcastOrEpisodes && songs.isNotEmpty()) {
                 playerConnection?.playQueue(
                     ListQueue(
                         title = currentPlaylist.title,
                         items = songs.shuffled().map { it.toMediaItem() }
                     )
                 )
-            } else Unit
+            } else {
+                currentPlaylist.shuffleEndpoint?.let {
+                    playerConnection?.playQueue(YouTubeQueue(it))
+                } ?: if (songs.isNotEmpty()) {
+                    playerConnection?.playQueue(
+                        ListQueue(
+                            title = currentPlaylist.title,
+                            items = songs.shuffled().map { it.toMediaItem() }
+                        )
+                    )
+                } else Unit
+            }
         }
     }
 
     val onBookmarkClick: () -> Unit = {
         val currentPlaylist = playlist
-        if (currentPlaylist != null && currentPlaylist.id != "LM") {
+        if (currentPlaylist != null && currentPlaylist.id != "LM" && currentPlaylist.id != "SE") {
             if (dbPlaylist?.playlist == null) {
                 database.transaction {
                     val playlistEntity = PlaylistEntity(
@@ -630,13 +654,28 @@ fun OnlinePlaylistScreen(
                                         if (isActive) {
                                             playerConnection?.player?.togglePlayPause()
                                         } else {
-                                            playerConnection?.service?.getAutomix(playlistId = currentPlaylist.id)
-                                            playerConnection?.playQueue(
-                                                YouTubeQueue(
-                                                    song.endpoint ?: WatchEndpoint(videoId = song.id),
-                                                    song.toMediaMetadata(),
+                                            val isPodcastOrEpisodes = currentPlaylist.isPodcast ||
+                                                currentPlaylist.id.startsWith("MPSP") ||
+                                                currentPlaylist.id == "SE" ||
+                                                song.isEpisode
+                                            if (isPodcastOrEpisodes && songs.isNotEmpty()) {
+                                                val startIndex = songs.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
+                                                playerConnection?.playQueue(
+                                                    ListQueue(
+                                                        title = currentPlaylist.title,
+                                                        items = songs.map { it.toMediaItem() },
+                                                        startIndex = startIndex,
+                                                    )
                                                 )
-                                            )
+                                            } else {
+                                                playerConnection?.service?.getAutomix(playlistId = currentPlaylist.id)
+                                                playerConnection?.playQueue(
+                                                    YouTubeQueue(
+                                                        song.endpoint ?: WatchEndpoint(videoId = song.id),
+                                                        song.toMediaMetadata(),
+                                                    )
+                                                )
+                                            }
                                         }
                                     } else {
                                         songWrapper.isSelected = !songWrapper.isSelected
@@ -1569,9 +1608,13 @@ private fun OnlinePlaylistHeaderContent(
         }
 
         // Meta line
+        val isPodcastOrEpisodes = playlist.isPodcast ||
+            playlist.id.startsWith("MPSP") ||
+            playlist.id == "SE" ||
+            songs.any { it.isEpisode }
         Text(
             text = listOfNotNull(
-                stringResource(R.string.filter_playlists),
+                stringResource(if (isPodcastOrEpisodes) R.string.episodes else R.string.filter_playlists),
                 playlist.songCountText ?: if (songs.isNotEmpty()) {
                     pluralStringResource(R.plurals.n_song, songs.size, songs.size)
                 } else null,
@@ -1666,7 +1709,7 @@ private fun OnlinePlaylistHeaderContent(
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (playlist.id != "LM") {
+            if (playlist.id != "LM" && playlist.id != "SE") {
                 IconButton(onClick = onBookmarkClick) {
                     Icon(
                         painter = painterResource(

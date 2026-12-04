@@ -66,6 +66,7 @@ import com.cgens67.avidtune.models.MediaMetadata
 import com.cgens67.avidtune.models.toMediaMetadata
 import com.cgens67.avidtune.models.toSong
 import com.cgens67.avidtune.playback.ExoDownloadService
+import com.cgens67.avidtune.playback.queues.ListQueue
 import com.cgens67.avidtune.playback.queues.YouTubeQueue
 import com.cgens67.avidtune.ui.component.DefaultDialog
 import com.cgens67.avidtune.ui.component.ListDialog
@@ -136,7 +137,7 @@ fun YouTubePlaylistMenu(
     YouTubeListItem(
         item = playlist,
         trailingContent = {
-            if (playlist.id != "LM" && !playlist.isEditable) {
+            if (playlist.id != "LM" && playlist.id != "SE" && !playlist.isEditable) {
                 IconButton(
                     onClick = {
                         if (dbPlaylist?.playlist == null) {
@@ -336,9 +337,13 @@ fun YouTubePlaylistMenu(
     ) {
         // Grid de acciones principales
         item {
+            val isPodcastOrEpisodes = playlist.isPodcast ||
+                playlist.id.startsWith("MPSP") ||
+                playlist.id == "SE" ||
+                songs.any { it.isEpisode }
             NewActionGrid(
                 actions = buildList {
-                    playlist.playEndpoint?.let {
+                    if (isPodcastOrEpisodes) {
                         add(
                             NewAction(
                                 icon = {
@@ -351,14 +356,29 @@ fun YouTubePlaylistMenu(
                                 },
                                 text = stringResource(R.string.play),
                                 onClick = {
-                                    playerConnection.playQueue(YouTubeQueue(it))
+                                    coroutineScope.launch {
+                                        val resolvedSongs = songs.ifEmpty {
+                                            withContext(Dispatchers.IO) {
+                                                YouTube.playlist(playlist.id).completed().getOrNull()?.songs.orEmpty()
+                                            }
+                                        }
+                                        if (resolvedSongs.isNotEmpty()) {
+                                            playerConnection.playQueue(
+                                                ListQueue(
+                                                    title = playlist.title,
+                                                    items = resolvedSongs.map { it.toMediaItem() }
+                                                )
+                                            )
+                                        } else {
+                                            playlist.playEndpoint?.let {
+                                                playerConnection.playQueue(YouTubeQueue(it))
+                                            }
+                                        }
+                                    }
                                     onDismiss()
                                 }
                             )
                         )
-                    }
-
-                    playlist.shuffleEndpoint?.let { shuffleEndpoint ->
                         add(
                             NewAction(
                                 icon = {
@@ -371,11 +391,69 @@ fun YouTubePlaylistMenu(
                                 },
                                 text = stringResource(R.string.shuffle),
                                 onClick = {
-                                    playerConnection.playQueue(YouTubeQueue(shuffleEndpoint))
+                                    coroutineScope.launch {
+                                        val resolvedSongs = songs.ifEmpty {
+                                            withContext(Dispatchers.IO) {
+                                                YouTube.playlist(playlist.id).completed().getOrNull()?.songs.orEmpty()
+                                            }
+                                        }
+                                        if (resolvedSongs.isNotEmpty()) {
+                                            playerConnection.playQueue(
+                                                ListQueue(
+                                                    title = playlist.title,
+                                                    items = resolvedSongs.shuffled().map { it.toMediaItem() }
+                                                )
+                                            )
+                                        } else {
+                                            playlist.shuffleEndpoint?.let {
+                                                playerConnection.playQueue(YouTubeQueue(it))
+                                            }
+                                        }
+                                    }
                                     onDismiss()
                                 }
                             )
                         )
+                    } else {
+                        playlist.playEndpoint?.let {
+                            add(
+                                NewAction(
+                                    icon = {
+                                        Icon(
+                                            painter = painterResource(R.drawable.play),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(28.dp),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    },
+                                    text = stringResource(R.string.play),
+                                    onClick = {
+                                        playerConnection.playQueue(YouTubeQueue(it))
+                                        onDismiss()
+                                    }
+                                )
+                            )
+                        }
+
+                        playlist.shuffleEndpoint?.let { shuffleEndpoint ->
+                            add(
+                                NewAction(
+                                    icon = {
+                                        Icon(
+                                            painter = painterResource(R.drawable.shuffle),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(28.dp),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    },
+                                    text = stringResource(R.string.shuffle),
+                                    onClick = {
+                                        playerConnection.playQueue(YouTubeQueue(shuffleEndpoint))
+                                        onDismiss()
+                                    }
+                                )
+                            )
+                        }
                     }
 
                     playlist.radioEndpoint?.let { radioEndpoint ->

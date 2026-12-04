@@ -6,6 +6,7 @@ import android.os.Build
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -35,12 +37,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FloatingToolbarDefaults
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -55,7 +60,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlurEffect
@@ -69,10 +73,13 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -173,15 +180,16 @@ fun FloatingNavigationToolbar(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp),
+            .navigationBarsPadding()
+            .padding(horizontal = 20.dp),
         contentAlignment = Alignment.Center,
     ) {
         if (hasSideAction) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                GlassNavigationCapsule(
+                ExpressiveNavigationCapsule(
                     items = items,
                     pureBlack = pureBlack,
                     slimNav = slimNav,
@@ -192,7 +200,7 @@ fun FloatingNavigationToolbar(
                     onItemClick = onItemClick,
                     modifier = Modifier
                         .weight(1f, fill = false)
-                        .widthIn(max = 340.dp),
+                        .widthIn(max = 348.dp),
                 )
 
                 if (hasOverflowAction) {
@@ -214,7 +222,7 @@ fun FloatingNavigationToolbar(
                 }
             }
         } else {
-            GlassNavigationCapsule(
+            ExpressiveNavigationCapsule(
                 items = items,
                 pureBlack = pureBlack,
                 slimNav = slimNav,
@@ -224,7 +232,7 @@ fun FloatingNavigationToolbar(
                 isSelected = isSelected,
                 onItemClick = onItemClick,
                 modifier = Modifier
-                    .widthIn(max = if (items.size <= 2) 300.dp else 380.dp)
+                    .widthIn(max = if (items.size <= 2) 308.dp else 388.dp)
                     .fillMaxWidth(),
             )
         }
@@ -232,7 +240,7 @@ fun FloatingNavigationToolbar(
 }
 
 @Composable
-private fun GlassNavigationCapsule(
+private fun ExpressiveNavigationCapsule(
     items: List<Screens>,
     pureBlack: Boolean,
     slimNav: Boolean,
@@ -244,7 +252,8 @@ private fun GlassNavigationCapsule(
     modifier: Modifier = Modifier,
 ) {
     val isDark = pureBlack || MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val barHeight = if (slimNav) 56.dp else 64.dp
+    val barHeight = if (slimNav) 58.dp else 68.dp
+    val capsuleShape = RoundedCornerShape(34.dp)
     val hasBackdropBlur =
         backdropLayer != null &&
             !backdropLayer.isReleased &&
@@ -252,30 +261,35 @@ private fun GlassNavigationCapsule(
     val fallbackSurfaceColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface
 
     val containerColor = when {
-        hasBackdropBlur && pureBlack -> Color(0xFF080808).copy(alpha = 0.48f)
-        hasBackdropBlur && isDark -> MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.42f)
-        hasBackdropBlur -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.50f)
+        hasBackdropBlur && pureBlack -> Color(0xFF080808).copy(alpha = 0.56f)
+        hasBackdropBlur && isDark -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.56f)
+        hasBackdropBlur -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.64f)
         pureBlack -> Color(0xFF0A0A0A)
-        isDark -> MaterialTheme.colorScheme.surfaceContainer
         else -> MaterialTheme.colorScheme.surfaceContainerHigh
     }
 
-    val borderBrush = if (isDark) {
+    val borderBrush = if (pureBlack) {
         Brush.linearGradient(
             colors = listOf(
-                Color.White.copy(alpha = 0.28f),
+                Color.White.copy(alpha = 0.24f),
                 Color.White.copy(alpha = 0.08f),
-                Color.White.copy(alpha = 0.05f),
-                Color.White.copy(alpha = 0.22f),
+                Color.White.copy(alpha = 0.16f),
+            ),
+        )
+    } else if (isDark) {
+        Brush.linearGradient(
+            colors = listOf(
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.28f),
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.24f),
+                MaterialTheme.colorScheme.tertiary.copy(alpha = 0.22f),
             ),
         )
     } else {
         Brush.linearGradient(
             colors = listOf(
-                Color.White.copy(alpha = 0.90f),
-                Color.Black.copy(alpha = 0.08f),
-                Color.Black.copy(alpha = 0.06f),
-                Color.White.copy(alpha = 0.75f),
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.32f),
+                Color.White.copy(alpha = 0.80f),
             ),
         )
     }
@@ -292,54 +306,81 @@ private fun GlassNavigationCapsule(
     }
     val isMovingRight = movingRightState.value
 
-    val fastSpring = spring<Float>(
-        dampingRatio = 0.72f,
+    // Asymmetric M3 Expressive spatial springs create a fluid stretchy pill glide
+    val leadingSpring = spring<Float>(
+        dampingRatio = Spring.DampingRatioLowBouncy,
         stiffness = Spring.StiffnessMedium,
     )
     val trailingSpring = spring<Float>(
-        dampingRatio = 0.80f,
+        dampingRatio = 0.78f,
         stiffness = Spring.StiffnessMediumLow,
     )
 
     val animatedLeft by animateFloatAsState(
         targetValue = targetIndex.toFloat(),
-        animationSpec = if (isMovingRight) trailingSpring else fastSpring,
-        label = "navPillLeft",
+        animationSpec = if (isMovingRight) trailingSpring else leadingSpring,
+        label = "expressiveNavPillLeft",
     )
     val animatedRight by animateFloatAsState(
         targetValue = targetIndex.toFloat(),
-        animationSpec = if (isMovingRight) fastSpring else trailingSpring,
-        label = "navPillRight",
+        animationSpec = if (isMovingRight) leadingSpring else trailingSpring,
+        label = "expressiveNavPillRight",
     )
 
     val interactionSources = remember(items.size) { List(items.size) { MutableInteractionSource() } }
     val pressedStates = interactionSources.map { it.collectIsPressedAsState().value }
+    val anyPressed = pressedStates.any { it }
     val isActivePressed = hasSelection && pressedStates.getOrElse(selectedIndex) { false }
 
-    val activePillScale by animateFloatAsState(
-        targetValue = if (isActivePressed) 0.96f else 1f,
+    val capsuleScale by animateFloatAsState(
+        targetValue = if (anyPressed) 0.985f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMedium,
         ),
-        label = "activePillPressScale",
+        label = "expressiveNavCapsuleScale",
+    )
+
+    val activePillScaleX by animateFloatAsState(
+        targetValue = if (isActivePressed) 1.04f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "expressivePillScaleX",
+    )
+    val activePillScaleY by animateFloatAsState(
+        targetValue = if (isActivePressed) 0.88f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "expressivePillScaleY",
+    )
+    val activePillCornerRadius by animateDpAsState(
+        targetValue = if (isActivePressed) 18.dp else 28.dp,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "expressivePillCorner",
     )
 
     val activePillColor by animateColorAsState(
         targetValue = when {
-            isDark && isActivePressed -> Color.White.copy(alpha = 0.20f)
-            isDark -> Color.White.copy(alpha = 0.14f)
-            isActivePressed -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)
-            else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f)
+            pureBlack && isActivePressed -> MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)
+            pureBlack -> MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+            isActivePressed -> MaterialTheme.colorScheme.secondaryContainer
+            else -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = if (isDark) 0.92f else 0.98f)
         },
-        animationSpec = tween(150),
-        label = "activePillColor",
+        animationSpec = tween(160),
+        label = "expressivePillColor",
     )
 
-    val activePillBorderColor = if (isDark) {
-        Color.White.copy(alpha = if (isActivePressed) 0.22f else 0.12f)
+    val activePillBorderColor = if (pureBlack) {
+        MaterialTheme.colorScheme.primary.copy(alpha = if (isActivePressed) 0.45f else 0.30f)
     } else {
-        Color.White.copy(alpha = if (isActivePressed) 0.65f else 0.40f)
+        MaterialTheme.colorScheme.primary.copy(alpha = if (isActivePressed) 0.32f else 0.16f)
     }
 
     var capsulePositionInWindow by remember { mutableStateOf(Offset.Zero) }
@@ -348,14 +389,18 @@ private fun GlassNavigationCapsule(
     Box(
         modifier = modifier
             .height(barHeight)
+            .graphicsLayer {
+                scaleX = capsuleScale
+                scaleY = capsuleScale
+            }
             .shadow(
-                elevation = 12.dp,
-                shape = CircleShape,
+                elevation = 10.dp,
+                shape = capsuleShape,
                 clip = false,
-                ambientColor = Color.Black.copy(alpha = if (isDark) 0.55f else 0.20f),
-                spotColor = Color.Black.copy(alpha = if (isDark) 0.65f else 0.25f),
+                ambientColor = Color.Black.copy(alpha = if (isDark) 0.50f else 0.16f),
+                spotColor = Color.Black.copy(alpha = if (isDark) 0.60f else 0.22f),
             )
-            .clip(CircleShape)
+            .clip(capsuleShape)
             .onGloballyPositioned { coordinates ->
                 if (coordinates.isAttached) {
                     val position = coordinates.positionInWindow()
@@ -411,13 +456,13 @@ private fun GlassNavigationCapsule(
             modifier = Modifier
                 .matchParentSize()
                 .background(containerColor)
-                .border(width = 1.dp, brush = borderBrush, shape = CircleShape),
+                .border(width = 1.dp, brush = borderBrush, shape = capsuleShape),
         )
 
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(4.dp),
+                .padding(5.dp),
         ) {
             val totalWidthPx = with(density) { maxWidth.toPx() }
             val pillWidthPx = totalWidthPx / items.size
@@ -428,6 +473,7 @@ private fun GlassNavigationCapsule(
                 val leftPx = (startIndex * pillWidthPx).coerceIn(0f, (totalWidthPx - pillWidthPx).coerceAtLeast(0f))
                 val rightPx = ((endIndex + 1f) * pillWidthPx).coerceIn(leftPx + pillWidthPx, totalWidthPx)
                 val widthPx = (rightPx - leftPx).coerceAtLeast(pillWidthPx)
+                val pillShape = RoundedCornerShape(activePillCornerRadius)
 
                 Box(
                     modifier = Modifier
@@ -440,12 +486,12 @@ private fun GlassNavigationCapsule(
                         .width(with(density) { widthPx.toDp() })
                         .fillMaxHeight()
                         .graphicsLayer {
-                            scaleX = activePillScale
-                            scaleY = activePillScale
+                            scaleX = activePillScaleX
+                            scaleY = activePillScaleY
                         }
-                        .clip(CircleShape)
+                        .clip(pillShape)
                         .background(activePillColor)
-                        .border(width = 0.5.dp, color = activePillBorderColor, shape = CircleShape),
+                        .border(width = 0.75.dp, color = activePillBorderColor, shape = pillShape),
                 )
             }
 
@@ -455,11 +501,11 @@ private fun GlassNavigationCapsule(
             ) {
                 items.forEachIndexed { index, screen ->
                     val selected = isSelected(screen)
-                    GlassNavigationItem(
+                    ExpressiveNavigationItem(
                         screen = screen,
                         selected = selected,
                         showLabel = !slimNav,
-                        isDark = isDark,
+                        pureBlack = pureBlack,
                         interactionSource = interactionSources[index],
                         isPressed = pressedStates[index],
                         onClick = { onItemClick(screen, selected) },
@@ -472,83 +518,137 @@ private fun GlassNavigationCapsule(
 }
 
 @Composable
-private fun GlassNavigationItem(
+private fun ExpressiveNavigationItem(
     screen: Screens,
     selected: Boolean,
     showLabel: Boolean,
-    isDark: Boolean,
+    pureBlack: Boolean,
     interactionSource: MutableInteractionSource,
     isPressed: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val haptic = LocalHapticFeedback.current
+
     val contentColor by animateColorAsState(
         targetValue = when {
-            selected && isDark -> Color.White
-            selected -> MaterialTheme.colorScheme.onSurface
-            isPressed && isDark -> Color.White.copy(alpha = 0.88f)
-            isPressed -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.92f)
-            isDark -> Color.White.copy(alpha = 0.68f)
-            else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+            selected && pureBlack -> Color.White
+            selected -> MaterialTheme.colorScheme.onSecondaryContainer
+            isPressed && pureBlack -> Color.White.copy(alpha = 0.90f)
+            isPressed -> MaterialTheme.colorScheme.onSurface
+            pureBlack -> Color.White.copy(alpha = 0.68f)
+            else -> MaterialTheme.colorScheme.onSurfaceVariant
         },
         animationSpec = tween(180),
-        label = "navItemContentColor",
-    )
-
-    val pressHighlightColor by animateColorAsState(
-        targetValue = when {
-            isPressed && !selected && isDark -> Color.White.copy(alpha = 0.10f)
-            isPressed && !selected -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
-            else -> Color.Transparent
-        },
-        animationSpec = tween(120),
-        label = "navItemPressHighlight",
+        label = "expressiveNavItemContentColor",
     )
 
     val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.92f else 1f,
+        targetValue = if (isPressed) 0.90f else 1f,
         animationSpec = spring(
-            dampingRatio = 0.55f,
+            dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMedium,
         ),
-        label = "navItemPressScale",
+        label = "expressiveNavItemPressScale",
     )
 
-    val iconPopScale = remember { Animatable(1f) }
+    val pressCornerRadius by animateDpAsState(
+        targetValue = if (isPressed) 18.dp else 28.dp,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "expressiveNavItemCorner",
+    )
+
+    val iconOffsetY by animateDpAsState(
+        targetValue = if (selected && showLabel) (-1).dp else 0.dp,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "expressiveIconOffset",
+    )
+
+    val iconPopScale = remember { Animatable(if (selected) 1.04f else 1f) }
+    val iconTilt = remember { Animatable(0f) }
     var wasSelected by remember { mutableStateOf(selected) }
+
     LaunchedEffect(selected) {
         if (selected && !wasSelected) {
             iconPopScale.animateTo(
-                targetValue = 1.15f,
-                animationSpec = tween(90),
+                targetValue = 1.24f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessHigh,
+                ),
             )
             iconPopScale.animateTo(
-                targetValue = 1f,
+                targetValue = 1.05f,
                 animationSpec = spring(
-                    dampingRatio = 0.52f,
+                    dampingRatio = Spring.DampingRatioLowBouncy,
                     stiffness = Spring.StiffnessMedium,
                 ),
             )
         } else if (!selected) {
-            iconPopScale.animateTo(1f, tween(140))
+            iconPopScale.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMedium,
+                ),
+            )
         }
         wasSelected = selected
     }
 
+    LaunchedEffect(selected) {
+        if (selected) {
+            iconTilt.snapTo(-9f)
+            iconTilt.animateTo(
+                targetValue = 0f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioLowBouncy,
+                    stiffness = Spring.StiffnessMedium,
+                ),
+            )
+        } else {
+            iconTilt.animateTo(0f, tween(120))
+        }
+    }
+
+    val labelScale by animateFloatAsState(
+        targetValue = if (selected) 1.04f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "expressiveLabelScale",
+    )
+
+    val itemShape = RoundedCornerShape(pressCornerRadius)
+
     Box(
         modifier = modifier
+            .minimumInteractiveComponentSize()
             .fillMaxHeight()
+            .testTag("nav_tab_${screen.route}")
             .graphicsLayer {
                 scaleX = pressScale
                 scaleY = pressScale
             }
-            .clip(CircleShape)
-            .background(pressHighlightColor)
+            .clip(itemShape)
             .clickable(
                 interactionSource = interactionSource,
-                indication = null,
+                indication = ripple(
+                    bounded = true,
+                    color = if (pureBlack) Color.White else MaterialTheme.colorScheme.primary,
+                ),
                 role = Role.Tab,
-                onClick = onClick,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onClick()
+                },
             )
             .padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center,
@@ -562,8 +662,14 @@ private fun GlassNavigationItem(
                 contentDescription = stringResource(screen.titleId),
                 tint = contentColor,
                 modifier = Modifier
+                    .offset(y = iconOffsetY)
                     .size(24.dp)
-                    .scale(iconPopScale.value),
+                    .graphicsLayer {
+                        val s = iconPopScale.value
+                        scaleX = s
+                        scaleY = s
+                        rotationZ = iconTilt.value
+                    },
             )
 
             if (showLabel) {
@@ -574,11 +680,15 @@ private fun GlassNavigationItem(
                     color = contentColor,
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontSize = 11.sp,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                     ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     softWrap = false,
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = labelScale
+                        scaleY = labelScale
+                    },
                 )
             }
         }
@@ -595,12 +705,61 @@ private fun FloatingToolbarOverflowAction(
     musicRecognitionContentDescription: String,
 ) {
     var fabMenuExpanded by rememberSaveable { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+
+    val cornerRadius by animateDpAsState(
+        targetValue = when {
+            isPressed -> 16.dp
+            fabMenuExpanded -> 20.dp
+            else -> 28.dp
+        },
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "overflowFabCorner",
+    )
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.91f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "overflowFabScale",
+    )
+    val iconRotation by animateFloatAsState(
+        targetValue = if (fabMenuExpanded) 90f else 0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "overflowIconRotation",
+    )
 
     Box {
-        FloatingToolbarDefaults.VibrantFloatingActionButton(
-            onClick = { fabMenuExpanded = !fabMenuExpanded },
+        FloatingActionButton(
+            onClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                fabMenuExpanded = !fabMenuExpanded
+            },
+            interactionSource = interactionSource,
+            shape = RoundedCornerShape(cornerRadius),
             containerColor = floatingToolbarFabContainerColor(pureBlack = pureBlack),
             contentColor = floatingToolbarFabContentColor(pureBlack = pureBlack),
+            elevation = FloatingActionButtonDefaults.elevation(
+                defaultElevation = 6.dp,
+                pressedElevation = 10.dp,
+            ),
+            modifier = Modifier
+                .minimumInteractiveComponentSize()
+                .size(56.dp)
+                .testTag("nav_overflow_button")
+                .graphicsLayer {
+                    scaleX = pressScale
+                    scaleY = pressScale
+                },
         ) {
             Icon(
                 painter = painterResource(R.drawable.more_horiz),
@@ -608,6 +767,9 @@ private fun FloatingToolbarOverflowAction(
                     shuffleContentDescription.ifEmpty {
                         stringResource(R.string.more)
                     },
+                modifier = Modifier.graphicsLayer {
+                    rotationZ = iconRotation
+                },
             )
         }
 
@@ -697,10 +859,48 @@ private fun FloatingToolbarFabAction(
 ) {
     if (onClick == null || iconRes == null) return
 
-    FloatingToolbarDefaults.VibrantFloatingActionButton(
-        onClick = onClick,
+    val haptic = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+
+    val cornerRadius by animateDpAsState(
+        targetValue = if (isPressed) 16.dp else 28.dp,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "fabActionCorner",
+    )
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.91f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "fabActionScale",
+    )
+
+    FloatingActionButton(
+        onClick = {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onClick()
+        },
+        interactionSource = interactionSource,
+        shape = RoundedCornerShape(cornerRadius),
         containerColor = floatingToolbarFabContainerColor(pureBlack = pureBlack),
         contentColor = floatingToolbarFabContentColor(pureBlack = pureBlack),
+        elevation = FloatingActionButtonDefaults.elevation(
+            defaultElevation = 6.dp,
+            pressedElevation = 10.dp,
+        ),
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .size(56.dp)
+            .testTag("nav_fab_button")
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            },
     ) {
         Icon(
             painter = painterResource(iconRes),
@@ -714,7 +914,7 @@ private fun FloatingToolbarFabAction(
 
 @Composable
 private fun floatingToolbarFabContainerColor(pureBlack: Boolean): Color {
-    return if (pureBlack) Color.White.copy(alpha = 0.12f) else MaterialTheme.colorScheme.tertiaryContainer
+    return if (pureBlack) Color(0xFF1A1A1A) else MaterialTheme.colorScheme.tertiaryContainer
 }
 
 @Composable

@@ -40,6 +40,8 @@ import io.ktor.http.userAgent
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.utils.io.jvm.javaio.toByteReadChannel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -520,56 +522,88 @@ class InnerTube(
 
     suspend fun getMediaInfo(videoId: String): Result<MediaInfo> =
         runCatching {
-            val response =
-                next(
-                    client = YouTubeClient.WEB,
+            coroutineScope {
+                val nextDeferred = async {
+                    runCatching {
+                        next(
+                            client = YouTubeClient.WEB,
+                            videoId = videoId,
+                            playlistId = null,
+                            playlistSetVideoId = null,
+                            index = null,
+                            params = null,
+                            continuation = null,
+                        ).takeIf { it.status.isSuccess() }?.body<NextResponse>()
+                    }.getOrNull()
+                }
+                val rydDeferred = async {
+                    runCatching {
+                        returnYouTubeDislike(videoId)
+                            .takeIf { it.status.isSuccess() }
+                            ?.body<ReturnYouTubeDislikeResponse>()
+                    }.getOrNull()
+                }
+
+                val response = nextDeferred.await()
+                val returnYouTubeDislikeResponse = rydDeferred.await()
+
+                if (response == null && returnYouTubeDislikeResponse == null) {
+                    error("Failed to fetch media info for $videoId")
+                }
+
+                val contents = response?.contents?.twoColumnWatchNextResults
+                    ?.results
+                    ?.results
+                    ?.content
+
+                val baseForInfo = contents
+                    ?.firstNotNullOfOrNull { it?.videoSecondaryInfoRenderer }
+
+                val baseForTitle = contents
+                    ?.firstNotNullOfOrNull { it?.videoPrimaryInfoRenderer }
+
+                val descriptionText = baseForInfo?.attributedDescription?.content
+                    ?: baseForInfo?.description?.runs?.joinToString(separator = "") { it.text.orEmpty() }?.takeIf { it.isNotBlank() }
+
+                val rawSubscribers = baseForInfo?.owner?.videoOwnerRenderer?.subscriberCountText?.simpleText?.trim()
+                val formattedSubscribers = rawSubscribers?.let { text ->
+                    val parts = text.split(Regex("\\s+")).filter { it.isNotBlank() }
+                    when {
+                        parts.isEmpty() -> null
+                        parts[0].any { it.isDigit() } && parts.size >= 3 && parts[1].length <= 5 -> "${parts[0]} ${parts[1]}"
+                        parts[0].any { it.isDigit() } -> parts[0]
+                        else -> text
+                    }
+                }
+
+                val rawViewText = baseForTitle?.viewCount?.videoViewCountRenderer?.viewCount?.simpleText?.trim()
+                val parsedViews = rawViewText?.let { text ->
+                    val digitsOnly = text.filter { it.isDigit() }
+                    if (digitsOnly.isNotEmpty() && !text.contains('.')) digitsOnly.toLongOrNull() else null
+                }
+
+                MediaInfo(
                     videoId = videoId,
-                    playlistId = null,
-                    playlistSetVideoId = null,
-                    index = null,
-                    params = null,
-                    continuation = null,
-                ).body<NextResponse>()
-
-            val baseForInfo =
-                response.contents?.twoColumnWatchNextResults
-                    ?.results
-                    ?.results
-                    ?.content
-                    ?.find { it?.videoSecondaryInfoRenderer != null }
-                    ?.videoSecondaryInfoRenderer
-
-            val baseForTitle =
-                response.contents?.twoColumnWatchNextResults
-                    ?.results
-                    ?.results
-                    ?.content
-                    ?.find { it?.videoPrimaryInfoRenderer != null }
-                    ?.videoPrimaryInfoRenderer
-
-            val returnYouTubeDislikeResponse =
-                returnYouTubeDislike(videoId).body<ReturnYouTubeDislikeResponse>()
-
-            MediaInfo(
-                videoId = videoId,
-                title = baseForTitle?.title?.runs?.firstOrNull()?.text,
-                author = baseForInfo?.owner?.videoOwnerRenderer?.title?.runs?.firstOrNull()?.text,
-                authorId = baseForInfo?.owner?.videoOwnerRenderer?.navigationEndpoint?.browseEndpoint?.browseId,
-                authorThumbnail =
-                    baseForInfo
-                        ?.owner
-                        ?.videoOwnerRenderer
-                        ?.thumbnail
-                        ?.thumbnails
-                        ?.find { it.height == 48 }
-                        ?.url
-                        ?.replace("s48", "s960"),
-                description = baseForInfo?.attributedDescription?.content,
-                subscribers = baseForInfo?.owner?.videoOwnerRenderer?.subscriberCountText?.simpleText?.split(" ")?.firstOrNull(),
-                uploadDate = baseForTitle?.dateText?.simpleText,
-                viewCount = returnYouTubeDislikeResponse.viewCount,
-                like = returnYouTubeDislikeResponse.likes,
-                dislike = returnYouTubeDislikeResponse.dislikes,
-            )
+                    title = baseForTitle?.title?.runs?.firstOrNull()?.text,
+                    author = baseForInfo?.owner?.videoOwnerRenderer?.title?.runs?.firstOrNull()?.text,
+                    authorId = baseForInfo?.owner?.videoOwnerRenderer?.navigationEndpoint?.browseEndpoint?.browseId,
+                    authorThumbnail =
+                        baseForInfo
+                            ?.owner
+                            ?.videoOwnerRenderer
+                            ?.thumbnail
+                            ?.thumbnails
+                            ?.find { it.height == 48 }
+                            ?.url
+                            ?.replace("s48", "s960"),
+                    description = descriptionText,
+                    subscribers = formattedSubscribers,
+                    uploadDate = baseForTitle?.dateText?.simpleText,
+                    viewCount = returnYouTubeDislikeResponse?.viewCount ?: parsedViews,
+                    viewCountText = rawViewText,
+                    like = returnYouTubeDislikeResponse?.likes,
+                    dislike = returnYouTubeDislikeResponse?.dislikes,
+                )
+            }
         }
 }
