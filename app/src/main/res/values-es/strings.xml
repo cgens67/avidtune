@@ -813,6 +813,8 @@
     <string name="insight_msg_reveal_0">Son **%1$d minutos**. ¿Recién calentando?</string>
     <string name="insight_msg_tease_1000">Parece que nos descubriste hace poco...</string>
     <string name="insight_msg_reveal_1000">Y dedicaste **%1$d minutos** a la música.</string>
+    <string name="insight_msg_tease_1500">Hiciste de la música parte de tu rutina diaria.</string>
+    <string name="insight_msg_reveal_1500">**%1$d minutos** es bastante tiempo de escucha.</string>
     <string name="insight_msg_tease_5000">La música es definitivamente lo tuyo.</string>
     <string name="insight_msg_reveal_5000">**%1$d minutos** es una sólida banda sonora para tu año.</string>
     <string name="insight_msg_tease_15000">¿Alguna vez te quitas los auriculares?</string>

@@ -100,7 +100,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -164,7 +163,7 @@ private fun MorphingPillSurface(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    restingShape: Shape,
+    restingCorner: Dp = 24.dp,
     pressedCorner: Dp = 12.dp,
     containerColor: Color,
     contentColor: Color,
@@ -182,25 +181,20 @@ private fun MorphingPillSurface(
         ),
         label = "morphPillScale",
     )
-    val morphCorner by animateDpAsState(
-        targetValue = if (isPressed && enabled) pressedCorner else 0.dp,
+    val corner by animateDpAsState(
+        targetValue = if (isPressed && enabled) pressedCorner else restingCorner,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium,
+            stiffness = Spring.StiffnessMediumLow,
         ),
         label = "morphPillCorner",
     )
-    val activeShape = if (isPressed && enabled) {
-        RoundedCornerShape(morphCorner.coerceAtLeast(pressedCorner))
-    } else {
-        restingShape
-    }
 
     Surface(
         onClick = onClick,
         enabled = enabled,
         interactionSource = interactionSource,
-        shape = activeShape,
+        shape = RoundedCornerShape(corner.coerceAtLeast(0.dp)),
         color = containerColor,
         contentColor = contentColor,
         border = border,
@@ -1227,7 +1221,7 @@ internal fun VideoCornerControls(
 
         MorphingPillSurface(
             onClick = onToggleFullscreen,
-            restingShape = CircleShape,
+            restingCorner = pillHeight / 2,
             pressedCorner = if (fullscreen) 12.dp else 9.dp,
             containerColor = if (fullscreen) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.56f),
             contentColor = Color.White,
@@ -1236,12 +1230,21 @@ internal fun VideoCornerControls(
                 .size(pillHeight)
                 .testTag(if (fullscreen) "fullscreen_video_exit" else "inline_video_fullscreen"),
         ) {
-            Icon(
-                imageVector = if (fullscreen) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
-                contentDescription = stringResource(R.string.toggle_fullscreen),
-                tint = Color.White,
-                modifier = Modifier.size(if (fullscreen) 24.dp else 20.dp),
-            )
+            AnimatedContent(
+                targetState = fullscreen,
+                transitionSpec = {
+                    (fadeIn(tween(180)) + scaleIn(initialScale = 0.78f)) togetherWith
+                        (fadeOut(tween(140)) + scaleOut(targetScale = 0.78f))
+                },
+                label = "fullscreenToggleIcon",
+            ) { isFull ->
+                Icon(
+                    imageVector = if (isFull) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
+                    contentDescription = stringResource(R.string.toggle_fullscreen),
+                    tint = Color.White,
+                    modifier = Modifier.size(if (isFull) 24.dp else 20.dp),
+                )
+            }
         }
     }
 }

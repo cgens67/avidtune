@@ -832,6 +832,8 @@
     <string name="insight_msg_reveal_0">只有 **%1$d 分钟**。才刚刚热身吗？</string>
     <string name="insight_msg_tease_1000">看来您是最近才发现我们的...</string>
     <string name="insight_msg_reveal_1000">您为音乐投入了 **%1$d 分钟**。</string>
+    <string name="insight_msg_tease_1500">您已经把音乐融入了日常生活。</string>
+    <string name="insight_msg_reveal_1500">**%1$d 分钟** 是相当可观的聆听时长。</string>
     <string name="insight_msg_tease_5000">音乐绝对是您的真爱。</string>
     <string name="insight_msg_reveal_5000">**%1$d 分钟** 是您这一年绝佳的背景音乐。</string>
     <string name="insight_msg_tease_15000">您有摘下过耳机吗？</string>

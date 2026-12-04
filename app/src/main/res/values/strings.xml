@@ -847,6 +847,8 @@
     <string name="insight_msg_reveal_0">That\'s **%1$d minutes**. Just warming up?</string>
     <string name="insight_msg_tease_1000">It seems like you found us recently...</string>
     <string name="insight_msg_reveal_1000">And you dedicated **%1$d minutes** to the tunes.</string>
+    <string name="insight_msg_tease_1500">You made music part of your daily routine.</string>
+    <string name="insight_msg_reveal_1500">**%1$d minutes** is serious listening time.</string>
     <string name="insight_msg_tease_5000">Music is definitely your thing.</string>
     <string name="insight_msg_reveal_5000">**%1$d minutes** is a solid soundtrack for your year.</string>
     <string name="insight_msg_tease_15000">Do you ever take your headphones off?</string>

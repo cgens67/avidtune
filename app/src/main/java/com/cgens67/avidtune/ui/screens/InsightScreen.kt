@@ -152,8 +152,9 @@ data class MessagePair(val range: LongRange, val teaseRes: Int, val revealRes: I
 
 object WrappedRepository {
     private val messages = listOf(
-        MessagePair(0L..999L, R.string.insight_msg_tease_0, R.string.insight_msg_reveal_0),
-        MessagePair(1000L..4999L, R.string.insight_msg_tease_1000, R.string.insight_msg_reveal_1000),
+        MessagePair(0L..299L, R.string.insight_msg_tease_0, R.string.insight_msg_reveal_0),
+        MessagePair(300L..1499L, R.string.insight_msg_tease_1000, R.string.insight_msg_reveal_1000),
+        MessagePair(1500L..4999L, R.string.insight_msg_tease_1500, R.string.insight_msg_reveal_1500),
         MessagePair(5000L..14999L, R.string.insight_msg_tease_5000, R.string.insight_msg_reveal_5000),
         MessagePair(15000L..39999L, R.string.insight_msg_tease_15000, R.string.insight_msg_reveal_15000),
         MessagePair(40000L..Long.MAX_VALUE, R.string.insight_msg_tease_40000, R.string.insight_msg_reveal_40000)
@@ -233,10 +234,15 @@ class WrappedAudioService(private val context: Context) {
     fun toggleMute() {
         _isMuted.value = !_isMuted.value
         fadeJob?.cancel()
-        player?.volume = if (_isMuted.value) 0f else 1f
+        if (_isMuted.value) {
+            player?.volume = 0f
+        } else {
+            player?.volume = 0f
+            fadeIn()
+        }
     }
 
-    private suspend fun prepareTrack(songId: String?) {
+    private suspend fun prepareTrack(songId: String?, startPositionMs: Long) {
         initPlayer()
         withContext(Dispatchers.Main) {
             player?.volume = 0f
@@ -248,7 +254,7 @@ class WrappedAudioService(private val context: Context) {
                     .setUri(songUri)
                     .setMediaId(songId ?: "fallback")
                     .build()
-                player?.setMediaItem(mediaItem)
+                player?.setMediaItem(mediaItem, startPositionMs)
                 player?.prepare()
             }
         }
@@ -257,40 +263,56 @@ class WrappedAudioService(private val context: Context) {
     private fun fadeOut(onDone: () -> Unit) {
         fadeJob?.cancel()
         fadeJob = scope.launch {
-            var vol = player?.volume ?: 1f
+            var vol = player?.volume ?: 0f
             val targetVol = if (_isMuted.value) 0f else 1f
             if (vol > 0f && targetVol > 0f) {
                 while (vol > 0f) {
-                    vol -= 0.1f
+                    vol -= 0.08f
                     if (vol < 0f) vol = 0f
                     player?.volume = vol
-                    delay(30)
+                    delay(25)
                 }
             }
+            player?.volume = 0f
             onDone()
         }
     }
 
-    private fun fadeIn() {
+    private fun fadeIn(durationMs: Long = 2200L) {
         fadeJob?.cancel()
+        if (_isMuted.value) {
+            player?.volume = 0f
+            return
+        }
         fadeJob = scope.launch {
+            player?.volume = 0f
             var checks = 0
-            while (player?.playbackState != Player.STATE_READY && checks < 100) {
+            while (
+                (player?.playbackState != Player.STATE_READY || player?.isPlaying != true) &&
+                checks < 160
+            ) {
                 delay(50)
                 checks++
             }
-            if (player?.playbackState != Player.STATE_READY) return@launch
-            
-            player?.volume = 0f
-            var vol = 0f
-            val targetVol = if (_isMuted.value) 0f else 1f
-            if (targetVol > 0f) {
-                while (vol < targetVol) {
-                    vol += 0.05f
-                    if (vol > targetVol) vol = targetVol
-                    player?.volume = vol
-                    delay(40)
+            val currentPlayer = player ?: return@launch
+            if (currentPlayer.playbackState != Player.STATE_READY || !currentPlayer.isPlaying || _isMuted.value) {
+                return@launch
+            }
+
+            delay(50)
+            currentPlayer.volume = 0f
+
+            val steps = 55
+            val stepDelayMs = (durationMs / steps).coerceAtLeast(20L)
+            for (step in 1..steps) {
+                if (_isMuted.value || player == null) {
+                    player?.volume = 0f
+                    return@launch
                 }
+                val progress = step.toFloat() / steps.toFloat()
+                val curvedVolume = progress * progress
+                player?.volume = curvedVolume.coerceIn(0f, 1f)
+                delay(stepDelayMs)
             }
         }
     }
@@ -298,6 +320,7 @@ class WrappedAudioService(private val context: Context) {
     fun playTrack(songId: String?) {
         if (player?.currentMediaItem?.mediaId == songId) {
             if (player?.isPlaying == false) {
+                player?.volume = 0f
                 player?.play()
                 fadeIn()
             }
@@ -308,16 +331,13 @@ class WrappedAudioService(private val context: Context) {
             playbackJob?.cancel()
             playbackJob = scope.launch {
                 try {
+                    val startPositionMs = if (songId != null && songId != "2-p9DM2Xvsc") 30_000L else 0L
                     withContext(Dispatchers.Main) {
                         player?.volume = 0f
                     }
-                    prepareTrack(songId)
+                    prepareTrack(songId, startPositionMs)
                     withContext(Dispatchers.Main) {
-                        if (songId != null && songId != "2-p9DM2Xvsc") {
-                            player?.seekTo(30_000)
-                        } else {
-                            player?.seekTo(0)
-                        }
+                        player?.volume = 0f
                         player?.play()
                         fadeIn()
                     }
@@ -354,11 +374,14 @@ class WrappedAudioService(private val context: Context) {
     }
 
     fun pause() {
+        fadeJob?.cancel()
+        player?.volume = 0f
         player?.pause()
     }
     
     fun resume() {
         if (player?.isPlaying == false) {
+            player?.volume = 0f
             player?.play()
             fadeIn()
         }

@@ -844,6 +844,8 @@
     <string name="insight_msg_reveal_0">Das sind **%1$d Minuten**. Gerade erst warmgeworden?</string>
     <string name="insight_msg_tease_1000">Es scheint, als hättest du uns erst kürzlich gefunden...</string>
     <string name="insight_msg_reveal_1000">Und du hast den Melodien **%1$d Minuten** gewidmet.</string>
+    <string name="insight_msg_tease_1500">Musik gehört inzwischen zu deinem Alltag.</string>
+    <string name="insight_msg_reveal_1500">**%1$d Minuten** sind eine beachtliche Hörzeit.</string>
     <string name="insight_msg_tease_5000">Musik ist definitiv dein Ding.</string>
     <string name="insight_msg_reveal_5000">**%1$d Minuten** sind ein solider Soundtrack für dein Jahr.</string>
     <string name="insight_msg_tease_15000">Nimmst du deine Kopfhörer jemals ab?</string>

@@ -152,18 +152,18 @@ class LocaleManager private constructor(private val context: Context) {
 
         // Flag and translation state mapping
         private val LANGUAGE_METADATA = mapOf(
-            "en" to LanguageMetadata("🇺🇸", CompletionStatus.COMPLETE, "v1.6.0"),
-            "es" to LanguageMetadata("🇪🇸", CompletionStatus.COMPLETE, "v1.6.0"),
-            "fr" to LanguageMetadata("🇫🇷", CompletionStatus.COMPLETE, "v1.6.0"),
-            "de" to LanguageMetadata("🇩🇪", CompletionStatus.COMPLETE, "v1.6.0"),
+            "en" to LanguageMetadata("🇺🇸", CompletionStatus.COMPLETE, "v1.7.0"),
+            "es" to LanguageMetadata("🇪🇸", CompletionStatus.COMPLETE, "v1.7.0"),
+            "fr" to LanguageMetadata("🇫🇷", CompletionStatus.COMPLETE, "v1.7.0"),
+            "de" to LanguageMetadata("🇩🇪", CompletionStatus.COMPLETE, "v1.7.0"),
             "it" to LanguageMetadata("🇮🇹", CompletionStatus.INCOMPLETE, "v0.9.4"),
             "pt" to LanguageMetadata("🇧🇷", CompletionStatus.INCOMPLETE, "v0.9.4"),
             "pt-PT" to LanguageMetadata("🇵🇹", CompletionStatus.INCOMPLETE, "v0.9.4"),
             "ru" to LanguageMetadata("🇷🇺", CompletionStatus.INCOMPLETE, "v0.9.4"),
-            "zh-CN" to LanguageMetadata("🇨🇳", CompletionStatus.COMPLETE, "v1.6.0"),
-            "zh-TW" to LanguageMetadata("🇹🇼", CompletionStatus.COMPLETE, "v1.6.0"),
-            "ja" to LanguageMetadata("🇯🇵", CompletionStatus.INCOMPLETE, "v0.9.4"),
-            "ko" to LanguageMetadata("🇰🇷", CompletionStatus.INCOMPLETE, "v0.9.4"),
+            "zh-CN" to LanguageMetadata("🇨🇳", CompletionStatus.COMPLETE, "v1.7.0"),
+            "zh-TW" to LanguageMetadata("🇹🇼", CompletionStatus.COMPLETE, "v1.7.0"),
+            "ja" to LanguageMetadata("🇯🇵", CompletionStatus.COMPLETE, "v1.7.0"),
+            "ko" to LanguageMetadata("🇰🇷", CompletionStatus.COMPLETE, "v1.7.0"),
             "ar" to LanguageMetadata("🇸🇦", CompletionStatus.BETA, "v0.9.4"),
             "hi" to LanguageMetadata("🇮🇳", CompletionStatus.BETA, "v0.9.4"),
             "th" to LanguageMetadata("🇹🇭", CompletionStatus.INCOMPLETE, "v0.9.4"),
@@ -171,10 +171,10 @@ class LocaleManager private constructor(private val context: Context) {
             "tr" to LanguageMetadata("🇹🇷", CompletionStatus.BETA, "v0.9.4"),
             "pl" to LanguageMetadata("🇵🇱", CompletionStatus.INCOMPLETE, "v0.9.4"),
             "nl" to LanguageMetadata("🇳🇱", CompletionStatus.INCOMPLETE, "v0.9.4"),
-            "id" to LanguageMetadata("🇮🇩", CompletionStatus.BETA, "v0.9.4"),
+            "id" to LanguageMetadata("🇮🇩", CompletionStatus.COMPLETE, "v1.7.0"),
             "uk" to LanguageMetadata("🇺🇦", CompletionStatus.BETA, "v0.9.4"),
             "he" to LanguageMetadata("🇮🇱", CompletionStatus.BETA, "v0.9.4"),
-            "ms" to LanguageMetadata("🇲🇾", CompletionStatus.INCOMPLETE, "v1.3.0"),
+            "ms" to LanguageMetadata("🇲🇾", CompletionStatus.COMPLETE, "v1.7.0"),
             "bn" to LanguageMetadata("🇧🇩", CompletionStatus.INCOMPLETE, "v1.4.0"),
             "ur" to LanguageMetadata("🇵🇰", CompletionStatus.INCOMPLETE, "v1.4.0"),
             "tl" to LanguageMetadata("🇵🇭", CompletionStatus.INCOMPLETE, "v1.4.0")
@@ -246,6 +246,8 @@ class LocaleManager private constructor(private val context: Context) {
             }
             language == "pt" && country == "BR" -> "pt"
             language == "pt" && country == "PT" -> "pt-PT"
+            language == "in" || language == "id" -> "id"
+            language in setOf("ja", "ko", "ms", "fr", "de", "es", "en") -> language
             country.isNotEmpty() -> "$language-$country"
             else -> language
         }
@@ -255,6 +257,10 @@ class LocaleManager private constructor(private val context: Context) {
         return when {
             code == "zh-rCN" || code == "zh-CN" -> Locale.SIMPLIFIED_CHINESE
             code == "zh-rTW" || code == "zh-TW" -> Locale.TRADITIONAL_CHINESE
+            code == "ja" || code == "ja-JP" || code == "ja-rJP" -> Locale.JAPAN
+            code == "ko" || code == "ko-KR" || code == "ko-rKR" -> Locale.KOREA
+            code == "fr" || code == "fr-FR" || code == "fr-rFR" -> Locale.FRANCE
+            code == "id" || code == "in" -> Locale("id")
             code.contains("-r") -> {
                 val parts = code.split("-r")
                 Locale(parts[0], parts[1])
