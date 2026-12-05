@@ -23,11 +23,11 @@ data class AlbumPage(
                     album?.browseId?.startsWith("FEmusic_library_privately_owned_release_detail") == true
                 ) {
                     subtitle?.splitBySeparator()?.firstOrNull()?.oddElements()
-                        ?.flatMap { run ->
+                        ?.mapNotNull { run ->
                             if (run.navigationEndpoint == null && run.text.isNotBlank()) {
-                                PageHelper.splitArtistNames(run.text).map { Artist(it, null) }
+                                Artist(run.text, null)
                             } else {
-                                PageHelper.extractArtists(listOf(run))
+                                PageHelper.extractArtists(listOf(run)).firstOrNull()
                             }
                         }.orEmpty()
                 } else emptyList()

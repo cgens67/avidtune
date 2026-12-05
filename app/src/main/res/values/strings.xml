@@ -1121,6 +1121,7 @@
     <string name="top_result">Top result</string>
     <string name="videos">Videos</string>
     <string name="episodes">Episodes</string>
+    <string name="podcasts">Podcasts</string>
     <string name="other">Other</string>
     
     <!-- Export Sheet Strings -->

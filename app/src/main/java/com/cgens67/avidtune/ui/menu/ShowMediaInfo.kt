@@ -106,7 +106,21 @@ fun ColumnScope.ShowMediaInfo(videoId: String, onClose: () -> Unit) {
     }
 
     val displayTitle = song?.title ?: mediaInfo?.title ?: videoId
-    val displayArtists = song?.artists?.takeIf { it.isNotEmpty() }?.joinToString { it.name }
+    val albumTitle = (song?.album?.title ?: song?.song?.albumName)?.trim()
+    val albumId = song?.song?.albumId ?: song?.album?.id
+    val cleanedSongArtists = song?.artists?.filter { artist ->
+        val artistId = artist.id.takeIf { it.isNotBlank() }
+        val isPodcastOrAlbumId = artistId != null && (
+            artistId.startsWith("MPSP") ||
+                artistId.startsWith("MPREb_") ||
+                artistId == albumId
+            )
+        val isUnlinkedAlbumDuplicate = artistId == null &&
+            !albumTitle.isNullOrBlank() &&
+            artist.name.trim().equals(albumTitle, ignoreCase = true)
+        !isPodcastOrAlbumId && !isUnlinkedAlbumDuplicate
+    }
+    val displayArtists = cleanedSongArtists?.takeIf { it.isNotEmpty() }?.joinToString { it.name }
         ?: mediaInfo?.author?.takeIf { it.isNotBlank() }
         ?: stringResource(R.string.unknown)
     val displayThumbnail = song?.thumbnailUrl ?: mediaInfo?.authorThumbnail

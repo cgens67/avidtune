@@ -1097,6 +1097,7 @@
     <string name="top_result">Meilleur résultat</string>
     <string name="videos">Vidéos</string>
     <string name="episodes">Épisodes</string>
+    <string name="podcasts">Podcasts</string>
     <string name="other">Autre</string>
     
     <!-- Export Sheet Strings -->

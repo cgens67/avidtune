@@ -25,7 +25,11 @@ data class PlaylistPage(
                     ?.splitBySeparator()
                     ?.firstOrNull()
                     ?.firstOrNull()
-                    ?.takeIf { it.navigationEndpoint == null && it.text.isNotBlank() }
+                    ?.takeIf {
+                        it.navigationEndpoint == null &&
+                            it.text.isNotBlank() &&
+                            !PodcastPage.isNonAuthorMetadata(it.text)
+                    }
                     ?.let { Artist(it.text.trim(), null) }
 
         fun fromMusicResponsiveListItemRenderer(renderer: MusicResponsiveListItemRenderer): SongItem? {

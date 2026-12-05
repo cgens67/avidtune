@@ -144,8 +144,13 @@ data class EpisodeItem(
     val markAsUnplayedToken: String? = null,
     val views: String? = null
 ) : YTItem() {
+    private fun sanitizeAuthor(): Artist? =
+        author?.takeUnless {
+            it.id == null && podcast != null && it.name.trim().equals(podcast.name.trim(), ignoreCase = true)
+        }
+
     val artists: List<Artist>
-        get() = listOfNotNull(author)
+        get() = listOfNotNull(sanitizeAuthor())
 
     override val shareLink: String
         get() = "https://music.youtube.com/watch?v=$id"
@@ -153,7 +158,7 @@ data class EpisodeItem(
     fun asSongItem() = SongItem(
         id = id,
         title = title,
-        artists = listOfNotNull(author),
+        artists = artists,
         album = podcast,
         duration = duration,
         thumbnail = thumbnail,

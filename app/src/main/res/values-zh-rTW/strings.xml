@@ -1089,6 +1089,7 @@
     <string name="top_result">最佳結果</string>
     <string name="videos">影片</string>
     <string name="episodes">劇集</string>
+    <string name="podcasts">播客</string>
     <string name="other">其他</string>
     
     <!-- Export Sheet Strings -->

@@ -202,4 +202,97 @@ class PodcastPageTest {
         assertEquals("2 days ago", prefixedMetadata.publishDateText)
         assertEquals(2530, prefixedMetadata.duration)
     }
+
+    @Test
+    fun `extractPodcastByline prefers unlinked creator over podcast show link`() {
+        val podcast =
+            Run(
+                "Known Show",
+                NavigationEndpoint(
+                    browseEndpoint =
+                        BrowseEndpoint(
+                            browseId = "MPSPshow",
+                            browseEndpointContextSupportedConfigs =
+                                BrowseEndpointContextSupportedConfigs(
+                                    BrowseEndpointContextMusicConfig(MUSIC_PAGE_TYPE_PODCAST_SHOW_DETAIL_PAGE),
+                                ),
+                        ),
+                ),
+            )
+        val creator = Run("Host Studio", null)
+        assertEquals(
+            listOf(Artist("Host Studio", null)),
+            PodcastPage.extractPodcastByline(listOf(podcast, Run(" • ", null), creator)),
+        )
+    }
+
+    @Test
+    fun `episode asSongItem does not copy podcast show into artists`() {
+        val showAlbum = com.cgens67.innertube.models.Album("Known Show", "MPSPshow")
+        val noAuthorEpisode =
+            com.cgens67.innertube.models.EpisodeItem(
+                id = "ep1",
+                title = "Ep 1",
+                author = null,
+                podcast = showAlbum,
+                duration = 120,
+                thumbnail = "thumb",
+            )
+        assertEquals(emptyList<Artist>(), noAuthorEpisode.artists)
+        assertEquals(emptyList<Artist>(), noAuthorEpisode.asSongItem().artists)
+        assertEquals(showAlbum, noAuthorEpisode.asSongItem().album)
+
+        val duplicateShowAuthorEpisode =
+            noAuthorEpisode.copy(author = Artist("Known Show", null))
+        assertEquals(emptyList<Artist>(), duplicateShowAuthorEpisode.artists)
+        assertEquals(emptyList<Artist>(), duplicateShowAuthorEpisode.asSongItem().artists)
+
+        val creatorEpisode =
+            noAuthorEpisode.copy(author = Artist("Creator Channel", "UCcreator"))
+        assertEquals(listOf(Artist("Creator Channel", "UCcreator")), creatorEpisode.artists)
+        assertEquals(listOf(Artist("Creator Channel", "UCcreator")), creatorEpisode.asSongItem().artists)
+    }
+
+    @Test
+    fun `NextPage separates podcast album from creator artist and skips dates`() {
+        val showRun =
+            Run(
+                "Known Show",
+                NavigationEndpoint(
+                    browseEndpoint =
+                        BrowseEndpoint(
+                            browseId = "MPSPshow",
+                            browseEndpointContextSupportedConfigs =
+                                BrowseEndpointContextSupportedConfigs(
+                                    BrowseEndpointContextMusicConfig(MUSIC_PAGE_TYPE_PODCAST_SHOW_DETAIL_PAGE),
+                                ),
+                        ),
+                ),
+            )
+        val rendererOnlyShowAndDate =
+            com.cgens67.innertube.models.PlaylistPanelVideoRenderer(
+                videoId = "ep1",
+                title = Runs(listOf(Run("Ep 1", null))),
+                longBylineText = Runs(listOf(showRun, Run(" • ", null), Run("Jun 17", null))),
+                lengthText = Runs(listOf(Run("12:34", null))),
+            )
+        val songWithoutCreator = NextPage.fromPlaylistPanelVideoRenderer(rendererOnlyShowAndDate)!!
+        assertEquals(com.cgens67.innertube.models.Album("Known Show", "MPSPshow"), songWithoutCreator.album)
+        assertEquals(emptyList<Artist>(), songWithoutCreator.artists)
+        assertEquals(true, songWithoutCreator.isEpisode)
+
+        val linkedCreator =
+            Run(
+                "Creator Studio",
+                NavigationEndpoint(browseEndpoint = BrowseEndpoint("UCcreator")),
+            )
+        val rendererWithCreator =
+            rendererOnlyShowAndDate.copy(
+                longBylineText = Runs(listOf(linkedCreator, Run(" • ", null), showRun, Run(" • ", null), Run("16h ago", null))),
+            )
+        val songWithCreator = NextPage.fromPlaylistPanelVideoRenderer(rendererWithCreator)!!
+        assertEquals(com.cgens67.innertube.models.Album("Known Show", "MPSPshow"), songWithCreator.album)
+        assertEquals(listOf(Artist("Creator Studio", "UCcreator")), songWithCreator.artists)
+        assertEquals(true, songWithCreator.isEpisode)
+    }
 }

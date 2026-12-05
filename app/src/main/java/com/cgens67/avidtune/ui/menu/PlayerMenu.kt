@@ -162,9 +162,68 @@ fun ColumnScope.PlayerMenu(
     val download by LocalDownloadUtil.current.getDownload(mediaMetadata.id)
         .collectAsState(initial = null)
 
+    val initialViewableArtists =
+        remember(mediaMetadata.artists, mediaMetadata.album) {
+            mediaMetadata.artists.filter { artist ->
+                val artistId = artist.id?.takeIf { it.isNotBlank() } ?: return@filter false
+                !artistId.startsWith("MPSP") &&
+                    !artistId.startsWith("MPREb_") &&
+                    artistId != mediaMetadata.album?.id
+            }
+        }
+
+    var resolvedPodcastArtists by remember(mediaMetadata.id) {
+        mutableStateOf<List<MediaMetadata.Artist>>(emptyList())
+    }
+
+    LaunchedEffect(mediaMetadata.id, mediaMetadata.album?.id, initialViewableArtists) {
+        if (initialViewableArtists.isEmpty() && mediaMetadata.album?.id?.startsWith("MPSP") == true) {
+            val info = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                YouTube.getMediaInfo(mediaMetadata.id).getOrNull()
+            }
+            val authorId = info?.authorId?.takeIf {
+                it.isNotBlank() &&
+                    !it.startsWith("MPSP") &&
+                    !it.startsWith("MPREb_") &&
+                    it != mediaMetadata.album.id
+            }
+            val authorName = info?.author?.trim()?.takeIf {
+                it.isNotEmpty() && !it.equals(mediaMetadata.album.title.trim(), ignoreCase = true)
+            }
+            resolvedPodcastArtists = if (authorId != null && authorName != null) {
+                listOf(MediaMetadata.Artist(id = authorId, name = authorName))
+            } else {
+                emptyList()
+            }
+        } else {
+            resolvedPodcastArtists = emptyList()
+        }
+    }
+
+    val cleanedDisplayArtists =
+        remember(mediaMetadata.artists, mediaMetadata.album) {
+            val albumTitle = mediaMetadata.album?.title?.trim()
+            mediaMetadata.artists.filter { artist ->
+                val artistId = artist.id?.takeIf { it.isNotBlank() }
+                if (artistId != null) {
+                    !artistId.startsWith("MPSP") &&
+                        !artistId.startsWith("MPREb_") &&
+                        artistId != mediaMetadata.album?.id
+                } else {
+                    artist.name.isNotBlank() &&
+                        (albumTitle == null || !artist.name.trim().equals(albumTitle, ignoreCase = true))
+                }
+            }
+        }
+
     val artists =
-        remember(mediaMetadata.artists) {
-            mediaMetadata.artists.filter { it.id != null }
+        remember(initialViewableArtists, resolvedPodcastArtists) {
+            initialViewableArtists.ifEmpty { resolvedPodcastArtists }
+        }
+
+    val displayArtists =
+        remember(cleanedDisplayArtists, resolvedPodcastArtists) {
+            cleanedDisplayArtists.ifEmpty { resolvedPodcastArtists }
         }
 
     val sleepTimerEnabled =
@@ -314,7 +373,7 @@ fun ColumnScope.PlayerMenu(
                     },
                     subtitle =
                         joinByBullet(
-                            mediaMetadata.artists.joinToString { it.name },
+                            displayArtists.joinToString { it.name },
                             makeTimeString(mediaMetadata.duration * 1000L),
                         ),
                 )
@@ -633,7 +692,7 @@ fun ColumnScope.PlayerMenu(
                                 title = { Text(text = stringResource(R.string.view_artist)) },
                                 description = {
                                     Text(
-                                        text = mediaMetadata.artists.joinToString { it.name },
+                                        text = artists.joinToString { it.name },
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -646,8 +705,8 @@ fun ColumnScope.PlayerMenu(
                                     )
                                 },
                                 onClick = {
-                                    if (mediaMetadata.artists.size == 1) {
-                                        navController.navigate("artist/${mediaMetadata.artists[0].id}")
+                                    if (artists.size == 1) {
+                                        navController.navigate("artist/${artists[0].id}")
                                         playerBottomSheetState.collapseSoft()
                                         onDismiss()
                                     } else {
@@ -676,7 +735,12 @@ fun ColumnScope.PlayerMenu(
                                     )
                                 },
                                 onClick = {
-                                    navController.navigate("album/${mediaMetadata.album.id}")
+                                    val destination = if (mediaMetadata.album.id.startsWith("MPSP")) {
+                                        "online_playlist/${mediaMetadata.album.id}"
+                                    } else {
+                                        "album/${mediaMetadata.album.id}"
+                                    }
+                                    navController.navigate(destination)
                                     playerBottomSheetState.collapseSoft()
                                     onDismiss()
                                 }

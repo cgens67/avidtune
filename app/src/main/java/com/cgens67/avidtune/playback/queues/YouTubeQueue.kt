@@ -42,9 +42,53 @@ class YouTubeQueue(
                 ?: songTitle?.takeIf { it.isNotBlank() }?.let { "$it Mix" }
         }
 
+        val preloadAlbum = preloadItem?.album?.let {
+            com.cgens67.innertube.models.Album(name = it.title, id = it.id)
+        }
+        val preloadArtists = preloadItem?.artists?.mapNotNull { artist ->
+            val artistId = artist.id?.takeIf { it.isNotBlank() }
+            val isBadId = artistId != null && (
+                artistId.startsWith("MPSP") ||
+                    artistId.startsWith("MPREb_") ||
+                    artistId == preloadAlbum?.id
+                )
+            val isUnlinkedAlbumMatch = artistId == null &&
+                preloadAlbum != null &&
+                artist.name.trim().equals(preloadAlbum.name.trim(), ignoreCase = true)
+            if (isBadId || isUnlinkedAlbumMatch) null
+            else com.cgens67.innertube.models.Artist(name = artist.name, id = artist.id)
+        }.orEmpty()
+
+        val enrichedItems = nextResult.items.map { item ->
+            val isPreloaded = preloadItem != null && item.id == preloadItem.id
+            val resolvedAlbum = item.album ?: if (isPreloaded) preloadAlbum else null
+            val cleanedArtists = item.artists.filter { artist ->
+                val artistId = artist.id?.takeIf { it.isNotBlank() }
+                val isBadId = artistId != null && (
+                    artistId.startsWith("MPSP") ||
+                        artistId.startsWith("MPREb_") ||
+                        artistId == resolvedAlbum?.id
+                    )
+                val isUnlinkedAlbumMatch = artistId == null &&
+                    resolvedAlbum != null &&
+                    artist.name.trim().equals(resolvedAlbum.name.trim(), ignoreCase = true)
+                !isBadId && !isUnlinkedAlbumMatch
+            }
+            val resolvedArtists = if (cleanedArtists.isEmpty() && isPreloaded && preloadArtists.isNotEmpty()) {
+                preloadArtists
+            } else {
+                cleanedArtists
+            }
+            if (resolvedAlbum != item.album || resolvedArtists != item.artists) {
+                item.copy(album = resolvedAlbum, artists = resolvedArtists)
+            } else {
+                item
+            }
+        }
+
         return Queue.Status(
             title = resolvedTitle,
-            items = nextResult.items.map { it.toMediaItem() },
+            items = enrichedItems.map { it.toMediaItem() },
             mediaItemIndex = nextResult.currentIndex ?: 0,
             position = startPosition,
         )

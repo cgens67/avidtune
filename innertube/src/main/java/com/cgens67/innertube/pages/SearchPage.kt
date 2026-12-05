@@ -67,6 +67,12 @@ object SearchPage {
                         ?.takeUnless { PodcastPage.isNonAuthorMetadata(it) && !PodcastPage.isPublishDateText(it) }
                 } else null
 
+                val author = PageHelper.extractArtists(secondaryRuns).firstOrNull()
+                    ?: PodcastPage.extractPodcastByline(secondaryRuns).firstOrNull()?.takeUnless {
+                        it.id == null && podcast != null && it.name.trim().equals(podcast.name.trim(), ignoreCase = true)
+                    }
+                    ?: fallbackArtists.firstOrNull()
+
                 EpisodeItem(
                     id = renderer.playlistItemData?.videoId
                         ?: renderer.navigationEndpoint?.watchEndpoint?.videoId
@@ -86,7 +92,7 @@ object SearchPage {
                             ?.runs
                             ?.firstOrNull()
                             ?.text ?: return null,
-                    author = null,
+                    author = author,
                     podcast = podcast,
                     duration = subtitleMetadata.duration,
                     publishDateText = publishDateText,
@@ -307,6 +313,33 @@ object SearchPage {
                 )
             }
             renderer.isPodcast -> {
+                val author =
+                    PageHelper.extractArtists(
+                        renderer.flexColumns
+                            .drop(1)
+                            .flatMap { it.musicResponsiveListItemFlexColumnRenderer.text?.runs.orEmpty() },
+                    ).firstOrNull() ?: PodcastPage.extractPodcastByline(
+                        renderer.flexColumns.getOrNull(1)?.musicResponsiveListItemFlexColumnRenderer?.text?.runs
+                    ).firstOrNull()
+
+                val rawCountText =
+                    renderer.flexColumns
+                        .getOrNull(1)
+                        ?.musicResponsiveListItemFlexColumnRenderer
+                        ?.text
+                        ?.runs
+                        ?.lastOrNull()
+                        ?.text
+                        ?.trim()
+
+                val episodeCountText = rawCountText?.takeIf { text ->
+                    text.any { it.isDigit() } &&
+                        !text.equals(author?.name, ignoreCase = true) &&
+                        !text.contains("view", ignoreCase = true) &&
+                        !text.contains("play", ignoreCase = true) &&
+                        !PodcastPage.isPublishDateText(text)
+                }
+
                 PodcastItem(
                     id =
                         renderer.navigationEndpoint
@@ -321,20 +354,8 @@ object SearchPage {
                             ?.runs
                             ?.firstOrNull()
                             ?.text ?: return null,
-                    author =
-                        PageHelper.extractArtists(
-                            renderer.flexColumns
-                                .drop(1)
-                                .flatMap { it.musicResponsiveListItemFlexColumnRenderer.text?.runs.orEmpty() },
-                        ).firstOrNull(),
-                    episodeCountText =
-                        renderer.flexColumns
-                            .getOrNull(1)
-                            ?.musicResponsiveListItemFlexColumnRenderer
-                            ?.text
-                            ?.runs
-                            ?.lastOrNull()
-                            ?.text,
+                    author = author,
+                    episodeCountText = episodeCountText,
                     thumbnail = renderer.thumbnail?.getThumbnailUrl() ?: return null,
                     playEndpoint =
                         renderer.overlay

@@ -934,6 +934,7 @@
     <string name="top_result">상위 검색 결과</string>
     <string name="videos">동영상</string>
     <string name="episodes">에피소드</string>
+    <string name="podcasts">팟캐스트</string>
     <string name="other">기타</string>
     <string name="export_to_device">기기로 내보내기</string>
     <string name="download_as_audio_file">오디오 파일로 다운로드</string>

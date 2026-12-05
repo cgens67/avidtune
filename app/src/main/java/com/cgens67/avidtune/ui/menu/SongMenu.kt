@@ -119,6 +119,17 @@ fun SongMenu(
         label = "",
     )
 
+    val viewableArtists =
+        remember(song.artists, song.song.albumId, song.album) {
+            val albumId = song.song.albumId ?: song.album?.id
+            song.artists.filter { artist ->
+                val artistId = artist.id.takeIf { it.isNotBlank() } ?: return@filter false
+                !artistId.startsWith("MPSP") &&
+                    !artistId.startsWith("MPREb_") &&
+                    artistId != albumId
+            }
+        }
+
     var showEditDialog by rememberSaveable {
         mutableStateOf(false)
     }
@@ -201,7 +212,7 @@ fun SongMenu(
             onDismiss = { showSelectArtistDialog = false },
         ) {
             items(
-                items = song.artists,
+                items = viewableArtists,
                 key = { it.id },
             ) { artist ->
                 Row(
@@ -337,13 +348,13 @@ fun SongMenu(
         item {
             MenuGroup(
                 items = buildList {
-                    if (song.artists.isNotEmpty()) {
+                    if (viewableArtists.isNotEmpty()) {
                         add(
                             MenuItemData(
                                 title = { Text(text = stringResource(R.string.view_artist)) },
                                 description = {
                                     Text(
-                                        text = song.artists.joinToString { it.name },
+                                        text = viewableArtists.joinToString { it.name },
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -356,8 +367,8 @@ fun SongMenu(
                                     )
                                 },
                                 onClick = {
-                                    if (song.artists.size == 1) {
-                                        navController.navigate("artist/${song.artists[0].id}")
+                                    if (viewableArtists.size == 1) {
+                                        navController.navigate("artist/${viewableArtists[0].id}")
                                         onDismiss()
                                     } else {
                                         showSelectArtistDialog = true
@@ -366,7 +377,8 @@ fun SongMenu(
                             )
                         )
                     }
-                    if (song.song.albumId != null) {
+                    val albumId = song.song.albumId
+                    if (albumId != null) {
                         add(
                             MenuItemData(
                                 title = { Text(text = stringResource(R.string.view_album)) },
@@ -379,7 +391,12 @@ fun SongMenu(
                                 },
                                 onClick = {
                                     onDismiss()
-                                    navController.navigate("album/${song.song.albumId}")
+                                    val destination = if (albumId.startsWith("MPSP")) {
+                                        "online_playlist/$albumId"
+                                    } else {
+                                        "album/$albumId"
+                                    }
+                                    navController.navigate(destination)
                                 }
                             )
                         )

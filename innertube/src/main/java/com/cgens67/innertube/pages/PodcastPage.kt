@@ -128,12 +128,6 @@ data class PodcastPage(
             val linked = PageHelper.extractArtists(runs)
             if (linked.isNotEmpty()) return linked
 
-            val podcast =
-                runs?.firstOrNull {
-                    it.text.isNotBlank() && it.navigationEndpoint?.browseEndpoint?.isPodcastEndpoint == true
-                }
-            if (podcast != null) return listOf(Artist(podcast.text.trim(), null))
-
             val channel =
                 runs
                     ?.splitBySeparator()
@@ -144,8 +138,14 @@ data class PodcastPage(
                             ?.normalizeMetadata()
                             ?.takeIf { it.isNotEmpty() && !isNonAuthorMetadata(it) }
                     }
-            return channel
-                ?.let { listOf(Artist(it, null)) }
+            if (channel != null) return listOf(Artist(channel, null))
+
+            val podcast =
+                runs?.firstOrNull {
+                    it.text.isNotBlank() && it.navigationEndpoint?.browseEndpoint?.isPodcastEndpoint == true
+                }
+            return podcast
+                ?.let { listOf(Artist(it.text.trim(), null)) }
                 .orEmpty()
         }
 
@@ -196,14 +196,20 @@ data class PodcastPage(
             val watchEndpoint = renderer.onTap?.anyWatchEndpoint ?: return null
             val episodeId = watchEndpoint.videoId ?: return null
 
+            val resolvedAuthor = podcast?.author ?: extractPodcastArtists(renderer).firstOrNull()?.takeUnless {
+                it.id == null && podcast != null && it.name.trim().equals(podcast.title.trim(), ignoreCase = true)
+            }
+
             return EpisodeItem(
                 id = episodeId,
                 title = renderer.title?.runs?.firstOrNull()?.text ?: return null,
-                author = podcast?.author ?: extractPodcastArtists(renderer).firstOrNull(),
+                author = resolvedAuthor,
                 podcast = podcast?.let { Album(name = it.title, id = it.id) },
                 duration = subtitleMetadata.duration,
                 publishDateText = subtitleMetadata.publishDateText,
-                thumbnail = renderer.thumbnail?.getThumbnailUrl() ?: return null,
+                thumbnail = renderer.thumbnail?.getThumbnailUrl()
+                    ?: podcast?.thumbnail
+                    ?: "https://i.ytimg.com/vi/$episodeId/hqdefault.jpg",
                 explicit = false,
                 endpoint = watchEndpoint,
                 libraryAddToken = libraryTokens.addToken,
@@ -223,11 +229,14 @@ data class PodcastPage(
                     ?.runs
             val subtitleMetadata = extractEpisodeSubtitleMetadata(secondaryRuns)
             val libraryTokens = PageHelper.extractLibraryTokensFromMenuItems(renderer.menu?.menuRenderer?.items)
+            val resolvedAuthor = podcast?.author ?: extractPodcastByline(secondaryRuns).firstOrNull()?.takeUnless {
+                it.id == null && podcast != null && it.name.trim().equals(podcast.title.trim(), ignoreCase = true)
+            }
 
             return EpisodeItem(
                 id = renderer.videoId ?: return null,
                 title = renderer.flexColumns.firstOrNull()?.musicResponsiveListItemFlexColumnRenderer?.text?.runs?.firstOrNull()?.text ?: return null,
-                author = podcast?.author ?: extractPodcastByline(secondaryRuns).firstOrNull(),
+                author = resolvedAuthor,
                 podcast = podcast?.let { Album(name = it.title, id = it.id) },
                 duration = subtitleMetadata.duration,
                 publishDateText = subtitleMetadata.publishDateText,

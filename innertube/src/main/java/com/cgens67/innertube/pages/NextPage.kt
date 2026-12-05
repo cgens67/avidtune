@@ -3,6 +3,8 @@ package com.cgens67.innertube.pages
 import com.cgens67.innertube.models.Album
 import com.cgens67.innertube.models.Artist
 import com.cgens67.innertube.models.BrowseEndpoint
+import com.cgens67.innertube.models.BrowseEndpoint.BrowseEndpointContextSupportedConfigs.BrowseEndpointContextMusicConfig.Companion.MUSIC_PAGE_TYPE_LIBRARY_ARTIST
+import com.cgens67.innertube.models.BrowseEndpoint.BrowseEndpointContextSupportedConfigs.BrowseEndpointContextMusicConfig.Companion.MUSIC_PAGE_TYPE_USER_CHANNEL
 import com.cgens67.innertube.models.PlaylistPanelVideoRenderer
 import com.cgens67.innertube.models.PlaylistPanelVideoWrapperRenderer
 import com.cgens67.innertube.models.SongItem
@@ -71,26 +73,62 @@ object NextPage {
 
         val longByLineRuns = renderer.longBylineText?.runs?.splitBySeparator()
         val shortByLineRuns = renderer.shortBylineText?.runs?.splitBySeparator()
+        val allBylineRuns = renderer.longBylineText?.runs.orEmpty() + renderer.shortBylineText?.runs.orEmpty()
+
+        val podcastRun = allBylineRuns.firstOrNull { run ->
+            val endpoint = run.navigationEndpoint?.browseEndpoint
+            endpoint?.isPodcastEndpoint == true || endpoint?.browseId?.startsWith("MPSP") == true
+        }
+        val explicitAlbumRun = allBylineRuns.firstOrNull { run ->
+            val endpoint = run.navigationEndpoint?.browseEndpoint
+            endpoint?.isAlbumEndpoint == true || endpoint?.browseId?.startsWith("MPREb_") == true
+        }
+        val fallbackAlbumRun = (longByLineRuns ?: shortByLineRuns)?.getOrNull(1)?.firstOrNull()?.takeIf { run ->
+            val endpoint = run.navigationEndpoint?.browseEndpoint
+            val browseId = endpoint?.browseId
+            val pageType = endpoint?.browseEndpointContextSupportedConfigs?.browseEndpointContextMusicConfig?.pageType
+            browseId != null &&
+                !endpoint.isArtistEndpoint &&
+                !browseId.startsWith("UC") &&
+                pageType != MUSIC_PAGE_TYPE_LIBRARY_ARTIST &&
+                pageType != MUSIC_PAGE_TYPE_USER_CHANNEL
+        }
+
+        val album = (podcastRun ?: explicitAlbumRun ?: fallbackAlbumRun)?.let { run ->
+            val browseId = run.navigationEndpoint?.browseEndpoint?.browseId
+            if (browseId != null && run.text.isNotBlank()) Album(name = run.text.trim(), id = browseId) else null
+        }
+
+        val isEpisode = renderer.navigationEndpoint?.musicVideoType == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE" ||
+            podcastRun != null ||
+            renderer.badges?.any { it.musicInlineBadgeRenderer?.icon?.iconType == "PODCAST" } == true
 
         val artists = PageHelper.extractArtists(renderer.longBylineText?.runs)
             .ifEmpty { PageHelper.extractArtists(renderer.shortBylineText?.runs) }
             .ifEmpty {
-                val bylineRuns = renderer.shortBylineText?.runs ?: renderer.longBylineText?.runs
-                val firstSegment = bylineRuns?.splitBySeparator()?.firstOrNull()?.joinToString("") { it.text }?.trim()
-                val fallbackName = firstSegment ?: bylineRuns?.joinToString("") { it.text }?.trim()
-                if (!fallbackName.isNullOrBlank() && !PodcastPage.isNonAuthorMetadata(fallbackName)) {
-                    PageHelper.splitArtistNames(fallbackName).map { Artist(it, null) }
+                val candidateSegments = (shortByLineRuns ?: longByLineRuns).orEmpty()
+                val fallbackName = candidateSegments.firstNotNullOfOrNull { segment ->
+                    val hasAlbumOrPodcastEndpoint = segment.any { run ->
+                        val endpoint = run.navigationEndpoint?.browseEndpoint
+                        val browseId = endpoint?.browseId
+                        endpoint?.isAlbumEndpoint == true ||
+                            endpoint?.isPodcastEndpoint == true ||
+                            browseId?.startsWith("MPSP") == true ||
+                            browseId?.startsWith("MPREb_") == true
+                    }
+                    if (hasAlbumOrPodcastEndpoint) return@firstNotNullOfOrNull null
+                    val text = segment.joinToString("") { it.text }.trim()
+                    text.takeIf {
+                        it.isNotBlank() &&
+                            !PodcastPage.isNonAuthorMetadata(it) &&
+                            (album == null || !it.equals(album.name, ignoreCase = true))
+                    }
+                }
+                if (fallbackName != null) {
+                    if (isEpisode) listOf(Artist(fallbackName, null))
+                    else PageHelper.splitArtistNames(fallbackName).map { Artist(it, null) }
                 } else emptyList()
             }
-
-        val album = (longByLineRuns ?: shortByLineRuns)?.let { groups ->
-            groups.getOrNull(1)?.firstOrNull()?.takeIf {
-                it.navigationEndpoint?.browseEndpoint != null
-            }?.let {
-                val browseId = it.navigationEndpoint?.browseEndpoint?.browseId
-                if (browseId != null) Album(name = it.text, id = browseId) else null
-            }
-        }
 
         val duration = renderer.lengthText
             ?.runs
@@ -119,7 +157,8 @@ object NextPage {
             thumbnail = thumbnail,
             explicit = explicit,
             libraryAddToken = libraryTokens.addToken,
-            libraryRemoveToken = libraryTokens.removeToken
+            libraryRemoveToken = libraryTokens.removeToken,
+            isEpisode = isEpisode,
         )
     }
 

@@ -2,6 +2,7 @@ package com.cgens67.innertube.pages
 
 import com.cgens67.innertube.models.Album
 import com.cgens67.innertube.models.AlbumItem
+import com.cgens67.innertube.models.Artist
 import com.cgens67.innertube.models.ArtistItem
 import com.cgens67.innertube.models.EpisodeItem
 import com.cgens67.innertube.models.MusicResponsiveListItemRenderer
@@ -23,6 +24,15 @@ object SearchSuggestionPage {
                         ?.text
                         ?.runs
                         ?.splitBySeparator()
+                val author = PodcastPage.extractPodcastByline(secondaryLine?.getOrNull(0)).firstOrNull()
+                val rawCountText = secondaryLine?.lastOrNull()?.firstOrNull()?.text?.trim()
+                val episodeCountText = rawCountText?.takeIf { text ->
+                    text.any { it.isDigit() } &&
+                        !text.equals(author?.name, ignoreCase = true) &&
+                        !text.contains("view", ignoreCase = true) &&
+                        !text.contains("play", ignoreCase = true) &&
+                        !PodcastPage.isPublishDateText(text)
+                }
                 PodcastItem(
                     id = renderer.navigationEndpoint?.browseEndpoint?.browseId ?: return null,
                     title =
@@ -33,8 +43,8 @@ object SearchSuggestionPage {
                             ?.runs
                             ?.firstOrNull()
                             ?.text ?: return null,
-                    author = PodcastPage.extractPodcastByline(secondaryLine?.getOrNull(0)).firstOrNull(),
-                    episodeCountText = secondaryLine?.lastOrNull()?.firstOrNull()?.text,
+                    author = author,
+                    episodeCountText = episodeCountText,
                     thumbnail = renderer.thumbnail?.getThumbnailUrl() ?: return null,
                     playEndpoint = renderer.overlay
                         ?.musicItemThumbnailOverlayRenderer
@@ -63,6 +73,18 @@ object SearchSuggestionPage {
                 val firstSubtitle = secondaryLine?.getOrNull(0)?.firstOrNull()?.text
                 val isUnfilteredSearch = firstSubtitle == "Episode"
                 val podcastIndex = if (isUnfilteredSearch) 2 else 1
+                val podcast = secondaryLine?.getOrNull(podcastIndex)?.firstOrNull()?.takeIf {
+                    it.navigationEndpoint?.browseEndpoint != null
+                }?.let {
+                    Album(
+                        name = it.text,
+                        id = it.navigationEndpoint?.browseEndpoint?.browseId!!,
+                    )
+                }
+                val author = PageHelper.extractArtists(secondaryRuns).firstOrNull()
+                    ?: PodcastPage.extractPodcastByline(secondaryRuns).firstOrNull()?.takeUnless {
+                        it.id == null && podcast != null && it.name.trim().equals(podcast.name.trim(), ignoreCase = true)
+                    }
                 EpisodeItem(
                     id = renderer.videoId ?: return null,
                     title =
@@ -73,15 +95,8 @@ object SearchSuggestionPage {
                             ?.runs
                             ?.firstOrNull()
                             ?.text ?: return null,
-                    author = null,
-                    podcast = secondaryLine?.getOrNull(podcastIndex)?.firstOrNull()?.takeIf {
-                        it.navigationEndpoint?.browseEndpoint != null
-                    }?.let {
-                        Album(
-                            name = it.text,
-                            id = it.navigationEndpoint?.browseEndpoint?.browseId!!,
-                        )
-                    },
+                    author = author,
+                    podcast = podcast,
                     duration = subtitleMetadata.duration,
                     publishDateText = subtitleMetadata.publishDateText,
                     thumbnail = renderer.thumbnail?.getThumbnailUrl() ?: return null,

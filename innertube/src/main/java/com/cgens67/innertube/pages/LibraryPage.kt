@@ -85,18 +85,23 @@ data class LibraryPage(
 
                 renderer.isPodcast -> {
                     val libraryTokens = PageHelper.extractLibraryTokensFromMenuItems(renderer.menu?.menuRenderer?.items)
+                    val author = PodcastPage.extractPodcastByline(renderer.subtitle?.runs).firstOrNull()
+                    val rawCount = renderer.subtitle?.runs?.lastOrNull()?.text?.trim()
+                    val episodeCount = rawCount?.takeIf { text ->
+                        text.any { it.isDigit() } &&
+                            !text.equals(author?.name, ignoreCase = true) &&
+                            !text.contains("view", ignoreCase = true) &&
+                            !text.contains("play", ignoreCase = true) &&
+                            !PodcastPage.isPublishDateText(text)
+                    }
                     PodcastItem(
                         id = renderer.navigationEndpoint.browseEndpoint?.browseId ?: return null,
                         title =
                             renderer.title.runs
                                 ?.firstOrNull()
                                 ?.text ?: return null,
-                        author = PodcastPage.extractPodcastByline(renderer.subtitle?.runs).firstOrNull(),
-                        episodeCountText =
-                            renderer.subtitle
-                                ?.runs
-                                ?.lastOrNull()
-                                ?.text,
+                        author = author,
+                        episodeCountText = episodeCount,
                         thumbnail = renderer.thumbnailRenderer.getThumbnailUrl(),
                         playEndpoint = renderer.thumbnailOverlay
                             ?.musicItemThumbnailOverlayRenderer?.content
@@ -274,18 +279,7 @@ data class LibraryPage(
 
                 renderer.isPodcast -> {
                     val podcastLibraryTokens = PageHelper.extractLibraryTokensFromMenuItems(renderer.menu?.menuRenderer?.items)
-                    PodcastItem(
-                        id = renderer.navigationEndpoint?.browseEndpoint?.browseId ?: return null,
-                        title =
-                            renderer.flexColumns
-                                .firstOrNull()
-                                ?.musicResponsiveListItemFlexColumnRenderer
-                                ?.text
-                                ?.runs
-                                ?.firstOrNull()
-                                ?.text
-                                ?: return null,
-                        author =
+                        val author =
                             PodcastPage
                                 .extractPodcastByline(
                                     renderer.flexColumns
@@ -293,15 +287,36 @@ data class LibraryPage(
                                         ?.musicResponsiveListItemFlexColumnRenderer
                                         ?.text
                                         ?.runs,
-                                ).firstOrNull(),
-                        episodeCountText =
+                                ).firstOrNull()
+                        val rawCount =
                             renderer.flexColumns
                                 .getOrNull(1)
                                 ?.musicResponsiveListItemFlexColumnRenderer
                                 ?.text
                                 ?.runs
                                 ?.lastOrNull()
-                                ?.text,
+                                ?.text
+                                ?.trim()
+                        val episodeCount = rawCount?.takeIf { text ->
+                            text.any { it.isDigit() } &&
+                                !text.equals(author?.name, ignoreCase = true) &&
+                                !text.contains("view", ignoreCase = true) &&
+                                !text.contains("play", ignoreCase = true) &&
+                                !PodcastPage.isPublishDateText(text)
+                        }
+                        PodcastItem(
+                            id = renderer.navigationEndpoint?.browseEndpoint?.browseId ?: return null,
+                            title =
+                                renderer.flexColumns
+                                    .firstOrNull()
+                                    ?.musicResponsiveListItemFlexColumnRenderer
+                                    ?.text
+                                    ?.runs
+                                    ?.firstOrNull()
+                                    ?.text
+                                    ?: return null,
+                            author = author,
+                            episodeCountText = episodeCount,
                         thumbnail = renderer.thumbnail?.getThumbnailUrl(),
                         playEndpoint = renderer.overlay?.musicItemThumbnailOverlayRenderer?.content?.musicPlayButtonRenderer?.playNavigationEndpoint?.watchPlaylistEndpoint,
                         shuffleEndpoint = renderer.menu?.menuRenderer?.items

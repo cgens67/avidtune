@@ -916,6 +916,7 @@
     <string name="top_result">Keputusan teratas</string>
     <string name="videos">Video</string>
     <string name="episodes">Episod</string>
+    <string name="podcasts">Podcast</string>
     <string name="other">Lain-lain</string>
     <string name="export_to_device">Eksport ke Peranti</string>
     <string name="download_as_audio_file">Muat turun sebagai fail audio</string>

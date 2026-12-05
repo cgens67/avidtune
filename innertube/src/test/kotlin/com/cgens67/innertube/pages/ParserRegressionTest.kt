@@ -158,4 +158,62 @@ class ParserRegressionTest {
             assertEquals(expectedSec, artistEpisode.duration)
         }
     }
+
+    @Test
+    fun `search podcast item does not duplicate author into episodeCountText`() {
+        val renderer = json.decodeFromString<MusicResponsiveListItemRenderer>("""{
+            "flexColumns":[
+                {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Road To Doomsday | New Rockstars"}]}}},
+                {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Podcast"},{"text":" • "},{"text":"New Rockstars"}]}}}
+            ],
+            "navigationEndpoint":{"browseEndpoint":{"browseId":"MPSPshow","browseEndpointContextSupportedConfigs":{"browseEndpointContextMusicConfig":{"pageType":"MUSIC_PAGE_TYPE_PODCAST_SHOW_DETAIL_PAGE"}}}},
+            "thumbnail":$cover
+        }""")
+        val podcast = SearchPage.toYTItem(renderer) as PodcastItem
+        assertEquals("New Rockstars", podcast.author?.name)
+        assertEquals(null, podcast.episodeCountText)
+    }
+
+    @Test
+    fun `search episode item extracts author and publishDateText accurately`() {
+        val renderer = json.decodeFromString<MusicResponsiveListItemRenderer>("""{
+            "flexColumns":[
+                {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"BLADE TRILOGY REVISITED"}]}}},
+                {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Episode"},{"text":" • "},{"text":"New Rockstars"},{"text":" • "},{"text":"Jan 10"}]}}}
+            ],
+            "badges":[{"musicInlineBadgeRenderer":{"icon":{"iconType":"PODCAST"}}}],
+            "playlistItemData":{"videoId":"ep1"},
+            "thumbnail":$cover
+        }""")
+        val episode = SearchPage.toYTItem(renderer) as EpisodeItem
+        assertEquals("New Rockstars", episode.author?.name)
+        assertEquals("Jan 10", episode.publishDateText)
+    }
+
+    @Test
+    fun `search and suggestion episodes do not copy podcast show into author`() {
+        val renderer = json.decodeFromString<MusicResponsiveListItemRenderer>("""{
+            "flexColumns":[
+                {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Ep Title"}]}}},
+                {"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[
+                    {"text":"Jun 17"},
+                    {"text":" • "},
+                    {"text":"Known Show","navigationEndpoint":{"browseEndpoint":{"browseId":"MPSPshow","browseEndpointContextSupportedConfigs":{"browseEndpointContextMusicConfig":{"pageType":"MUSIC_PAGE_TYPE_PODCAST_SHOW_DETAIL_PAGE"}}}}}
+                ]}}}
+            ],
+            "badges":[{"musicInlineBadgeRenderer":{"icon":{"iconType":"PODCAST"}}}],
+            "playlistItemData":{"videoId":"ep1"},
+            "thumbnail":$cover
+        }""")
+        val searchEpisode = SearchPage.toYTItem(renderer) as EpisodeItem
+        assertEquals("MPSPshow", searchEpisode.podcast?.id)
+        assertEquals("Known Show", searchEpisode.podcast?.name)
+        assertEquals(null, searchEpisode.author)
+        assertEquals(emptyList<Artist>(), searchEpisode.asSongItem().artists)
+
+        val suggestionEpisode = SearchSuggestionPage.fromMusicResponsiveListItemRenderer(renderer) as EpisodeItem
+        assertEquals("MPSPshow", suggestionEpisode.podcast?.id)
+        assertEquals(null, suggestionEpisode.author)
+        assertEquals(emptyList<Artist>(), suggestionEpisode.asSongItem().artists)
+    }
 }

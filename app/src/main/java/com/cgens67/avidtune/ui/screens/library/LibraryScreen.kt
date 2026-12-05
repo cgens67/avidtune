@@ -142,6 +142,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -205,6 +206,9 @@ import com.cgens67.avidtune.constants.PlaylistSortDescendingKey
 import com.cgens67.avidtune.constants.PlaylistSortType
 import com.cgens67.avidtune.constants.PlaylistSortTypeKey
 import com.cgens67.avidtune.constants.PlaylistViewTypeKey
+import com.cgens67.avidtune.constants.PodcastSortDescendingKey
+import com.cgens67.avidtune.constants.PodcastSortTypeKey
+import com.cgens67.avidtune.constants.PodcastViewTypeKey
 import com.cgens67.avidtune.constants.SongFilter
 import com.cgens67.avidtune.constants.SongFilterKey
 import com.cgens67.avidtune.constants.SongSortDescendingKey
@@ -259,6 +263,7 @@ import com.cgens67.avidtune.viewmodels.LibraryAlbumsViewModel
 import com.cgens67.avidtune.viewmodels.LibraryArtistsViewModel
 import com.cgens67.avidtune.viewmodels.LibraryMixViewModel
 import com.cgens67.avidtune.viewmodels.LibraryPlaylistsViewModel
+import com.cgens67.avidtune.viewmodels.LibraryPodcastsViewModel
 import com.cgens67.avidtune.viewmodels.LibrarySongsViewModel
 import com.cgens67.innertube.models.PlaylistItem
 import com.cgens67.innertube.models.WatchEndpoint
@@ -316,6 +321,10 @@ fun LibraryScreen(navController: NavController) {
                     navController = navController,
                     filterContent = filterBar
                 )
+                LibraryFilter.PODCASTS -> LibraryPodcastsScreen(
+                    navController = navController,
+                    filterContent = filterBar
+                )
                 LibraryFilter.SONGS -> LibrarySongsScreen(
                     navController = navController,
                     filterContent = filterBar
@@ -346,6 +355,7 @@ private fun LibraryFilterPillStrip(
         listOf(
             Triple(LibraryFilter.LIBRARY, R.string.filter_all, R.drawable.library_music),
             Triple(LibraryFilter.PLAYLISTS, R.string.filter_playlists, R.drawable.queue_music),
+            Triple(LibraryFilter.PODCASTS, R.string.podcasts, R.drawable.radio),
             Triple(LibraryFilter.SONGS, R.string.filter_songs, R.drawable.music_note),
             Triple(LibraryFilter.ALBUMS, R.string.filter_albums, R.drawable.album),
             Triple(LibraryFilter.ARTISTS, R.string.filter_artists, R.drawable.artist)
@@ -396,7 +406,8 @@ private fun LibraryFilterPillStrip(
                 onClick = { onSelectFilter(filter) },
                 shape = RoundedCornerShape(cornerRadius),
                 color = containerColor,
-                contentColor = contentColor
+                contentColor = contentColor,
+                modifier = Modifier.testTag("library_filter_${filter.name.lowercase()}")
             ) {
                 Row(
                     modifier = Modifier
@@ -1068,8 +1079,9 @@ fun LibraryMixScreen(
     }
 
     val openPlaylistMenu: (Playlist) -> Unit = { playlist ->
+        val isPodcast = playlist.playlist.browseId?.startsWith("MPSP") == true
         menuState.show {
-            if (playlist.playlist.isEditable || playlist.songCount != 0) {
+            if (!isPodcast && (playlist.playlist.isEditable || playlist.songCount != 0)) {
                 PlaylistMenu(
                     playlist = playlist,
                     coroutineScope = coroutineScope,
@@ -1096,7 +1108,8 @@ fun LibraryMixScreen(
                                 playlistId = "RDAMPL$browseId",
                                 params = playlist.playlist.radioEndpointParams
                             ),
-                            isEditable = false
+                            isEditable = false,
+                            isPodcast = isPodcast
                         ),
                         coroutineScope = coroutineScope,
                         onDismiss = menuState::dismiss
@@ -1107,7 +1120,8 @@ fun LibraryMixScreen(
     }
 
     val openPlaylist: (Playlist) -> Unit = { playlist ->
-        if (!playlist.playlist.isEditable && playlist.songCount == 0 && playlist.playlist.remoteSongCount != 0) {
+        val isPodcast = playlist.playlist.browseId?.startsWith("MPSP") == true
+        if (isPodcast || (!playlist.playlist.isEditable && playlist.songCount == 0 && playlist.playlist.remoteSongCount != 0)) {
             navController.navigate("online_playlist/${playlist.playlist.browseId}")
         } else {
             navController.navigate("local_playlist/${playlist.id}")
@@ -1467,8 +1481,9 @@ fun LibraryPlaylistsScreen(
     }
 
     val openPlaylistMenu: (Playlist) -> Unit = { playlist ->
+        val isPodcast = playlist.playlist.browseId?.startsWith("MPSP") == true
         menuState.show {
-            if (playlist.playlist.isEditable || playlist.songCount != 0) {
+            if (!isPodcast && (playlist.playlist.isEditable || playlist.songCount != 0)) {
                 PlaylistMenu(
                     playlist = playlist,
                     coroutineScope = coroutineScope,
@@ -1495,7 +1510,8 @@ fun LibraryPlaylistsScreen(
                                 playlistId = "RDAMPL$browseId",
                                 params = playlist.playlist.radioEndpointParams
                             ),
-                            isEditable = false
+                            isEditable = false,
+                            isPodcast = isPodcast
                         ),
                         coroutineScope = coroutineScope,
                         onDismiss = menuState::dismiss
@@ -1506,7 +1522,8 @@ fun LibraryPlaylistsScreen(
     }
 
     val openPlaylist: (Playlist) -> Unit = { playlist ->
-        if (!playlist.playlist.isEditable && playlist.songCount == 0 && playlist.playlist.remoteSongCount != 0) {
+        val isPodcast = playlist.playlist.browseId?.startsWith("MPSP") == true
+        if (isPodcast || (!playlist.playlist.isEditable && playlist.songCount == 0 && playlist.playlist.remoteSongCount != 0)) {
             navController.navigate("online_playlist/${playlist.playlist.browseId}")
         } else {
             navController.navigate("local_playlist/${playlist.id}")
@@ -1668,6 +1685,221 @@ fun LibraryPlaylistsScreen(
                 lazyListState = lazyGridState,
                 icon = R.drawable.add
             ) { showCreatePlaylistDialog = true }
+        }
+    }
+}
+
+// --- Library Podcasts Screen ---
+
+@Composable
+fun LibraryPodcastsScreen(
+    navController: NavController,
+    filterContent: @Composable () -> Unit,
+    viewModel: LibraryPodcastsViewModel = hiltViewModel()
+) {
+    val context = LocalContext.current
+    val menuState = LocalMenuState.current
+    val haptic = LocalHapticFeedback.current
+    val coroutineScope = rememberCoroutineScope()
+
+    var viewType by rememberEnumPreference(PodcastViewTypeKey, LibraryViewType.GRID)
+    val (sortType, onSortTypeChange) = rememberEnumPreference(PodcastSortTypeKey, PlaylistSortType.CREATE_DATE)
+    val (sortDescending, onSortDescendingChange) = rememberPreference(PodcastSortDescendingKey, true)
+    val gridItemSize by rememberEnumPreference(GridItemsSizeKey, GridItemSize.BIG)
+    val (ytmSync) = rememberPreference(YtmSyncKey, true)
+
+    val podcastsState by viewModel.allPodcasts.collectAsState()
+    val podcasts = podcastsState.orEmpty()
+
+    val lazyListState = rememberLazyListState()
+    val lazyGridState = rememberLazyGridState()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val scrollToTop = backStackEntry?.savedStateHandle?.getStateFlow("scrollToTop", false)?.collectAsState()
+
+    LaunchedEffect(Unit) {
+        if (ytmSync) withContext(Dispatchers.IO) { viewModel.sync() }
+    }
+    LaunchedEffect(scrollToTop?.value) {
+        if (scrollToTop?.value == true) {
+            if (viewType == LibraryViewType.LIST) lazyListState.animateScrollToItem(0)
+            else lazyGridState.animateScrollToItem(0)
+            backStackEntry?.savedStateHandle?.set("scrollToTop", false)
+        }
+    }
+
+    val headerContent: @Composable () -> Unit = {
+        LibrarySortAndViewBar(
+            countText = "${podcasts.size}",
+            viewType = viewType,
+            onToggleViewType = { viewType = viewType.toggle() },
+            sortHeaderContent = {
+                SortHeader(
+                    sortType = sortType,
+                    sortDescending = sortDescending,
+                    onSortTypeChange = onSortTypeChange,
+                    onSortDescendingChange = onSortDescendingChange,
+                    sortTypeText = {
+                        when (it) {
+                            PlaylistSortType.CREATE_DATE -> R.string.sort_by_create_date
+                            PlaylistSortType.NAME -> R.string.sort_by_name
+                            PlaylistSortType.SONG_COUNT -> R.string.sort_by_song_count
+                            PlaylistSortType.LAST_UPDATED -> R.string.sort_by_last_updated
+                        }
+                    }
+                )
+            }
+        )
+    }
+
+    val openPodcastMenu: (Playlist) -> Unit = { playlist ->
+        menuState.show {
+            playlist.playlist.browseId?.let { browseId ->
+                YouTubePlaylistMenu(
+                    playlist = PlaylistItem(
+                        id = browseId,
+                        title = playlist.playlist.name,
+                        author = null,
+                        songCountText = null,
+                        thumbnail = playlist.thumbnails.getOrNull(0) ?: "",
+                        playEndpoint = WatchEndpoint(
+                            playlistId = browseId,
+                            params = playlist.playlist.playEndpointParams
+                        ),
+                        shuffleEndpoint = WatchEndpoint(
+                            playlistId = browseId,
+                            params = playlist.playlist.shuffleEndpointParams
+                        ),
+                        radioEndpoint = WatchEndpoint(
+                            playlistId = "RDAMPL$browseId",
+                            params = playlist.playlist.radioEndpointParams
+                        ),
+                        isEditable = false,
+                        isPodcast = true
+                    ),
+                    coroutineScope = coroutineScope,
+                    onDismiss = menuState::dismiss
+                )
+            }
+        }
+    }
+
+    val openPodcast: (Playlist) -> Unit = { playlist ->
+        playlist.playlist.browseId?.let { browseId ->
+            navController.navigate("online_playlist/$browseId")
+        }
+    }
+
+    val contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues()
+
+    Box(Modifier.fillMaxSize()) {
+        AnimatedContent(
+            targetState = viewType,
+            transitionSpec = { fadeIn(tween(280)) togetherWith fadeOut(tween(220)) },
+            label = "podcasts_view_type"
+        ) { vt ->
+            if (vt == LibraryViewType.LIST) {
+                LazyColumn(
+                    state = lazyListState,
+                    modifier = Modifier.testTag("library_podcasts_list"),
+                    contentPadding = PaddingValues(
+                        top = contentPadding.calculateTopPadding(),
+                        bottom = contentPadding.calculateBottomPadding() + 20.dp
+                    )
+                ) {
+                    item(key = "filter", contentType = CONTENT_TYPE_HEADER) { filterContent() }
+                    item(key = "header", contentType = CONTENT_TYPE_HEADER) { headerContent() }
+
+                    if (podcastsState == null) {
+                        item(key = "podcasts_loading") {
+                            PlaylistInlineLoadingSkeleton()
+                        }
+                    } else if (podcasts.isEmpty()) {
+                        item(key = "podcasts_empty") {
+                            LibraryEmptyStateCard(
+                                iconRes = R.drawable.radio,
+                                text = stringResource(R.string.podcasts)
+                            )
+                        }
+                    } else {
+                        items(
+                            items = podcasts,
+                            key = { it.id },
+                            contentType = { CONTENT_TYPE_PLAYLIST }
+                        ) { podcast ->
+                            Box(
+                                modifier = Modifier
+                                    .padding(horizontal = 16.dp, vertical = 5.dp)
+                                    .testTag("library_podcast_item_${podcast.id}")
+                                    .animateItem()
+                            ) {
+                                LibraryPlaylistExpressiveCard(
+                                    playlist = podcast,
+                                    onClick = { openPodcast(podcast) },
+                                    onLongClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        openPodcastMenu(podcast)
+                                    },
+                                    onMoreClick = { openPodcastMenu(podcast) }
+                                )
+                            }
+                        }
+                    }
+                }
+            } else {
+                LazyVerticalGrid(
+                    state = lazyGridState,
+                    modifier = Modifier.testTag("library_podcasts_grid"),
+                    columns = GridCells.Adaptive(GridThumbnailHeight + if (gridItemSize == GridItemSize.BIG) 24.dp else (-24).dp),
+                    contentPadding = PaddingValues(
+                        top = contentPadding.calculateTopPadding(),
+                        bottom = contentPadding.calculateBottomPadding() + 20.dp
+                    )
+                ) {
+                    item(key = "filter", span = { GridItemSpan(maxLineSpan) }, contentType = CONTENT_TYPE_HEADER) {
+                        filterContent()
+                    }
+                    item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = CONTENT_TYPE_HEADER) {
+                        headerContent()
+                    }
+
+                    if (podcastsState == null) {
+                        item(key = "podcasts_loading", span = { GridItemSpan(maxLineSpan) }) {
+                            PlaylistInlineLoadingSkeleton()
+                        }
+                    } else if (podcasts.isEmpty()) {
+                        item(key = "podcasts_empty", span = { GridItemSpan(maxLineSpan) }) {
+                            LibraryEmptyStateCard(
+                                iconRes = R.drawable.radio,
+                                text = stringResource(R.string.podcasts)
+                            )
+                        }
+                    } else {
+                        items(
+                            items = podcasts,
+                            key = { it.id },
+                            contentType = { CONTENT_TYPE_PLAYLIST }
+                        ) { podcast ->
+                            Surface(
+                                shape = RoundedCornerShape(22.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                modifier = Modifier
+                                    .padding(6.dp)
+                                    .clip(RoundedCornerShape(22.dp))
+                                    .testTag("library_podcast_item_${podcast.id}")
+                                    .animateItem()
+                            ) {
+                                LibraryPlaylistGridItem(
+                                    navController = navController,
+                                    menuState = menuState,
+                                    coroutineScope = coroutineScope,
+                                    playlist = podcast,
+                                    context = context
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

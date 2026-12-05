@@ -1045,6 +1045,7 @@
     <string name="top_result">Resultado principal</string>
     <string name="videos">Videos</string>
     <string name="episodes">Episodios</string>
+    <string name="podcasts">Pódcasts</string>
     <string name="other">Otro</string>
     <string name="export_to_device">Exportar al dispositivo</string>
     <string name="download_as_audio_file">Descargar como archivo de audio</string>

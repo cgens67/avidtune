@@ -99,10 +99,32 @@ fun YouTubeSongMenu(
     val download by LocalDownloadUtil.current.getDownload(song.id).collectAsState(initial = null)
     val coroutineScope = rememberCoroutineScope()
     val artists =
-        remember {
-            song.artists.mapNotNull {
-                it.id?.let { artistId ->
-                    MediaMetadata.Artist(id = artistId, name = it.name)
+        remember(song.artists, song.album) {
+            song.artists.mapNotNull { artist ->
+                val artistId = artist.id?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                if (
+                    artistId.startsWith("MPSP") ||
+                    artistId.startsWith("MPREb_") ||
+                    artistId == song.album?.id
+                ) {
+                    return@mapNotNull null
+                }
+                MediaMetadata.Artist(id = artistId, name = artist.name)
+            }
+        }
+
+    val displayArtists =
+        remember(song.artists, song.album) {
+            val albumTitle = song.album?.name?.trim()
+            song.artists.filter { artist ->
+                val artistId = artist.id?.takeIf { it.isNotBlank() }
+                if (artistId != null) {
+                    !artistId.startsWith("MPSP") &&
+                        !artistId.startsWith("MPREb_") &&
+                        artistId != song.album?.id
+                } else {
+                    artist.name.isNotBlank() &&
+                        (albumTitle == null || !artist.name.trim().equals(albumTitle, ignoreCase = true))
                 }
             }
         }
@@ -182,7 +204,7 @@ fun YouTubeSongMenu(
         title = song.title,
         subtitle =
             joinByBullet(
-                song.artists.joinToString { it.name },
+                displayArtists.joinToString { it.name },
                 song.duration?.let { makeTimeString(it * 1000L) },
             ),
         thumbnailContent = {
@@ -340,7 +362,12 @@ fun YouTubeSongMenu(
                                     )
                                 },
                                 onClick = {
-                                    navController.navigate("album/${album.id}")
+                                    val destination = if (album.id.startsWith("MPSP")) {
+                                        "online_playlist/${album.id}"
+                                    } else {
+                                        "album/${album.id}"
+                                    }
+                                    navController.navigate(destination)
                                     onDismiss()
                                 }
                             )

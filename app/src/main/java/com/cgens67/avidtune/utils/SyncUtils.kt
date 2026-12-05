@@ -4,6 +4,7 @@ import com.cgens67.innertube.YouTube
 import com.cgens67.innertube.models.AlbumItem
 import com.cgens67.innertube.models.ArtistItem
 import com.cgens67.innertube.models.PlaylistItem
+import com.cgens67.innertube.models.PodcastItem
 import com.cgens67.innertube.models.SongItem
 import com.cgens67.innertube.utils.completed
 import com.cgens67.avidtune.db.MusicDatabase
@@ -163,6 +164,51 @@ class SyncUtils @Inject constructor(
                 } else database.update(playlistEntity, playlist)
 
                 syncPlaylist(playlist.id, playlistEntity.id)
+            }
+        }
+    }
+
+    suspend fun syncSavedPodcasts() {
+        val cookie = YouTube.cookie ?: return
+        if ("SAPISID" !in cookie) return
+
+        YouTube.library("FEmusic_library_non_music_audio_list").completed().onSuccess { page ->
+            val podcasts = page.items.mapNotNull { item ->
+                when (item) {
+                    is PodcastItem -> item.asPlaylistItem()
+                    is PlaylistItem -> item.takeIf { it.id.startsWith("MPSP") }?.copy(isPodcast = true)
+                    else -> null
+                }
+            }.reversed()
+            val dbPodcasts = database.podcastsByNameAsc().first()
+
+            podcasts.forEach { podcast ->
+                var playlistEntity = dbPodcasts.find { podcast.id == it.playlist.browseId }?.playlist
+                    ?: database.playlistByBrowseId(podcast.id).firstOrNull()?.playlist
+                if (playlistEntity == null) {
+                    playlistEntity = PlaylistEntity(
+                        name = podcast.title,
+                        browseId = podcast.id,
+                        isEditable = false,
+                        bookmarkedAt = LocalDateTime.now(),
+                        remoteSongCount = podcast.songCountText?.let {
+                            Regex("""\d+""").find(it)?.value?.toIntOrNull()
+                        },
+                        playEndpointParams = podcast.playEndpoint?.params,
+                        shuffleEndpointParams = podcast.shuffleEndpoint?.params,
+                        radioEndpointParams = podcast.radioEndpoint?.params,
+                    )
+                    database.insert(playlistEntity)
+                } else {
+                    val ensuredBookmarked = if (playlistEntity.bookmarkedAt == null) {
+                        playlistEntity.copy(bookmarkedAt = LocalDateTime.now())
+                    } else {
+                        playlistEntity
+                    }
+                    database.update(ensuredBookmarked, podcast)
+                }
+
+                syncPlaylist(podcast.id, playlistEntity.id)
             }
         }
     }

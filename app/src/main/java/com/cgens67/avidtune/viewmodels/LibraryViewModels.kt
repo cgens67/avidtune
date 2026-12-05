@@ -27,6 +27,8 @@ import com.cgens67.avidtune.constants.LibraryFilter
 import com.cgens67.avidtune.constants.PlaylistSortDescendingKey
 import com.cgens67.avidtune.constants.PlaylistSortType
 import com.cgens67.avidtune.constants.PlaylistSortTypeKey
+import com.cgens67.avidtune.constants.PodcastSortDescendingKey
+import com.cgens67.avidtune.constants.PodcastSortTypeKey
 import com.cgens67.avidtune.constants.SongFilter
 import com.cgens67.avidtune.constants.SongFilterKey
 import com.cgens67.avidtune.constants.SongSortDescendingKey
@@ -291,6 +293,29 @@ constructor(
 }
 
 @HiltViewModel
+class LibraryPodcastsViewModel
+@Inject
+constructor(
+    @ApplicationContext context: Context,
+    database: MusicDatabase,
+    private val syncUtils: SyncUtils,
+) : ViewModel() {
+    val allPodcasts =
+        context.dataStore.data
+            .map {
+                it[PodcastSortTypeKey].toEnum(PlaylistSortType.CREATE_DATE) to (it[PodcastSortDescendingKey]
+                    ?: true)
+            }.distinctUntilChanged()
+            .flatMapLatest { (sortType, descending) ->
+                database.podcasts(sortType, descending)
+            }.stateIn(viewModelScope, SharingStarted.Lazily, null)
+
+    fun sync() {
+        viewModelScope.launch(Dispatchers.IO) { syncUtils.syncSavedPodcasts() }
+    }
+}
+
+@HiltViewModel
 class ArtistSongsViewModel
 @Inject
 constructor(
@@ -334,8 +359,12 @@ constructor(
             ).stateIn(viewModelScope, SharingStarted.Lazily, null)
     var albums = database.albumsLiked(AlbumSortType.CREATE_DATE, true)
         .stateIn(viewModelScope, SharingStarted.Lazily, null)
-    var playlists = database.playlists(PlaylistSortType.CREATE_DATE, true)
-        .stateIn(viewModelScope, SharingStarted.Lazily, null)
+    var playlists = combine(
+        database.playlists(PlaylistSortType.CREATE_DATE, true),
+        database.podcasts(PlaylistSortType.CREATE_DATE, true),
+    ) { playlists, podcasts ->
+        playlists + podcasts
+    }.stateIn(viewModelScope, SharingStarted.Lazily, null)
 
     init {
         viewModelScope.launch(Dispatchers.IO) {

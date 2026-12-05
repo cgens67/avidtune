@@ -1449,11 +1449,16 @@ fun YouTubeListItem(
                             ?.replace(" views", " $viewsStr", ignoreCase = true)
                             ?.replace(" plays", " $playsStr", ignoreCase = true)
                         
-                        joinByBullet(item.author?.name, item.publishDateText, views)
+                        val creator = item.author?.name ?: item.podcast?.name
+                        joinByBullet(creator, item.publishDateText, views)
                     }
                     
                     is PodcastItem -> {
-                        joinByBullet(item.author?.name, item.episodeCountText)
+                        val countText = item.episodeCountText?.takeUnless {
+                            it.equals(item.author?.name, ignoreCase = true) ||
+                                it.equals(item.title, ignoreCase = true)
+                        }
+                        joinByBullet(item.author?.name, countText)
                     }
                 },
             badges = badges,
@@ -1563,9 +1568,16 @@ fun YouTubeGridItem(
                             ?.replace('\u00a0', ' ')
                             ?.replace(" views", " $viewsStr", ignoreCase = true)
                             ?.replace(" plays", " $playsStr", ignoreCase = true)
-                        joinByBullet(item.author?.name, item.publishDateText, views)
+                        val creator = item.author?.name ?: item.podcast?.name
+                        joinByBullet(creator, item.publishDateText, views)
                     }
-                    is PodcastItem -> joinByBullet(item.author?.name, item.episodeCountText)
+                    is PodcastItem -> {
+                        val countText = item.episodeCountText?.takeUnless {
+                            it.equals(item.author?.name, ignoreCase = true) ||
+                                it.equals(item.title, ignoreCase = true)
+                        }
+                        joinByBullet(item.author?.name, countText)
+                    }
                 }
             if (subtitle != null) {
                 Text(
@@ -2645,9 +2657,16 @@ fun YouTubeSmallGridItem(
                 ?.replace('\u00a0', ' ')
                 ?.replace(" views", " $viewsStr", ignoreCase = true)
                 ?.replace(" plays", " $playsStr", ignoreCase = true)
-            joinByBullet(item.author?.name, item.publishDateText, views)
+            val creator = item.author?.name ?: item.podcast?.name
+            joinByBullet(creator, item.publishDateText, views)
         }
-        is PodcastItem -> item.episodeCountText ?: item.author?.name
+        is PodcastItem -> {
+            val countText = item.episodeCountText?.takeUnless {
+                it.equals(item.author?.name, ignoreCase = true) ||
+                    it.equals(item.title, ignoreCase = true)
+            }
+            countText ?: item.author?.name
+        }
     }
     SmallGridItem(
         title = item.title,

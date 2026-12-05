@@ -249,18 +249,23 @@ data class ArtistPage(
                 }
 
                 renderer.isPodcast -> {
+                    val author = PodcastPage.extractPodcastByline(renderer.subtitle?.runs).firstOrNull()
+                    val rawCount = renderer.subtitle?.runs?.lastOrNull()?.text?.trim()
+                    val episodeCount = rawCount?.takeIf { text ->
+                        text.any { it.isDigit() } &&
+                            !text.equals(author?.name, ignoreCase = true) &&
+                            !text.contains("view", ignoreCase = true) &&
+                            !text.contains("play", ignoreCase = true) &&
+                            !PodcastPage.isPublishDateText(text)
+                    }
                     PodcastItem(
                         id = renderer.navigationEndpoint.browseEndpoint?.browseId ?: return null,
                         title =
                             renderer.title.runs
                                 ?.firstOrNull()
                                 ?.text ?: return null,
-                        author = PodcastPage.extractPodcastByline(renderer.subtitle?.runs).firstOrNull(),
-                        episodeCountText =
-                            renderer.subtitle
-                                ?.runs
-                                ?.lastOrNull()
-                                ?.text,
+                        author = author,
+                        episodeCountText = episodeCount,
                         thumbnail = renderer.thumbnailRenderer.getThumbnailUrl(),
                         playEndpoint = renderer.thumbnailOverlay
                             ?.musicItemThumbnailOverlayRenderer?.content

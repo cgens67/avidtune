@@ -934,6 +934,7 @@
     <string name="top_result">上位の結果</string>
     <string name="videos">動画</string>
     <string name="episodes">エピソード</string>
+    <string name="podcasts">ポッドキャスト</string>
     <string name="other">その他</string>
     <string name="export_to_device">端末にエクスポート</string>
     <string name="download_as_audio_file">音声ファイルとしてダウンロード</string>

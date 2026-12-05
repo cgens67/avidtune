@@ -169,8 +169,9 @@ fun LibraryPlaylistListItem(
     trailingContent = {
         androidx.compose.material3.IconButton(
             onClick = {
+                val isPodcast = playlist.playlist.browseId?.startsWith("MPSP") == true
                 menuState.show {
-                    if (playlist.playlist.isEditable || playlist.songCount != 0) {
+                    if (!isPodcast && (playlist.playlist.isEditable || playlist.songCount != 0)) {
                         PlaylistMenu(
                             playlist = playlist,
                             coroutineScope = coroutineScope,
@@ -197,7 +198,8 @@ fun LibraryPlaylistListItem(
                                         playlistId = "RDAMPL$browseId",
                                         params = playlist.playlist.radioEndpointParams
                                     ),
-                                    isEditable = false
+                                    isEditable = false,
+                                    isPodcast = isPodcast
                                 ),
                                 coroutineScope = coroutineScope,
                                 onDismiss = menuState::dismiss
@@ -216,7 +218,8 @@ fun LibraryPlaylistListItem(
     modifier = modifier
         .fillMaxWidth()
         .clickable {
-            if (!playlist.playlist.isEditable && playlist.songCount == 0 && playlist.playlist.remoteSongCount != 0)
+            val isPodcast = playlist.playlist.browseId?.startsWith("MPSP") == true
+            if (isPodcast || (!playlist.playlist.isEditable && playlist.songCount == 0 && playlist.playlist.remoteSongCount != 0))
                 navController.navigate("online_playlist/${playlist.playlist.browseId}")
             else
                 navController.navigate("local_playlist/${playlist.id}")
@@ -239,14 +242,16 @@ fun LibraryPlaylistGridItem(
         .fillMaxWidth()
         .combinedClickable(
             onClick = {
-                if (!playlist.playlist.isEditable && playlist.songCount == 0 && playlist.playlist.remoteSongCount != 0)
+                val isPodcast = playlist.playlist.browseId?.startsWith("MPSP") == true
+                if (isPodcast || (!playlist.playlist.isEditable && playlist.songCount == 0 && playlist.playlist.remoteSongCount != 0))
                     navController.navigate("online_playlist/${playlist.playlist.browseId}")
                 else
                     navController.navigate("local_playlist/${playlist.id}")
             },
             onLongClick = {
+                val isPodcast = playlist.playlist.browseId?.startsWith("MPSP") == true
                 menuState.show {
-                    if (playlist.playlist.isEditable || playlist.songCount != 0) {
+                    if (!isPodcast && (playlist.playlist.isEditable || playlist.songCount != 0)) {
                         PlaylistMenu(
                             playlist = playlist,
                             coroutineScope = coroutineScope,
@@ -273,7 +278,8 @@ fun LibraryPlaylistGridItem(
                                         playlistId = "RDAMPL$browseId",
                                         params = playlist.playlist.radioEndpointParams
                                     ),
-                                    isEditable = false
+                                    isEditable = false,
+                                    isPodcast = isPodcast
                                 ),
                                 coroutineScope = coroutineScope,
                                 onDismiss = menuState::dismiss

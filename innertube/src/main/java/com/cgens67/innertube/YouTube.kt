@@ -1,6 +1,7 @@
 package com.cgens67.innertube
 
 import com.cgens67.innertube.models.AccountInfo
+import com.cgens67.innertube.models.Album
 import com.cgens67.innertube.models.AlbumItem
 import com.cgens67.innertube.models.Artist
 import com.cgens67.innertube.models.ArtistItem
@@ -444,20 +445,31 @@ object YouTube {
                 ?: detailHeader?.title?.runs?.firstOrNull()?.text
                 ?: musicHeader?.title?.runs?.firstOrNull()?.text
                 ?: ""
-            val author = PlaylistPage.ownerFromDetailSubtitle(header?.subtitle?.runs ?: detailHeader?.subtitle?.runs)
-                ?: header?.straplineTextOne?.runs?.firstOrNull()?.let { run ->
-                    Artist(run.text.trim(), run.navigationEndpoint?.browseEndpoint?.browseId)
-                }
-                ?: musicHeader?.straplineTextOne?.runs?.firstOrNull()?.let { run ->
-                    Artist(run.text.trim(), run.navigationEndpoint?.browseEndpoint?.browseId)
-                }
+            val straplineArtist = (header?.straplineTextOne?.runs ?: musicHeader?.straplineTextOne?.runs)?.let { runs ->
+                PageHelper.extractArtists(runs).firstOrNull()
+                    ?: runs.firstOrNull {
+                        it.text.isNotBlank() &&
+                            it.navigationEndpoint?.browseEndpoint?.browseId?.startsWith("MPSP") != true &&
+                            !PodcastPage.isNonAuthorMetadata(it.text)
+                    }?.let { run ->
+                        Artist(run.text.trim(), run.navigationEndpoint?.browseEndpoint?.browseId)
+                    }
+            }
+            val subtitleAuthor = PlaylistPage.ownerFromDetailSubtitle(header?.subtitle?.runs ?: detailHeader?.subtitle?.runs)
+                ?.takeUnless { it.id == null && it.name.trim().equals(title.trim(), ignoreCase = true) }
+            var author = if (playlistId.startsWith("MPSP")) {
+                straplineArtist ?: subtitleAuthor
+            } else {
+                subtitleAuthor ?: straplineArtist
+            }
             val songCountText = (header?.secondSubtitle ?: detailHeader?.secondSubtitle ?: musicHeader?.secondSubtitle)
                 ?.runs?.findLast { it.text.any { c -> c.isDigit() } }?.text
             val thumbnail = header?.thumbnail?.musicThumbnailRenderer?.thumbnail?.thumbnails?.lastOrNull()?.url
                 ?: detailHeader?.thumbnail?.musicThumbnailRenderer?.thumbnail?.thumbnails?.lastOrNull()?.url
                 ?: musicHeader?.thumbnail?.musicThumbnailRenderer?.thumbnails?.lastOrNull()?.url
                 ?: ""
-            val podcastContext = if (playlistId.startsWith("MPSP")) {
+            val isPodcastBrowse = playlistId.startsWith("MPSP")
+            val podcastContext = if (isPodcastBrowse) {
                 PodcastItem(
                     id = playlistId,
                     title = title,
@@ -471,7 +483,7 @@ object YouTube {
                 null
             }
 
-            val parsedSongs = shelfContents.mapNotNull { content ->
+            val rawParsedSongs = shelfContents.mapNotNull { content ->
                 content.musicResponsiveListItemRenderer?.let {
                     PlaylistPage.fromMusicResponsiveListItemRenderer(it)
                 } ?: content.musicMultiRowListItemRenderer?.let {
@@ -479,7 +491,49 @@ object YouTube {
                 }
             }
 
-            val isPodcastCollection = playlistId.startsWith("MPSP") || parsedSongs.any { it.isEpisode }
+            if (isPodcastBrowse && author == null) {
+                author = rawParsedSongs.firstOrNull { song ->
+                    song.artists.any { artist ->
+                        artist.id?.startsWith("MPSP") != true &&
+                            (artist.id != null || !artist.name.trim().equals(title.trim(), ignoreCase = true))
+                    }
+                }?.artists?.firstOrNull { artist ->
+                    artist.id?.startsWith("MPSP") != true &&
+                        (artist.id != null || !artist.name.trim().equals(title.trim(), ignoreCase = true))
+                } ?: rawParsedSongs.firstOrNull()?.id?.let { firstVideoId ->
+                    runCatching { innerTube.getMediaInfo(firstVideoId).getOrNull() }
+                        .getOrNull()
+                        ?.let { info ->
+                            info.author?.trim()
+                                ?.takeIf { it.isNotEmpty() && !it.equals(title.trim(), ignoreCase = true) }
+                                ?.let { Artist(it, info.authorId?.takeUnless { id -> id.startsWith("MPSP") }) }
+                        }
+                }
+            }
+
+            val parsedSongs = if (isPodcastBrowse) {
+                val showAlbum = title.takeIf { it.isNotBlank() }?.let { Album(name = it, id = playlistId) }
+                rawParsedSongs.map { song ->
+                    val resolvedAlbum = song.album ?: showAlbum
+                    val cleanedArtists = song.artists.filter { artist ->
+                        artist.id?.startsWith("MPSP") != true &&
+                            artist.id?.startsWith("MPREb_") != true &&
+                            artist.id != resolvedAlbum?.id &&
+                            (resolvedAlbum == null || artist.id != null || !artist.name.trim().equals(resolvedAlbum.name.trim(), ignoreCase = true))
+                    }.ifEmpty {
+                        listOfNotNull(author)
+                    }
+                    song.copy(
+                        artists = cleanedArtists,
+                        album = resolvedAlbum,
+                        isEpisode = true,
+                    )
+                }
+            } else {
+                rawParsedSongs
+            }
+
+            val isPodcastCollection = isPodcastBrowse || parsedSongs.any { it.isEpisode }
 
             PlaylistPage(
                 playlist = PlaylistItem(

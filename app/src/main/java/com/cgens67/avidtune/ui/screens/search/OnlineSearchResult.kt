@@ -143,20 +143,20 @@ fun OnlineSearchResult(
                 when {
                     title.contains("top") || title.contains("principal") || title.contains("result") || title.contains("resultado") -> 1
                     title.contains("song") || title.contains("cancion") || title.contains("canción") -> 2
-                    title.contains("video") -> 3
-                    title.contains("episode") || title.contains("episodio") || title.contains("podcast") -> 4
-                    title.contains("album") || title.contains("álbum") -> 5
-                    title.contains("artist") || title.contains("artista") -> 6
-                    title.contains("playlist") || title.contains("lista") -> 7
-                    title.contains("profile") || title.contains("perfil") -> 8
+                    title.contains("podcast") -> 4
+                    title.contains("episode") || title.contains("episodio") -> 5
+                    title.contains("album") || title.contains("álbum") -> 6
+                    title.contains("artist") || title.contains("artista") -> 7
+                    title.contains("playlist") || title.contains("lista") -> 8
+                    title.contains("profile") || title.contains("perfil") -> 9
                     isFirstFromApi -> 1 // Fallback if API returned it first but it's localized differently
                     summary.items.firstOrNull() is SongItem -> 2
-                    summary.items.firstOrNull() is AlbumItem -> 5
-                    summary.items.firstOrNull() is ArtistItem -> 6
-                    summary.items.firstOrNull() is PlaylistItem -> 7
-                    summary.items.firstOrNull() is EpisodeItem -> 4
                     summary.items.firstOrNull() is PodcastItem -> 4
-                    else -> 9
+                    summary.items.firstOrNull() is EpisodeItem -> 5
+                    summary.items.firstOrNull() is AlbumItem -> 6
+                    summary.items.firstOrNull() is ArtistItem -> 7
+                    summary.items.firstOrNull() is PlaylistItem -> 8
+                    else -> 10
                 }
             }
     }
@@ -729,7 +729,8 @@ private fun LandscapeTopResultSpotlight(
                     is AlbumItem -> stringResource(R.string.albums)
                     is ArtistItem -> stringResource(R.string.artists)
                     is PlaylistItem -> stringResource(R.string.playlists)
-                    is EpisodeItem, is PodcastItem -> stringResource(R.string.episodes)
+                    is EpisodeItem -> stringResource(R.string.episodes)
+                    is PodcastItem -> stringResource(R.string.podcasts)
                 }
 
                 // Spotlight header row with type pill + quick primary action button
@@ -980,7 +981,8 @@ private fun getTranslatedSearchSummaryTitle(title: String): String {
         titleLower.contains("top") || titleLower.contains("principal") || titleLower.contains("result") || titleLower.contains("resultado") -> stringResource(R.string.top_result)
         titleLower.contains("song") || titleLower.contains("cancion") || titleLower.contains("canción") -> stringResource(R.string.songs)
         titleLower.contains("video") || titleLower.contains("vídeo") -> stringResource(R.string.videos)
-        titleLower.contains("episode") || titleLower.contains("episodio") || titleLower.contains("podcast") -> stringResource(R.string.episodes)
+        titleLower.contains("podcast") -> stringResource(R.string.podcasts)
+        titleLower.contains("episode") || titleLower.contains("episodio") -> stringResource(R.string.episodes)
         titleLower.contains("album") || titleLower.contains("álbum") -> stringResource(R.string.albums)
         titleLower.contains("artist") || titleLower.contains("artista") -> stringResource(R.string.artists)
         titleLower.contains("playlist") || titleLower.contains("lista") -> stringResource(R.string.playlists)
