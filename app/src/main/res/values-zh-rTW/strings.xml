@@ -167,6 +167,9 @@
     <plurals name="n_song">
         <item quantity="other">%d 首歌曲</item>
     </plurals>
+    <plurals name="n_episode">
+        <item quantity="other">%d 集</item>
+    </plurals>
     <plurals name="n_artist">
         <item quantity="other">%d 位歌手</item>
     </plurals>
@@ -1822,4 +1825,45 @@
     <string name="translating">正在翻譯…</string>
     <string name="translated">已翻譯</string>
     <string name="comment_gif">留言 GIF</string>
+
+    <plurals name="hour">
+        <item quantity="other">%d 小時</item>
+    </plurals>
+
+    <string name="playlist_description_hm">這個精心建立的播放清單包含 %1$s，總長度為 %2$s %3$s。祝您聆聽愉快。</string>
+    <string name="playlist_description_h">這個精心建立的播放清單包含 %1$s，總長度為 %2$s。祝您聆聽愉快。</string>
+    <string name="playlist_description_m">這個精心建立的播放清單包含 %1$s，總長度為 %2$s。祝您聆聽愉快。</string>
+    <string name="playlist_description_short">這個精心建立的播放清單包含 %1$s。祝您聆聽愉快。</string>
+
+    <string name="filter_eps">EP</string>
+    <string name="filter_singles">單曲</string>
+    <string name="sort_recommended">推薦</string>
+    <string name="sort_title">標題</string>
+    <string name="sort_artist">演出者</string>
+    <string name="sort_year">發行年份</string>
+    <string name="new_releases_subtitle">根據您常聽的演出者推薦最新發行作品</string>
+    <string name="new_releases_empty_filter">沒有符合所選篩選條件的發行作品</string>
+    <string name="reset_filters">重設篩選條件</string>
+    <string name="load_failed_retry">無法載入最新發行</string>
+
+    <string name="ongoing_downloads">進行中的下載</string>
+    <string name="ongoing_downloads_subtitle">管理離線下載與裝置音訊匯出</string>
+    <string name="ongoing_downloads_active_count">%1$d 個進行中、%2$d 個已暫停</string>
+    <string name="offline_downloads_section">離線媒體庫下載</string>
+    <string name="exports_section">匯出至裝置</string>
+    <string name="pause_all">全部暫停</string>
+    <string name="resume_all">全部繼續</string>
+    <string name="cancel_all">全部取消</string>
+    <string name="clear_finished">清除已完成項目</string>
+    <string name="resume">繼續</string>
+    <string name="queued">排隊中</string>
+    <string name="paused">已暫停</string>
+    <string name="removing">正在移除…</string>
+    <string name="export_paused">匯出已暫停</string>
+    <string name="batch_export_paused">批次匯出已暫停</string>
+    <string name="no_ongoing_downloads">沒有進行中的下載</string>
+    <string name="no_ongoing_downloads_desc">使用中的離線下載與裝置音訊匯出會顯示在這裡。</string>
+    <string name="storage_hero_subtitle">輕觸圖表任一區段即可檢視空間使用量</string>
+    <string name="storage_limit_label">快取上限</string>
+    <string name="view_ongoing_downloads">檢視進行中</string>
 </resources>

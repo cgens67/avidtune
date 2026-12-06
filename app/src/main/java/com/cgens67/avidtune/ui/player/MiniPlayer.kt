@@ -364,6 +364,9 @@ fun ModernMiniPlayerContent(
     isExplicit: Boolean = false
 ) {
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
+    val currentSong by playerConnection.currentSong.collectAsState(initial = null)
+    val resolvedMetadata = rememberResolvedPlayerMetadata(rawMediaMetadata = mediaMetadata, currentSong = currentSong)
+    val displayMetadata = resolvedMetadata ?: mediaMetadata
     val isPlaying by playerConnection.isPlaying.collectAsState()
     val playbackState by playerConnection.playbackState.collectAsState()
     val canSkipPrevious by playerConnection.canSkipPrevious.collectAsState()
@@ -438,7 +441,7 @@ fun ModernMiniPlayerContent(
                     .clip(CircleShape)
                     .background(color = outlineColor.copy(alpha = 0.2f))
             ) {
-                mediaMetadata?.let { metadata ->
+                displayMetadata?.let { metadata ->
                     AsyncImage(
                         model = metadata.thumbnailUrl,
                         contentDescription = null,
@@ -455,7 +458,7 @@ fun ModernMiniPlayerContent(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.Center
             ) {
-                mediaMetadata?.let { metadata ->
+                displayMetadata?.let { metadata ->
                     Text(
                         text = metadata.title,
                         color = onSurfaceColor,
@@ -560,6 +563,9 @@ fun AppleMiniPlayerContent(
     isExplicit: Boolean = false
 ) {
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
+    val currentSong by playerConnection.currentSong.collectAsState(initial = null)
+    val resolvedMetadata = rememberResolvedPlayerMetadata(rawMediaMetadata = mediaMetadata, currentSong = currentSong)
+    val displayMetadata = resolvedMetadata ?: mediaMetadata
     val isPlaying by playerConnection.isPlaying.collectAsState()
     val playbackState by playerConnection.playbackState.collectAsState()
     val canSkipNext by playerConnection.canSkipNext.collectAsState()
@@ -646,7 +652,7 @@ fun AppleMiniPlayerContent(
                     .clip(MaterialShapes.Cookie4Sided.toShape())
                     .background(color = outlineColor.copy(alpha = 0.2f))
             ) {
-                mediaMetadata?.let { metadata ->
+                displayMetadata?.let { metadata ->
                     AsyncImage(
                         model = metadata.thumbnailUrl,
                         contentDescription = null,
@@ -663,7 +669,7 @@ fun AppleMiniPlayerContent(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.Center
             ) {
-                mediaMetadata?.let { metadata ->
+                displayMetadata?.let { metadata ->
                     Text(
                         text = metadata.title,
                         color = onSurfaceColor,
@@ -1149,6 +1155,9 @@ fun NewMiniPlayerContent(
     val isPlaying by playerConnection.isPlaying.collectAsState()
     val playbackState by playerConnection.playbackState.collectAsState()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
+    val currentSong by playerConnection.currentSong.collectAsState(initial = null)
+    val resolvedMetadata = rememberResolvedPlayerMetadata(rawMediaMetadata = mediaMetadata, currentSong = currentSong)
+    val displayMetadata = resolvedMetadata ?: mediaMetadata
     val canSkipPrevious by playerConnection.canSkipPrevious.collectAsState()
     val canSkipNext by playerConnection.canSkipNext.collectAsState()
 
@@ -1169,7 +1178,7 @@ fun NewMiniPlayerContent(
             .padding(horizontal = 8.dp, vertical = 8.dp),
     ) {
         MiniPlayerArtwork(
-            mediaMetadata = mediaMetadata,
+            mediaMetadata = displayMetadata,
             position = position,
             duration = duration,
             isLoading = isLoading,
@@ -1178,7 +1187,7 @@ fun NewMiniPlayerContent(
 
         Spacer(modifier = Modifier.width(5.dp))
 
-        mediaMetadata?.let {
+        displayMetadata?.let {
             MiniPlayerInfo(
                 mediaMetadata = it,
                 isExplicit = isExplicit || it.explicit,

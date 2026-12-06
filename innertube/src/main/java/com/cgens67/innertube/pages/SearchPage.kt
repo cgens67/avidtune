@@ -118,7 +118,7 @@ object SearchPage {
                 val metadataRuns = renderer.flexColumns
                     .drop(1)
                     .flatMap { it.musicResponsiveListItemFlexColumnRenderer.text?.runs.orEmpty() }
-                val artists = PageHelper.extractArtists(metadataRuns).ifEmpty { fallbackArtists }
+                val artists = PageHelper.extractArtistsFromSegments(metadataRuns).ifEmpty { fallbackArtists }
                 val albumRun = PageHelper.extractRuns(renderer.flexColumns, "MUSIC_PAGE_TYPE_ALBUM").firstOrNull()
 
                 SongItem(
@@ -240,7 +240,9 @@ object SearchPage {
                             ?.runs
                             ?.firstOrNull()
                             ?.text ?: return null,
-                    artists = PageHelper.extractArtists(secondaryLine.getOrNull(1)),
+                    artists = PageHelper.extractArtistsFromSegments(
+                        renderer.flexColumns.getOrNull(1)?.musicResponsiveListItemFlexColumnRenderer?.text?.runs
+                    ),
                     year =
                         secondaryLine
                             .getOrNull(2)

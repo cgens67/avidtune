@@ -172,6 +172,10 @@
         <item quantity="one">"%d ഗാനം"</item>
         <item quantity="other">"%d ഗാനം"</item>
     </plurals>
+    <plurals name="n_episode">
+        <item quantity="one">%d എപ്പിസോഡ്</item>
+        <item quantity="other">%d എപ്പിസോഡുകൾ</item>
+    </plurals>
     <plurals name="n_artist">
         <item quantity="one">"%d കലാകാരൻ"</item>
         <item quantity="other">"%d കലാകാരൻ"</item>

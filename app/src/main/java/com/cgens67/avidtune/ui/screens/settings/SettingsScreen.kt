@@ -871,6 +871,14 @@ private fun buildSettingsGroups(
                     onClick = { resetSearch(); navController.navigate("settings/multi_device") }
                 ),
                 SettingsItem(
+                    icon = painterResource(R.drawable.download),
+                    title = stringResource(R.string.ongoing_downloads),
+                    subtitle = stringResource(R.string.ongoing_downloads_subtitle),
+                    accentColor = MaterialTheme.colorScheme.secondary,
+                    keywords = listOf("ongoing", "downloads", "export", "pause", "cancel", "queue"),
+                    onClick = { resetSearch(); navController.navigate("ongoing_downloads") }
+                ),
+                SettingsItem(
                     icon = painterResource(R.drawable.schedule),
                     title = stringResource(R.string.alarm),
                     subtitle = stringResource(R.string.alarm),
@@ -1517,6 +1525,12 @@ private fun buildInternalItems(navController: NavController, resetSearch: () -> 
             title = stringResource(R.string.update_files),
             keywords = listOf("update", "files", "apk", "storage", "clear", "downloads"),
             onClick = { resetSearch(); navController.navigate("settings/storage") }
+        ),
+        SettingsItem(
+            icon = painterResource(R.drawable.download),
+            title = stringResource(R.string.ongoing_downloads),
+            keywords = listOf("ongoing", "downloads", "export", "pause", "resume", "cancel", "transfers"),
+            onClick = { resetSearch(); navController.navigate("ongoing_downloads") }
         ),
 
         // Privacy

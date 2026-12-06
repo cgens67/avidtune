@@ -135,6 +135,10 @@
         <item quantity="one">%d song</item>
         <item quantity="other">%d songs</item>
     </plurals>
+    <plurals name="n_episode">
+        <item quantity="one">%d ଏପିସୋଡ୍</item>
+        <item quantity="other">%d ଏପିସୋଡ୍</item>
+    </plurals>
     <plurals name="n_artist">
         <item quantity="one">%d artist</item>
         <item quantity="other">%d artists</item>

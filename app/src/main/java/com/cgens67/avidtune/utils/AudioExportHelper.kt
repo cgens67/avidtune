@@ -208,6 +208,7 @@ object AudioExportHelper {
         onCacheHit: (ext: String, totalBytes: Long, source: String) -> Unit = { _, _, _ -> },
         onPhase: (ExportPhase) -> Unit = {},
         onProgress: (downloadedBytes: Long, totalBytes: Long, fraction: Float) -> Unit = { _, _, _ -> },
+        awaitIfPaused: suspend () -> Unit = {},
     ): ExportedTrackOutcome? {
         val mediaId = song.song.id
         val dbFormat = runCatching { database.format(mediaId).firstOrNull() }.getOrNull()
@@ -290,6 +291,7 @@ object AudioExportHelper {
                                 var lastUpdateTime = System.currentTimeMillis()
                                 while (totalBytesRead < contentLength) {
                                     currentCoroutineContext().ensureActive()
+                                    awaitIfPaused()
                                     val bytesRead = dataSource.read(buffer, 0, buffer.size)
                                     if (bytesRead == C.RESULT_END_OF_INPUT) break
                                     if (bytesRead > 0) {
@@ -315,6 +317,7 @@ object AudioExportHelper {
                             }
 
                             cacheReadComplete = true
+                            awaitIfPaused()
                             onProgress(totalBytesRead, contentLength, 1f)
 
                             finalizeAndSaveExport(
@@ -368,6 +371,7 @@ object AudioExportHelper {
         totalTracks: Int? = null,
         onPhase: (ExportPhase) -> Unit = {},
         onProgress: (downloadedBytes: Long, totalBytes: Long, fraction: Float) -> Unit = { _, _, _ -> },
+        awaitIfPaused: suspend () -> Unit = {},
     ): ExportedTrackOutcome {
         val tempDir = File(context.cacheDir, "export_tmp").apply { mkdirs() }
         val rawTempFile = File(tempDir, "${song.id}_${System.nanoTime()}.raw")
@@ -425,6 +429,7 @@ object AudioExportHelper {
                                 try {
                                     while (inputStream.read(buffer).also { bytesRead = it } != -1) {
                                         currentCoroutineContext().ensureActive()
+                                        awaitIfPaused()
                                         fos.write(buffer, 0, bytesRead)
                                         totalBytesRead += bytesRead
                                         val now = System.currentTimeMillis()
@@ -453,6 +458,7 @@ object AudioExportHelper {
                 }
 
                 currentCoroutineContext().ensureActive()
+                awaitIfPaused()
                 if (totalBytesRead <= 0L || !rawTempFile.exists()) {
                     throw IllegalStateException(context.getString(R.string.export_error_zero_bytes))
                 }

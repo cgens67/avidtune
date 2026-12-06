@@ -3564,7 +3564,11 @@ private fun CachePlaylistHeroHeader(
     val totalDuration = remember(songs) { songs.sumOf { it.song.duration } }
     val hours = totalDuration / 3600
     val minutes = (totalDuration % 3600) / 60
-    val durationStr = if (hours > 0) "${hours}h ${minutes}m" else "${minutes}m"
+    val durationStr = if (hours > 0) {
+        stringResource(R.string.duration_hours_minutes, hours, minutes)
+    } else {
+        stringResource(R.string.minutes_short, minutes)
+    }
     val artworkUrl = songs.firstOrNull()?.song?.thumbnailUrl
 
     Column(

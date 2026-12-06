@@ -158,6 +158,10 @@
         <item quantity="one">%d τραγούδι</item>
         <item quantity="other">%d τραγούδια</item>
     </plurals>
+    <plurals name="n_episode">
+        <item quantity="one">%d επεισόδιο</item>
+        <item quantity="other">%d επεισόδια</item>
+    </plurals>
     <plurals name="n_artist">
         <item quantity="one">%d καλλιτέχνης</item>
         <item quantity="other">%d καλλιτέχνες</item>

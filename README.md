@@ -18,7 +18,7 @@
 
 <br/>
 
-[**Download**](#download) · [**Features**](#features) · [**Docs**](https://avidtune.gitbook.io/) · [**Contributing**](#contributing) · [**Support**](#support) · [**Disclaimer**](#disclaimer)
+[**Download**](#download) · [**Features**](#features) · [**Docs**](https://avidtune.vercel.app/docs) · [**Contributing**](#contributing) · [**Disclaimer**](#disclaimer)
 
 </div>
 
@@ -85,43 +85,30 @@
 
 Grab the latest signed APK from the [Releases](https://github.com/cgens67/AvidTune/releases) page or visit the [official website](https://avidtune.vercel.app/). Sideloading requires enabling "Install unknown apps" for whichever app you download it with.
 
-For setup guides and documentation, visit the [AvidTune Docs](https://avidtune.gitbook.io/).
-
+For setup guides and documentation, visit the [AvidTune Docs](https://avidtune.vercel.app/docs).
+ 
 </div>
-
+ 
 ---
-
+ 
 <div align="center">
-
+ 
 <h1><a id="contributing"></a>Contributing</h1>
-
+ 
 We welcome contributions to AvidTune. Please review our [Contributing Guide](CONTRIBUTING.md) and [Code of Conduct](CODE_OF_CONDUCT.md) before submitting a Pull Request.
-
-[**Contributing Guide**](CONTRIBUTING.md) · [**Code of Conduct**](CODE_OF_CONDUCT.md) · [**Crowdin**](https://crowdin.com/project/avidtune) · [**POEditor**](https://poeditor.com/join/project/208BwCVazA) · [**Telegram Updates**](https://t.me/avidtuneupdates)
-
+ 
+[**Contributing Guide**](CONTRIBUTING.md) · [**Code of Conduct**](CODE_OF_CONDUCT.md) · [**Telegram Updates**](https://t.me/avidtuneupdates)
+ 
 ### Thanks to all contributors ❤
-
+ 
 <a href="https://github.com/cgens67/AvidTune/graphs/contributors">
   <img src="https://contrib.rocks/image?repo=cgens67/AvidTune" alt="AvidTune contributors" />
 </a>
-
+ 
 </div>
-
+ 
 ---
-
-<div align="center">
-
-<h1><a id="support"></a>Support</h1>
-
-AvidTune is free and open-source software. If you find it useful, consider starring the repository or contributing translations and feedback.
-
-<br/>
-<img src="https://github.com/cgens67/avidtune-assets/raw/main/upi_support.jpg" alt="Support QR" width="250" />
-
-</div>
-
----
-
+ 
 <div align="center">
 
 <h1><a id="disclaimer"></a>Disclaimer & Legal Notice</h1>

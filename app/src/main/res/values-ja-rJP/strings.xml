@@ -1632,6 +1632,9 @@
     <plurals name="n_song">
         <item quantity="other">%d 曲</item>
     </plurals>
+    <plurals name="n_episode">
+        <item quantity="other">%d エピソード</item>
+    </plurals>
     <plurals name="n_artist">
         <item quantity="other">%d 人のアーティスト</item>
     </plurals>
@@ -1671,7 +1674,47 @@
     <plurals name="profiles_count">
         <item quantity="other">%1$d 件のプロファイル</item>
     </plurals>
+    <plurals name="hour">
+        <item quantity="other">%d 時間</item>
+    </plurals>
     <plurals name="band_count">
         <item quantity="other">%1$d バンド</item>
     </plurals>
+
+    <string name="playlist_description_hm">この厳選されたプレイリストには %1$s が収録されています。合計 %2$s %3$s の音楽をお楽しみください。</string>
+    <string name="playlist_description_h">この厳選されたプレイリストには %1$s が収録されています。合計 %2$s の音楽をお楽しみください。</string>
+    <string name="playlist_description_m">この厳選されたプレイリストには %1$s が収録されています。合計 %2$s の音楽をお楽しみください。</string>
+    <string name="playlist_description_short">この厳選されたプレイリストには %1$s が収録されています。音楽をお楽しみください。</string>
+
+    <string name="filter_eps">EP</string>
+    <string name="filter_singles">シングル</string>
+    <string name="sort_recommended">おすすめ順</string>
+    <string name="sort_title">タイトル</string>
+    <string name="sort_artist">アーティスト</string>
+    <string name="sort_year">リリース年</string>
+    <string name="new_releases_subtitle">よく聴くアーティストに合わせた最新リリース</string>
+    <string name="new_releases_empty_filter">選択したフィルターに一致するリリースがありません</string>
+    <string name="reset_filters">フィルターをリセット</string>
+    <string name="load_failed_retry">ニューリリースを読み込めませんでした</string>
+
+    <string name="ongoing_downloads">進行中のダウンロード</string>
+    <string name="ongoing_downloads_subtitle">オフラインダウンロードとデバイスへの書き出しを管理</string>
+    <string name="ongoing_downloads_active_count">%1$d 件進行中、%2$d 件一時停止中</string>
+    <string name="offline_downloads_section">オフラインライブラリのダウンロード</string>
+    <string name="exports_section">デバイスへ書き出し</string>
+    <string name="pause_all">すべて一時停止</string>
+    <string name="resume_all">すべて再開</string>
+    <string name="cancel_all">すべてキャンセル</string>
+    <string name="clear_finished">完了済みを削除</string>
+    <string name="resume">再開</string>
+    <string name="queued">待機中</string>
+    <string name="paused">一時停止</string>
+    <string name="removing">削除中…</string>
+    <string name="export_paused">書き出し一時停止</string>
+    <string name="batch_export_paused">一括書き出し一時停止</string>
+    <string name="no_ongoing_downloads">進行中のダウンロードはありません</string>
+    <string name="no_ongoing_downloads_desc">進行中のオフラインダウンロードやデバイスへの音声書き出しがここに表示されます。</string>
+    <string name="storage_hero_subtitle">グラフの各項目をタップして使用容量を確認できます</string>
+    <string name="storage_limit_label">キャッシュ上限</string>
+    <string name="view_ongoing_downloads">進行中を表示</string>
 </resources>

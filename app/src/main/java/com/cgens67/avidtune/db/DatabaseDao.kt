@@ -660,6 +660,28 @@ interface DatabaseDao {
     @Query("DELETE FROM artist WHERE id LIKE 'LA%' AND id NOT IN (SELECT DISTINCT artistId FROM song_artist_map)")
     fun deleteOrphanLocalArtists()
 
+    @Query("SELECT * FROM artist")
+    fun allArtistEntities(): List<ArtistEntity>
+
+    @Query("DELETE FROM song_artist_map WHERE artistId = :artistId")
+    fun deleteSongArtistMapsByArtist(artistId: String)
+
+    @Query("DELETE FROM album_artist_map WHERE artistId = :artistId")
+    fun deleteAlbumArtistMapsByArtist(artistId: String)
+
+    @Transaction
+    fun cleanupInvalidArtists() {
+        val invalidArtists = allArtistEntities().filter { artist ->
+            PageHelper.isInvalidArtistToken(artist.name)
+        }
+        invalidArtists.forEach { artist ->
+            deleteSongArtistMapsByArtist(artist.id)
+            deleteAlbumArtistMapsByArtist(artist.id)
+            delete(artist)
+        }
+        deleteOrphanLocalArtists()
+    }
+
     fun artists(
         sortType: ArtistSortType,
         descending: Boolean,
@@ -1133,7 +1155,20 @@ interface DatabaseDao {
     ) {
         if (insert(mediaMetadata.toSongEntity().let(block)) == -1L) return
 
-        val expandedArtists = mediaMetadata.artists.flatMap { artist ->
+        val albumId = mediaMetadata.album?.id?.takeIf { it.isNotBlank() }
+        val albumTitle = mediaMetadata.album?.title?.trim()
+        val validArtists = mediaMetadata.artists.filter { artist ->
+            if (PageHelper.isInvalidArtistToken(artist.name)) return@filter false
+            val id = artist.id?.takeIf { it.isNotBlank() }
+            if (id != null) {
+                !id.startsWith("MPSP") && !id.startsWith("MPREb_") && id != albumId
+            } else {
+                artist.name.isNotBlank() &&
+                    (albumTitle == null || !artist.name.trim().equals(albumTitle, ignoreCase = true))
+            }
+        }
+
+        val expandedArtists = validArtists.flatMap { artist ->
             if (artist.id == null || artist.id.startsWith("LA")) {
                 PageHelper.splitArtistNames(artist.name).map { name ->
                     MediaMetadata.Artist(
@@ -1144,7 +1179,7 @@ interface DatabaseDao {
             } else {
                 listOf(artist)
             }
-        }.ifEmpty { mediaMetadata.artists }
+        }.filter { !PageHelper.isInvalidArtistToken(it.name) }
 
         expandedArtists.forEachIndexed { index, artist ->
             val artistId =
@@ -1231,7 +1266,20 @@ interface DatabaseDao {
         )
         songArtistMap(song.id).forEach(::delete)
 
-        val expandedArtists = mediaMetadata.artists.flatMap { artist ->
+        val albumId = mediaMetadata.album?.id?.takeIf { it.isNotBlank() }
+        val albumTitle = mediaMetadata.album?.title?.trim()
+        val validArtists = mediaMetadata.artists.filter { artist ->
+            if (PageHelper.isInvalidArtistToken(artist.name)) return@filter false
+            val id = artist.id?.takeIf { it.isNotBlank() }
+            if (id != null) {
+                !id.startsWith("MPSP") && !id.startsWith("MPREb_") && id != albumId
+            } else {
+                artist.name.isNotBlank() &&
+                    (albumTitle == null || !artist.name.trim().equals(albumTitle, ignoreCase = true))
+            }
+        }
+
+        val expandedArtists = validArtists.flatMap { artist ->
             if (artist.id == null || artist.id.startsWith("LA")) {
                 PageHelper.splitArtistNames(artist.name).map { name ->
                     MediaMetadata.Artist(
@@ -1242,7 +1290,7 @@ interface DatabaseDao {
             } else {
                 listOf(artist)
             }
-        }.ifEmpty { mediaMetadata.artists }
+        }.filter { !PageHelper.isInvalidArtistToken(it.name) }
 
         expandedArtists.forEachIndexed { index, artist ->
             val artistId =

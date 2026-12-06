@@ -176,6 +176,12 @@
         <item quantity="many">"%d utworów"</item>
         <item quantity="other">"%d utworów"</item>
     </plurals>
+    <plurals name="n_episode">
+        <item quantity="one">%d odcinek</item>
+        <item quantity="few">%d odcinki</item>
+        <item quantity="many">%d odcinków</item>
+        <item quantity="other">%d odcinków</item>
+    </plurals>
     <plurals name="n_artist">
         <item quantity="one">"%d wykonawca"</item>
         <item quantity="few">"%d wykonawcy"</item>
@@ -586,4 +592,50 @@ Aplikacja zrestartuje się automatycznie."</string>
     <string name="reset_button">"Reset"</string>
     <string name="processing_songs">"Przetwarzanie utworów..."</string>
     <string name="understood">"Rozumiem"</string>
+
+    <string name="minutes_short">%1$d min</string>
+    <string name="duration_hours_minutes">%1$d godz. %2$d min</string>
+    <plurals name="hour">
+        <item quantity="one">1 godzina</item>
+        <item quantity="few">%d godziny</item>
+        <item quantity="many">%d godzin</item>
+        <item quantity="other">%d godziny</item>
+    </plurals>
+
+    <string name="playlist_description_hm">Ta starannie przygotowana playlista zawiera %1$s. Ciesz się łącznym czasem %2$s i %3$s muzyki. Miłego słuchania.</string>
+    <string name="playlist_description_h">Ta starannie przygotowana playlista zawiera %1$s. Ciesz się łącznym czasem %2$s muzyki. Miłego słuchania.</string>
+    <string name="playlist_description_m">Ta starannie przygotowana playlista zawiera %1$s. Ciesz się łącznym czasem %2$s muzyki. Miłego słuchania.</string>
+    <string name="playlist_description_short">Ta starannie przygotowana playlista zawiera %1$s. Miłego słuchania.</string>
+
+    <string name="filter_eps">EP</string>
+    <string name="filter_singles">Single</string>
+    <string name="sort_recommended">Polecane</string>
+    <string name="sort_title">Tytuł</string>
+    <string name="sort_artist">Wykonawca</string>
+    <string name="sort_year">Rok wydania</string>
+    <string name="new_releases_subtitle">Świeże premiery dopasowane do wykonawców, których słuchasz</string>
+    <string name="new_releases_empty_filter">Brak wydań pasujących do wybranych filtrów</string>
+    <string name="reset_filters">Resetuj filtry</string>
+    <string name="load_failed_retry">Nie udało się wczytać nowych wydań</string>
+
+    <string name="ongoing_downloads">Trwające pobieranie</string>
+    <string name="ongoing_downloads_subtitle">Zarządzaj pobieraniem offline i eksportem na urządzenie</string>
+    <string name="ongoing_downloads_active_count">%1$d aktywnych, %2$d wstrzymanych</string>
+    <string name="offline_downloads_section">Pobieranie do biblioteki offline</string>
+    <string name="exports_section">Eksport na urządzenie</string>
+    <string name="pause_all">Wstrzymaj wszystko</string>
+    <string name="resume_all">Wznów wszystko</string>
+    <string name="cancel_all">Anuluj wszystko</string>
+    <string name="clear_finished">Wyczyść ukończone</string>
+    <string name="resume">Wznów</string>
+    <string name="queued">W kolejce</string>
+    <string name="paused">Wstrzymano</string>
+    <string name="removing">Usuwanie…</string>
+    <string name="export_paused">Eksport wstrzymany</string>
+    <string name="batch_export_paused">Eksport zbiorczy wstrzymany</string>
+    <string name="no_ongoing_downloads">Brak trwającego pobierania</string>
+    <string name="no_ongoing_downloads_desc">Tutaj pojawią się aktywne pobierania offline oraz eksporty audio na urządzenie.</string>
+    <string name="storage_hero_subtitle">Dotknij dowolnego segmentu wykresu, aby sprawdzić zajęte miejsce</string>
+    <string name="storage_limit_label">Limit pamięci podręcznej</string>
+    <string name="view_ongoing_downloads">Pokaż trwające</string>
 </resources>

@@ -18,14 +18,15 @@ data class AlbumPage(
         fun getSong(renderer: MusicResponsiveListItemRenderer, album: AlbumItem? = null): SongItem? {
             val libraryTokens = PageHelper.extractLibraryTokensFromMenuItems(renderer.menu?.menuRenderer?.items)
             val subtitle = renderer.flexColumns.getOrNull(1)?.musicResponsiveListItemFlexColumnRenderer?.text?.runs
-            val artists = PageHelper.extractArtists(subtitle).ifEmpty {
+            val artists = PageHelper.extractArtistsFromSegments(subtitle).ifEmpty {
                 if (album?.playlistId?.startsWith("OLAK") == true ||
                     album?.browseId?.startsWith("FEmusic_library_privately_owned_release_detail") == true
                 ) {
                     subtitle?.splitBySeparator()?.firstOrNull()?.oddElements()
                         ?.mapNotNull { run ->
-                            if (run.navigationEndpoint == null && run.text.isNotBlank()) {
-                                Artist(run.text, null)
+                            val clean = run.text.trim()
+                            if (run.navigationEndpoint == null && !PageHelper.isInvalidArtistToken(clean)) {
+                                Artist(clean, null)
                             } else {
                                 PageHelper.extractArtists(listOf(run)).firstOrNull()
                             }

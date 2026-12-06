@@ -158,6 +158,10 @@
         <item quantity="one">%d brano</item>
         <item quantity="other">%d brani</item>
     </plurals>
+    <plurals name="n_episode">
+        <item quantity="one">%d episodio</item>
+        <item quantity="other">%d episodi</item>
+    </plurals>
     <plurals name="n_artist">
         <item quantity="one">%d artista</item>
         <item quantity="other">%d artisti</item>
@@ -441,4 +445,48 @@
     <string name="clear_song_cache_confirmation">Sei sicuro di voler cancellare la cache dei brani? Questo libererà spazio ma potrebbe influenzare temporaneamente le prestazioni di riproduzione.</string>
     <string name="clear_image_cache_confirmation">Sei sicuro di voler cancellare la cache dell\'immagine? L\'arte dell\'album e le immagini dell\'artista dovranno essere riscaricate.</string>
     <string name="confirm">Conferma</string>
+
+    <string name="minutes_short">%1$d min</string>
+    <string name="duration_hours_minutes">%1$d h %2$d min</string>
+    <plurals name="hour">
+        <item quantity="one">1 ora</item>
+        <item quantity="other">%d ore</item>
+    </plurals>
+
+    <string name="playlist_description_hm">Questa playlist creata con cura include %1$s. Goditi un totale di %2$s e %3$s di musica. Buon ascolto.</string>
+    <string name="playlist_description_h">Questa playlist creata con cura include %1$s. Goditi un totale di %2$s di musica. Buon ascolto.</string>
+    <string name="playlist_description_m">Questa playlist creata con cura include %1$s. Goditi un totale di %2$s di musica. Buon ascolto.</string>
+    <string name="playlist_description_short">Questa playlist creata con cura include %1$s. Buon ascolto.</string>
+
+    <string name="filter_eps">EP</string>
+    <string name="filter_singles">Singoli</string>
+    <string name="sort_recommended">Consigliati</string>
+    <string name="sort_title">Titolo</string>
+    <string name="sort_artist">Artista</string>
+    <string name="sort_year">Anno di uscita</string>
+    <string name="new_releases_subtitle">Nuove uscite selezionate in base agli artisti che ascolti</string>
+    <string name="new_releases_empty_filter">Nessuna uscita corrisponde ai filtri selezionati</string>
+    <string name="reset_filters">Reimposta filtri</string>
+    <string name="load_failed_retry">Impossibile caricare le nuove uscite</string>
+
+    <string name="ongoing_downloads">Download in corso</string>
+    <string name="ongoing_downloads_subtitle">Gestisci download offline ed esportazioni sul dispositivo</string>
+    <string name="ongoing_downloads_active_count">%1$d attivi, %2$d in pausa</string>
+    <string name="offline_downloads_section">Download della libreria offline</string>
+    <string name="exports_section">Esporta sul dispositivo</string>
+    <string name="pause_all">Metti tutto in pausa</string>
+    <string name="resume_all">Riprendi tutto</string>
+    <string name="cancel_all">Annulla tutto</string>
+    <string name="clear_finished">Cancella completati</string>
+    <string name="resume">Riprendi</string>
+    <string name="queued">In coda</string>
+    <string name="paused">In pausa</string>
+    <string name="removing">Rimozione…</string>
+    <string name="export_paused">Esportazione in pausa</string>
+    <string name="batch_export_paused">Esportazione multipla in pausa</string>
+    <string name="no_ongoing_downloads">Nessun download in corso</string>
+    <string name="no_ongoing_downloads_desc">I download offline attivi e le esportazioni audio sul dispositivo appariranno qui.</string>
+    <string name="storage_hero_subtitle">Tocca un segmento del grafico per ispezionare lo spazio usato</string>
+    <string name="storage_limit_label">Limite cache</string>
+    <string name="view_ongoing_downloads">Vedi in corso</string>
 </resources>

@@ -954,6 +954,7 @@ class MainActivity : ComponentActivity() {
                         LocalSyncUtils provides syncUtils,
                         LocalFloatingToolbarBackdrop provides backdropState,
                         LocalAudioExportManager provides audioExportManager,
+                        com.cgens67.avidtune.ui.player.LocalIsFullscreenVideoActive provides showFullscreenVideo,
                     ) {
                         Row(modifier = Modifier.fillMaxSize()) {
                             AnimatedVisibility(

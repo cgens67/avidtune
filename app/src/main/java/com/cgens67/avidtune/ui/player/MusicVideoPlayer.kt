@@ -125,11 +125,11 @@ object MusicVideoEngine {
 
     private const val TAG = "MusicVideoEngine"
 
-    private const val SEEK_DRIFT_MS = 600L
-    private const val IGNORE_DRIFT_MS = 25L
-    private const val SYNC_EVERY_MS = 250L
+    private const val SEEK_DRIFT_MS = 1_000L
+    private const val IGNORE_DRIFT_MS = 120L
+    private const val SYNC_EVERY_MS = 750L
     private const val SEEK_COOLDOWN_MS = 2_500L
-    private const val RELEASE_GRACE_MS = 4_000L
+    private const val RELEASE_GRACE_MS = 2_000L
     private const val SKIP_DEBOUNCE_MS = 180L
     private const val CHUNK_BYTES = 1L * 1024 * 1024
     private const val STREAM_TTL_MS = 60 * 60 * 1000L
@@ -454,6 +454,9 @@ object MusicVideoEngine {
                 exo.setVideoTextureView(next)
                 repaint()
             } else {
+                syncJob?.cancel()
+                syncJob = null
+                exo.playWhenReady = false
                 releaseJob = scope.launch {
                     delay(RELEASE_GRACE_MS)
                     if (surfaces.isEmpty()) {
@@ -479,7 +482,7 @@ object MusicVideoEngine {
     private fun ensurePlayer(context: Context): ExoPlayer = player ?: ExoPlayer.Builder(context)
         .setLoadControl(
             DefaultLoadControl.Builder()
-                .setBufferDurationsMs(15_000, 30_000, 500, 1_000)
+                .setBufferDurationsMs(15_000, 45_000, 500, 1_000)
                 .build()
         )
         .build()
@@ -487,6 +490,10 @@ object MusicVideoEngine {
             volume = 0f
             trackSelectionParameters = trackSelectionParameters.buildUpon()
                 .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                .setTrackTypeDisabled(C.TRACK_TYPE_METADATA, true)
+                .setTrackTypeDisabled(C.TRACK_TYPE_IMAGE, true)
+                .setTrackTypeDisabled(C.TRACK_TYPE_CAMERA_MOTION, true)
                 .build()
             addListener(playerListener)
         }
@@ -636,6 +643,7 @@ object MusicVideoEngine {
 
     private fun prefetchNext() {
         val audio = controller ?: return
+        if (surfaces.isEmpty() || !audio.isPlaying) return
         val nextIdx = audio.nextMediaItemIndex
         if (nextIdx == C.INDEX_UNSET || nextIdx !in 0 until audio.mediaItemCount) return
         val nextItem = audio.getMediaItemAt(nextIdx)
@@ -649,7 +657,8 @@ object MusicVideoEngine {
 
         prefetchJob?.cancel()
         prefetchJob = scope.launch {
-            delay(400L)
+            delay(12_000L)
+            if (surfaces.isEmpty() || controller?.isPlaying != true) return@launch
             val res = try {
                 withContext(Dispatchers.IO) {
                     resolveVideoStream(nextId, cap, refused[nextId].orEmpty())
@@ -698,8 +707,9 @@ object MusicVideoEngine {
 
     private fun startSync() {
         if (syncJob?.isActive == true) return
+        if (surfaces.isEmpty() || controller?.isPlaying != true) return
         syncJob = scope.launch {
-            while (isActive) {
+            while (isActive && surfaces.isNotEmpty() && controller?.isPlaying == true) {
                 sync()
                 delay(SYNC_EVERY_MS)
             }
@@ -716,7 +726,9 @@ object MusicVideoEngine {
         if (!audio.isPlaying) {
             exo.playWhenReady = false
             setSpeed(exo, speed)
-            if (abs(exo.currentPosition - audioPos) > 40L && now - lastSeekAt > 120L) seek(exo, audioPos)
+            if (abs(exo.currentPosition - audioPos) > 80L && now - lastSeekAt > 120L) seek(exo, audioPos)
+            syncJob?.cancel()
+            syncJob = null
             return
         }
         exo.playWhenReady = true
@@ -726,7 +738,7 @@ object MusicVideoEngine {
             if (now - lastSeekAt > SEEK_COOLDOWN_MS) seek(exo, audioPos + seekLeadMs)
             return
         }
-        val nudge = if (abs(drift) > IGNORE_DRIFT_MS) (-drift / 1000f).coerceIn(-0.1f, 0.1f) else 0f
+        val nudge = if (abs(drift) > IGNORE_DRIFT_MS) (-drift / 1500f).coerceIn(-0.06f, 0.06f) else 0f
         setSpeed(exo, speed * (1f + nudge))
     }
 
@@ -737,7 +749,7 @@ object MusicVideoEngine {
     }
 
     private fun setSpeed(exo: ExoPlayer, speed: Float) {
-        if (abs(exo.playbackParameters.speed - speed) > 0.005f) {
+        if (abs(exo.playbackParameters.speed - speed) > 0.02f) {
             exo.playbackParameters = PlaybackParameters(speed)
         }
     }
@@ -862,24 +874,32 @@ object MusicVideoEngine {
             ?: return null
 
         val atHeight = formats.filter { it.height == targetHeight }
+        val isAutoQuality = _quality.value.held == null
         return atHeight.maxByOrNull { format ->
             val mime = format.mimeType.lowercase()
+            // Avoid software-decoded AV1 (av01) when hardware-decoded H.264/VP9 streams exist
             val codecScore = if (maxHeight <= AUTO_HEIGHT) {
                 when {
                     "avc1" in mime -> 300
                     "vp9" in mime || "vp09" in mime -> 200
-                    "av01" in mime -> 100
+                    "av01" in mime -> 20
                     else -> 50
                 }
             } else {
                 when {
                     "vp9" in mime || "vp09" in mime -> 300
-                    "av01" in mime -> 200
-                    "avc1" in mime -> 100
+                    "avc1" in mime -> 200
+                    "av01" in mime -> 20
                     else -> 50
                 }
             }
-            codecScore + (format.fps ?: 30)
+            val fps = format.fps ?: 30
+            val fpsScore = if (isAutoQuality) {
+                if (fps <= 30) 50 else 0
+            } else {
+                fps
+            }
+            codecScore + fpsScore
         }
     }
 
@@ -961,6 +981,9 @@ object MusicVideoEngine {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             _playing.value = isPlaying
             sync()
+            if (isPlaying && loadedId != null && surfaces.isNotEmpty()) {
+                startSync()
+            }
         }
 
         override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) = sync()

@@ -1634,6 +1634,10 @@ sudah siap.</string>
         <item quantity="one">%d lagu</item>
         <item quantity="other">%d lagu</item>
     </plurals>
+    <plurals name="n_episode">
+        <item quantity="one">%d episode</item>
+        <item quantity="other">%d episode</item>
+    </plurals>
     <plurals name="n_artist">
         <item quantity="one">%d artis</item>
         <item quantity="other">%d artis</item>
@@ -1686,8 +1690,52 @@ sudah siap.</string>
         <item quantity="one">%1$d profil</item>
         <item quantity="other">%1$d profil</item>
     </plurals>
+    <plurals name="hour">
+        <item quantity="one">1 jam</item>
+        <item quantity="other">%d jam</item>
+    </plurals>
     <plurals name="band_count">
         <item quantity="one">%1$d pita</item>
         <item quantity="other">%1$d pita</item>
     </plurals>
+
+    <!-- Deskripsi Daftar Putar -->
+    <string name="playlist_description_hm">Daftar putar pilihan ini berisi %1$s. Nikmati total %2$s dan %3$s musik. Selamat mendengarkan.</string>
+    <string name="playlist_description_h">Daftar putar pilihan ini berisi %1$s. Nikmati total %2$s musik. Selamat mendengarkan.</string>
+    <string name="playlist_description_m">Daftar putar pilihan ini berisi %1$s. Nikmati total %2$s musik. Selamat mendengarkan.</string>
+    <string name="playlist_description_short">Daftar putar pilihan ini berisi %1$s. Selamat mendengarkan.</string>
+
+    <!-- Filter & Pengurutan Rilisan Baru -->
+    <string name="filter_eps">EP</string>
+    <string name="filter_singles">Singel</string>
+    <string name="sort_recommended">Rekomendasi</string>
+    <string name="sort_title">Judul</string>
+    <string name="sort_artist">Artis</string>
+    <string name="sort_year">Tahun rilis</string>
+    <string name="new_releases_subtitle">Rilisan terbaru yang disesuaikan dengan artis yang Anda dengarkan</string>
+    <string name="new_releases_empty_filter">Tidak ada rilisan yang cocok dengan filter yang dipilih</string>
+    <string name="reset_filters">Atur ulang filter</string>
+    <string name="load_failed_retry">Tidak dapat memuat rilisan baru</string>
+
+    <!-- Unduhan Berlangsung & Penyimpanan Ekspresif -->
+    <string name="ongoing_downloads">Unduhan berlangsung</string>
+    <string name="ongoing_downloads_subtitle">Kelola unduhan offline dan ekspor ke perangkat</string>
+    <string name="ongoing_downloads_active_count">%1$d aktif, %2$d dijeda</string>
+    <string name="offline_downloads_section">Unduhan pustaka offline</string>
+    <string name="exports_section">Ekspor ke perangkat</string>
+    <string name="pause_all">Jeda semua</string>
+    <string name="resume_all">Lanjutkan semua</string>
+    <string name="cancel_all">Batalkan semua</string>
+    <string name="clear_finished">Hapus yang selesai</string>
+    <string name="resume">Lanjutkan</string>
+    <string name="queued">Dalam antrean</string>
+    <string name="paused">Dijeda</string>
+    <string name="removing">Menghapus…</string>
+    <string name="export_paused">Ekspor dijeda</string>
+    <string name="batch_export_paused">Ekspor massal dijeda</string>
+    <string name="no_ongoing_downloads">Tidak ada unduhan yang berlangsung</string>
+    <string name="no_ongoing_downloads_desc">Unduhan offline aktif dan ekspor audio perangkat akan muncul di sini.</string>
+    <string name="storage_hero_subtitle">Ketuk segmen grafik mana saja untuk memeriksa penggunaan ruang</string>
+    <string name="storage_limit_label">Batas cache</string>
+    <string name="view_ongoing_downloads">Lihat yang berlangsung</string>
 </resources>

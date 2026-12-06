@@ -135,6 +135,10 @@
         <item quantity="one">%d ਗੀਤ</item>
         <item quantity="other">%d ਗੀਤ</item>
     </plurals>
+    <plurals name="n_episode">
+        <item quantity="one">%d ਐਪੀਸੋਡ</item>
+        <item quantity="other">%d ਐਪੀਸੋਡ</item>
+    </plurals>
     <plurals name="n_artist">
         <item quantity="one">%d ਕਲਾਕਾਰ</item>
         <item quantity="other">%d ਕਲਾਕਾਰ</item>

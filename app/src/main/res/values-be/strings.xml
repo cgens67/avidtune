@@ -139,6 +139,12 @@
         <item quantity="many">%d песен</item>
         <item quantity="other">%d песні</item>
     </plurals>
+    <plurals name="n_episode">
+        <item quantity="one">%d эпізод</item>
+        <item quantity="few">%d эпізоды</item>
+        <item quantity="many">%d эпізодаў</item>
+        <item quantity="other">%d эпізоду</item>
+    </plurals>
     <plurals name="n_artist">
         <item quantity="one">%d выканаўца</item>
         <item quantity="few">%d выканаўцы</item>

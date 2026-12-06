@@ -360,15 +360,15 @@ internal fun FullscreenVideoPlayer(
     }
     var sliderPosition by remember { mutableStateOf<Long?>(null) }
 
-    LaunchedEffect(playbackState, isPlaying, sliderPosition == null) {
+    LaunchedEffect(active, controlsShown, playbackState, isPlaying, sliderPosition == null) {
         if (sliderPosition == null) {
             val rawDuration = playerConnection.player.duration
             position = playerConnection.player.currentPosition.coerceAtLeast(0L)
             duration = if (rawDuration == C.TIME_UNSET || rawDuration < 0L) 0L else rawDuration
         }
-        if (isPlaying && sliderPosition == null) {
+        if (active && controlsShown && isPlaying && sliderPosition == null) {
             while (isActive) {
-                delay(150L)
+                delay(250L)
                 val rawDuration = playerConnection.player.duration
                 position = playerConnection.player.currentPosition.coerceAtLeast(0L)
                 duration = if (rawDuration == C.TIME_UNSET || rawDuration < 0L) 0L else rawDuration
@@ -1291,39 +1291,45 @@ private fun VideoQualityBox(
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
         modifier = Modifier
             .height(pillHeight)
-            .widthIn(min = if (fullscreen) 64.dp else 48.dp)
+            .widthIn(min = pillHeight)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
             .testTag(if (fullscreen) "fullscreen_video_quality" else "inline_video_quality"),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = if (fullscreen) 14.dp else 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (fullscreen) 6.dp else 4.dp),
+        Box(
+            modifier = Modifier
+                .height(pillHeight)
+                .padding(horizontal = if (fullscreen) 12.dp else 10.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            if (fullscreen) {
-                Icon(
-                    imageVector = Icons.Rounded.HighQuality,
-                    contentDescription = stringResource(R.string.video_quality),
-                    tint = Color.White.copy(alpha = 0.9f),
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-            AnimatedContent(
-                targetState = label,
-                transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(180)) },
-                label = "videoQualityLabel",
-            ) { text ->
-                Text(
-                    text = text,
-                    color = Color.White,
-                    fontSize = if (fullscreen) 12.sp else 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.4.sp,
-                    maxLines = 1,
-                )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(if (fullscreen) 6.dp else 4.dp),
+            ) {
+                if (fullscreen) {
+                    Icon(
+                        imageVector = Icons.Rounded.HighQuality,
+                        contentDescription = stringResource(R.string.video_quality),
+                        tint = Color.White.copy(alpha = 0.9f),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                AnimatedContent(
+                    targetState = label,
+                    transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(180)) },
+                    label = "videoQualityLabel",
+                ) { text ->
+                    Text(
+                        text = text,
+                        color = Color.White,
+                        fontSize = if (fullscreen) 12.sp else 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.4.sp,
+                        maxLines = 1,
+                    )
+                }
             }
         }
     }

@@ -177,7 +177,7 @@ fun ColumnScope.PlayerMenu(
     }
 
     LaunchedEffect(mediaMetadata.id, mediaMetadata.album?.id, initialViewableArtists) {
-        if (initialViewableArtists.isEmpty() && mediaMetadata.album?.id?.startsWith("MPSP") == true) {
+        if (initialViewableArtists.isEmpty() && (mediaMetadata.album?.id?.startsWith("MPSP") == true || mediaMetadata.artists.isEmpty())) {
             val info = kotlinx.coroutines.withContext(Dispatchers.IO) {
                 YouTube.getMediaInfo(mediaMetadata.id).getOrNull()
             }
@@ -185,12 +185,24 @@ fun ColumnScope.PlayerMenu(
                 it.isNotBlank() &&
                     !it.startsWith("MPSP") &&
                     !it.startsWith("MPREb_") &&
-                    it != mediaMetadata.album.id
+                    it != mediaMetadata.album?.id
             }
-            val authorName = info?.author?.trim()?.takeIf {
-                it.isNotEmpty() && !it.equals(mediaMetadata.album.title.trim(), ignoreCase = true)
+            var authorName = info?.author?.trim()?.takeIf {
+                it.isNotEmpty() && (mediaMetadata.album == null || !it.equals(mediaMetadata.album.title.trim(), ignoreCase = true))
             }
-            resolvedPodcastArtists = if (authorId != null && authorName != null) {
+            if (authorName == null && mediaMetadata.album != null) {
+                val parts = mediaMetadata.album.title.split(Regex("\\s*[|–—]\\s*|\\s+-\\s+"))
+                if (parts.size >= 2) {
+                    val candidate = parts.last().trim()
+                    if (candidate.isNotEmpty() && !candidate.equals(mediaMetadata.album.title.trim(), ignoreCase = true)) {
+                        authorName = candidate
+                    }
+                }
+            }
+            if (authorName == null) {
+                authorName = info?.author?.trim()?.takeIf { it.isNotEmpty() }
+            }
+            resolvedPodcastArtists = if (authorName != null) {
                 listOf(MediaMetadata.Artist(id = authorId, name = authorName))
             } else {
                 emptyList()

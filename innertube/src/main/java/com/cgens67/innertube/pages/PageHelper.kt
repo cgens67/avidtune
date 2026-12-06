@@ -7,6 +7,7 @@ import com.cgens67.innertube.models.BrowseEndpoint.BrowseEndpointContextSupporte
 import com.cgens67.innertube.models.Menu
 import com.cgens67.innertube.models.MusicResponsiveListItemRenderer.FlexColumn
 import com.cgens67.innertube.models.Run
+import com.cgens67.innertube.models.splitBySeparator
 import com.cgens67.innertube.utils.parseTime
 
 object PageHelper {
@@ -14,12 +15,24 @@ object PageHelper {
     private val LIBRARY_SAVED_ICONS = setOf("LIBRARY_SAVED", "BOOKMARK", "LIBRARY_REMOVE")
     private val ALL_LIBRARY_ICONS = LIBRARY_ADD_ICONS + LIBRARY_SAVED_ICONS
 
-    private val VIEW_PLAY_REGEX = Regex(
-        """(?i)\d+[\d.,\s]*[kmb万億]?\s*(views|plays|reproducciones|visualizaciones|vistas|aufrufe|vues|reproduções|escuchas|ecoutes|écoutes|visualizzazioni|weergaven|wyświetlenia|odtworzeń|zhlédnutí|visninger|katselukertaa|visningar|просмотров|прослушиваний|переглядів|회|回|次|再生|播放)"""
+    private val VIEW_PLAY_SUFFIX_REGEX = Regex(
+        """(?i)\d+[\d.,\s]*[kmb万萬亿億千]?\s*(?:次?\s*(?:播放|观看|觀看|收听|收聽)|views|plays|reproducciones|visualizaciones|vistas|aufrufe|vues|reproduções|escuchas|ecoutes|écoutes|visualizzazioni|weergaven|wyświetlenia|odtworzeń|zhlédnutí|visninger|katselukertaa|visningar|просмотров|прослушиваний|переглядів|회|回|次|再生|播放)"""
     )
 
+    private val VIEW_PLAY_PREFIX_REGEX = Regex(
+        """(?i)^(?:播放(?:次数|量)?|观看(?:次数|量)?|收听(?:次数)?|播放次數|觀看次數|收聽次數|再生(?:回数)?|시청|조회|재생|views?|plays?)\s*[:：]\s*\d+(?:[.,]\d+)?\s*[kmb万萬亿億千]*$"""
+    )
+
+    private val ARTIST_CONJUNCTION_TOKENS = setOf(
+        "and", "&", "•", "·", "|", "/", ";", ",", "，", "、",
+        "和", "与", "與", "及", "以及",
+        "feat", "feat.", "ft", "ft.", "featuring", "with", "x"
+    )
+
+    private val PUNCTUATION_ONLY_REGEX = Regex("""^[\p{Punct}\s•·、，,：:]+$""")
+
     private val ARTIST_SPLIT_REGEX = Regex(
-        """,?\s*&\s*|,?\s+(?i:and)\s+|\s+(?i:feat\.?|ft\.?|featuring)\s+|,+\s+|,\s*[/;]\s*|\s*[/;]\s*|,?\s+(?i:x)\s+"""
+        """[,，、\s]+(?:和|与|與|及|以及)[,，、\s]+|^(?:和|与|與|及|以及)[,，、\s]+|[,，、\s]+(?:和|与|與|及|以及)$|,?\s*&\s*|,?\s+(?i:and)\s+|\s+(?i:feat\.?|ft\.?|featuring)\s+|,+\s+|\s*，\s*|\s*、\s*|,\s*[/;]\s*|\s*[/;]\s*|,?\s+(?i:x)\s+"""
     )
 
     private val PRESERVED_ARTIST_NAMES = setOf(
@@ -67,16 +80,44 @@ object PageHelper {
         "hootie and the blowfish"
     )
 
+    private fun String.normalizeArtistToken(): String =
+        replace('\u00a0', ' ')
+            .replace("\u200b", "")
+            .trim()
+
+    fun isViewsOrPlaysText(raw: String): Boolean {
+        val text = raw.normalizeArtistToken()
+        if (text.isEmpty() || text.isDurationText()) return false
+        return VIEW_PLAY_PREFIX_REGEX.matches(text) ||
+            VIEW_PLAY_SUFFIX_REGEX.containsMatchIn(text) ||
+            text.endsWith("views", ignoreCase = true) ||
+            text.endsWith("plays", ignoreCase = true) ||
+            (text.contains("播放") && text.any { it.isDigit() })
+    }
+
+    fun isArtistConjunctionToken(raw: String): Boolean {
+        val text = raw.normalizeArtistToken().lowercase()
+        return text.isEmpty() || text in ARTIST_CONJUNCTION_TOKENS || PUNCTUATION_ONLY_REGEX.matches(text)
+    }
+
+    fun isInvalidArtistToken(raw: String): Boolean {
+        val text = raw.normalizeArtistToken()
+        if (text.isEmpty()) return true
+        if (isArtistConjunctionToken(text)) return true
+        if (isViewsOrPlaysText(text)) return true
+        if (text.isDurationText()) return true
+        return false
+    }
+
     fun splitArtistNames(raw: String): List<String> {
-        val trimmed = raw.trim()
+        val trimmed = raw.normalizeArtistToken()
         if (trimmed.isEmpty()) return emptyList()
         if (PRESERVED_ARTIST_NAMES.contains(trimmed.lowercase())) {
             return listOf(trimmed)
         }
-        val parts = trimmed.split(ARTIST_SPLIT_REGEX)
-            .map { it.trim() }
-            .filter { it.isNotBlank() }
-        return if (parts.isEmpty()) listOf(trimmed) else parts
+        return trimmed.split(ARTIST_SPLIT_REGEX)
+            .map { it.normalizeArtistToken().trim(',', '，', '、', ';', ' ') }
+            .filter { !isInvalidArtistToken(it) }
     }
 
     data class LibraryFeedbackTokens(
@@ -157,7 +198,8 @@ object PageHelper {
         runs.orEmpty().mapNotNull { run ->
             val endpoint = run.navigationEndpoint?.browseEndpoint ?: return@mapNotNull null
             val pageType = endpoint.browseEndpointContextSupportedConfigs?.browseEndpointContextMusicConfig?.pageType
-            if (run.text.isBlank() ||
+            val cleanName = run.text.normalizeArtistToken()
+            if (isInvalidArtistToken(cleanName) ||
                 !(
                     pageType == MUSIC_PAGE_TYPE_ARTIST || pageType == MUSIC_PAGE_TYPE_LIBRARY_ARTIST ||
                         pageType == MUSIC_PAGE_TYPE_USER_CHANNEL || pageType == null && endpoint.browseId.startsWith("UC")
@@ -165,9 +207,48 @@ object PageHelper {
             ) {
                 null
             } else {
-                Artist(run.text.trim(), endpoint.browseId)
+                Artist(cleanName, endpoint.browseId)
             }
         }
+
+    fun extractArtistsFromSegments(runs: List<Run>?): List<Artist> {
+        val rawRuns = runs.orEmpty()
+        if (rawRuns.isEmpty()) return emptyList()
+        val segments = rawRuns.splitBySeparator()
+        for (seg in segments) {
+            val found = extractArtists(seg)
+            if (found.isNotEmpty()) return found
+        }
+        return extractArtists(rawRuns)
+    }
+
+    fun extractAlbumType(runs: List<Run>?): com.cgens67.innertube.models.AlbumType? {
+        val rawRuns = runs.orEmpty()
+        if (rawRuns.isEmpty()) return null
+        val candidates = rawRuns.splitBySeparator().mapNotNull { seg ->
+            if (seg.any { it.navigationEndpoint != null }) return@mapNotNull null
+            seg.joinToString("") { it.text }.trim().lowercase()
+        } + rawRuns.filter { it.navigationEndpoint == null }.map { it.text.trim().lowercase() }
+
+        for (token in candidates) {
+            when {
+                token in SINGLE_LABELS || token.contains("single") || token.contains("单曲") || token.contains("單曲") ||
+                    token.contains("sencillo") || token.contains("싱글") || token.contains("シングル") ->
+                    return com.cgens67.innertube.models.AlbumType.SINGLE
+                token in EP_LABELS || token == "ep" || token.startsWith("ep ") || token.contains("迷你专辑") ||
+                    token.contains("迷你專輯") ->
+                    return com.cgens67.innertube.models.AlbumType.EP
+                token in ALBUM_LABELS || token == "album" || token.contains("专辑") || token.contains("專輯") ||
+                    token.contains("álbum") || token.contains("앨범") || token.contains("アルバム") ->
+                    return com.cgens67.innertube.models.AlbumType.ALBUM
+            }
+        }
+        return null
+    }
+
+    private val SINGLE_LABELS = setOf("single", "singel", "sencillo", "单曲", "單曲", "シングル", "싱글")
+    private val EP_LABELS = setOf("ep", "mini album", "迷你专辑", "迷你專輯", "ミニアルバム", "미니 앨범")
+    private val ALBUM_LABELS = setOf("album", "álbum", "lp", "专辑", "專輯", "アルバム", "정규", "앨범")
 
     fun extractDuration(runs: List<Run>?): Int? =
         runs.orEmpty().firstNotNullOfOrNull { run ->
@@ -179,13 +260,8 @@ object PageHelper {
 
     fun extractViews(runs: List<Run>?): String? =
         runs.orEmpty().firstNotNullOfOrNull { run ->
-            val text = run.text.replace('\u00a0', ' ').trim()
-            if (run.navigationEndpoint == null &&
-                !text.isDurationText() &&
-                (VIEW_PLAY_REGEX.containsMatchIn(text) ||
-                    text.endsWith("views", ignoreCase = true) ||
-                    text.endsWith("plays", ignoreCase = true))
-            ) {
+            val text = run.text.normalizeArtistToken()
+            if (run.navigationEndpoint == null && isViewsOrPlaysText(text)) {
                 text
             } else null
         }

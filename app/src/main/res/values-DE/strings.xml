@@ -169,6 +169,10 @@
         <item quantity="one">%d Song</item>
         <item quantity="other">%d Songs</item>
     </plurals>
+    <plurals name="n_episode">
+        <item quantity="one">%d Episode</item>
+        <item quantity="other">%d Episoden</item>
+    </plurals>
     <plurals name="n_artist">
         <item quantity="one">%d Künstler</item>
         <item quantity="other">%d Künstler</item>
@@ -1906,4 +1910,46 @@
     <string name="translating">Wird übersetzt…</string>
     <string name="translated">Übersetzt</string>
     <string name="comment_gif">Kommentar-GIF</string>
+
+    <plurals name="hour">
+        <item quantity="one">1 Stunde</item>
+        <item quantity="other">%d Stunden</item>
+    </plurals>
+
+    <string name="playlist_description_hm">Diese sorgfältig erstellte Playlist enthält %1$s. Genieße insgesamt %2$s und %3$s Musik. Viel Spaß beim Hören.</string>
+    <string name="playlist_description_h">Diese sorgfältig erstellte Playlist enthält %1$s. Genieße insgesamt %2$s Musik. Viel Spaß beim Hören.</string>
+    <string name="playlist_description_m">Diese sorgfältig erstellte Playlist enthält %1$s. Genieße insgesamt %2$s Musik. Viel Spaß beim Hören.</string>
+    <string name="playlist_description_short">Diese sorgfältig erstellte Playlist enthält %1$s. Viel Spaß beim Hören.</string>
+
+    <string name="filter_eps">EPs</string>
+    <string name="filter_singles">Singles</string>
+    <string name="sort_recommended">Empfohlen</string>
+    <string name="sort_title">Titel</string>
+    <string name="sort_artist">Künstler</string>
+    <string name="sort_year">Erscheinungsjahr</string>
+    <string name="new_releases_subtitle">Frische Veröffentlichungen passend zu deinen gehörten Künstlern</string>
+    <string name="new_releases_empty_filter">Keine Veröffentlichungen entsprechen den ausgewählten Filtern</string>
+    <string name="reset_filters">Filter zurücksetzen</string>
+    <string name="load_failed_retry">Neuerscheinungen konnten nicht geladen werden</string>
+
+    <string name="ongoing_downloads">Laufende Downloads</string>
+    <string name="ongoing_downloads_subtitle">Offline-Downloads und Geräte-Exporte verwalten</string>
+    <string name="ongoing_downloads_active_count">%1$d aktiv, %2$d pausiert</string>
+    <string name="offline_downloads_section">Offline-Mediathek-Downloads</string>
+    <string name="exports_section">Auf Gerät exportieren</string>
+    <string name="pause_all">Alle pausieren</string>
+    <string name="resume_all">Alle fortsetzen</string>
+    <string name="cancel_all">Alle abbrechen</string>
+    <string name="clear_finished">Abgeschlossene entfernen</string>
+    <string name="resume">Fortsetzen</string>
+    <string name="queued">In Warteschlange</string>
+    <string name="paused">Pausiert</string>
+    <string name="removing">Wird entfernt…</string>
+    <string name="export_paused">Export pausiert</string>
+    <string name="batch_export_paused">Stapel-Export pausiert</string>
+    <string name="no_ongoing_downloads">Keine laufenden Downloads</string>
+    <string name="no_ongoing_downloads_desc">Aktive Offline-Downloads und Audio-Exporte auf das Gerät erscheinen hier.</string>
+    <string name="storage_hero_subtitle">Tippe auf ein Diagrammsegment, um den Speicherbedarf anzuzeigen</string>
+    <string name="storage_limit_label">Cache-Limit</string>
+    <string name="view_ongoing_downloads">Laufende anzeigen</string>
 </resources>

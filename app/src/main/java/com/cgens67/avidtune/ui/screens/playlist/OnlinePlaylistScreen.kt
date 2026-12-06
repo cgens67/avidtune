@@ -534,8 +534,21 @@ fun OnlinePlaylistScreen(
     }
 
     val playlistSongsList: LazyListScope.(PlaylistItem) -> Unit = { currentPlaylist ->
+        val isPodcastList = currentPlaylist.isPodcast ||
+            currentPlaylist.id.startsWith("MPSP") ||
+            currentPlaylist.id == "SE" ||
+            songs.any { it.isEpisode }
         if (!isSearching && wrappedSongs.isNotEmpty()) {
             item(key = "tracklist_header") {
+                val trackCountText = if (isPodcastList) {
+                    val rawCount = currentPlaylist.songCountText
+                        ?.let { Regex("\\d+").find(it.replace(",", "").replace(".", ""))?.value?.toIntOrNull() }
+                        ?: songs.size
+                    pluralStringResource(R.plurals.n_episode, rawCount, rawCount)
+                } else {
+                    currentPlaylist.songCountText
+                        ?: pluralStringResource(R.plurals.n_song, songs.size, songs.size)
+                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -544,13 +557,12 @@ fun OnlinePlaylistScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = stringResource(R.string.songs),
+                        text = stringResource(if (isPodcastList) R.string.episodes else R.string.songs),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = currentPlaylist.songCountText
-                            ?: pluralStringResource(R.plurals.n_song, songs.size, songs.size),
+                        text = trackCountText,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1232,13 +1244,20 @@ fun OnlinePlaylistScreen(
             title = {
                 if (selection) {
                     val count = wrappedSongs.count { it.isSelected }
+                    val isPodcastSelection = playlist?.let {
+                        it.isPodcast || it.id.startsWith("MPSP") || it.id == "SE"
+                    } == true || songs.any { it.isEpisode }
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
                         modifier = Modifier.padding(vertical = 4.dp)
                     ) {
                         Text(
-                            text = pluralStringResource(R.plurals.n_song, count, count),
+                            text = pluralStringResource(
+                                if (isPodcastSelection) R.plurals.n_episode else R.plurals.n_song,
+                                count,
+                                count
+                            ),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1503,7 +1522,8 @@ private fun OnlinePlaylistHeaderContent(
     val hours = totalDuration / 3600
     val minutes = (totalDuration % 3600) / 60
     val durationStr = if (totalDuration > 0) {
-        if (hours > 0) "${hours}h ${minutes}m" else "${minutes}m"
+        if (hours > 0) stringResource(R.string.duration_hours_minutes, hours, minutes)
+        else stringResource(R.string.minutes_short, minutes)
     } else null
 
     val artworkUrl = playlist.thumbnail ?: songs.firstOrNull()?.thumbnail
@@ -1612,12 +1632,20 @@ private fun OnlinePlaylistHeaderContent(
             playlist.id.startsWith("MPSP") ||
             playlist.id == "SE" ||
             songs.any { it.isEpisode }
+        val heroCountText = if (isPodcastOrEpisodes) {
+            val parsedCount = playlist.songCountText
+                ?.let { Regex("\\d+").find(it.replace(",", "").replace(".", ""))?.value?.toIntOrNull() }
+            val count = parsedCount ?: songs.size.takeIf { it > 0 }
+            count?.let { pluralStringResource(R.plurals.n_episode, it, it) }
+        } else {
+            playlist.songCountText ?: if (songs.isNotEmpty()) {
+                pluralStringResource(R.plurals.n_song, songs.size, songs.size)
+            } else null
+        }
         Text(
             text = listOfNotNull(
                 stringResource(if (isPodcastOrEpisodes) R.string.episodes else R.string.filter_playlists),
-                playlist.songCountText ?: if (songs.isNotEmpty()) {
-                    pluralStringResource(R.plurals.n_song, songs.size, songs.size)
-                } else null,
+                heroCountText,
                 durationStr
             ).joinToString(" • "),
             style = MaterialTheme.typography.labelMedium,

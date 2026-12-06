@@ -293,10 +293,15 @@ fun Queue(
 
         val itemKey = { item: Timeline.Window -> item.uid.hashCode().toLong() xor item.mediaItem.mediaId.hashCode().toLong() }
 
+        val resolvedQueueHeaderMetadata = rememberResolvedPlayerMetadata(
+            rawMediaMetadata = mediaMetadata,
+            currentSong = currentSong
+        ) ?: mediaMetadata
+
         Box(modifier = Modifier.fillMaxSize().background(sheetBgColor)) {
             Column(modifier = Modifier.fillMaxSize()) {
                 CurrentSongHeader(
-                    mediaMetadata = mediaMetadata,
+                    mediaMetadata = resolvedQueueHeaderMetadata,
                     liked = currentSong?.song?.liked == true,
                     repeatMode = repeatMode,
                     shuffleModeEnabled = playerConnection.player.shuffleModeEnabled,

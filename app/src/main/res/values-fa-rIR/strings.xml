@@ -135,6 +135,10 @@
         <item quantity="one">%d ترانه</item>
         <item quantity="other">%d ترانه‌ها</item>
     </plurals>
+    <plurals name="n_episode">
+        <item quantity="one">%d قسمت</item>
+        <item quantity="other">%d قسمت</item>
+    </plurals>
     <plurals name="n_artist">
         <item quantity="one">%d هنرمند</item>
         <item quantity="other">%d هنرمندها</item>

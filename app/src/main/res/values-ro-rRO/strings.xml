@@ -159,6 +159,11 @@
         <item quantity="few">%d songs</item>
         <item quantity="other">%d songs</item>
     </plurals>
+    <plurals name="n_episode">
+        <item quantity="one">%d episod</item>
+        <item quantity="few">%d episoade</item>
+        <item quantity="other">%d de episoade</item>
+    </plurals>
     <plurals name="n_artist">
         <item quantity="one">%d artist</item>
         <item quantity="few">%d artists</item>

@@ -176,6 +176,12 @@
         <item quantity="many">"%d треков"</item>
         <item quantity="other">"%d треков"</item>
     </plurals>
+    <plurals name="n_episode">
+        <item quantity="one">%d выпуск</item>
+        <item quantity="few">%d выпуска</item>
+        <item quantity="many">%d выпусков</item>
+        <item quantity="other">%d выпусков</item>
+    </plurals>
     <plurals name="n_artist">
         <item quantity="one">"%d исполнитель"</item>
         <item quantity="few">"%d исполнителя"</item>
@@ -581,4 +587,50 @@
     <string name="reset_button"></string>
     <string name="processing_songs"></string>
     <string name="understood"></string>
+
+    <string name="minutes_short">%1$d мин</string>
+    <string name="duration_hours_minutes">%1$d ч %2$d мин</string>
+    <plurals name="hour">
+        <item quantity="one">%d час</item>
+        <item quantity="few">%d часа</item>
+        <item quantity="many">%d часов</item>
+        <item quantity="other">%d часа</item>
+    </plurals>
+
+    <string name="playlist_description_hm">Этот тщательно составленный плейлист включает %1$s. Насладитесь %2$s и %3$s музыки. Приятного прослушивания.</string>
+    <string name="playlist_description_h">Этот тщательно составленный плейлист включает %1$s. Насладитесь %2$s музыки. Приятного прослушивания.</string>
+    <string name="playlist_description_m">Этот тщательно составленный плейлист включает %1$s. Насладитесь %2$s музыки. Приятного прослушивания.</string>
+    <string name="playlist_description_short">Этот тщательно составленный плейлист включает %1$s. Приятного прослушивания.</string>
+
+    <string name="filter_eps">EP</string>
+    <string name="filter_singles">Синглы</string>
+    <string name="sort_recommended">Рекомендуемые</string>
+    <string name="sort_title">Название</string>
+    <string name="sort_artist">Исполнитель</string>
+    <string name="sort_year">Год выпуска</string>
+    <string name="new_releases_subtitle">Свежие релизы от исполнителей, которых вы слушаете</string>
+    <string name="new_releases_empty_filter">Нет релизов, соответствующих выбранным фильтрам</string>
+    <string name="reset_filters">Сбросить фильтры</string>
+    <string name="load_failed_retry">Не удалось загрузить новинки</string>
+
+    <string name="ongoing_downloads">Текущие загрузки</string>
+    <string name="ongoing_downloads_subtitle">Управление офлайн-загрузками и экспортом на устройство</string>
+    <string name="ongoing_downloads_active_count">%1$d активных, %2$d на паузе</string>
+    <string name="offline_downloads_section">Офлайн-загрузки медиатеки</string>
+    <string name="exports_section">Экспорт на устройство</string>
+    <string name="pause_all">Приостановить все</string>
+    <string name="resume_all">Возобновить все</string>
+    <string name="cancel_all">Отменить все</string>
+    <string name="clear_finished">Очистить завершённые</string>
+    <string name="resume">Возобновить</string>
+    <string name="queued">В очереди</string>
+    <string name="paused">На паузе</string>
+    <string name="removing">Удаление…</string>
+    <string name="export_paused">Экспорт приостановлен</string>
+    <string name="batch_export_paused">Пакетный экспорт приостановлен</string>
+    <string name="no_ongoing_downloads">Нет активных загрузок</string>
+    <string name="no_ongoing_downloads_desc">Здесь появятся активные офлайн-загрузки и экспорт аудио на устройство.</string>
+    <string name="storage_hero_subtitle">Нажмите на сегмент диаграммы, чтобы узнать детали</string>
+    <string name="storage_limit_label">Лимит кэша</string>
+    <string name="view_ongoing_downloads">Открыть загрузки</string>
 </resources>

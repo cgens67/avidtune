@@ -149,6 +149,11 @@
         <item quantity="many">%d canciones</item>
         <item quantity="other">%d canciones</item>
     </plurals>
+    <plurals name="n_episode">
+        <item quantity="one">%d episodio</item>
+        <item quantity="many">%d episodios</item>
+        <item quantity="other">%d episodios</item>
+    </plurals>
     <plurals name="n_artist">
         <item quantity="one">%d artista</item>
         <item quantity="many">%d artistas</item>
@@ -1737,4 +1742,46 @@
     <string name="translated">Traducido</string>
     <string name="comment_gif">GIF del comentario</string>
     <string name="brightness">Brillo</string>
+
+    <plurals name="hour">
+        <item quantity="one">1 hora</item>
+        <item quantity="other">%d horas</item>
+    </plurals>
+
+    <string name="playlist_description_hm">Esta lista de reproducción cuidadosamente creada incluye %1$s. Disfruta de un total de %2$s y %3$s de música. Que disfrutes de tu música.</string>
+    <string name="playlist_description_h">Esta lista de reproducción cuidadosamente creada incluye %1$s. Disfruta de un total de %2$s de música. Que disfrutes de tu música.</string>
+    <string name="playlist_description_m">Esta lista de reproducción cuidadosamente creada incluye %1$s. Disfruta de un total de %2$s de música. Que disfrutes de tu música.</string>
+    <string name="playlist_description_short">Esta lista de reproducción cuidadosamente creada incluye %1$s. Que disfrutes de tu música.</string>
+
+    <string name="filter_eps">EPs</string>
+    <string name="filter_singles">Sencillos</string>
+    <string name="sort_recommended">Recomendados</string>
+    <string name="sort_title">Título</string>
+    <string name="sort_artist">Artista</string>
+    <string name="sort_year">Año de lanzamiento</string>
+    <string name="new_releases_subtitle">Novedades seleccionadas según los artistas que escuchas</string>
+    <string name="new_releases_empty_filter">Ningún lanzamiento coincide con los filtros seleccionados</string>
+    <string name="reset_filters">Restablecer filtros</string>
+    <string name="load_failed_retry">No se pudieron cargar los nuevos lanzamientos</string>
+
+    <string name="ongoing_downloads">Descargas en curso</string>
+    <string name="ongoing_downloads_subtitle">Administra descargas sin conexión y exportaciones al dispositivo</string>
+    <string name="ongoing_downloads_active_count">%1$d activas, %2$d en pausa</string>
+    <string name="offline_downloads_section">Descargas de la biblioteca sin conexión</string>
+    <string name="exports_section">Exportar al dispositivo</string>
+    <string name="pause_all">Pausar todo</string>
+    <string name="resume_all">Reanudar todo</string>
+    <string name="cancel_all">Cancelar todo</string>
+    <string name="clear_finished">Limpiar finalizadas</string>
+    <string name="resume">Reanudar</string>
+    <string name="queued">En cola</string>
+    <string name="paused">En pausa</string>
+    <string name="removing">Eliminando…</string>
+    <string name="export_paused">Exportación en pausa</string>
+    <string name="batch_export_paused">Exportación por lotes en pausa</string>
+    <string name="no_ongoing_downloads">No hay descargas en curso</string>
+    <string name="no_ongoing_downloads_desc">Las descargas sin conexión activas y las exportaciones de audio al dispositivo aparecerán aquí.</string>
+    <string name="storage_hero_subtitle">Toca cualquier segmento del gráfico para ver el uso del espacio</string>
+    <string name="storage_limit_label">Límite de caché</string>
+    <string name="view_ongoing_downloads">Ver en curso</string>
 </resources>

@@ -30,25 +30,26 @@ fun List<Run>.splitBySeparator(): List<List<Run>> {
 
 fun List<Run>.splitArtistsByConjunction(): List<Run> {
     val result = mutableListOf<Run>()
-    val words = ArtistConjunctions.conjunctions
+    val words = (ArtistConjunctions.conjunctions + listOf("and", "和", "与", "與", "及", "以及")).distinct()
+    val wordAlt = words.joinToString("|") { Regex.escape(it) }
     val conjunctionPattern = Regex(
-        if (words.isNotEmpty()) " (${words.joinToString("|") { Regex.escape(it) }}) | & "
-        else " & ",
+        """(?:\s+(?:$wordAlt)\s+|[,，、]\s*(?:$wordAlt)\s+|[,，、]\s+|\s*&\s*)""",
         RegexOption.IGNORE_CASE
     )
     forEach { run ->
-        val text = run.text
+        val text = run.text.replace('\u00a0', ' ')
+        val trimmed = text.trim()
+        if (com.cgens67.innertube.pages.PageHelper.isInvalidArtistToken(trimmed)) {
+            return@forEach
+        }
         if (text.contains(conjunctionPattern)) {
             val parts = text.split(conjunctionPattern)
             parts.forEachIndexed { index, part ->
-                if (part.isNotBlank()) {
-                    result.add(Run(part.trim(), if (index == 0) run.navigationEndpoint else null))
+                val cleanPart = part.trim()
+                if (!com.cgens67.innertube.pages.PageHelper.isInvalidArtistToken(cleanPart)) {
+                    result.add(Run(cleanPart, if (index == 0) run.navigationEndpoint else null))
                 }
             }
-        } else if (text.trim().equals("&", ignoreCase = true) ||
-                text.trim().equals("•") ||
-                words.any { text.trim().equals(it, ignoreCase = true) }
-        ) {
         } else {
             result.add(run)
         }
@@ -57,11 +58,15 @@ fun List<Run>.splitArtistsByConjunction(): List<Run> {
 }
 
 object ArtistConjunctions {
-    var conjunctions: List<String> = listOf("and")
+    var conjunctions: List<String> = listOf("and", "和", "与", "與", "及")
 }
 
 fun List<List<Run>>.clean(): List<List<Run>> {
     val firstGroup = getOrNull(0) ?: return this
+    val firstText = firstGroup.joinToString("") { it.text }.trim()
+    if (com.cgens67.innertube.pages.PageHelper.isViewsOrPlaysText(firstText)) {
+        return drop(1)
+    }
     val hasArtistSignals = firstGroup.any { it.navigationEndpoint != null } ||
         firstGroup.any { it.text.contains(" & ") } ||
         ArtistConjunctions.conjunctions.any { conj ->

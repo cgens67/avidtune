@@ -206,14 +206,17 @@ data class LibraryPage(
                         if (isUploaded || uploadEntityId != null) {
                             artistRuns
                                 ?.splitBySeparator()
-                                ?.firstOrNull()
+                                ?.firstNotNullOfOrNull { seg ->
+                                    val segText = seg.joinToString("") { it.text }.trim()
+                                    seg.takeUnless { PageHelper.isViewsOrPlaysText(segText) }
+                                }
                                 ?.oddElements()
                                 ?.flatMap { run ->
                                     if (run.navigationEndpoint == null) {
                                         listOfNotNull(
                                             run.text
                                                 .trim()
-                                                .takeIf(String::isNotEmpty)
+                                                .takeIf { !PageHelper.isInvalidArtistToken(it) }
                                                 ?.let { Artist(it, null) },
                                         )
                                     } else {
@@ -221,7 +224,7 @@ data class LibraryPage(
                                     }
                                 }.orEmpty()
                         } else {
-                            PageHelper.extractArtists(artistRuns)
+                            PageHelper.extractArtistsFromSegments(artistRuns)
                         }
 
                     val resolvedMusicVideoType = renderer.musicVideoType

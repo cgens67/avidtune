@@ -168,6 +168,10 @@
         <item quantity="one">%d گانا</item>
         <item quantity="other">%d گانے</item>
     </plurals>
+    <plurals name="n_episode">
+        <item quantity="one">%d ایپیسوڈ</item>
+        <item quantity="other">%d ایپیسوڈز</item>
+    </plurals>
     <plurals name="n_artist">
         <item quantity="one">%d فنکار</item>
         <item quantity="other">%d فنکار</item>

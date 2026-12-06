@@ -168,6 +168,10 @@
         <item quantity="one">%dটি গান</item>
         <item quantity="other">%dটি গান</item>
     </plurals>
+    <plurals name="n_episode">
+        <item quantity="one">%dটি এপিসোড</item>
+        <item quantity="other">%dটি এপিসোড</item>
+    </plurals>
     <plurals name="n_artist">
         <item quantity="one">%d জন শিল্পী</item>
         <item quantity="other">%d জন শিল্পী</item>

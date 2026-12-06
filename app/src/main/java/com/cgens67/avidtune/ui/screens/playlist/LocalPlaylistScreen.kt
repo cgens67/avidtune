@@ -1786,7 +1786,11 @@ private fun LocalPlaylistHeaderContent(
 
     val hours = playlistLength / 3600
     val minutes = (playlistLength % 3600) / 60
-    val durationStr = if (hours > 0) "${hours}h ${minutes}m" else "${minutes}m"
+    val durationStr = if (hours > 0) {
+        stringResource(R.string.duration_hours_minutes, hours.toInt(), minutes.toInt())
+    } else {
+        stringResource(R.string.minutes_short, minutes.toInt())
+    }
     val trackCount = if (playlist.songCount == 0 && playlist.playlist.remoteSongCount != null) {
         playlist.playlist.remoteSongCount ?: 0
     } else {
@@ -1796,38 +1800,28 @@ private fun LocalPlaylistHeaderContent(
     val fallbackArtworkUrl = playlist.thumbnails.firstOrNull()
         ?: songs.firstOrNull()?.song?.song?.thumbnailUrl
 
-    val descriptionText = buildString {
-        append(stringResource(R.string.playlist_description_start))
-        append(" ")
-        append(pluralStringResource(R.plurals.n_song, trackCount, trackCount))
-        append(". ")
-
-        if (hours > 0 && minutes > 0) {
-            append(stringResource(R.string.playlist_duration_description))
-            append(" $hours ")
-            append(if (hours > 1) stringResource(R.string.hours) else stringResource(R.string.hour))
-            append(" ")
-            append(stringResource(R.string.and))
-            append(" $minutes ")
-            append(if (minutes > 1) stringResource(R.string.minutes) else stringResource(R.string.minute))
-            append(" ")
-            append(stringResource(R.string.of_music))
-        } else if (hours > 0) {
-            append(stringResource(R.string.playlist_duration_description))
-            append(" $hours ")
-            append(if (hours > 1) stringResource(R.string.hours) else stringResource(R.string.hour))
-            append(" ")
-            append(stringResource(R.string.of_music))
-        } else if (minutes > 0) {
-            append(stringResource(R.string.playlist_duration_description))
-            append(" $minutes ")
-            append(if (minutes > 1) stringResource(R.string.minutes) else stringResource(R.string.minute))
-            append(" ")
-            append(stringResource(R.string.of_music))
-        }
-
-        append(". ")
-        append(stringResource(R.string.playlist_enjoy_message))
+    val songsText = pluralStringResource(R.plurals.n_song, trackCount, trackCount)
+    val descriptionText = when {
+        hours > 0 && minutes > 0 -> stringResource(
+            R.string.playlist_description_hm,
+            songsText,
+            pluralStringResource(R.plurals.hour, hours.toInt(), hours.toInt()),
+            pluralStringResource(R.plurals.minute, minutes.toInt(), minutes.toInt()),
+        )
+        hours > 0 -> stringResource(
+            R.string.playlist_description_h,
+            songsText,
+            pluralStringResource(R.plurals.hour, hours.toInt(), hours.toInt()),
+        )
+        minutes > 0 -> stringResource(
+            R.string.playlist_description_m,
+            songsText,
+            pluralStringResource(R.plurals.minute, minutes.toInt(), minutes.toInt()),
+        )
+        else -> stringResource(
+            R.string.playlist_description_short,
+            songsText,
+        )
     }
 
     Column(

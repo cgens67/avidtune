@@ -176,6 +176,10 @@
         <item quantity="one">%d liedjie</item>
         <item quantity="other">%d liedjies</item>
     </plurals>
+    <plurals name="n_episode">
+        <item quantity="one">%d episode</item>
+        <item quantity="other">%d episodes</item>
+    </plurals>
     <plurals name="n_artist">
         <item quantity="one">%d kunstenaar</item>
         <item quantity="other">%d kunstenaars</item>

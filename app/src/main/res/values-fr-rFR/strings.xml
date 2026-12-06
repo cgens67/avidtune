@@ -169,6 +169,10 @@
         <item quantity="one">%d titre</item>
         <item quantity="other">%d titres</item>
     </plurals>
+    <plurals name="n_episode">
+        <item quantity="one">%d épisode</item>
+        <item quantity="other">%d épisodes</item>
+    </plurals>
     <plurals name="n_artist">
         <item quantity="one">%d artiste</item>
         <item quantity="other">%d artistes</item>
@@ -1909,4 +1913,46 @@
     <string name="translating">Traduction…</string>
     <string name="translated">Traduit</string>
     <string name="comment_gif">GIF du commentaire</string>
+
+    <plurals name="hour">
+        <item quantity="one">1 heure</item>
+        <item quantity="other">%d heures</item>
+    </plurals>
+
+    <string name="playlist_description_hm">Cette playlist soigneusement créée contient %1$s. Profitez d\'un total de %2$s et %3$s de musique. Bonne écoute.</string>
+    <string name="playlist_description_h">Cette playlist soigneusement créée contient %1$s. Profitez d\'un total de %2$s de musique. Bonne écoute.</string>
+    <string name="playlist_description_m">Cette playlist soigneusement créée contient %1$s. Profitez d\'un total de %2$s de musique. Bonne écoute.</string>
+    <string name="playlist_description_short">Cette playlist soigneusement créée contient %1$s. Bonne écoute.</string>
+
+    <string name="filter_eps">EP</string>
+    <string name="filter_singles">Singles</string>
+    <string name="sort_recommended">Recommandés</string>
+    <string name="sort_title">Titre</string>
+    <string name="sort_artist">Artiste</string>
+    <string name="sort_year">Année de sortie</string>
+    <string name="new_releases_subtitle">Nouveautés sélectionnées selon les artistes que vous écoutez</string>
+    <string name="new_releases_empty_filter">Aucune sortie ne correspond aux filtres sélectionnés</string>
+    <string name="reset_filters">Réinitialiser les filtres</string>
+    <string name="load_failed_retry">Impossible de charger les nouveautés</string>
+
+    <string name="ongoing_downloads">Téléchargements en cours</string>
+    <string name="ongoing_downloads_subtitle">Gérer les téléchargements hors ligne et les exports sur l\'appareil</string>
+    <string name="ongoing_downloads_active_count">%1$d actifs, %2$d en pause</string>
+    <string name="offline_downloads_section">Téléchargements de la bibliothèque hors ligne</string>
+    <string name="exports_section">Exporter vers l\'appareil</string>
+    <string name="pause_all">Tout mettre en pause</string>
+    <string name="resume_all">Tout reprendre</string>
+    <string name="cancel_all">Tout annuler</string>
+    <string name="clear_finished">Effacer les terminés</string>
+    <string name="resume">Reprendre</string>
+    <string name="queued">En file d\'attente</string>
+    <string name="paused">En pause</string>
+    <string name="removing">Suppression…</string>
+    <string name="export_paused">Export en pause</string>
+    <string name="batch_export_paused">Export par lot en pause</string>
+    <string name="no_ongoing_downloads">Aucun téléchargement en cours</string>
+    <string name="no_ongoing_downloads_desc">Les téléchargements hors ligne actifs et les exports audio vers l\'appareil apparaîtront ici.</string>
+    <string name="storage_hero_subtitle">Appuyez sur un segment du graphique pour inspecter l\'espace utilisé</string>
+    <string name="storage_limit_label">Limite du cache</string>
+    <string name="view_ongoing_downloads">Voir en cours</string>
 </resources>

@@ -93,7 +93,7 @@ import com.cgens67.avidtune.utils.rememberPreference
 import kotlinx.coroutines.launch
 import java.util.Locale
 
-enum class ExportState { IDLE, FETCHING, DOWNLOADING, SUCCESS, ERROR, QUALITY_UNAVAILABLE }
+enum class ExportState { IDLE, FETCHING, DOWNLOADING, PAUSED, SUCCESS, ERROR, QUALITY_UNAVAILABLE }
 
 data class StreamInfo(
     val url: String,
@@ -672,7 +672,7 @@ fun ExportAudioBottomSheet(
                             Spacer(Modifier.height(4.dp))
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 OutlinedButton(
                                     onClick = { audioExportManager.cancelSingleExport(song.id) },
@@ -681,12 +681,66 @@ fun ExportAudioBottomSheet(
                                 ) {
                                     Text(stringResource(android.R.string.cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
+                                OutlinedButton(
+                                    onClick = { audioExportManager.pauseSingleExport(song.id) },
+                                    modifier = Modifier.weight(1f).height(48.dp).testTag("export_pause_button"),
+                                    shape = RoundedCornerShape(14.dp)
+                                ) {
+                                    Text(stringResource(R.string.pause_action), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
                                 Button(
                                     onClick = { dismissWithAnimation() },
                                     modifier = Modifier.weight(1f).height(48.dp).testTag("export_background_button"),
                                     shape = RoundedCornerShape(14.dp)
                                 ) {
                                     Text(stringResource(R.string.export_continue_in_background), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
+
+                    ExportState.PAUSED -> {
+                        val unknownSizeLabel = stringResource(R.string.unknown_size)
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.export_paused),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            LinearProgressIndicator(
+                                progress = { progress.coerceIn(0f, 1f) },
+                                modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
+                                color = MaterialTheme.colorScheme.secondary,
+                                trackColor = MaterialTheme.colorScheme.surfaceVariant
+                            )
+                            Text(
+                                text = if (currentTotalSize > 0) "${formatBytes(downloadedBytes, unknownSizeLabel)} / ${formatBytes(currentTotalSize, unknownSizeLabel)}"
+                                else stringResource(R.string.downloaded_size, formatBytes(downloadedBytes, unknownSizeLabel)),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = { audioExportManager.cancelSingleExport(song.id) },
+                                    modifier = Modifier.weight(1f).height(48.dp).testTag("export_paused_cancel_button"),
+                                    shape = RoundedCornerShape(14.dp)
+                                ) {
+                                    Text(stringResource(android.R.string.cancel), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                Button(
+                                    onClick = { audioExportManager.resumeSingleExport(song.id) },
+                                    modifier = Modifier.weight(1f).height(48.dp).testTag("export_paused_resume_button"),
+                                    shape = RoundedCornerShape(14.dp)
+                                ) {
+                                    Text(stringResource(R.string.resume), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }

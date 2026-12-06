@@ -88,7 +88,7 @@ import com.cgens67.avidtune.utils.ExportPhase
 import com.cgens67.avidtune.utils.rememberPreference
 import kotlinx.coroutines.launch
 
-enum class BatchExportState { CONFIGURE, RUNNING, COMPLETE }
+enum class BatchExportState { CONFIGURE, RUNNING, PAUSED, COMPLETE }
 
 enum class TrackBatchStatus { PENDING, COMPLETED, FAILED }
 
@@ -618,7 +618,7 @@ fun BatchExportBottomSheet(
                                     Spacer(Modifier.height(16.dp))
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
                                         OutlinedButton(
                                             onClick = { audioExportManager.cancelBatchExport() },
@@ -631,6 +631,17 @@ fun BatchExportBottomSheet(
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                         }
+                                        OutlinedButton(
+                                            onClick = { audioExportManager.pauseBatchExport() },
+                                            modifier = Modifier.weight(1f).height(48.dp).testTag("batch_export_pause"),
+                                            shape = RoundedCornerShape(14.dp)
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.pause_action),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                         Button(
                                             onClick = { dismissWithAnimation() },
                                             modifier = Modifier.weight(1f).height(48.dp).testTag("batch_export_background"),
@@ -638,6 +649,93 @@ fun BatchExportBottomSheet(
                                         ) {
                                             Text(
                                                 text = stringResource(R.string.export_continue_in_background),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            BatchExportState.PAUSED -> {
+                                val overallProgress = if (totalToExport > 0) {
+                                    ((currentIndex - 1).coerceAtLeast(0) + currentTrackProgress) / totalToExport.toFloat()
+                                } else 0f
+
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Card(
+                                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                                        shape = RoundedCornerShape(16.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Column(modifier = Modifier.padding(16.dp)) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Text(
+                                                    text = stringResource(R.string.batch_export_paused),
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                                Text(
+                                                    text = "${(overallProgress * 100).toInt().coerceIn(0, 100)}%",
+                                                    color = MaterialTheme.colorScheme.secondary,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            }
+                                            Spacer(Modifier.height(10.dp))
+                                            LinearProgressIndicator(
+                                                progress = { overallProgress.coerceIn(0f, 1f) },
+                                                modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
+                                                color = MaterialTheme.colorScheme.secondary
+                                            )
+                                            Spacer(Modifier.height(12.dp))
+                                            Text(
+                                                text = currentSongTitle,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = stringResource(
+                                                    R.string.batch_export_progress_count,
+                                                    currentIndex,
+                                                    totalToExport
+                                                ),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+
+                                    Spacer(Modifier.height(16.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        OutlinedButton(
+                                            onClick = { audioExportManager.cancelBatchExport() },
+                                            modifier = Modifier.weight(1f).height(48.dp).testTag("batch_export_paused_stop"),
+                                            shape = RoundedCornerShape(14.dp)
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.batch_export_stop),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        Button(
+                                            onClick = { audioExportManager.resumeBatchExport() },
+                                            modifier = Modifier.weight(1f).height(48.dp).testTag("batch_export_resume"),
+                                            shape = RoundedCornerShape(14.dp)
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.resume),
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )

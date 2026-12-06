@@ -48,6 +48,7 @@ import com.cgens67.avidtune.ui.screens.settings.PlayerSettings
 import com.cgens67.avidtune.ui.screens.settings.PrivacySettings
 import com.cgens67.avidtune.ui.screens.settings.SettingsScreen
 import com.cgens67.avidtune.ui.screens.settings.StorageSettings
+import com.cgens67.avidtune.ui.screens.settings.OngoingDownloadsScreen
 import com.cgens67.avidtune.ui.screens.settings.AlarmSettingsScreen
 import com.cgens67.avidtune.ui.screens.settings.EditAlarmScreen
 
@@ -294,6 +295,9 @@ fun NavGraphBuilder.navigationBuilder(
     }
     composable("settings/storage") {
         StorageSettings(navController, scrollBehavior)
+    }
+    composable("ongoing_downloads") {
+        OngoingDownloadsScreen(navController, scrollBehavior)
     }
     composable("settings/privacy") {
         PrivacySettings(navController, scrollBehavior)

@@ -312,15 +312,16 @@ fun PlayerV3(
         }
     }
 
-    LaunchedEffect(isPlaying) {
+    val isFullscreenVideoActive = LocalIsFullscreenVideoActive.current
+    LaunchedEffect(isPlaying, isFullscreenVideoActive, state.isCollapsed) {
         if (scrubbedPosition == null) {
             val rawDuration = playerConnection.player.duration
             position = playerConnection.player.currentPosition.coerceAtLeast(0L)
             duration = if (rawDuration == C.TIME_UNSET || rawDuration < 0) 0L else rawDuration
         }
-        if (isPlaying) {
+        if (isPlaying && !isFullscreenVideoActive && !state.isCollapsed) {
             while (isActive) {
-                delay(150)
+                delay(250L)
                 if (scrubbedPosition == null) {
                     val rawDuration = playerConnection.player.duration
                     position = playerConnection.player.currentPosition.coerceAtLeast(0L)
@@ -961,9 +962,14 @@ private fun TitleAndSquircleActionsRow(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = {
-                            if (mediaMetadata?.album?.id != null) {
+                            mediaMetadata?.album?.id?.let { albumId ->
                                 state.collapseSoft()
-                                navController.navigate("album/${mediaMetadata.album.id}")
+                                val dest = if (albumId.startsWith("MPSP")) {
+                                    "online_playlist/$albumId"
+                                } else {
+                                    "album/$albumId"
+                                }
+                                navController.navigate(dest)
                             }
                         }
                     )
@@ -1080,7 +1086,12 @@ private fun TitleAndSquircleActionsRow(
                                             ?.let { ann ->
                                                 val artistId = ann.item
                                                 if (artistId.isNotBlank()) {
-                                                    navController.navigate("artist/$artistId")
+                                                    val dest = when {
+                                                        artistId.startsWith("MPSP") -> "online_playlist/$artistId"
+                                                        artistId.startsWith("MPREb_") -> "album/$artistId"
+                                                        else -> "artist/$artistId"
+                                                    }
+                                                    navController.navigate(dest)
                                                     state.collapseSoft()
                                                     navigated = true
                                                 }
@@ -1089,7 +1100,12 @@ private fun TitleAndSquircleActionsRow(
                                     if (!navigated) {
                                         val firstId = artistsList.firstOrNull { !it.id.isNullOrBlank() }?.id
                                         if (!firstId.isNullOrBlank()) {
-                                            navController.navigate("artist/$firstId")
+                                            val dest = when {
+                                                firstId.startsWith("MPSP") -> "online_playlist/$firstId"
+                                                firstId.startsWith("MPREb_") -> "album/$firstId"
+                                                else -> "artist/$firstId"
+                                            }
+                                            navController.navigate(dest)
                                             state.collapseSoft()
                                         }
                                     }

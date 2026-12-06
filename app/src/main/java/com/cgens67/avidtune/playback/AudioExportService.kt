@@ -53,20 +53,32 @@ class AudioExportService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_CANCEL_ALL) {
-            audioExportManager.cancelAllActiveExports()
-            stopSelfCleanly()
-            return START_NOT_STICKY
+        when (intent?.action) {
+            ACTION_CANCEL_ALL -> {
+                audioExportManager.cancelAllActiveExports()
+                stopSelfCleanly()
+                return START_NOT_STICKY
+            }
+            ACTION_PAUSE_ALL -> {
+                audioExportManager.pauseAllExports()
+                updateProgressNotification()
+                return START_NOT_STICKY
+            }
+            ACTION_RESUME_ALL -> {
+                audioExportManager.resumeAllExports()
+                updateProgressNotification()
+                return START_NOT_STICKY
+            }
         }
 
         ensureChannel()
         startForegroundCompat(buildCurrentProgressNotification())
 
-        if (!audioExportManager.hasActiveExports.value) {
+        if (!audioExportManager.hasOngoingExports.value) {
             serviceScope.launch {
                 // Allow the manager a brief frame to flip state if startForegroundService raced coroutine launch
                 delay(150)
-                if (!audioExportManager.hasActiveExports.value) {
+                if (!audioExportManager.hasOngoingExports.value) {
                     stopSelfCleanly()
                 }
             }
@@ -90,22 +102,22 @@ class AudioExportService : Service() {
             combine(
                 audioExportManager.singleTasks,
                 audioExportManager.batchTask,
-                audioExportManager.hasActiveExports,
-            ) { singles, batch, hasActive ->
-                Triple(singles, batch, hasActive)
-            }.collect { (_, _, hasActive) ->
-                if (!hasActive) {
+                audioExportManager.hasOngoingExports,
+            ) { singles, batch, hasOngoing ->
+                Triple(singles, batch, hasOngoing)
+            }.collect { (_, _, hasOngoing) ->
+                if (!hasOngoing) {
                     stopJob?.cancel()
                     stopJob = serviceScope.launch {
                         delay(250L)
-                        if (!audioExportManager.hasActiveExports.value) {
+                        if (!audioExportManager.hasOngoingExports.value) {
                             stopSelfCleanly()
                         }
                     }
                 } else {
                     stopJob?.cancel()
                     val now = System.currentTimeMillis()
-                    if (now - lastNotificationUpdateMs >= 300L) {
+                    if (now - lastNotificationUpdateMs >= 300L || !audioExportManager.hasActiveExports.value) {
                         lastNotificationUpdateMs = now
                         updateProgressNotification()
                     }
@@ -140,8 +152,10 @@ class AudioExportService : Service() {
     }
 
     private fun buildCurrentProgressNotification(): Notification {
-        val batch = audioExportManager.batchTask.value?.takeIf { it.isActive }
-        val activeSingle = audioExportManager.singleTasks.value.values.firstOrNull { it.isActive }
+        val batch = audioExportManager.batchTask.value?.takeIf { it.isOngoing }
+        val ongoingSingle = audioExportManager.singleTasks.value.values.firstOrNull { it.isActive }
+            ?: audioExportManager.singleTasks.value.values.firstOrNull { it.isPaused }
+        val isAllPaused = !audioExportManager.hasActiveExports.value && audioExportManager.hasOngoingExports.value
 
         val title: String
         val text: String
@@ -157,7 +171,7 @@ class AudioExportService : Service() {
                 val current = batch.currentIndex.coerceAtLeast(1)
                 val total = batch.totalToExport.coerceAtLeast(1)
                 title = getString(R.string.export_notification_batch_title, current, total)
-                val phaseStr = phaseLabel(batch.currentPhase)
+                val phaseStr = if (batch.isPaused) getString(R.string.paused) else phaseLabel(batch.currentPhase)
                 text = if (batch.currentSongTitle.isNotBlank()) {
                     "${batch.currentSongTitle} • $phaseStr"
                 } else {
@@ -166,22 +180,23 @@ class AudioExportService : Service() {
                 val overall = (((current - 1).coerceAtLeast(0) + batch.currentTrackProgress) / total.toFloat())
                     .coerceIn(0f, 1f)
                 progressPercent = (overall * 100).toInt()
-                indeterminate = total <= 0 || (current == 1 && batch.currentTrackProgress <= 0f)
+                indeterminate = !batch.isPaused && (total <= 0 || (current == 1 && batch.currentTrackProgress <= 0f))
             }
 
-            activeSingle != null -> {
+            ongoingSingle != null -> {
                 targetType = AudioExportManager.TARGET_SINGLE
-                songId = activeSingle.song.id
-                title = getString(R.string.export_notification_single_title, activeSingle.song.song.title)
-                val phaseStr = when (activeSingle.state) {
+                songId = ongoingSingle.song.id
+                title = getString(R.string.export_notification_single_title, ongoingSingle.song.song.title)
+                val phaseStr = when (ongoingSingle.state) {
+                    ExportState.PAUSED -> getString(R.string.paused)
                     ExportState.FETCHING -> getString(R.string.securing_stream)
-                    else -> phaseLabel(activeSingle.phase)
+                    else -> phaseLabel(ongoingSingle.phase)
                 }
-                val knownTotal = activeSingle.totalSizeBytes > 0L
-                val isDownloading = activeSingle.state == ExportState.DOWNLOADING &&
-                    activeSingle.phase == ExportPhase.DOWNLOADING && knownTotal
-                progressPercent = if (isDownloading) (activeSingle.progress * 100).toInt().coerceIn(0, 100) else 0
-                indeterminate = !isDownloading
+                val knownTotal = ongoingSingle.totalSizeBytes > 0L
+                val isDownloading = (ongoingSingle.state == ExportState.DOWNLOADING || ongoingSingle.state == ExportState.PAUSED) &&
+                    ongoingSingle.phase == ExportPhase.DOWNLOADING && knownTotal
+                progressPercent = if (isDownloading) (ongoingSingle.progress * 100).toInt().coerceIn(0, 100) else 0
+                indeterminate = !ongoingSingle.isPaused && !isDownloading
                 text = if (isDownloading) "$phaseStr • $progressPercent%" else phaseStr
             }
 
@@ -196,6 +211,14 @@ class AudioExportService : Service() {
         }
 
         val openIntent = buildOpenAppIntent(targetType = targetType, songId = songId)
+        val pauseOrResumeIntent = PendingIntent.getService(
+            this,
+            if (isAllPaused) 2 else 1,
+            Intent(this, AudioExportService::class.java).setAction(
+                if (isAllPaused) ACTION_RESUME_ALL else ACTION_PAUSE_ALL
+            ),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
         val cancelIntent = PendingIntent.getService(
             this,
             0,
@@ -212,6 +235,11 @@ class AudioExportService : Service() {
             .setSilent(true)
             .setContentIntent(openIntent)
             .setProgress(100, progressPercent, indeterminate)
+            .addAction(
+                if (isAllPaused) R.drawable.play else R.drawable.pause,
+                getString(if (isAllPaused) R.string.resume else R.string.pause_action),
+                pauseOrResumeIntent,
+            )
             .addAction(
                 R.drawable.close,
                 getString(android.R.string.cancel),
@@ -337,6 +365,8 @@ class AudioExportService : Service() {
         private const val TERMINAL_NOTIFICATION_BASE_ID = 4300
 
         const val ACTION_START_OR_SYNC = "com.cgens67.avidtune.action.AUDIO_EXPORT_START"
+        const val ACTION_PAUSE_ALL = "com.cgens67.avidtune.action.AUDIO_EXPORT_PAUSE_ALL"
+        const val ACTION_RESUME_ALL = "com.cgens67.avidtune.action.AUDIO_EXPORT_RESUME_ALL"
         const val ACTION_CANCEL_ALL = "com.cgens67.avidtune.action.AUDIO_EXPORT_CANCEL_ALL"
         const val ACTION_OPEN_EXPORT_SHEET = "com.cgens67.avidtune.action.OPEN_EXPORT_SHEET"
         const val EXTRA_EXPORT_TARGET = "extra_export_target"

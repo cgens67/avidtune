@@ -139,18 +139,34 @@ data class HomePage(
                             ?.runs
                             ?.firstOrNull()
                             ?.text ?: return null,
-                    artists = PageHelper.extractArtists(secondaryLine.getOrNull(0)),
+                    artists = PageHelper.extractArtistsFromSegments(secondaryLineRuns),
                     album =
                         secondaryLine
-                            .getOrNull(1)
-                            ?.firstOrNull()
-                            ?.takeIf { it.navigationEndpoint?.browseEndpoint != null }
+                            .firstNotNullOfOrNull { seg ->
+                                seg.firstOrNull { run ->
+                                    val ep = run.navigationEndpoint?.browseEndpoint ?: return@firstOrNull false
+                                    ep.isAlbumEndpoint || ep.browseId.startsWith("MPREb_")
+                                }
+                            }
                             ?.let {
                                 Album(
                                     name = it.text,
                                     id = it.navigationEndpoint?.browseEndpoint?.browseId!!,
                                 )
-                            },
+                            }
+                            ?: secondaryLine
+                                .getOrNull(1)
+                                ?.firstOrNull()
+                                ?.takeIf {
+                                    val ep = it.navigationEndpoint?.browseEndpoint
+                                    ep != null && !ep.isArtistEndpoint && !ep.browseId.startsWith("UC")
+                                }
+                                ?.let {
+                                    Album(
+                                        name = it.text,
+                                        id = it.navigationEndpoint?.browseEndpoint?.browseId!!,
+                                    )
+                                },
                     duration =
                         secondaryLine
                             .lastOrNull()

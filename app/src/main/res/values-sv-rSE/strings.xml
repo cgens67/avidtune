@@ -172,6 +172,10 @@
         <item quantity="one">"%d låt"</item>
         <item quantity="other">"%d låtar"</item>
     </plurals>
+    <plurals name="n_episode">
+        <item quantity="one">%d avsnitt</item>
+        <item quantity="other">%d avsnitt</item>
+    </plurals>
     <plurals name="n_artist">
         <item quantity="one">"%d artist"</item>
         <item quantity="other">"%d artister"</item>

@@ -3,10 +3,8 @@ package com.cgens67.avidtune.viewmodels
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.cgens67.innertube.YouTube
-import com.cgens67.innertube.models.AlbumItem
-import com.cgens67.innertube.models.filterExplicit
-import com.cgens67.innertube.models.filterVideoSongs
+import com.cgens67.avidtune.aicontentfilter.FilterAiContentUseCase
+import com.cgens67.avidtune.aicontentfilter.LoadAiContentFilterPolicyUseCase
 import com.cgens67.avidtune.constants.HideExplicitKey
 import com.cgens67.avidtune.constants.HideMusicVideosKey
 import com.cgens67.avidtune.constants.LastNewReleaseCheckKey
@@ -14,22 +12,38 @@ import com.cgens67.avidtune.db.MusicDatabase
 import com.cgens67.avidtune.utils.dataStore
 import com.cgens67.avidtune.utils.get
 import com.cgens67.avidtune.utils.reportException
-import com.cgens67.avidtune.aicontentfilter.FilterAiContentUseCase
-import com.cgens67.avidtune.aicontentfilter.LoadAiContentFilterPolicyUseCase
+import com.cgens67.innertube.YouTube
+import com.cgens67.innertube.models.AlbumItem
+import com.cgens67.innertube.models.AlbumType
+import com.cgens67.innertube.models.filterExplicit
+import com.cgens67.innertube.models.filterVideoSongs
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+enum class NewReleaseSort {
+    RECOMMENDED,
+    TITLE_ASC,
+    ARTIST_ASC,
+    YEAR_DESC,
+}
 
 @HiltViewModel
 class NewReleaseViewModel
 @Inject
 constructor(
     @ApplicationContext val context: Context,
-    database: MusicDatabase,
+    private val database: MusicDatabase,
     private val loadAiContentFilterPolicy: LoadAiContentFilterPolicyUseCase,
     private val filterAiContent: FilterAiContentUseCase
 ) : ViewModel() {
@@ -39,8 +53,61 @@ constructor(
     private val _hasNewReleases = MutableStateFlow(false)
     val hasNewReleases = _hasNewReleases.asStateFlow()
 
+    private val _selectedTypes = MutableStateFlow<Set<AlbumType>>(emptySet())
+    val selectedTypes: StateFlow<Set<AlbumType>> = _selectedTypes.asStateFlow()
+
+    private val _sortOption = MutableStateFlow(NewReleaseSort.RECOMMENDED)
+    val sortOption: StateFlow<NewReleaseSort> = _sortOption.asStateFlow()
+
+    private val _isLoading = MutableStateFlow(true)
+    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
+    private val _hasError = MutableStateFlow(false)
+    val hasError: StateFlow<Boolean> = _hasError.asStateFlow()
+
+    val typeCounts: StateFlow<Map<AlbumType, Int>> = _newReleaseAlbums
+        .map { albums ->
+            val counts = mutableMapOf(
+                AlbumType.ALBUM to 0,
+                AlbumType.EP to 0,
+                AlbumType.SINGLE to 0,
+            )
+            albums.forEach { album ->
+                val resolvedType = album.type ?: AlbumType.ALBUM
+                counts[resolvedType] = (counts[resolvedType] ?: 0) + 1
+            }
+            counts.toMap()
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
+    val filteredAlbums: StateFlow<List<AlbumItem>> = combine(
+        _newReleaseAlbums,
+        _selectedTypes,
+        _sortOption,
+    ) { albums, types, sort ->
+        val filtered = if (types.isEmpty()) {
+            albums
+        } else {
+            albums.filter { (it.type ?: AlbumType.ALBUM) in types }
+        }
+        when (sort) {
+            NewReleaseSort.RECOMMENDED -> filtered
+            NewReleaseSort.TITLE_ASC -> filtered.sortedBy { it.title.lowercase() }
+            NewReleaseSort.ARTIST_ASC -> filtered.sortedBy {
+                it.artists?.firstOrNull()?.name?.lowercase() ?: "\uffff"
+            }
+            NewReleaseSort.YEAR_DESC -> filtered.sortedByDescending { it.year ?: 0 }
+        }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
     init {
+        refresh()
+    }
+
+    fun refresh() {
         viewModelScope.launch {
+            _isLoading.value = true
+            _hasError.value = false
             val policy = loadAiContentFilterPolicy()
             YouTube
                 .newReleaseAlbums()
@@ -58,9 +125,9 @@ constructor(
                         }
                     }
 
-                    val filteredAlbums = filterAiContent(albums, policy)
+                    val filteredAi = filterAiContent(albums, policy)
 
-                    val sortedAlbums = filteredAlbums
+                    val sortedAlbums = filteredAi
                         .sortedBy { album ->
                             val artistIds = album.artists.orEmpty().mapNotNull { it.id }
                             val firstArtistKey =
@@ -72,42 +139,55 @@ constructor(
                                     }
                                 } ?: Int.MAX_VALUE
                             firstArtistKey
-                        }.filterExplicit(context.dataStore.get(HideExplicitKey, false))
-                         .filterVideoSongs(context.dataStore.get(HideMusicVideosKey, false))
+                        }
+                        .filterExplicit(context.dataStore.get(HideExplicitKey, false))
+                        .filterVideoSongs(context.dataStore.get(HideMusicVideosKey, false))
 
                     _newReleaseAlbums.value = sortedAlbums
-
-                    // Verificar si hay nuevos lanzamientos
                     checkForNewReleases()
-
-                }.onFailure {
+                }
+                .onFailure {
+                    _hasError.value = _newReleaseAlbums.value.isEmpty()
                     reportException(it)
                 }
+            _isLoading.value = false
         }
     }
 
+    fun toggleType(type: AlbumType) {
+        _selectedTypes.update { current ->
+            val updated = if (type in current) current - type else current + type
+            if (updated.size == AlbumType.entries.size) emptySet() else updated
+        }
+    }
 
+    fun clearTypeFilters() {
+        _selectedTypes.value = emptySet()
+    }
+
+    fun setSortOption(option: NewReleaseSort) {
+        _sortOption.value = option
+    }
 
     private suspend fun checkForNewReleases() {
         try {
             val lastCheckTime = context.dataStore.get(LastNewReleaseCheckKey, 0L)
             val currentTime = System.currentTimeMillis()
 
-            // Si es la primera vez que se verifica, no mostrar notificación
             if (lastCheckTime == 0L) {
-                context.dataStore.updateData { it.toMutablePreferences().apply {
-                    set(LastNewReleaseCheckKey, currentTime)
-                }}
+                context.dataStore.updateData {
+                    it.toMutablePreferences().apply {
+                        set(LastNewReleaseCheckKey, currentTime)
+                    }
+                }
                 _hasNewReleases.value = false
                 return
             }
 
-            // Si hay álbumes y ha pasado suficiente tiempo desde la última verificación
             val hasNewReleases = _newReleaseAlbums.value.isNotEmpty() &&
-                    (currentTime - lastCheckTime) > (24 * 60 * 60 * 1000) // 24 horas
+                (currentTime - lastCheckTime) > (24 * 60 * 60 * 1000)
 
             _hasNewReleases.value = hasNewReleases
-
         } catch (e: Exception) {
             reportException(e)
             _hasNewReleases.value = false
@@ -117,9 +197,11 @@ constructor(
     fun markNewReleasesAsSeen() {
         viewModelScope.launch {
             try {
-                context.dataStore.updateData { it.toMutablePreferences().apply {
-                    set(LastNewReleaseCheckKey, System.currentTimeMillis())
-                }}
+                context.dataStore.updateData {
+                    it.toMutablePreferences().apply {
+                        set(LastNewReleaseCheckKey, System.currentTimeMillis())
+                    }
+                }
                 _hasNewReleases.value = false
             } catch (e: Exception) {
                 reportException(e)

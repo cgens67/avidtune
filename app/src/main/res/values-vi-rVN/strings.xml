@@ -170,6 +170,9 @@
     <plurals name="n_song">
         <item quantity="other">"n_song"</item>
     </plurals>
+    <plurals name="n_episode">
+        <item quantity="other">%d tập</item>
+    </plurals>
     <plurals name="n_artist">
         <item quantity="other">"n_artist"</item>
     </plurals>

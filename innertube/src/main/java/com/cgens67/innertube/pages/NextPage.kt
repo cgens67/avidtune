@@ -103,8 +103,8 @@ object NextPage {
             podcastRun != null ||
             renderer.badges?.any { it.musicInlineBadgeRenderer?.icon?.iconType == "PODCAST" } == true
 
-        val artists = PageHelper.extractArtists(renderer.longBylineText?.runs)
-            .ifEmpty { PageHelper.extractArtists(renderer.shortBylineText?.runs) }
+        val artists = PageHelper.extractArtistsFromSegments(renderer.longBylineText?.runs)
+            .ifEmpty { PageHelper.extractArtistsFromSegments(renderer.shortBylineText?.runs) }
             .ifEmpty {
                 val candidateSegments = (shortByLineRuns ?: longByLineRuns).orEmpty()
                 val fallbackName = candidateSegments.firstNotNullOfOrNull { segment ->
@@ -120,6 +120,7 @@ object NextPage {
                     val text = segment.joinToString("") { it.text }.trim()
                     text.takeIf {
                         it.isNotBlank() &&
+                            !PageHelper.isInvalidArtistToken(it) &&
                             !PodcastPage.isNonAuthorMetadata(it) &&
                             (album == null || !it.equals(album.name, ignoreCase = true))
                     }

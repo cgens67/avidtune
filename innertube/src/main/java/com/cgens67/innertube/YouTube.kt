@@ -359,36 +359,13 @@ object YouTube {
     suspend fun artistItems(endpoint: BrowseEndpoint): Result<ArtistItemsPage> =
         runCatching {
             val response = innerTube.browse(WEB_REMIX, endpoint.browseId, endpoint.params).body<BrowseResponse>()
-            val sectionContent = response.contents?.singleColumnBrowseResultsRenderer?.tabs?.firstOrNull()?.tabRenderer?.content?.sectionListRenderer?.contents?.firstOrNull()
-
-            when {
-                sectionContent?.gridRenderer != null -> ArtistItemsPage(title = sectionContent.gridRenderer.header?.gridHeaderRenderer?.title?.runs?.firstOrNull()?.text.orEmpty(), items = sectionContent.gridRenderer.items.mapNotNull { it.musicTwoRowItemRenderer?.let { renderer -> ArtistItemsPage.fromMusicTwoRowItemRenderer(renderer) } }, continuation = sectionContent.gridRenderer.continuations?.getContinuation())
-                sectionContent?.musicCarouselShelfRenderer != null -> ArtistItemsPage(title = sectionContent.musicCarouselShelfRenderer.header?.musicCarouselShelfBasicHeaderRenderer?.title?.runs?.firstOrNull()?.text.orEmpty(), items = sectionContent.musicCarouselShelfRenderer.contents.mapNotNull { it.musicTwoRowItemRenderer?.let { renderer -> ArtistItemsPage.fromMusicTwoRowItemRenderer(renderer) } ?: it.musicResponsiveListItemRenderer?.let { renderer -> ArtistItemsPage.fromMusicResponsiveListItemRenderer(renderer) } }, continuation = null)
-                sectionContent?.musicShelfRenderer != null -> ArtistItemsPage(title = sectionContent.musicShelfRenderer.title?.runs?.firstOrNull()?.text ?: response.header?.musicHeaderRenderer?.title?.runs?.firstOrNull()?.text ?: "", items = sectionContent.musicShelfRenderer.contents?.getItems()?.mapNotNull { ArtistItemsPage.fromMusicResponsiveListItemRenderer(it) } ?: emptyList(), continuation = sectionContent.musicShelfRenderer.continuations?.getContinuation())
-                else -> ArtistItemsPage(title = response.header?.musicHeaderRenderer?.title?.runs?.firstOrNull()?.text ?: "", items = sectionContent?.musicPlaylistShelfRenderer?.contents?.getItems()?.mapNotNull { ArtistItemsPage.fromMusicResponsiveListItemRenderer(it) } ?: emptyList(), continuation = sectionContent?.musicPlaylistShelfRenderer?.contents?.getContinuation())
-            }
+            ArtistItemsPage.fromBrowseResponse(response)
         }
 
     suspend fun artistItemsContinuation(continuation: String): Result<ArtistItemsContinuationPage> =
         runCatching {
             val response = innerTube.browse(WEB_REMIX, continuation = continuation).body<BrowseResponse>()
-            when {
-                response.continuationContents?.gridContinuation != null -> {
-                    val cont = response.continuationContents.gridContinuation
-                    val items = cont.items.mapNotNull { it.musicTwoRowItemRenderer?.let { renderer -> ArtistItemsPage.fromMusicTwoRowItemRenderer(renderer) } }
-                    ArtistItemsContinuationPage(items = items, continuation = if (items.isEmpty()) null else cont.continuations?.getContinuation())
-                }
-                response.continuationContents?.musicPlaylistShelfContinuation != null -> {
-                    val cont = response.continuationContents.musicPlaylistShelfContinuation
-                    val items = cont.contents.getItems().mapNotNull { ArtistItemsPage.fromMusicResponsiveListItemRenderer(it) }
-                    ArtistItemsContinuationPage(items = items, continuation = if (items.isEmpty()) null else cont.continuations?.getContinuation())
-                }
-                else -> {
-                    val cont = response.onResponseReceivedActions?.firstOrNull()?.appendContinuationItemsAction?.continuationItems
-                    val items = cont?.getItems()?.mapNotNull { ArtistItemsPage.fromMusicResponsiveListItemRenderer(it) } ?: emptyList()
-                    ArtistItemsContinuationPage(items = items, continuation = if (items.isEmpty()) null else cont?.getContinuation())
-                }
-            }
+            ArtistItemsPage.fromContinuationResponse(response)
         }
 
     suspend fun playlist(playlistId: String): Result<PlaylistPage> =
@@ -450,6 +427,7 @@ object YouTube {
                     ?: runs.firstOrNull {
                         it.text.isNotBlank() &&
                             it.navigationEndpoint?.browseEndpoint?.browseId?.startsWith("MPSP") != true &&
+                            !PageHelper.isInvalidArtistToken(it.text) &&
                             !PodcastPage.isNonAuthorMetadata(it.text)
                     }?.let { run ->
                         Artist(run.text.trim(), run.navigationEndpoint?.browseEndpoint?.browseId)
@@ -984,20 +962,23 @@ object YouTube {
     }
 
     suspend fun resolveArtistIds(items: List<YTItem>): List<YTItem> {
+        fun cleanArtistList(artists: List<Artist>): List<Artist> =
+            artists.flatMap { artist ->
+                when {
+                    artist.id != null && !PageHelper.isInvalidArtistToken(artist.name) -> listOf(artist)
+                    artist.id == null -> PageHelper.splitArtistNames(artist.name).map { Artist(it, null) }
+                    else -> emptyList()
+                }
+            }
+
         val normalizedItems = items.map { item ->
             when (item) {
                 is SongItem -> {
-                    val expanded = item.artists.flatMap { artist ->
-                        if (artist.id == null) PageHelper.splitArtistNames(artist.name).map { Artist(it, null) }
-                        else listOf(artist)
-                    }
+                    val expanded = cleanArtistList(item.artists)
                     if (expanded != item.artists) item.copy(artists = expanded) else item
                 }
                 is AlbumItem -> {
-                    val expanded = item.artists?.flatMap { artist ->
-                        if (artist.id == null) PageHelper.splitArtistNames(artist.name).map { Artist(it, null) }
-                        else listOf(artist)
-                    }
+                    val expanded = item.artists?.let(::cleanArtistList)
                     if (expanded != item.artists) item.copy(artists = expanded) else item
                 }
                 else -> item
@@ -1013,7 +994,7 @@ object YouTube {
                 is PodcastItem -> listOfNotNull(it.author?.name)
                 else -> emptyList()
             }
-        }.toSet()
+        }.filter { !PageHelper.isInvalidArtistToken(it) }.toSet()
         if (missingNames.isEmpty()) return normalizedItems
         val resolved = coroutineScope {
             missingNames.map { name -> async { val res = search(name, SearchFilter.FILTER_ARTIST).getOrNull(); name to (res?.items?.filterIsInstance<ArtistItem>()?.firstOrNull { it.title.trim().equals(name.trim(), ignoreCase = true) }?.id) } }.awaitAll().filter { it.second != null }.associate { it.first to it.second!! }

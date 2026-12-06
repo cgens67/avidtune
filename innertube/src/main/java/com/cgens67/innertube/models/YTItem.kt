@@ -47,6 +47,12 @@ data class SongItem(
         get() = "https://music.youtube.com/watch?v=$id"
 }
 
+enum class AlbumType {
+    ALBUM,
+    EP,
+    SINGLE,
+}
+
 data class AlbumItem(
     val browseId: String,
     val playlistId: String,
@@ -56,6 +62,7 @@ data class AlbumItem(
     val year: Int? = null,
     override val thumbnail: String,
     override val explicit: Boolean = false,
+    val type: AlbumType? = null,
 ) : YTItem() {
     override val shareLink: String
         get() = "https://music.youtube.com/playlist?list=$playlistId"

@@ -29,12 +29,11 @@ data class HistoryPage(
         private fun fromMusicResponsiveListItemRenderer(renderer: MusicResponsiveListItemRenderer): SongItem? {
             val libraryTokens = PageHelper.extractLibraryTokensFromMenuItems(renderer.menu?.menuRenderer?.items)
 
-            val secondaryLineRuns = renderer.flexColumns
+            val secondaryLine = renderer.flexColumns
                 .getOrNull(1)
                 ?.musicResponsiveListItemFlexColumnRenderer
                 ?.text
                 ?.runs
-                ?.splitBySeparator()
 
             return SongItem(
                 id = renderer.videoId ?: return null,
@@ -46,7 +45,7 @@ data class HistoryPage(
                         ?.runs
                         ?.firstOrNull()
                         ?.text ?: return null,
-                artists = PageHelper.extractArtists(secondaryLineRuns?.firstOrNull()),
+                artists = PageHelper.extractArtistsFromSegments(secondaryLine),
                 album =
                     renderer.flexColumns.getOrNull(3)?.musicResponsiveListItemFlexColumnRenderer?.text?.runs?.firstOrNull()?.let {
                         Album(

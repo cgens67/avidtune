@@ -76,6 +76,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -176,6 +177,8 @@ import kotlinx.coroutines.withContext
 import me.saket.squiggles.SquigglySlider
 import kotlin.math.roundToInt
 
+val LocalIsFullscreenVideoActive = compositionLocalOf { false }
+
 private fun smootherStep(t: Float): Float {
     val x = t.coerceIn(0f, 1f)
     return x * x * x * (x * (x * 6f - 15f) + 10f)
@@ -198,6 +201,7 @@ fun BottomSheetPlayer(
 
     val clipboardManager = LocalClipboardManager.current
     val playerConnection = LocalPlayerConnection.current ?: return
+    val isFullscreenVideoActive = LocalIsFullscreenVideoActive.current
 
     val currentSkipSegments by playerConnection.currentSkipSegments.collectAsState()
     val sponsorBlockEnabled by playerConnection.sponsorBlockEnabled.collectAsState()
@@ -405,13 +409,14 @@ fun BottomSheetPlayer(
         expandedBound = state.expandedBound,
     )
 
-    LaunchedEffect(playbackState, isPlaying) {
+    LaunchedEffect(playbackState, isPlaying, isFullscreenVideoActive, state.isExpanded, playerVersion) {
         if (playbackState == STATE_READY) {
             position = playerConnection.player.currentPosition
             duration = playerConnection.player.duration
-            if (isPlaying) {
+            val shouldPoll = !isFullscreenVideoActive && (playerVersion == PlayerVersion.V1 || !state.isExpanded)
+            if (isPlaying && shouldPoll) {
                 while (isActive) {
-                    delay(150L)
+                    delay(250L)
                     position = playerConnection.player.currentPosition
                     duration = playerConnection.player.duration
                 }
@@ -439,7 +444,7 @@ fun BottomSheetPlayer(
                             gradientColors = gradientColors,
                             disableBlur = disableBlur,
                             isPlaying = isPlaying,
-                            isSheetVisibleProvider = { !state.isCollapsed },
+                            isSheetVisibleProvider = { !state.isCollapsed && !isFullscreenVideoActive },
                         )
                         if (playerBackground != PlayerBackgroundStyle.APPLE_MUSIC && playerBackground != PlayerBackgroundStyle.IMMERSIVE_ARTWORK) {
                             Box(
@@ -506,7 +511,7 @@ fun BottomSheetPlayer(
                             gradientColors = gradientColors,
                             disableBlur = disableBlur,
                             isPlaying = isPlaying,
-                            isSheetVisibleProvider = { !state.isCollapsed },
+                            isSheetVisibleProvider = { !state.isCollapsed && !isFullscreenVideoActive },
                         )
                         if (playerBackground != PlayerBackgroundStyle.APPLE_MUSIC && playerBackground != PlayerBackgroundStyle.IMMERSIVE_ARTWORK) {
                             Box(
@@ -579,7 +584,7 @@ fun BottomSheetPlayer(
                         gradientColors = gradientColors,
                         disableBlur = disableBlur,
                         isPlaying = isPlaying,
-                        isSheetVisibleProvider = { !state.isCollapsed },
+                        isSheetVisibleProvider = { !state.isCollapsed && !isFullscreenVideoActive },
                     )
                     if (playerBackground != PlayerBackgroundStyle.APPLE_MUSIC && playerBackground != PlayerBackgroundStyle.IMMERSIVE_ARTWORK) {
                         Box(
@@ -1599,7 +1604,7 @@ fun PlayerSliderV4(
                         thumbColor = textBackgroundColor
                     ),
                     squigglesSpec = SquigglySlider.SquigglesSpec(
-                        amplitude = if (isPlaying) (4.dp).coerceAtLeast(2.dp) else 0.dp,
+                        amplitude = if (isPlaying && !LocalIsFullscreenVideoActive.current) (4.dp).coerceAtLeast(2.dp) else 0.dp,
                         strokeWidth = 3.dp,
                         wavelength = 36.dp,
                     ),
@@ -1700,9 +1705,14 @@ fun PlayerTitleSection(
                     indication = null,
                     interactionSource = remember { MutableInteractionSource() },
                     onClick = {
-                        if (mediaMetadata.album != null) {
+                        mediaMetadata.album?.id?.let { albumId ->
                             state.collapseSoft()
-                            navController.navigate("album/${mediaMetadata.album.id}")
+                            val dest = if (albumId.startsWith("MPSP")) {
+                                "online_playlist/$albumId"
+                            } else {
+                                "album/$albumId"
+                            }
+                            navController.navigate(dest)
                         }
                     },
                     onLongClick = {
@@ -1819,7 +1829,12 @@ fun PlayerTitleSection(
                                     ?.let { ann ->
                                         val artistId = ann.item
                                         if (artistId.isNotBlank()) {
-                                            navController.navigate("artist/$artistId")
+                                            val dest = when {
+                                                artistId.startsWith("MPSP") -> "online_playlist/$artistId"
+                                                artistId.startsWith("MPREb_") -> "album/$artistId"
+                                                else -> "artist/$artistId"
+                                            }
+                                            navController.navigate(dest)
                                             state.collapseSoft()
                                         }
                                     }

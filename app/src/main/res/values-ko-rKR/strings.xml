@@ -1632,6 +1632,9 @@
     <plurals name="n_song">
         <item quantity="other">%d곡</item>
     </plurals>
+    <plurals name="n_episode">
+        <item quantity="other">%d개 에피소드</item>
+    </plurals>
     <plurals name="n_artist">
         <item quantity="other">%d명의 아티스트</item>
     </plurals>
@@ -1671,7 +1674,47 @@
     <plurals name="profiles_count">
         <item quantity="other">프로필 %1$d개</item>
     </plurals>
+    <plurals name="hour">
+        <item quantity="other">%d시간</item>
+    </plurals>
     <plurals name="band_count">
         <item quantity="other">%1$d개 밴드</item>
     </plurals>
+
+    <string name="playlist_description_hm">엄선된 이 재생목록에는 %1$s이(가) 포함되어 있습니다. 총 %2$s %3$s 동안 음악을 즐겨보세요.</string>
+    <string name="playlist_description_h">엄선된 이 재생목록에는 %1$s이(가) 포함되어 있습니다. 총 %2$s 동안 음악을 즐겨보세요.</string>
+    <string name="playlist_description_m">엄선된 이 재생목록에는 %1$s이(가) 포함되어 있습니다. 총 %2$s 동안 음악을 즐겨보세요.</string>
+    <string name="playlist_description_short">엄선된 이 재생목록에는 %1$s이(가) 포함되어 있습니다. 즐거운 감상 되세요.</string>
+
+    <string name="filter_eps">EP</string>
+    <string name="filter_singles">싱글</string>
+    <string name="sort_recommended">추천순</string>
+    <string name="sort_title">제목</string>
+    <string name="sort_artist">아티스트</string>
+    <string name="sort_year">발매 연도</string>
+    <string name="new_releases_subtitle">자주 듣는 아티스트에 맞춘 최신 발매작</string>
+    <string name="new_releases_empty_filter">선택한 필터와 일치하는 발매작이 없습니다</string>
+    <string name="reset_filters">필터 초기화</string>
+    <string name="load_failed_retry">새 발매작을 불러올 수 없습니다</string>
+
+    <string name="ongoing_downloads">진행 중인 다운로드</string>
+    <string name="ongoing_downloads_subtitle">오프라인 다운로드 및 기기 내보내기 관리</string>
+    <string name="ongoing_downloads_active_count">%1$d개 진행 중, %2$d개 일시정지됨</string>
+    <string name="offline_downloads_section">오프라인 보관함 다운로드</string>
+    <string name="exports_section">기기로 내보내기</string>
+    <string name="pause_all">모두 일시정지</string>
+    <string name="resume_all">모두 재개</string>
+    <string name="cancel_all">모두 취소</string>
+    <string name="clear_finished">완료 항목 지우기</string>
+    <string name="resume">재개</string>
+    <string name="queued">대기 중</string>
+    <string name="paused">일시정지됨</string>
+    <string name="removing">제거 중…</string>
+    <string name="export_paused">내보내기 일시정지됨</string>
+    <string name="batch_export_paused">일괄 내보내기 일시정지됨</string>
+    <string name="no_ongoing_downloads">진행 중인 다운로드 없음</string>
+    <string name="no_ongoing_downloads_desc">진행 중인 오프라인 다운로드와 기기 오디오 내보내기가 여기에 표시됩니다.</string>
+    <string name="storage_hero_subtitle">차트 영역을 탭하여 저장공간 사용량을 확인하세요</string>
+    <string name="storage_limit_label">캐시 한도</string>
+    <string name="view_ongoing_downloads">진행 중 보기</string>
 </resources>

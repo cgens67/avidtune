@@ -167,6 +167,9 @@
     <plurals name="n_song">
         <item quantity="other">%d 首歌曲</item>
     </plurals>
+    <plurals name="n_episode">
+        <item quantity="other">%d 集</item>
+    </plurals>
     <plurals name="n_artist">
         <item quantity="other">%d 位歌手</item>
     </plurals>
@@ -1889,4 +1892,48 @@
     <string name="translating">正在翻译…</string>
     <string name="translated">已翻译</string>
     <string name="comment_gif">评论动图</string>
+
+    <plurals name="hour">
+        <item quantity="other">%d 小时</item>
+    </plurals>
+
+    <!-- 播放列表简介 -->
+    <string name="playlist_description_hm">这个精心创建的播放列表包含 %1$s，总时长 %2$s %3$s。祝你聆听愉快。</string>
+    <string name="playlist_description_h">这个精心创建的播放列表包含 %1$s，总时长 %2$s。祝你聆听愉快。</string>
+    <string name="playlist_description_m">这个精心创建的播放列表包含 %1$s，总时长 %2$s。祝你聆听愉快。</string>
+    <string name="playlist_description_short">这个精心创建的播放列表包含 %1$s。祝你聆听愉快。</string>
+
+    <!-- 新发行筛选与排序 -->
+    <string name="filter_eps">EP</string>
+    <string name="filter_singles">单曲</string>
+    <string name="sort_recommended">推荐</string>
+    <string name="sort_title">标题</string>
+    <string name="sort_artist">艺术家</string>
+    <string name="sort_year">发行年份</string>
+    <string name="new_releases_subtitle">为你常听的艺术家精选最新发行</string>
+    <string name="new_releases_empty_filter">没有符合所选筛选条件的发行内容</string>
+    <string name="reset_filters">重置筛选</string>
+    <string name="load_failed_retry">无法加载新发行内容</string>
+
+    <!-- 进行中的下载与存储空间 -->
+    <string name="ongoing_downloads">进行中的下载</string>
+    <string name="ongoing_downloads_subtitle">管理离线下载与导出至设备任务</string>
+    <string name="ongoing_downloads_active_count">%1$d 个进行中，%2$d 个已暂停</string>
+    <string name="offline_downloads_section">离线媒体库下载</string>
+    <string name="exports_section">导出至设备</string>
+    <string name="pause_all">全部暂停</string>
+    <string name="resume_all">全部继续</string>
+    <string name="cancel_all">全部取消</string>
+    <string name="clear_finished">清除已完成</string>
+    <string name="resume">继续</string>
+    <string name="queued">排队中</string>
+    <string name="paused">已暂停</string>
+    <string name="removing">正在移除…</string>
+    <string name="export_paused">导出已暂停</string>
+    <string name="batch_export_paused">批量导出已暂停</string>
+    <string name="no_ongoing_downloads">暂无进行中的下载</string>
+    <string name="no_ongoing_downloads_desc">正在进行的离线下载和设备音频导出任务将显示在这里。</string>
+    <string name="storage_hero_subtitle">点按图表任意分段以查看空间占用详情</string>
+    <string name="storage_limit_label">缓存上限</string>
+    <string name="view_ongoing_downloads">查看进行中</string>
 </resources>

@@ -977,6 +977,12 @@ fun ArtistScreen(
                                         )
                                     }
                                 }
+                            } else {
+                                Spacer(
+                                    modifier = Modifier
+                                        .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top))
+                                        .height(56.dp)
+                                )
                             }
 
                             // Artist Name and Controls Section

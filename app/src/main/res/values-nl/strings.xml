@@ -135,6 +135,10 @@
         <item quantity="one">%d nummer</item>
         <item quantity="other">%d nummers</item>
     </plurals>
+    <plurals name="n_episode">
+        <item quantity="one">%d aflevering</item>
+        <item quantity="other">%d afleveringen</item>
+    </plurals>
     <plurals name="n_artist">
         <item quantity="one">%d artiest</item>
         <item quantity="other">%d artiesten</item>
@@ -267,4 +271,48 @@
     <string name="new_version_available">Nieuwe versie beschikbaar</string>
     <string name="translation_models">Vertaalmodellen</string>
     <string name="clear_translation_models">Verwijder vertaalmodellen</string>
+
+    <string name="minutes_short">%1$d min</string>
+    <string name="duration_hours_minutes">%1$d u %2$d min</string>
+    <plurals name="hour">
+        <item quantity="one">1 uur</item>
+        <item quantity="other">%d uur</item>
+    </plurals>
+
+    <string name="playlist_description_hm">Deze zorgvuldig samengestelde afspeellijst bevat %1$s. Geniet van in totaal %2$s en %3$s aan muziek. Veel luisterplezier.</string>
+    <string name="playlist_description_h">Deze zorgvuldig samengestelde afspeellijst bevat %1$s. Geniet van in totaal %2$s aan muziek. Veel luisterplezier.</string>
+    <string name="playlist_description_m">Deze zorgvuldig samengestelde afspeellijst bevat %1$s. Geniet van in totaal %2$s aan muziek. Veel luisterplezier.</string>
+    <string name="playlist_description_short">Deze zorgvuldig samengestelde afspeellijst bevat %1$s. Veel luisterplezier.</string>
+
+    <string name="filter_eps">EP\'s</string>
+    <string name="filter_singles">Singles</string>
+    <string name="sort_recommended">Aanbevolen</string>
+    <string name="sort_title">Titel</string>
+    <string name="sort_artist">Artiest</string>
+    <string name="sort_year">Jaar van uitgave</string>
+    <string name="new_releases_subtitle">Nieuwe releases afgestemd op de artiesten die je luistert</string>
+    <string name="new_releases_empty_filter">Geen releases komen overeen met de gekozen filters</string>
+    <string name="reset_filters">Filters resetten</string>
+    <string name="load_failed_retry">Kan nieuwe releases niet laden</string>
+
+    <string name="ongoing_downloads">Lopende downloads</string>
+    <string name="ongoing_downloads_subtitle">Beheer offline downloads en apparaatexports</string>
+    <string name="ongoing_downloads_active_count">%1$d actief, %2$d gepauzeerd</string>
+    <string name="offline_downloads_section">Offline bibliotheekdownloads</string>
+    <string name="exports_section">Exporteren naar apparaat</string>
+    <string name="pause_all">Alles pauzeren</string>
+    <string name="resume_all">Alles hervatten</string>
+    <string name="cancel_all">Alles annuleren</string>
+    <string name="clear_finished">Voltooide wissen</string>
+    <string name="resume">Hervatten</string>
+    <string name="queued">In wachtrij</string>
+    <string name="paused">Gepauzeerd</string>
+    <string name="removing">Verwijderen…</string>
+    <string name="export_paused">Exporteren gepauzeerd</string>
+    <string name="batch_export_paused">Batch-export gepauzeerd</string>
+    <string name="no_ongoing_downloads">Geen lopende downloads</string>
+    <string name="no_ongoing_downloads_desc">Actieve offline downloads en audio-exports naar je apparaat verschijnen hier.</string>
+    <string name="storage_hero_subtitle">Tik op een grafieksegment om het ruimtegebruik te bekijken</string>
+    <string name="storage_limit_label">Cachelimiet</string>
+    <string name="view_ongoing_downloads">Lopende bekijken</string>
 </resources>

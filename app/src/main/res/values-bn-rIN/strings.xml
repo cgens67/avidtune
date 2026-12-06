@@ -135,6 +135,10 @@
         <item quantity="one">%d গান</item>
         <item quantity="other">%d গান</item>
     </plurals>
+    <plurals name="n_episode">
+        <item quantity="one">%d এপিসোড</item>
+        <item quantity="other">%d এপিসোড</item>
+    </plurals>
     <plurals name="n_artist">
         <item quantity="one">%d শিল্পী</item>
         <item quantity="other">%d শিল্পী</item>

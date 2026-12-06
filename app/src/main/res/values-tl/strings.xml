@@ -168,6 +168,10 @@
         <item quantity="one">%d kanta</item>
         <item quantity="other">%d na kanta</item>
     </plurals>
+    <plurals name="n_episode">
+        <item quantity="one">%d episode</item>
+        <item quantity="other">%d na episode</item>
+    </plurals>
     <plurals name="n_artist">
         <item quantity="one">%d artist</item>
         <item quantity="other">%d na artist</item>

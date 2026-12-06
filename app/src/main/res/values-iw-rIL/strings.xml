@@ -161,6 +161,12 @@
         <item quantity="many">%d songs</item>
         <item quantity="other">%d songs</item>
     </plurals>
+    <plurals name="n_episode">
+        <item quantity="one">%d פרק</item>
+        <item quantity="two">%d פרקים</item>
+        <item quantity="many">%d פרקים</item>
+        <item quantity="other">%d פרקים</item>
+    </plurals>
     <plurals name="n_artist">
         <item quantity="one">%d artist</item>
         <item quantity="two">%d artists</item>
@@ -422,4 +428,50 @@
     <string name="SearchResutls">Search Results</string>
     <string name="Sujestions">Suggestions</string>
     <string name="SearchHistory">Search History</string>
+
+    <string name="minutes_short">%1$d דק\'</string>
+    <string name="duration_hours_minutes">%1$d שע\' %2$d דק\'</string>
+    <plurals name="hour">
+        <item quantity="one">שעה אחת</item>
+        <item quantity="two">שעתיים</item>
+        <item quantity="many">%d שעות</item>
+        <item quantity="other">%d שעות</item>
+    </plurals>
+
+    <string name="playlist_description_hm">פלייליסט זה נערך בקפידה וכולל %1$s. תיהנו מסך של %2$s ו-%3$s של מוזיקה. האזנה נעימה.</string>
+    <string name="playlist_description_h">פלייליסט זה נערך בקפידה וכולל %1$s. תיהנו מסך של %2$s של מוזיקה. האזנה נעימה.</string>
+    <string name="playlist_description_m">פלייליסט זה נערך בקפידה וכולל %1$s. תיהנו מסך של %2$s של מוזיקה. האזנה נעימה.</string>
+    <string name="playlist_description_short">פלייליסט זה נערך בקפידה וכולל %1$s. האזנה נעימה.</string>
+
+    <string name="filter_eps">EP</string>
+    <string name="filter_singles">סינגלים</string>
+    <string name="sort_recommended">מומלצים</string>
+    <string name="sort_title">כותרת</string>
+    <string name="sort_artist">אמן</string>
+    <string name="sort_year">שנת יציאה</string>
+    <string name="new_releases_subtitle">שחרורים חדשים המותאמים לאמנים שאתה מאזין להם</string>
+    <string name="new_releases_empty_filter">אין שחרורים התואמים למסננים שנבחרו</string>
+    <string name="reset_filters">אפס מסננים</string>
+    <string name="load_failed_retry">לא ניתן לטעון שחרורים חדשים</string>
+
+    <string name="ongoing_downloads">הורדות פעילות</string>
+    <string name="ongoing_downloads_subtitle">ניהול הורדות אופליין וייצוא למכשיר</string>
+    <string name="ongoing_downloads_active_count">%1$d פעילות, %2$d מושהות</string>
+    <string name="offline_downloads_section">הורדות ספריית אופליין</string>
+    <string name="exports_section">ייצוא למכשיר</string>
+    <string name="pause_all">השהה הכל</string>
+    <string name="resume_all">המשך הכל</string>
+    <string name="cancel_all">בטל הכל</string>
+    <string name="clear_finished">נקה שהושלמו</string>
+    <string name="resume">המשך</string>
+    <string name="queued">בתור</string>
+    <string name="paused">מושהה</string>
+    <string name="removing">מסיר…</string>
+    <string name="export_paused">הייצוא מושהה</string>
+    <string name="batch_export_paused">ייצוא אצווה מושהה</string>
+    <string name="no_ongoing_downloads">אין הורדות פעילות</string>
+    <string name="no_ongoing_downloads_desc">הורדות אופליין פעילות וייצוא אודיו למכשיר יופיעו כאן.</string>
+    <string name="storage_hero_subtitle">הקש על קטע בתרשים לבדיקת ניצול הנפח</string>
+    <string name="storage_limit_label">מגבלת מטמון</string>
+    <string name="view_ongoing_downloads">הצג פעילות</string>
 </resources>

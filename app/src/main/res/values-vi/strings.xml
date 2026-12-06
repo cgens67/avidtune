@@ -170,6 +170,9 @@
     <plurals name="n_song">
         <item quantity="other">"%d bản nhạc"</item>
     </plurals>
+    <plurals name="n_episode">
+        <item quantity="other">%d tập</item>
+    </plurals>
     <plurals name="n_artist">
         <item quantity="other">"%d nghệ sĩ"</item>
     </plurals>
@@ -545,4 +548,47 @@
     <string name="reset_button"></string>
     <string name="processing_songs"></string>
     <string name="understood"></string>
+
+    <string name="minutes_short">%1$d phút</string>
+    <string name="duration_hours_minutes">%1$d giờ %2$d phút</string>
+    <plurals name="hour">
+        <item quantity="other">%d giờ</item>
+    </plurals>
+
+    <string name="playlist_description_hm">Danh sách phát được tuyển chọn kỹ lưỡng này gồm %1$s. Tận hưởng tổng cộng %2$s và %3$s âm nhạc. Chúc bạn nghe nhạc vui vẻ.</string>
+    <string name="playlist_description_h">Danh sách phát được tuyển chọn kỹ lưỡng này gồm %1$s. Tận hưởng tổng cộng %2$s âm nhạc. Chúc bạn nghe nhạc vui vẻ.</string>
+    <string name="playlist_description_m">Danh sách phát được tuyển chọn kỹ lưỡng này gồm %1$s. Tận hưởng tổng cộng %2$s âm nhạc. Chúc bạn nghe nhạc vui vẻ.</string>
+    <string name="playlist_description_short">Danh sách phát được tuyển chọn kỹ lưỡng này gồm %1$s. Chúc bạn nghe nhạc vui vẻ.</string>
+
+    <string name="filter_eps">EP</string>
+    <string name="filter_singles">Đĩa đơn</string>
+    <string name="sort_recommended">Đề xuất</string>
+    <string name="sort_title">Tiêu đề</string>
+    <string name="sort_artist">Nghệ sĩ</string>
+    <string name="sort_year">Năm phát hành</string>
+    <string name="new_releases_subtitle">Bản phát hành mới dành riêng cho các nghệ sĩ bạn nghe</string>
+    <string name="new_releases_empty_filter">Không có bản phát hành nào khớp với bộ lọc đã chọn</string>
+    <string name="reset_filters">Đặt lại bộ lọc</string>
+    <string name="load_failed_retry">Không thể tải bản phát hành mới</string>
+
+    <string name="ongoing_downloads">Đang tải xuống</string>
+    <string name="ongoing_downloads_subtitle">Quản lý nội dung tải ngoại tuyến và xuất ra thiết bị</string>
+    <string name="ongoing_downloads_active_count">%1$d đang tải, %2$d tạm dừng</string>
+    <string name="offline_downloads_section">Tải xuống thư viện ngoại tuyến</string>
+    <string name="exports_section">Xuất ra thiết bị</string>
+    <string name="pause_all">Tạm dừng tất cả</string>
+    <string name="resume_all">Tiếp tục tất cả</string>
+    <string name="cancel_all">Hủy tất cả</string>
+    <string name="clear_finished">Xóa mục đã xong</string>
+    <string name="resume">Tiếp tục</string>
+    <string name="queued">Đang chờ</string>
+    <string name="paused">Đã tạm dừng</string>
+    <string name="removing">Đang xóa…</string>
+    <string name="export_paused">Đã tạm dừng xuất</string>
+    <string name="batch_export_paused">Đã tạm dừng xuất hàng loạt</string>
+    <string name="no_ongoing_downloads">Không có lượt tải nào đang diễn ra</string>
+    <string name="no_ongoing_downloads_desc">Các lượt tải ngoại tuyến đang chạy và xuất âm thanh ra thiết bị sẽ xuất hiện ở đây.</string>
+    <string name="storage_hero_subtitle">Chạm vào một phần biểu đồ để xem dung lượng đã dùng</string>
+    <string name="storage_limit_label">Giới hạn bộ nhớ đệm</string>
+    <string name="view_ongoing_downloads">Xem đang tải</string>
 </resources>

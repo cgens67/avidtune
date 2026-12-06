@@ -27,6 +27,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -81,6 +82,7 @@ import com.cgens67.avidtune.utils.joinByBullet
 import com.cgens67.avidtune.utils.makeTimeString
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
 
 @SuppressLint("MutableCollectionMutableState")
@@ -98,7 +100,7 @@ fun YouTubeSongMenu(
     val librarySong by database.song(song.id).collectAsState(initial = null)
     val download by LocalDownloadUtil.current.getDownload(song.id).collectAsState(initial = null)
     val coroutineScope = rememberCoroutineScope()
-    val artists =
+    val initialArtists =
         remember(song.artists, song.album) {
             song.artists.mapNotNull { artist ->
                 val artistId = artist.id?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
@@ -113,7 +115,48 @@ fun YouTubeSongMenu(
             }
         }
 
-    val displayArtists =
+    var resolvedPodcastArtists by remember(song.id) {
+        mutableStateOf<List<MediaMetadata.Artist>>(emptyList())
+    }
+
+    LaunchedEffect(song.id, song.album?.id, initialArtists) {
+        if (initialArtists.isEmpty() && (song.album?.id?.startsWith("MPSP") == true || song.artists.isEmpty())) {
+            val info = withContext(Dispatchers.IO) {
+                YouTube.getMediaInfo(song.id).getOrNull()
+            }
+            val authorId = info?.authorId?.takeIf {
+                it.isNotBlank() &&
+                    !it.startsWith("MPSP") &&
+                    !it.startsWith("MPREb_") &&
+                    it != song.album?.id
+            }
+            val songAlbum = song.album
+            var authorName = info?.author?.trim()?.takeIf {
+                it.isNotEmpty() && (songAlbum == null || !it.equals(songAlbum.name.trim(), ignoreCase = true))
+            }
+            if (authorName == null && songAlbum != null) {
+                val parts = songAlbum.name.split(Regex("\\s*[|–—]\\s*|\\s+-\\s+"))
+                if (parts.size >= 2) {
+                    val candidate = parts.last().trim()
+                    if (candidate.isNotEmpty() && !candidate.equals(songAlbum.name.trim(), ignoreCase = true)) {
+                        authorName = candidate
+                    }
+                }
+            }
+            if (authorName == null) {
+                authorName = info?.author?.trim()?.takeIf { it.isNotEmpty() }
+            }
+            resolvedPodcastArtists = if (authorName != null) {
+                listOf(MediaMetadata.Artist(id = authorId, name = authorName))
+            } else {
+                emptyList()
+            }
+        } else {
+            resolvedPodcastArtists = emptyList()
+        }
+    }
+
+    val cleanedDisplayArtists =
         remember(song.artists, song.album) {
             val albumTitle = song.album?.name?.trim()
             song.artists.filter { artist ->
@@ -126,7 +169,17 @@ fun YouTubeSongMenu(
                     artist.name.isNotBlank() &&
                         (albumTitle == null || !artist.name.trim().equals(albumTitle, ignoreCase = true))
                 }
-            }
+            }.map { MediaMetadata.Artist(id = it.id, name = it.name) }
+        }
+
+    val artists =
+        remember(initialArtists, resolvedPodcastArtists) {
+            initialArtists.ifEmpty { resolvedPodcastArtists }
+        }
+
+    val displayArtists =
+        remember(cleanedDisplayArtists, resolvedPodcastArtists) {
+            cleanedDisplayArtists.ifEmpty { resolvedPodcastArtists }
         }
 
     var showChoosePlaylistDialog by rememberSaveable {

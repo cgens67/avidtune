@@ -176,6 +176,10 @@
         <item quantity="one" tools:ignore="ImpliedQuantity">%डी गीत</item>
         <item quantity="other">%डी गाने</item>
     </plurals>
+    <plurals name="n_episode">
+        <item quantity="one">%d एपिसोड</item>
+        <item quantity="other">%d एपिसोड</item>
+    </plurals>
     <plurals name="n_artist">
         <item quantity="one">%d कलाकार</item>
         <item quantity="other">%डी कलाकार</item>
@@ -496,5 +500,49 @@
     <string name="text_color">पाठ का रंग</string>
     <string name="secondary_text_color">द्वितीयक पाठ रंग</string>
     <string name="background_color">पृष्ठभूमि का रंग</string>
+
+    <string name="minutes_short">%1$d मि</string>
+    <string name="duration_hours_minutes">%1$d घं %2$d मि</string>
+    <plurals name="hour">
+        <item quantity="one">1 घंटा</item>
+        <item quantity="other">%d घंटे</item>
+    </plurals>
+
+    <string name="playlist_description_hm">ध्यान से बनाई गई इस प्लेलिस्ट में %1$s शामिल हैं। कुल %2$s और %3$s के संगीत का आनंद लें।</string>
+    <string name="playlist_description_h">ध्यान से बनाई गई इस प्लेलिस्ट में %1$s शामिल हैं। कुल %2$s के संगीत का आनंद लें।</string>
+    <string name="playlist_description_m">ध्यान से बनाई गई इस प्लेलिस्ट में %1$s शामिल हैं। कुल %2$s के संगीत का आनंद लें।</string>
+    <string name="playlist_description_short">ध्यान से बनाई गई इस प्लेलिस्ट में %1$s शामिल हैं। सुनने का आनंद लें।</string>
+
+    <string name="filter_eps">EP</string>
+    <string name="filter_singles">सिंगल्स</string>
+    <string name="sort_recommended">अनुशंसित</string>
+    <string name="sort_title">शीर्षक</string>
+    <string name="sort_artist">कलाकार</string>
+    <string name="sort_year">रिलीज़ वर्ष</string>
+    <string name="new_releases_subtitle">आपके पसंदीदा कलाकारों के अनुसार नई रिलीज़</string>
+    <string name="new_releases_empty_filter">चयनित फ़िल्टर से कोई रिलीज़ मेल नहीं खाती</string>
+    <string name="reset_filters">फ़िल्टर रीसेट करें</string>
+    <string name="load_failed_retry">नई रिलीज़ लोड नहीं हो सकीं</string>
+
+    <string name="ongoing_downloads">चल रहे डाउनलोड</string>
+    <string name="ongoing_downloads_subtitle">ऑफ़लाइन डाउनलोड और डिवाइस एक्सपोर्ट प्रबंधित करें</string>
+    <string name="ongoing_downloads_active_count">%1$d सक्रिय, %2$d रुके हुए</string>
+    <string name="offline_downloads_section">ऑफ़लाइन लाइब्रेरी डाउनलोड</string>
+    <string name="exports_section">डिवाइस पर एक्सपोर्ट</string>
+    <string name="pause_all">सभी रोकें</string>
+    <string name="resume_all">सभी फिर से शुरू करें</string>
+    <string name="cancel_all">सभी रद्द करें</string>
+    <string name="clear_finished">पूर्ण साफ़ करें</string>
+    <string name="resume">फिर से शुरू करें</string>
+    <string name="queued">कतार में</string>
+    <string name="paused">रुका हुआ</string>
+    <string name="removing">हटाया जा रहा है…</string>
+    <string name="export_paused">एक्सपोर्ट रुका हुआ है</string>
+    <string name="batch_export_paused">बैच एक्सपोर्ट रुका हुआ है</string>
+    <string name="no_ongoing_downloads">कोई चल रहा डाउनलोड नहीं</string>
+    <string name="no_ongoing_downloads_desc">सक्रिय ऑफ़लाइन डाउनलोड और डिवाइस ऑडियो एक्सपोर्ट यहाँ दिखाई देंगे।</string>
+    <string name="storage_hero_subtitle">उपयोग की गई जगह देखने के लिए चार्ट के किसी भी हिस्से पर टैप करें</string>
+    <string name="storage_limit_label">कैश सीमा</string>
+    <string name="view_ongoing_downloads">चल रहे देखें</string>
 </resources>
 

@@ -1616,6 +1616,10 @@
         <item quantity="one">%d lagu</item>
         <item quantity="other">%d lagu</item>
     </plurals>
+    <plurals name="n_episode">
+        <item quantity="one">%d episod</item>
+        <item quantity="other">%d episod</item>
+    </plurals>
     <plurals name="n_artist">
         <item quantity="one">%d artis</item>
         <item quantity="other">%d artis</item>
@@ -1668,8 +1672,48 @@
         <item quantity="one">%1$d profil</item>
         <item quantity="other">%1$d profil</item>
     </plurals>
+    <plurals name="hour">
+        <item quantity="other">%d jam</item>
+    </plurals>
     <plurals name="band_count">
         <item quantity="one">%1$d jalur</item>
         <item quantity="other">%1$d jalur</item>
     </plurals>
+
+    <string name="playlist_description_hm">Senarai main yang dicipta dengan teliti ini menampilkan %1$s. Nikmati jumlah %2$s dan %3$s muzik. Selamat mendengar.</string>
+    <string name="playlist_description_h">Senarai main yang dicipta dengan teliti ini menampilkan %1$s. Nikmati jumlah %2$s muzik. Selamat mendengar.</string>
+    <string name="playlist_description_m">Senarai main yang dicipta dengan teliti ini menampilkan %1$s. Nikmati jumlah %2$s muzik. Selamat mendengar.</string>
+    <string name="playlist_description_short">Senarai main yang dicipta dengan teliti ini menampilkan %1$s. Selamat mendengar.</string>
+
+    <string name="filter_eps">EP</string>
+    <string name="filter_singles">Single</string>
+    <string name="sort_recommended">Disyorkan</string>
+    <string name="sort_title">Tajuk</string>
+    <string name="sort_artist">Artis</string>
+    <string name="sort_year">Tahun keluaran</string>
+    <string name="new_releases_subtitle">Keluaran baharu yang disesuaikan untuk artis yang anda dengar</string>
+    <string name="new_releases_empty_filter">Tiada keluaran yang sepadan dengan penapis yang dipilih</string>
+    <string name="reset_filters">Set semula penapis</string>
+    <string name="load_failed_retry">Tidak dapat memuatkan keluaran baharu</string>
+
+    <string name="ongoing_downloads">Muat turun sedang berjalan</string>
+    <string name="ongoing_downloads_subtitle">Urus muat turun luar talian dan eksport peranti</string>
+    <string name="ongoing_downloads_active_count">%1$d aktif, %2$d dijeda</string>
+    <string name="offline_downloads_section">Muat turun pustaka luar talian</string>
+    <string name="exports_section">Eksport ke peranti</string>
+    <string name="pause_all">Jeda semua</string>
+    <string name="resume_all">Sambung semua</string>
+    <string name="cancel_all">Batal semua</string>
+    <string name="clear_finished">Kosongkan yang selesai</string>
+    <string name="resume">Sambung</string>
+    <string name="queued">Dalam baris gilir</string>
+    <string name="paused">Dijeda</string>
+    <string name="removing">Mengalih keluar…</string>
+    <string name="export_paused">Eksport dijeda</string>
+    <string name="batch_export_paused">Eksport berkelompok dijeda</string>
+    <string name="no_ongoing_downloads">Tiada muat turun yang sedang berjalan</string>
+    <string name="no_ongoing_downloads_desc">Muat turun luar talian aktif dan eksport audio peranti akan dipaparkan di sini.</string>
+    <string name="storage_hero_subtitle">Ketik mana-mana segmen carta untuk memeriksa penggunaan ruang</string>
+    <string name="storage_limit_label">Had cache</string>
+    <string name="view_ongoing_downloads">Lihat sedang berjalan</string>
 </resources>

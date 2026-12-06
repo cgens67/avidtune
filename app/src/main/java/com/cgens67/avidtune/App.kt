@@ -54,10 +54,17 @@ import java.util.Locale
 
 @HiltAndroidApp
 class App : Application(), ImageLoaderFactory {
+    @javax.inject.Inject
+    lateinit var database: com.cgens67.avidtune.db.MusicDatabase
+
     @OptIn(DelicateCoroutinesApi::class)
     override fun onCreate() {
         super.onCreate()
         instance = this
+        GlobalScope.launch(Dispatchers.IO) {
+            runCatching { database.cleanupInvalidArtists() }
+                .onFailure { Timber.w(it, "Failed to cleanup invalid artists") }
+        }
         Timber.plant(com.cgens67.avidtune.utils.MemoryLogTree()); com.cgens67.avidtune.utils.CrashHandler.install(this)
         MusicVideoEngine.init(this)
 

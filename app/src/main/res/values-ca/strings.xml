@@ -173,6 +173,10 @@ Treu el m'agrada a tot"</string>
         <item quantity="one">"%d cançó"</item>
         <item quantity="other">"%d cançons"</item>
     </plurals>
+    <plurals name="n_episode">
+        <item quantity="one">"%d episodi"</item>
+        <item quantity="other">"%d episodis"</item>
+    </plurals>
     <plurals name="n_artist">
         <item quantity="one">"%d artista"</item>
         <item quantity="other">"%d artistes"</item>

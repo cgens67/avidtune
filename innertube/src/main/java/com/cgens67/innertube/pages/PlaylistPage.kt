@@ -23,14 +23,15 @@ data class PlaylistPage(
             PageHelper.extractArtists(runs).firstOrNull()
                 ?: runs
                     ?.splitBySeparator()
-                    ?.firstOrNull()
-                    ?.firstOrNull()
-                    ?.takeIf {
-                        it.navigationEndpoint == null &&
-                            it.text.isNotBlank() &&
-                            !PodcastPage.isNonAuthorMetadata(it.text)
+                    ?.firstNotNullOfOrNull { segment ->
+                        val firstRun = segment.firstOrNull() ?: return@firstNotNullOfOrNull null
+                        if (firstRun.navigationEndpoint == null &&
+                            !PageHelper.isInvalidArtistToken(firstRun.text) &&
+                            !PodcastPage.isNonAuthorMetadata(firstRun.text)
+                        ) {
+                            Artist(firstRun.text.trim(), null)
+                        } else null
                     }
-                    ?.let { Artist(it.text.trim(), null) }
 
         fun fromMusicResponsiveListItemRenderer(renderer: MusicResponsiveListItemRenderer): SongItem? {
             val libraryTokens = PageHelper.extractLibraryTokensFromMenuItems(renderer.menu?.menuRenderer?.items)
@@ -55,7 +56,7 @@ data class PlaylistPage(
                 Timber.w("PlaylistPage.fromMusicResponsiveListItemRenderer: Song '$title' - NO SECONDARY LINE (flexColumns[1] is null)")
             }
 
-            val artists = PageHelper.extractArtists(secondaryLineRuns).ifEmpty {
+            val artists = PageHelper.extractArtistsFromSegments(secondaryLineRuns).ifEmpty {
                 if (renderer.isEpisode) {
                     PodcastPage.extractPodcastByline(secondaryLineRuns)
                 } else {
@@ -65,9 +66,26 @@ data class PlaylistPage(
                 if (renderer.isEpisode) {
                     emptyList()
                 } else {
-                    val bylineText = secondaryLineRuns?.splitBySeparator()?.firstOrNull()?.joinToString("") { it.text }?.trim()
-                    if (!bylineText.isNullOrBlank() && !PodcastPage.isNonAuthorMetadata(bylineText)) {
-                        PageHelper.splitArtistNames(bylineText).map { Artist(it, null) }
+                    val candidateSegments = secondaryLineRuns?.splitBySeparator().orEmpty()
+                    val fallbackText = candidateSegments.firstNotNullOfOrNull { segment ->
+                        val hasNonArtistEndpoint = segment.any { run ->
+                            val ep = run.navigationEndpoint?.browseEndpoint
+                            val browseId = ep?.browseId
+                            ep?.isAlbumEndpoint == true ||
+                                ep?.isPodcastEndpoint == true ||
+                                browseId?.startsWith("MPSP") == true ||
+                                browseId?.startsWith("MPREb_") == true
+                        }
+                        if (hasNonArtistEndpoint) return@firstNotNullOfOrNull null
+                        val joined = segment.joinToString("") { it.text }.trim()
+                        joined.takeIf {
+                            it.isNotBlank() &&
+                                !PageHelper.isInvalidArtistToken(it) &&
+                                !PodcastPage.isNonAuthorMetadata(it)
+                        }
+                    }
+                    if (!fallbackText.isNullOrBlank()) {
+                        PageHelper.splitArtistNames(fallbackText).map { Artist(it, null) }
                     } else emptyList()
                 }
             }

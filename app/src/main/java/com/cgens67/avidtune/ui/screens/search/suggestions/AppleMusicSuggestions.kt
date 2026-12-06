@@ -134,24 +134,19 @@ import com.cgens67.avidtune.LocalPlayerAwareWindowInsets
 import com.cgens67.avidtune.LocalPlayerConnection
 import com.cgens67.avidtune.R
 import com.cgens67.avidtune.constants.CountryCodeToName
-import com.cgens67.avidtune.constants.HideExplicitKey
-import com.cgens67.avidtune.db.MusicDatabase
 import com.cgens67.avidtune.playback.PlayerConnection
 import com.cgens67.avidtune.playback.queues.YouTubeQueue
 import com.cgens67.avidtune.ui.component.HideOnScrollFAB
 import com.cgens67.avidtune.ui.component.IconButton as AtIconButton
-import com.cgens67.avidtune.ui.component.NavigationTitle
 import com.cgens67.avidtune.ui.utils.backToMain
 import com.cgens67.avidtune.utils.NetworkConnectivityObserver
 import com.cgens67.avidtune.utils.dataStore
-import com.cgens67.avidtune.utils.get
 import com.cgens67.avidtune.utils.rememberPreference
 import com.cgens67.innertube.YouTube
 import com.cgens67.innertube.models.AlbumItem
 import com.cgens67.innertube.models.ArtistItem
 import com.cgens67.innertube.models.SongItem
 import com.cgens67.innertube.models.WatchEndpoint
-import com.cgens67.innertube.models.filterExplicit
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -164,11 +159,16 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.ConnectionPool
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import java.io.File
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ExecutorCompletionService
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import kotlin.math.abs
@@ -217,29 +217,41 @@ object AppleMusicScraper {
         "https://rss.applemarketingtools.com/api/v2"
     )
 
+    private data class CachedFeed(
+        val items: List<Any>,
+        val timestampMs: Long,
+        val isFresh: Boolean
+    )
+
+    private val memoryCache = ConcurrentHashMap<String, CachedFeed>()
+    private val raceExecutor = Executors.newCachedThreadPool()
+
     private val client by lazy {
         OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(15, TimeUnit.SECONDS)
+            .connectionPool(ConnectionPool(8, 5, TimeUnit.MINUTES))
+            .connectTimeout(4, TimeUnit.SECONDS)
+            .readTimeout(6, TimeUnit.SECONDS)
+            .callTimeout(8, TimeUnit.SECONDS)
             .build()
     }
 
     private data class HttpFetchResult(
         val body: String?,
-        val httpCode: Int?
+        val httpCode: Int?,
+        val isITunesRss: Boolean = false
     )
 
-    private fun executeGet(url: String): HttpFetchResult = try {
+    private fun executeGet(url: String, isITunesRss: Boolean = false): HttpFetchResult = try {
         client.newCall(Request.Builder().url(url).header("User-Agent", UA).build()).execute().use { response ->
             if (response.isSuccessful) {
-                HttpFetchResult(response.body?.string(), response.code)
+                HttpFetchResult(response.body?.string(), response.code, isITunesRss)
             } else {
-                HttpFetchResult(null, response.code)
+                HttpFetchResult(null, response.code, isITunesRss)
             }
         }
     } catch (e: Exception) {
-        Log.e(TAG, "Error executing GET request for $url", e)
-        HttpFetchResult(null, null)
+        Log.w(TAG, "GET failed for $url: ${e.message}")
+        HttpFetchResult(null, null, isITunesRss)
     }
 
     private inline fun <T> parseFeedResults(
@@ -248,124 +260,261 @@ object AppleMusicScraper {
         mapItem: (rank: Int, title: String, artist: String, artwork: String?, url: String?) -> T
     ): List<T> = try {
         val feedObj = JSONObject(body).optJSONObject("feed") ?: return emptyList()
-        val results = feedObj.optJSONArray("results") ?: return emptyList()
-        val list = ArrayList<T>(results.length())
-        for (i in 0 until results.length()) {
-            val item = results.optJSONObject(i) ?: continue
-            val name = item.optString("name", "").trim()
-            if (name.isEmpty()) continue
-            val artistName = item.optString("artistName", "").trim()
-            val rawArtwork = item.optString("artworkUrl100", "").trim()
-            val artwork = if (rawArtwork.isNotEmpty()) {
-                rawArtwork.replace(Regex("(\\d+)x(\\d+)"), artworkDim)
-            } else null
-            val url = item.optString("url", "").trim().takeIf { it.isNotEmpty() }
-            list.add(mapItem(list.size + 1, name, artistName, artwork, url))
+        val results = feedObj.optJSONArray("results")
+        if (results != null) {
+            val list = ArrayList<T>(results.length())
+            for (i in 0 until results.length()) {
+                val item = results.optJSONObject(i) ?: continue
+                val name = item.optString("name", "").trim()
+                if (name.isEmpty()) continue
+                val artistName = item.optString("artistName", "").trim()
+                val rawArtwork = item.optString("artworkUrl100", "").trim()
+                val artwork = if (rawArtwork.isNotEmpty()) {
+                    rawArtwork.replace(Regex("(\\d+)x(\\d+)"), artworkDim)
+                } else null
+                val url = item.optString("url", "").trim().takeIf { it.isNotEmpty() }
+                list.add(mapItem(list.size + 1, name, artistName, artwork, url))
+            }
+            list
+        } else {
+            val entries = feedObj.optJSONArray("entry") ?: return emptyList()
+            val list = ArrayList<T>(entries.length())
+            for (i in 0 until entries.length()) {
+                val entry = entries.optJSONObject(i) ?: continue
+                val name = entry.optJSONObject("im:name")?.optString("label", "")?.trim().orEmpty()
+                if (name.isEmpty()) continue
+                val artistName = entry.optJSONObject("im:artist")?.optString("label", "")?.trim().orEmpty()
+                val images = entry.optJSONArray("im:image")
+                val rawArtwork = images?.optJSONObject((images.length() - 1).coerceAtLeast(0))
+                    ?.optString("label", "")?.trim().orEmpty()
+                val artwork = if (rawArtwork.isNotEmpty()) {
+                    rawArtwork.replace(Regex("(\\d+)x(\\d+)"), artworkDim)
+                } else null
+                val url = entry.optJSONObject("id")?.optString("label", "")?.trim()?.takeIf { it.isNotEmpty() }
+                list.add(mapItem(list.size + 1, name, artistName, artwork, url))
+            }
+            list
         }
-        list
     } catch (e: Exception) {
         Log.e(TAG, "Error parsing Apple Music feed", e)
         emptyList()
     }
 
-    private inline fun <T> fetchFeedWithFallback(
+    @Suppress("UNCHECKED_CAST")
+    private inline fun <T : Any> getCachedFeed(
+        context: Context,
+        cacheName: String,
+        artworkDim: String,
+        allowStale: Boolean,
+        mapItem: (rank: Int, title: String, artist: String, artwork: String?, url: String?) -> T
+    ): Pair<List<T>, Boolean>? {
+        val now = System.currentTimeMillis()
+        memoryCache[cacheName]?.let { mem ->
+            val fresh = (now - mem.timestampMs) < CACHE_MAX_AGE_MS
+            if ((fresh || allowStale) && mem.items.isNotEmpty()) {
+                return (mem.items as List<T>) to fresh
+            }
+        }
+        val file = File(context.cacheDir, cacheName)
+        if (file.exists()) {
+            val fresh = (now - file.lastModified()) < CACHE_MAX_AGE_MS
+            if (fresh || allowStale) {
+                val cached = runCatching { file.readText() }.getOrNull()
+                if (!cached.isNullOrBlank()) {
+                    val parsed = parseFeedResults(cached, artworkDim, mapItem)
+                    if (parsed.isNotEmpty()) {
+                        memoryCache[cacheName] = CachedFeed(parsed, file.lastModified(), fresh)
+                        return parsed to fresh
+                    }
+                }
+            }
+        }
+        return null
+    }
+
+    private inline fun <T : Any> raceHostsForFeed(
+        countryCode: String,
+        limit: Int,
+        feedType: String,
+        artworkDim: String,
+        crossinline mapItem: (rank: Int, title: String, artist: String, artwork: String?, url: String?) -> T
+    ): Pair<List<T>, String>? {
+        val completion = ExecutorCompletionService<Pair<List<T>, String>?>(raceExecutor)
+        val futures = ArrayList<Future<Pair<List<T>, String>?>>(RSS_HOSTS.size)
+        for (host in RSS_HOSTS) {
+            val url = "$host/$countryCode/music/most-played/$limit/$feedType.json"
+            futures.add(
+                completion.submit(
+                    java.util.concurrent.Callable {
+                        val result = executeGet(url)
+                        val body = result.body ?: return@Callable null
+                        val parsed = parseFeedResults(body, artworkDim, mapItem)
+                        if (parsed.isNotEmpty()) parsed to body else null
+                    }
+                )
+            )
+        }
+        repeat(futures.size) {
+            val completed = runCatching { completion.take().get() }.getOrNull()
+            if (completed != null) {
+                futures.forEach { it.cancel(true) }
+                return completed
+            }
+        }
+        return null
+    }
+
+    private inline fun <T : Any> fetchCountryFeed(
+        countryCode: String,
+        primaryLimit: Int,
+        fallbackLimit: Int,
+        feedType: String,
+        iTunesFeedType: String?,
+        artworkDim: String,
+        crossinline mapItem: (rank: Int, title: String, artist: String, artwork: String?, url: String?) -> T
+    ): Pair<List<T>, String>? {
+        raceHostsForFeed(countryCode, primaryLimit, feedType, artworkDim, mapItem)?.let { return it }
+        if (fallbackLimit != primaryLimit) {
+            raceHostsForFeed(countryCode, fallbackLimit, feedType, artworkDim, mapItem)?.let { return it }
+        }
+        if (iTunesFeedType != null) {
+            val iTunesUrl = "https://itunes.apple.com/$countryCode/rss/$iTunesFeedType/limit=50/json"
+            val result = executeGet(iTunesUrl, isITunesRss = true)
+            if (result.body != null) {
+                val parsed = parseFeedResults(result.body, artworkDim, mapItem)
+                if (parsed.isNotEmpty()) return parsed to result.body
+            }
+        }
+        return null
+    }
+
+    private inline fun <T : Any> fetchFeedWithFallback(
         context: Context,
         countryCode: String,
-        limits: List<Int>,
+        primaryLimit: Int,
+        fallbackLimit: Int,
         feedType: String,
+        iTunesFeedType: String?,
         cacheName: String,
         artworkDim: String,
         forceRefresh: Boolean,
-        mapItem: (rank: Int, title: String, artist: String, artwork: String?, url: String?) -> T
+        crossinline mapItem: (rank: Int, title: String, artist: String, artwork: String?, url: String?) -> T
     ): List<T> {
+        if (!forceRefresh) {
+            getCachedFeed(context, cacheName, artworkDim, allowStale = false, mapItem)?.let { (items, _) ->
+                return items
+            }
+        }
+
+        val normalizedCountry = countryCode.trim().lowercase().ifBlank { "us" }
+        val fetched = fetchCountryFeed(
+            countryCode = normalizedCountry,
+            primaryLimit = primaryLimit,
+            fallbackLimit = fallbackLimit,
+            feedType = feedType,
+            iTunesFeedType = iTunesFeedType,
+            artworkDim = artworkDim,
+            mapItem = mapItem
+        ) ?: if (normalizedCountry != "us") {
+            fetchCountryFeed(
+                countryCode = "us",
+                primaryLimit = primaryLimit,
+                fallbackLimit = fallbackLimit,
+                feedType = feedType,
+                iTunesFeedType = iTunesFeedType,
+                artworkDim = artworkDim,
+                mapItem = mapItem
+            )
+        } else null
+
         val file = File(context.cacheDir, cacheName)
-        if (!forceRefresh && file.exists() && System.currentTimeMillis() - file.lastModified() < CACHE_MAX_AGE_MS) {
-            val cached = runCatching { file.readText() }.getOrNull()
-            if (!cached.isNullOrBlank()) {
-                val parsed = parseFeedResults(cached, artworkDim, mapItem)
-                if (parsed.isNotEmpty()) return parsed
-            }
+        if (fetched != null) {
+            val (parsed, rawBody) = fetched
+            runCatching { file.writeText(rawBody) }
+            memoryCache[cacheName] = CachedFeed(parsed, System.currentTimeMillis(), true)
+            return parsed
         }
 
-        val normalizedCountry = countryCode.trim().lowercase()
-        for (host in RSS_HOSTS) {
-            var hostReachableWithoutServerError = false
-            for (limit in limits) {
-                val url = "$host/$normalizedCountry/music/most-played/$limit/$feedType.json"
-                val result = executeGet(url)
-                if (result.body != null) {
-                    hostReachableWithoutServerError = true
-                    val parsed = parseFeedResults(result.body, artworkDim, mapItem)
-                    if (parsed.isNotEmpty()) {
-                        runCatching { file.writeText(result.body) }
-                        return parsed
-                    }
-                } else if (result.httpCode != null && result.httpCode < 500) {
-                    hostReachableWithoutServerError = true
-                } else {
-                    break
-                }
-            }
-            if (hostReachableWithoutServerError) {
-                break
-            }
-        }
+        return getCachedFeed(context, cacheName, artworkDim, allowStale = true, mapItem)?.first ?: emptyList()
+    }
 
-        if (file.exists()) {
-            val stale = runCatching { file.readText() }.getOrNull()
-            if (!stale.isNullOrBlank()) {
-                val parsed = parseFeedResults(stale, artworkDim, mapItem)
-                if (parsed.isNotEmpty()) return parsed
-            }
+    fun getCachedSongs(context: Context, countryCode: String = "us"): Pair<List<SuggestionTrack>, Boolean>? {
+        val cc = countryCode.trim().lowercase().ifBlank { "us" }
+        return getCachedFeed(context, "apple_songs_$cc.json", "1400x1400", allowStale = true) { r, t, a, art, u ->
+            SuggestionTrack(r, t, a, art, u)
         }
+    }
 
-        return emptyList()
+    fun getCachedAlbums(context: Context, countryCode: String = "us"): Pair<List<SuggestionAlbum>, Boolean>? {
+        val cc = countryCode.trim().lowercase().ifBlank { "us" }
+        return getCachedFeed(context, "apple_albums_$cc.json", "1400x1400", allowStale = true) { r, t, a, art, u ->
+            SuggestionAlbum(r, t, a, art, u)
+        }
+    }
+
+    fun getCachedVideos(context: Context, countryCode: String = "us"): Pair<List<SuggestionTrack>, Boolean>? {
+        val cc = countryCode.trim().lowercase().ifBlank { "us" }
+        return getCachedFeed(context, "apple_videos_$cc.json", "1920x1080", allowStale = true) { r, t, a, art, u ->
+            SuggestionTrack(r, t, a, art, u)
+        }
     }
 
     fun fetchTopSongs(
         context: Context,
         countryCode: String = "us",
         forceRefresh: Boolean = false
-    ): List<SuggestionTrack> =
-        fetchFeedWithFallback(
+    ): List<SuggestionTrack> {
+        val cc = countryCode.trim().lowercase().ifBlank { "us" }
+        return fetchFeedWithFallback(
             context = context,
-            countryCode = countryCode,
-            limits = listOf(100, 50, 25, 10),
+            countryCode = cc,
+            primaryLimit = 100,
+            fallbackLimit = 25,
             feedType = "songs",
-            cacheName = "apple_songs_$countryCode.json",
+            iTunesFeedType = "topsongs",
+            cacheName = "apple_songs_$cc.json",
             artworkDim = "1400x1400",
             forceRefresh = forceRefresh
         ) { r, t, a, art, u -> SuggestionTrack(r, t, a, art, u) }
+    }
 
     fun fetchTopAlbums(
         context: Context,
         countryCode: String = "us",
         forceRefresh: Boolean = false
-    ): List<SuggestionAlbum> =
-        fetchFeedWithFallback(
+    ): List<SuggestionAlbum> {
+        val cc = countryCode.trim().lowercase().ifBlank { "us" }
+        return fetchFeedWithFallback(
             context = context,
-            countryCode = countryCode,
-            limits = listOf(20, 50, 10),
+            countryCode = cc,
+            primaryLimit = 50,
+            fallbackLimit = 25,
             feedType = "albums",
-            cacheName = "apple_albums_$countryCode.json",
+            iTunesFeedType = "topalbums",
+            cacheName = "apple_albums_$cc.json",
             artworkDim = "1400x1400",
             forceRefresh = forceRefresh
         ) { r, t, a, art, u -> SuggestionAlbum(r, t, a, art, u) }
+    }
 
     fun fetchTopVideos(
         context: Context,
         countryCode: String = "us",
         forceRefresh: Boolean = false
-    ): List<SuggestionTrack> =
-        fetchFeedWithFallback(
+    ): List<SuggestionTrack> {
+        val cc = countryCode.trim().lowercase().ifBlank { "us" }
+        return fetchFeedWithFallback(
             context = context,
-            countryCode = countryCode,
-            limits = listOf(20, 50, 10),
+            countryCode = cc,
+            primaryLimit = 50,
+            fallbackLimit = 25,
             feedType = "music-videos",
-            cacheName = "apple_videos_$countryCode.json",
+            iTunesFeedType = null,
+            cacheName = "apple_videos_$cc.json",
             artworkDim = "1920x1080",
             forceRefresh = forceRefresh
         ) { r, t, a, art, u -> SuggestionTrack(r, t, a, art, u) }.sortedBy { it.rank }
+    }
 
     fun getTrendingArtists(tracks: List<SuggestionTrack>): List<SuggestionArtist> {
         val counts = mutableMapOf<String, Int>()
@@ -390,7 +539,6 @@ object AppleMusicScraper {
 @HiltViewModel
 class SuggestionsViewModel @Inject constructor(
     @ApplicationContext val context: Context,
-    val database: MusicDatabase,
 ) : ViewModel() {
     private val networkConnectivityObserver = NetworkConnectivityObserver(context)
     private var currentLoadedRegion: String? = null
@@ -407,9 +555,6 @@ class SuggestionsViewModel @Inject constructor(
 
     private val _suggestionVideos = MutableStateFlow<List<SuggestionTrack>?>(null)
     val suggestionVideos: StateFlow<List<SuggestionTrack>?> = _suggestionVideos
-
-    private val _youtubeNewReleases = MutableStateFlow<List<AlbumItem>?>(null)
-    val youtubeNewReleases: StateFlow<List<AlbumItem>?> = _youtubeNewReleases
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading
@@ -439,8 +584,7 @@ class SuggestionsViewModel @Inject constructor(
                 if (isConnected) {
                     val hasData = !_suggestionTracks.value.isNullOrEmpty() ||
                         !_suggestionAlbums.value.isNullOrEmpty() ||
-                        !_suggestionVideos.value.isNullOrEmpty() ||
-                        !_youtubeNewReleases.value.isNullOrEmpty()
+                        !_suggestionVideos.value.isNullOrEmpty()
                     if (wasOffline || (!hasData && !_isLoading.value)) {
                         val regionCode = context.dataStore.data.first()[SuggestionRegionKey] ?: "system"
                         refresh(countryCode = regionCode, force = true)
@@ -463,87 +607,95 @@ class SuggestionsViewModel @Inject constructor(
         if (!force && currentLoadedRegion == resolvedCode) return
 
         refreshJob?.cancel()
+        val regionChanged = currentLoadedRegion != null && currentLoadedRegion != resolvedCode
         currentLoadedRegion = resolvedCode
 
-        _isLoading.value = true
-        _isTracksLoading.value = true
-        _isAlbumsLoading.value = true
-        _isVideosLoading.value = true
-        if (force) _isManualLoading.value = true
+        val cachedTracks = AppleMusicScraper.getCachedSongs(context, resolvedCode)
+        val cachedAlbums = AppleMusicScraper.getCachedAlbums(context, resolvedCode)
+        val cachedVideos = AppleMusicScraper.getCachedVideos(context, resolvedCode)
 
-        _suggestionTracks.value = null
-        _suggestionArtists.value = null
-        _suggestionAlbums.value = null
-        _suggestionVideos.value = null
-        if (force) {
-            _youtubeNewReleases.value = null
+        if (cachedTracks != null) {
+            _suggestionTracks.value = cachedTracks.first
+            _suggestionArtists.value = AppleMusicScraper.getTrendingArtists(cachedTracks.first)
+        } else if (regionChanged || !force) {
+            _suggestionTracks.value = null
+            _suggestionArtists.value = null
         }
+
+        if (cachedAlbums != null) {
+            _suggestionAlbums.value = cachedAlbums.first
+        } else if (regionChanged || !force) {
+            _suggestionAlbums.value = null
+        }
+
+        if (cachedVideos != null) {
+            _suggestionVideos.value = cachedVideos.first
+        } else if (regionChanged || !force) {
+            _suggestionVideos.value = null
+        }
+
+        val needsTracksFetch = force || cachedTracks == null || !cachedTracks.second
+        val needsAlbumsFetch = force || cachedAlbums == null || !cachedAlbums.second
+        val needsVideosFetch = force || cachedVideos == null || !cachedVideos.second
+
+        if (!needsTracksFetch && !needsAlbumsFetch && !needsVideosFetch) {
+            _isTracksLoading.value = false
+            _isAlbumsLoading.value = false
+            _isVideosLoading.value = false
+            _isLoading.value = false
+            _isManualLoading.value = false
+            return
+        }
+
+        _isLoading.value = true
+        _isTracksLoading.value = needsTracksFetch && _suggestionTracks.value.isNullOrEmpty()
+        _isAlbumsLoading.value = needsAlbumsFetch && _suggestionAlbums.value.isNullOrEmpty()
+        _isVideosLoading.value = needsVideosFetch && _suggestionVideos.value.isNullOrEmpty()
+        if (force) _isManualLoading.value = true
 
         refreshJob = viewModelScope.launch(Dispatchers.IO) {
             try {
                 coroutineScope {
-                    launch {
-                        try {
-                            val tracks = AppleMusicScraper.fetchTopSongs(context, resolvedCode, force)
-                            _suggestionTracks.value = tracks
-                            _suggestionArtists.value = if (tracks.isNotEmpty()) {
-                                AppleMusicScraper.getTrendingArtists(tracks)
-                            } else {
-                                emptyList()
-                            }
-                        } catch (e: Exception) {
-                            Log.e("SuggestionsViewModel", "Failed to fetch songs", e)
-                            _suggestionTracks.value = emptyList()
-                            _suggestionArtists.value = emptyList()
-                        } finally {
-                            _isTracksLoading.value = false
-                        }
-                    }
-                    launch {
-                        try {
-                            _suggestionAlbums.value = AppleMusicScraper.fetchTopAlbums(context, resolvedCode, force)
-                        } catch (e: Exception) {
-                            Log.e("SuggestionsViewModel", "Failed to fetch albums", e)
-                            _suggestionAlbums.value = emptyList()
-                        } finally {
-                            _isAlbumsLoading.value = false
-                        }
-                    }
-                    launch {
-                        try {
-                            _suggestionVideos.value = AppleMusicScraper.fetchTopVideos(context, resolvedCode, force)
-                        } catch (e: Exception) {
-                            Log.e("SuggestionsViewModel", "Failed to fetch videos", e)
-                            _suggestionVideos.value = emptyList()
-                        } finally {
-                            _isVideosLoading.value = false
-                        }
-                    }
-                    if (_youtubeNewReleases.value == null) {
+                    if (needsTracksFetch) {
                         launch {
-                            runCatching {
-                                YouTube.newReleaseAlbums().onSuccess { albums ->
-                                    val artists = mutableMapOf<Int, String>()
-                                    val favArtists = mutableMapOf<Int, String>()
-                                    database.allArtistsByPlayTime().first().let { list ->
-                                        var favIdx = 0
-                                        for ((idx, artist) in list.withIndex()) {
-                                            artists[idx] = artist.id
-                                            if (artist.artist.bookmarkedAt != null) favArtists[favIdx++] = artist.id
-                                        }
-                                    }
-                                    _youtubeNewReleases.value = albums.sortedBy { album ->
-                                        album.artists.orEmpty().mapNotNull { it.id }.firstNotNullOfOrNull { id ->
-                                            if (id in favArtists.values) favArtists.entries.firstOrNull { it.value == id }?.key
-                                            else artists.entries.firstOrNull { it.value == id }?.key
-                                        } ?: Int.MAX_VALUE
-                                    }.filterExplicit(context.dataStore.get(HideExplicitKey, false))
-                                }.onFailure {
-                                    if (_youtubeNewReleases.value == null) _youtubeNewReleases.value = emptyList()
+                            try {
+                                val tracks = AppleMusicScraper.fetchTopSongs(context, resolvedCode, force)
+                                _suggestionTracks.value = tracks
+                                _suggestionArtists.value = if (tracks.isNotEmpty()) {
+                                    AppleMusicScraper.getTrendingArtists(tracks)
+                                } else {
+                                    emptyList()
                                 }
-                            }.onFailure {
-                                Log.e("SuggestionsViewModel", "Failed to fetch YouTube new releases", it)
-                                if (_youtubeNewReleases.value == null) _youtubeNewReleases.value = emptyList()
+                            } catch (e: Exception) {
+                                Log.e("SuggestionsViewModel", "Failed to fetch songs", e)
+                                if (_suggestionTracks.value == null) _suggestionTracks.value = emptyList()
+                                if (_suggestionArtists.value == null) _suggestionArtists.value = emptyList()
+                            } finally {
+                                _isTracksLoading.value = false
+                            }
+                        }
+                    }
+                    if (needsAlbumsFetch) {
+                        launch {
+                            try {
+                                _suggestionAlbums.value = AppleMusicScraper.fetchTopAlbums(context, resolvedCode, force)
+                            } catch (e: Exception) {
+                                Log.e("SuggestionsViewModel", "Failed to fetch albums", e)
+                                if (_suggestionAlbums.value == null) _suggestionAlbums.value = emptyList()
+                            } finally {
+                                _isAlbumsLoading.value = false
+                            }
+                        }
+                    }
+                    if (needsVideosFetch) {
+                        launch {
+                            try {
+                                _suggestionVideos.value = AppleMusicScraper.fetchTopVideos(context, resolvedCode, force)
+                            } catch (e: Exception) {
+                                Log.e("SuggestionsViewModel", "Failed to fetch videos", e)
+                                if (_suggestionVideos.value == null) _suggestionVideos.value = emptyList()
+                            } finally {
+                                _isVideosLoading.value = false
                             }
                         }
                     }
@@ -633,7 +785,6 @@ fun AppleMusicTrendingScreen(
     val suggestionArtists by viewModel.suggestionArtists.collectAsState()
     val suggestionAlbums by viewModel.suggestionAlbums.collectAsState()
     val suggestionVideos by viewModel.suggestionVideos.collectAsState()
-    val youtubeNewReleases by viewModel.youtubeNewReleases.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val isManualLoading by viewModel.isManualLoading.collectAsState()
     val isTracksLoading by viewModel.isTracksLoading.collectAsState()
@@ -664,7 +815,7 @@ fun AppleMusicTrendingScreen(
 
     val playerBottom = LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding()
     val hasAnyContent = !suggestionTracks.isNullOrEmpty() || !suggestionArtists.isNullOrEmpty() ||
-        !suggestionAlbums.isNullOrEmpty() || !suggestionVideos.isNullOrEmpty() || !youtubeNewReleases.isNullOrEmpty()
+        !suggestionAlbums.isNullOrEmpty() || !suggestionVideos.isNullOrEmpty()
 
     val infiniteRefreshTransition = rememberInfiniteTransition(label = "refresh_spin")
     val refreshRotation by infiniteRefreshTransition.animateFloat(
@@ -804,17 +955,11 @@ fun AppleMusicTrendingScreen(
                             selectedFilter = selectedFilter,
                             resolvedRegionCode = resolvedRegionCode,
                             suggestionTracks = suggestionTracks,
-                            youtubeNewReleases = youtubeNewReleases,
                             suggestionArtists = suggestionArtists,
                             suggestionAlbums = suggestionAlbums,
                             suggestionVideos = suggestionVideos,
                             onTrackClick = onTrackClick,
                             onMoreSongsClick = { uriHandler.openUri("https://music.apple.com/$resolvedRegionCode/charts") },
-                            onNewReleaseClick = { album ->
-                                Toast.makeText(context, context.getString(R.string.loading_item, album.title), Toast.LENGTH_SHORT).show()
-                                navController.navigate("album/${album.id}")
-                            },
-                            onMoreNewReleasesClick = { navController.navigate("new_release") },
                             onArtistClick = { artist ->
                                 Toast.makeText(context, context.getString(R.string.loading_item, artist.name), Toast.LENGTH_SHORT).show()
                                 viewModel.navigateToArtist(artist, navController)
@@ -864,17 +1009,11 @@ fun AppleMusicTrendingScreen(
                         selectedFilter = selectedFilter,
                         resolvedRegionCode = resolvedRegionCode,
                         suggestionTracks = suggestionTracks,
-                        youtubeNewReleases = youtubeNewReleases,
                         suggestionArtists = suggestionArtists,
                         suggestionAlbums = suggestionAlbums,
                         suggestionVideos = suggestionVideos,
                         onTrackClick = onTrackClick,
                         onMoreSongsClick = { uriHandler.openUri("https://music.apple.com/$resolvedRegionCode/charts") },
-                        onNewReleaseClick = { album ->
-                            Toast.makeText(context, context.getString(R.string.loading_item, album.title), Toast.LENGTH_SHORT).show()
-                            navController.navigate("album/${album.id}")
-                        },
-                        onMoreNewReleasesClick = { navController.navigate("new_release") },
                         onArtistClick = { artist ->
                             Toast.makeText(context, context.getString(R.string.loading_item, artist.name), Toast.LENGTH_SHORT).show()
                             viewModel.navigateToArtist(artist, navController)
@@ -929,14 +1068,11 @@ private fun LazyListScope.trendingContentItems(
     selectedFilter: TrendingCategoryFilter,
     resolvedRegionCode: String,
     suggestionTracks: List<SuggestionTrack>?,
-    youtubeNewReleases: List<AlbumItem>?,
     suggestionArtists: List<SuggestionArtist>?,
     suggestionAlbums: List<SuggestionAlbum>?,
     suggestionVideos: List<SuggestionTrack>?,
     onTrackClick: (SuggestionTrack) -> Unit,
     onMoreSongsClick: () -> Unit,
-    onNewReleaseClick: (AlbumItem) -> Unit,
-    onMoreNewReleasesClick: () -> Unit,
     onArtistClick: (SuggestionArtist) -> Unit,
     onAlbumClick: (SuggestionAlbum) -> Unit,
     onMoreAlbumsClick: () -> Unit,
@@ -1012,16 +1148,6 @@ private fun LazyListScope.trendingContentItems(
                 }
             }
 
-            youtubeNewReleases?.takeIf { it.isNotEmpty() }?.let { albums ->
-                item(key = "yt_new_releases") {
-                    YouTubeLatestAlbumsSection(
-                        albums = albums,
-                        horizontalInset = horizontalInset,
-                        onAlbumClick = onNewReleaseClick,
-                        onMoreClick = onMoreNewReleasesClick
-                    )
-                }
-            }
 
             suggestionArtists?.takeIf { it.isNotEmpty() }?.let { artists ->
                 item(key = "artists_section") {
@@ -1803,55 +1929,6 @@ private fun TrendingPagerDotsIndicator(
     }
 }
 
-@Composable
-private fun YouTubeLatestAlbumsSection(
-    albums: List<AlbumItem>,
-    horizontalInset: Dp,
-    onAlbumClick: (AlbumItem) -> Unit,
-    onMoreClick: () -> Unit
-) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        NavigationTitle(
-            title = stringResource(R.string.new_release_albums),
-            onClick = onMoreClick,
-            modifier = Modifier.padding(horizontal = (horizontalInset - 12.dp).coerceAtLeast(0.dp))
-        )
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = horizontalInset),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            items(albums, key = { it.id }) { album ->
-                Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier
-                        .width(152.dp)
-                        .clip(RoundedCornerShape(24.dp))
-                        .clickable { onAlbumClick(album) }
-                ) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        AsyncImage(
-                            model = album.thumbnail,
-                            contentDescription = album.title,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .aspectRatio(1f)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                        )
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(album.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(album.artists?.joinToString { it.name }.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                }
-            }
-        }
-        Spacer(Modifier.height(14.dp))
-    }
-}
 
 @Composable
 private fun TopArtistsSection(

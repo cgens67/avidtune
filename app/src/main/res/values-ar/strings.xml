@@ -181,6 +181,14 @@
         <item quantity="many">"%d أغنية"</item>
         <item quantity="other">"%d أغنية"</item>
     </plurals>
+    <plurals name="n_episode">
+        <item quantity="zero">لا حلقات</item>
+        <item quantity="one">%d حلقة</item>
+        <item quantity="two">%d حلقتان</item>
+        <item quantity="few">%d حلقات</item>
+        <item quantity="many">%d حلقة</item>
+        <item quantity="other">%d حلقة</item>
+    </plurals>
     <plurals name="n_artist">
         <item quantity="zero">"لا فنانون"</item>
         <item quantity="one">"%d فنان"</item>
@@ -678,4 +686,60 @@
     <string name="start_timer"></string>
     <string name="sleep_timer_active"></string>
     <string name="sleep_timer_desc"></string>
+
+    <string name="minutes_short">%1$d د</string>
+    <string name="duration_hours_minutes">%1$d س %2$d د</string>
+    <plurals name="hour">
+        <item quantity="zero">%d ساعات</item>
+        <item quantity="one">ساعة واحدة</item>
+        <item quantity="two">ساعتان</item>
+        <item quantity="few">%d ساعات</item>
+        <item quantity="many">%d ساعة</item>
+        <item quantity="other">%d ساعة</item>
+    </plurals>
+    <plurals name="minute">
+        <item quantity="zero">%d دقائق</item>
+        <item quantity="one">دقيقة واحدة</item>
+        <item quantity="two">دقيقتان</item>
+        <item quantity="few">%d دقائق</item>
+        <item quantity="many">%d دقيقة</item>
+        <item quantity="other">%d دقيقة</item>
+    </plurals>
+
+    <string name="playlist_description_hm">تضم قائمة التشغيل المنسقة هذه %1$s. استمتع بإجمالي %2$s و%3$s من الموسيقى. استمتع بالاستماع.</string>
+    <string name="playlist_description_h">تضم قائمة التشغيل المنسقة هذه %1$s. استمتع بإجمالي %2$s من الموسيقى. استمتع بالاستماع.</string>
+    <string name="playlist_description_m">تضم قائمة التشغيل المنسقة هذه %1$s. استمتع بإجمالي %2$s من الموسيقى. استمتع بالاستماع.</string>
+    <string name="playlist_description_short">تضم قائمة التشغيل المنسقة هذه %1$s. استمتع بالاستماع.</string>
+
+    <string name="filter_eps">EP</string>
+    <string name="filter_singles">أغانٍ فردية</string>
+    <string name="sort_recommended">موصى به</string>
+    <string name="sort_title">العنوان</string>
+    <string name="sort_artist">الفنان</string>
+    <string name="sort_year">سنة الإصدار</string>
+    <string name="new_releases_subtitle">إصدارات جديدة مختارة حسب الفنانين الذين تستمع إليهم</string>
+    <string name="new_releases_empty_filter">لا توجد إصدارات تطابق عوامل التصفية المحددة</string>
+    <string name="reset_filters">إعادة تعيين عوامل التصفية</string>
+    <string name="load_failed_retry">تعذر تحميل الإصدارات الجديدة</string>
+
+    <string name="ongoing_downloads">التنزيلات الجارية</string>
+    <string name="ongoing_downloads_subtitle">إدارة التنزيلات دون اتصال وعمليات التصدير إلى الجهاز</string>
+    <string name="ongoing_downloads_active_count">%1$d نشط، %2$d متوقف مؤقتًا</string>
+    <string name="offline_downloads_section">تنزيلات المكتبة دون اتصال</string>
+    <string name="exports_section">التصدير إلى الجهاز</string>
+    <string name="pause_all">إيقاف الكل مؤقتًا</string>
+    <string name="resume_all">استئناف الكل</string>
+    <string name="cancel_all">إلغاء الكل</string>
+    <string name="clear_finished">مسح المكتمل</string>
+    <string name="resume">استئناف</string>
+    <string name="queued">في قائمة الانتظار</string>
+    <string name="paused">متوقف مؤقتًا</string>
+    <string name="removing">جارٍ الإزالة…</string>
+    <string name="export_paused">تم إيقاف التصدير مؤقتًا</string>
+    <string name="batch_export_paused">تم إيقاف التصدير المجمّع مؤقتًا</string>
+    <string name="no_ongoing_downloads">لا توجد تنزيلات جارية</string>
+    <string name="no_ongoing_downloads_desc">ستظهر هنا التنزيلات النشطة دون اتصال وعمليات تصدير الصوت إلى الجهاز.</string>
+    <string name="storage_hero_subtitle">اضغط على أي جزء من المخطط لفحص المساحة المستخدمة</string>
+    <string name="storage_limit_label">حد ذاكرة التخزين المؤقت</string>
+    <string name="view_ongoing_downloads">عرض الجاري</string>
 </resources>

@@ -108,6 +108,30 @@ import java.util.concurrent.ConcurrentHashMap
 enum class PlayerInternalState { COVER, LYRICS, QUEUE }
 
 internal val explicitStatusCache = ConcurrentHashMap<String, Boolean>()
+internal val episodeHostCache = ConcurrentHashMap<String, MediaMetadata.Artist?>()
+
+private fun cleanPlayerArtists(
+    artists: List<MediaMetadata.Artist>?,
+    album: MediaMetadata.Album?
+): List<MediaMetadata.Artist> {
+    if (artists.isNullOrEmpty()) return emptyList()
+    val albumId = album?.id?.takeIf { it.isNotBlank() }
+    val albumTitle = album?.title?.trim()
+    return artists.filter { artist ->
+        if (com.cgens67.innertube.pages.PageHelper.isInvalidArtistToken(artist.name)) {
+            return@filter false
+        }
+        val id = artist.id?.takeIf { it.isNotBlank() }
+        if (id != null) {
+            !id.startsWith("MPSP") &&
+                !id.startsWith("MPREb_") &&
+                id != albumId
+        } else {
+            artist.name.isNotBlank() &&
+                (albumTitle == null || !artist.name.trim().equals(albumTitle, ignoreCase = true))
+        }
+    }
+}
 
 @Composable
 internal fun rememberResolvedPlayerMetadata(
@@ -116,10 +140,15 @@ internal fun rememberResolvedPlayerMetadata(
 ): MediaMetadata? {
     val currentSongMetadata = currentSong?.toMediaMetadata()
     val currentMediaId = rawMediaMetadata?.id ?: currentSongMetadata?.id
-    val currentAlbumId = rawMediaMetadata?.album?.id ?: currentSongMetadata?.album?.id
+    val resolvedAlbum = rawMediaMetadata?.album ?: currentSongMetadata?.album
+    val currentAlbumId = resolvedAlbum?.id
+    val currentAlbumTitle = resolvedAlbum?.title
 
     var fetchedExplicit by remember(currentMediaId) {
         mutableStateOf(currentMediaId?.let { explicitStatusCache[it] })
+    }
+    var resolvedEpisodeHost by remember(currentMediaId) {
+        mutableStateOf(currentMediaId?.let { episodeHostCache[it] })
     }
 
     LaunchedEffect(currentMediaId, currentAlbumId, rawMediaMetadata?.explicit, currentSongMetadata?.explicit) {
@@ -165,7 +194,75 @@ internal fun rememberResolvedPlayerMetadata(
         }
     }
 
-    return remember(currentSongMetadata, rawMediaMetadata, currentSong, fetchedExplicit) {
+    val rawCleanedArtists = remember(rawMediaMetadata?.artists, resolvedAlbum) {
+        cleanPlayerArtists(rawMediaMetadata?.artists, resolvedAlbum)
+    }
+    val songCleanedArtists = remember(currentSongMetadata?.artists, resolvedAlbum) {
+        cleanPlayerArtists(currentSongMetadata?.artists, resolvedAlbum)
+    }
+
+    val showHostFallback = remember(currentAlbumId, currentAlbumTitle) {
+        if (currentAlbumId?.startsWith("MPSP") != true) null
+        else currentAlbumTitle?.let { title ->
+            val parts = title.split(Regex("\\s*[|–—]\\s*|\\s+-\\s+"))
+            if (parts.size >= 2) {
+                val candidate = parts.last().trim()
+                if (candidate.isNotEmpty() && !candidate.equals(title.trim(), ignoreCase = true)) {
+                    MediaMetadata.Artist(id = null, name = candidate)
+                } else null
+            } else null
+        }
+    }
+
+    LaunchedEffect(currentMediaId, currentAlbumId, currentAlbumTitle, rawCleanedArtists, songCleanedArtists) {
+        val id = currentMediaId ?: return@LaunchedEffect
+        val isPodcastEpisode = currentAlbumId?.startsWith("MPSP") == true
+        val hasValidArtists = rawCleanedArtists.any { !it.id.isNullOrBlank() && !it.id.startsWith("LA") } ||
+            songCleanedArtists.any { !it.id.isNullOrBlank() && !it.id.startsWith("LA") }
+        val needsHostLookup = isPodcastEpisode || (rawCleanedArtists.isEmpty() && songCleanedArtists.isEmpty())
+        if (!needsHostLookup || hasValidArtists) {
+            resolvedEpisodeHost = null
+            return@LaunchedEffect
+        }
+        if (episodeHostCache.containsKey(id)) {
+            resolvedEpisodeHost = episodeHostCache[id]
+            return@LaunchedEffect
+        }
+        val host = withContext(Dispatchers.IO) {
+            val info = YouTube.getMediaInfo(id).getOrNull()
+            val authorId = info?.authorId?.takeIf {
+                it.isNotBlank() &&
+                    !it.startsWith("MPSP") &&
+                    !it.startsWith("MPREb_") &&
+                    it != currentAlbumId
+            }
+            var authorName = info?.author?.trim()?.takeIf {
+                it.isNotEmpty() &&
+                    (currentAlbumTitle == null || !it.equals(currentAlbumTitle.trim(), ignoreCase = true))
+            }
+            if (authorName == null && isPodcastEpisode && currentAlbumTitle != null) {
+                val parts = currentAlbumTitle.split(Regex("\\s*[|–—]\\s*|\\s+-\\s+"))
+                if (parts.size >= 2) {
+                    val candidate = parts.last().trim()
+                    if (candidate.isNotEmpty() && !candidate.equals(currentAlbumTitle.trim(), ignoreCase = true)) {
+                        authorName = candidate
+                    }
+                }
+            }
+            if (authorName == null) {
+                authorName = info?.author?.trim()?.takeIf { it.isNotEmpty() }
+            }
+            if (authorName != null) {
+                MediaMetadata.Artist(id = authorId, name = authorName)
+            } else {
+                null
+            }
+        }
+        episodeHostCache[id] = host
+        resolvedEpisodeHost = host
+    }
+
+    return remember(currentSongMetadata, rawMediaMetadata, currentSong, fetchedExplicit, resolvedEpisodeHost, showHostFallback, rawCleanedArtists, songCleanedArtists) {
         val base = currentSongMetadata ?: rawMediaMetadata
         val isExplicit = rawMediaMetadata?.explicit == true ||
                 currentSongMetadata?.explicit == true ||
@@ -173,11 +270,19 @@ internal fun rememberResolvedPlayerMetadata(
                 currentSong?.song?.title?.contains("explicit", ignoreCase = true) == true ||
                 rawMediaMetadata?.title?.contains("explicit", ignoreCase = true) == true
 
-        val artists = base?.artists?.mapIndexed { index, artist ->
+        val dbCleanArtists = cleanPlayerArtists(currentSong?.artists?.map { MediaMetadata.Artist(id = it.id, name = it.name) }, resolvedAlbum)
+        val candidateArtists = when {
+            rawCleanedArtists.isNotEmpty() -> rawCleanedArtists
+            songCleanedArtists.isNotEmpty() -> songCleanedArtists
+            else -> emptyList()
+        }
+
+        val artists = candidateArtists.mapIndexed { index, artist ->
             if (artist.id != null && !artist.id.startsWith("LA")) artist
             else {
-                val fromRaw = rawMediaMetadata?.artists?.getOrNull(index)?.takeIf { it.id != null }
-                val fromSong = currentSong?.artists?.find { it.name.equals(artist.name, ignoreCase = true) }
+                val fromRaw = rawCleanedArtists.getOrNull(index)?.takeIf { !it.id.isNullOrBlank() }
+                val fromSong = (songCleanedArtists.ifEmpty { dbCleanArtists })
+                    .find { it.name.equals(artist.name, ignoreCase = true) }
                 when {
                     fromRaw?.id != null && !fromRaw.id.startsWith("LA") -> artist.copy(id = fromRaw.id)
                     fromSong?.id != null && !fromSong.id.startsWith("LA") -> artist.copy(id = fromSong.id)
@@ -186,7 +291,9 @@ internal fun rememberResolvedPlayerMetadata(
                     else -> artist
                 }
             }
-        } ?: emptyList()
+        }.ifEmpty {
+            listOfNotNull(resolvedEpisodeHost ?: showHostFallback)
+        }
 
         base?.copy(
             explicit = isExplicit,
@@ -397,7 +504,7 @@ fun PlayerV2Slider(
                         thumbColor = adaptivePrimary
                     ),
                     squigglesSpec = SquigglySlider.SquigglesSpec(
-                        amplitude = if (isPlaying) (4.dp).coerceAtLeast(2.dp) else 0.dp,
+                        amplitude = if (isPlaying && !LocalIsFullscreenVideoActive.current) (4.dp).coerceAtLeast(2.dp) else 0.dp,
                         strokeWidth = 3.dp,
                         wavelength = 36.dp,
                     ),
@@ -502,7 +609,12 @@ fun PlayerV2ArtistDisplay(
                         }
                         if (!targetId.isNullOrBlank()) {
                             state.collapseSoft()
-                            navController.navigate("artist/$targetId")
+                            val dest = when {
+                                targetId.startsWith("MPSP") -> "online_playlist/$targetId"
+                                targetId.startsWith("MPREb_") -> "album/$targetId"
+                                else -> "artist/$targetId"
+                            }
+                            navController.navigate(dest)
                         } else if (artists.size > 1) {
                             onShowArtistChooser(artists)
                         } else {
@@ -538,7 +650,12 @@ fun PlayerV2ArtistDisplay(
                             }
                             if (!targetId.isNullOrBlank()) {
                                 state.collapseSoft()
-                                navController.navigate("artist/$targetId")
+                                val dest = when {
+                                    targetId.startsWith("MPSP") -> "online_playlist/$targetId"
+                                    targetId.startsWith("MPREb_") -> "album/$targetId"
+                                    else -> "artist/$targetId"
+                                }
+                                navController.navigate(dest)
                             } else {
                                 state.collapseSoft()
                                 navController.navigate("search/${single.name}")
@@ -656,6 +773,7 @@ fun PlayerV2(
     val rawMediaMetadata = mediaMetadata ?: playerConnection.player.currentMediaItem?.metadata ?: playerConnection.player.currentMetadata
     val currentMediaId = rawMediaMetadata?.id ?: currentSong?.song?.id
     val resolvedMetadata = rememberResolvedPlayerMetadata(rawMediaMetadata = rawMediaMetadata, currentSong = currentSong)
+    val displayMetadata = resolvedMetadata ?: rawMediaMetadata ?: mediaMetadata
 
     BackHandler(enabled = playerState != PlayerInternalState.COVER) {
         playerState = PlayerInternalState.COVER
@@ -719,10 +837,27 @@ fun PlayerV2(
         defaultValue = PlayerButtonsStyle.DEFAULT
     )
 
-    LaunchedEffect(isPlaying) {
-        if (isPlaying) {
+    val isFullscreenVideoActive = LocalIsFullscreenVideoActive.current
+    LaunchedEffect(
+        isPlaying,
+        isFullscreenVideoActive,
+        state.isCollapsed,
+        controlsVisible,
+        playerState,
+        sliderPosition == null
+    ) {
+        if (sliderPosition == null) {
+            val rawDuration = playerConnection.player.duration
+            position = playerConnection.player.currentPosition.coerceAtLeast(0L)
+            duration = if (rawDuration == C.TIME_UNSET || rawDuration < 0) 0L else rawDuration
+        }
+        val shouldPoll = isPlaying &&
+            !state.isCollapsed &&
+            !isFullscreenVideoActive &&
+            (controlsVisible || playerState == PlayerInternalState.LYRICS)
+        if (shouldPoll) {
             while (isActive) {
-                delay(100)
+                delay(250L)
                 if (sliderPosition == null) {
                     val rawDuration = playerConnection.player.duration
                     position = playerConnection.player.currentPosition.coerceAtLeast(0L)
@@ -888,7 +1023,7 @@ fun PlayerV2(
         PlayerV2Landscape(
             state = state,
             navController = navController,
-            mediaMetadata = resolvedMetadata,
+            mediaMetadata = displayMetadata,
             currentSong = currentSong,
             currentLyrics = currentLyrics,
             isPlaying = isPlaying,
@@ -940,7 +1075,7 @@ fun PlayerV2(
         PlayerV2Portrait(
             state = state,
             navController = navController,
-            mediaMetadata = resolvedMetadata,
+            mediaMetadata = displayMetadata,
             currentSong = currentSong,
             currentLyrics = currentLyrics,
             isPlaying = isPlaying,
@@ -1022,7 +1157,12 @@ fun PlayerV2(
                                     database.artistByName(artist.name)?.id
                                 }
                                 if (!targetId.isNullOrBlank()) {
-                                    navController.navigate("artist/$targetId")
+                                    val dest = when {
+                                        targetId.startsWith("MPSP") -> "online_playlist/$targetId"
+                                        targetId.startsWith("MPREb_") -> "album/$targetId"
+                                        else -> "artist/$targetId"
+                                    }
+                                    navController.navigate(dest)
                                 } else {
                                     navController.navigate("search/${artist.name}")
                                 }
@@ -1417,8 +1557,15 @@ private fun PlayerV2Landscape(
                             modifier = Modifier
                                 .basicMarquee(iterations = 1, initialDelayMillis = 2000, velocity = 30.dp)
                                 .clickable {
-                                    state.collapseSoft()
-                                    mediaMetadata?.album?.id?.let { navController.navigate("album/$it") }
+                                    mediaMetadata?.album?.id?.let { albumId ->
+                                        state.collapseSoft()
+                                        val dest = if (albumId.startsWith("MPSP")) {
+                                            "online_playlist/$albumId"
+                                        } else {
+                                            "album/$albumId"
+                                        }
+                                        navController.navigate(dest)
+                                    }
                                 }
                         )
                         Spacer(modifier = Modifier.height(2.dp))
@@ -2289,8 +2436,15 @@ private fun PlayerV2Portrait(
                                                 tween(durationMillis = 500, easing = FastOutSlowInEasing)
                                             }
                                         ).clickable {
-                                            state.collapseSoft()
-                                            mediaMetadata?.album?.id?.let { navController.navigate("album/$it") }
+                                            mediaMetadata?.album?.id?.let { albumId ->
+                                                state.collapseSoft()
+                                                val dest = if (albumId.startsWith("MPSP")) {
+                                                    "online_playlist/$albumId"
+                                                } else {
+                                                    "album/$albumId"
+                                                }
+                                                navController.navigate(dest)
+                                            }
                                         }
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))

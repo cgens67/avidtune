@@ -162,6 +162,12 @@
         <item quantity="many">%d пісень</item>
         <item quantity="other">%d пісень</item>
     </plurals>
+    <plurals name="n_episode">
+        <item quantity="one">%d випуск</item>
+        <item quantity="few">%d випуски</item>
+        <item quantity="many">%d випусків</item>
+        <item quantity="other">%d випусків</item>
+    </plurals>
     <plurals name="n_artist">
         <item quantity="one">%d виконавець</item>
         <item quantity="few">%d виконавця</item>
@@ -465,4 +471,50 @@
     <string name="clear_song_cache_confirmation">Ви впевнені, що хочете очистити кеш пісні? Ця дія тимчасово може вплинути на продуктивність відтворення.</string>
     <string name="clear_image_cache_confirmation">Ви впевнені, що хочете очистити кеш зображення? Обкладинку альбому та зображення виконавців потрібно буде повторно завантажити.</string>
     <string name="confirm">Підтвердити</string>
+
+    <string name="minutes_short">%1$d хв</string>
+    <string name="duration_hours_minutes">%1$d год %2$d хв</string>
+    <plurals name="hour">
+        <item quantity="one">%d година</item>
+        <item quantity="few">%d години</item>
+        <item quantity="many">%d годин</item>
+        <item quantity="other">%d години</item>
+    </plurals>
+
+    <string name="playlist_description_hm">Цей ретельно підібраний плейлист містить %1$s. Насолоджуйтесь %2$s і %3$s музики. Приємного прослуховування.</string>
+    <string name="playlist_description_h">Цей ретельно підібраний плейлист містить %1$s. Насолоджуйтесь %2$s музики. Приємного прослуховування.</string>
+    <string name="playlist_description_m">Цей ретельно підібраний плейлист містить %1$s. Насолоджуйтесь %2$s музики. Приємного прослуховування.</string>
+    <string name="playlist_description_short">Цей ретельно підібраний плейлист містить %1$s. Приємного прослуховування.</string>
+
+    <string name="filter_eps">EP</string>
+    <string name="filter_singles">Сингли</string>
+    <string name="sort_recommended">Рекомендовані</string>
+    <string name="sort_title">Назва</string>
+    <string name="sort_artist">Виконавець</string>
+    <string name="sort_year">Рік випуску</string>
+    <string name="new_releases_subtitle">Свіжі релізи від виконавців, яких ви слухаєте</string>
+    <string name="new_releases_empty_filter">Немає релізів, що відповідають вибраним фільтрам</string>
+    <string name="reset_filters">Скинути фільтри</string>
+    <string name="load_failed_retry">Не вдалося завантажити нові релізи</string>
+
+    <string name="ongoing_downloads">Поточні завантаження</string>
+    <string name="ongoing_downloads_subtitle">Керуйте офлайн-завантаженнями та експортом на пристрій</string>
+    <string name="ongoing_downloads_active_count">%1$d активних, %2$d на паузі</string>
+    <string name="offline_downloads_section">Офлайн-завантаження медіатеки</string>
+    <string name="exports_section">Експорт на пристрій</string>
+    <string name="pause_all">Призупинити всі</string>
+    <string name="resume_all">Відновити всі</string>
+    <string name="cancel_all">Скасувати всі</string>
+    <string name="clear_finished">Очистити завершені</string>
+    <string name="resume">Відновити</string>
+    <string name="queued">У черзі</string>
+    <string name="paused">На паузі</string>
+    <string name="removing">Видалення…</string>
+    <string name="export_paused">Експорт призупинено</string>
+    <string name="batch_export_paused">Пакетний експорт призупинено</string>
+    <string name="no_ongoing_downloads">Немає поточних завантажень</string>
+    <string name="no_ongoing_downloads_desc">Тут з\'являться активні офлайн-завантаження та експорт аудіо на пристрій.</string>
+    <string name="storage_hero_subtitle">Торкніться будь-якого сегмента діаграми, щоб переглянути деталі</string>
+    <string name="storage_limit_label">Ліміт кешу</string>
+    <string name="view_ongoing_downloads">Переглянути поточні</string>
 </resources>

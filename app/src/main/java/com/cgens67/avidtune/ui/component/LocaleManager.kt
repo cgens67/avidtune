@@ -157,8 +157,8 @@ class LocaleManager private constructor(private val context: Context) {
             "fr" to LanguageMetadata("🇫🇷", CompletionStatus.COMPLETE, "v1.7.0"),
             "de" to LanguageMetadata("🇩🇪", CompletionStatus.COMPLETE, "v1.7.0"),
             "it" to LanguageMetadata("🇮🇹", CompletionStatus.INCOMPLETE, "v0.9.4"),
-            "pt" to LanguageMetadata("🇧🇷", CompletionStatus.INCOMPLETE, "v0.9.4"),
-            "pt-PT" to LanguageMetadata("🇵🇹", CompletionStatus.INCOMPLETE, "v0.9.4"),
+            "pt" to LanguageMetadata("🇧🇷", CompletionStatus.COMPLETE, "v1.7.0"),
+            "pt-PT" to LanguageMetadata("🇵🇹", CompletionStatus.COMPLETE, "v1.7.0"),
             "ru" to LanguageMetadata("🇷🇺", CompletionStatus.INCOMPLETE, "v0.9.4"),
             "zh-CN" to LanguageMetadata("🇨🇳", CompletionStatus.COMPLETE, "v1.7.0"),
             "zh-TW" to LanguageMetadata("🇹🇼", CompletionStatus.COMPLETE, "v1.7.0"),
@@ -260,6 +260,8 @@ class LocaleManager private constructor(private val context: Context) {
             code == "ja" || code == "ja-JP" || code == "ja-rJP" -> Locale.JAPAN
             code == "ko" || code == "ko-KR" || code == "ko-rKR" -> Locale.KOREA
             code == "fr" || code == "fr-FR" || code == "fr-rFR" -> Locale.FRANCE
+            code == "pt" || code == "pt-BR" || code == "pt-rBR" -> Locale("pt", "BR")
+            code == "pt-PT" || code == "pt-rPT" -> Locale("pt", "PT")
             code == "id" || code == "in" -> Locale("id", "ID")
             code.contains("-r") -> {
                 val parts = code.split("-r")
@@ -393,10 +395,17 @@ class LocaleManager private constructor(private val context: Context) {
     }
 
     private fun buildLocaleList(locale: Locale): LocaleList {
-        return if (locale.language == "in" || locale.language == "id") {
-            LocaleList.forLanguageTags("in-ID,in,id-ID,id")
-        } else {
-            LocaleList(locale)
+        return when {
+            locale.language == "in" || locale.language == "id" -> {
+                LocaleList.forLanguageTags("in-ID,in,id-ID,id")
+            }
+            locale.language == "pt" && locale.country == "PT" -> {
+                LocaleList.forLanguageTags("pt-PT,pt,pt-BR")
+            }
+            locale.language == "pt" -> {
+                LocaleList.forLanguageTags("pt-BR,pt")
+            }
+            else -> LocaleList(locale)
         }
     }
 

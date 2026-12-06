@@ -157,6 +157,10 @@
         <item quantity="one">%d song</item>
         <item quantity="other">%d songs</item>
     </plurals>
+    <plurals name="n_episode">
+        <item quantity="one">%d bölüm</item>
+        <item quantity="other">%d bölüm</item>
+    </plurals>
     <plurals name="n_artist">
         <item quantity="one">%d artist</item>
         <item quantity="other">%d artists</item>
@@ -398,4 +402,48 @@
     <string name="SearchResutls">Search Results</string>
     <string name="Sujestions">Suggestions</string>
     <string name="SearchHistory">Search History</string>
+
+    <string name="minutes_short">%1$d dk</string>
+    <string name="duration_hours_minutes">%1$d sa %2$d dk</string>
+    <plurals name="hour">
+        <item quantity="one">1 saat</item>
+        <item quantity="other">%d saat</item>
+    </plurals>
+
+    <string name="playlist_description_hm">Özenle hazırlanmış bu çalma listesi %1$s içeriyor. Toplam %2$s ve %3$s müziğin keyfini çıkarın.</string>
+    <string name="playlist_description_h">Özenle hazırlanmış bu çalma listesi %1$s içeriyor. Toplam %2$s müziğin keyfini çıkarın.</string>
+    <string name="playlist_description_m">Özenle hazırlanmış bu çalma listesi %1$s içeriyor. Toplam %2$s müziğin keyfini çıkarın.</string>
+    <string name="playlist_description_short">Özenle hazırlanmış bu çalma listesi %1$s içeriyor. Keyifli dinlemeler.</string>
+
+    <string name="filter_eps">EP\'ler</string>
+    <string name="filter_singles">Tekliler</string>
+    <string name="sort_recommended">Önerilen</string>
+    <string name="sort_title">Başlık</string>
+    <string name="sort_artist">Sanatçı</string>
+    <string name="sort_year">Çıkış yılı</string>
+    <string name="new_releases_subtitle">Dinlediğin sanatçılara göre yeni çıkanlar</string>
+    <string name="new_releases_empty_filter">Seçili filtrelerle eşleşen yayın yok</string>
+    <string name="reset_filters">Filtreleri sıfırla</string>
+    <string name="load_failed_retry">Yeni çıkanlar yüklenemedi</string>
+
+    <string name="ongoing_downloads">Devam eden indirmeler</string>
+    <string name="ongoing_downloads_subtitle">Çevrimdışı indirmeleri ve cihaz aktarımlarını yönetin</string>
+    <string name="ongoing_downloads_active_count">%1$d etkin, %2$d duraklatıldı</string>
+    <string name="offline_downloads_section">Çevrimdışı kitaplık indirmeleri</string>
+    <string name="exports_section">Cihaza aktar</string>
+    <string name="pause_all">Tümünü duraklat</string>
+    <string name="resume_all">Tümünü sürdür</string>
+    <string name="cancel_all">Tümünü iptal et</string>
+    <string name="clear_finished">Tamamlananları temizle</string>
+    <string name="resume">Sürdür</string>
+    <string name="queued">Sırada</string>
+    <string name="paused">Duraklatıldı</string>
+    <string name="removing">Kaldırılıyor…</string>
+    <string name="export_paused">Aktarım duraklatıldı</string>
+    <string name="batch_export_paused">Toplu aktarım duraklatıldı</string>
+    <string name="no_ongoing_downloads">Devam eden indirme yok</string>
+    <string name="no_ongoing_downloads_desc">Etkin çevrimdışı indirmeler ve cihaza ses aktarımları burada görünecektir.</string>
+    <string name="storage_hero_subtitle">Alan kullanımını incelemek için grafikteki bir bölüme dokunun</string>
+    <string name="storage_limit_label">Önbellek sınırı</string>
+    <string name="view_ongoing_downloads">Devam edenleri gör</string>
 </resources>

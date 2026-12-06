@@ -176,6 +176,12 @@
         <item quantity="many">"%d skladeb"</item>
         <item quantity="other">"%d skladeb"</item>
     </plurals>
+    <plurals name="n_episode">
+        <item quantity="one">%d epizoda</item>
+        <item quantity="few">%d epizody</item>
+        <item quantity="many">%d epizody</item>
+        <item quantity="other">%d epizod</item>
+    </plurals>
     <plurals name="n_artist">
         <item quantity="one">"%d umělec"</item>
         <item quantity="few">"%d umělci"</item>

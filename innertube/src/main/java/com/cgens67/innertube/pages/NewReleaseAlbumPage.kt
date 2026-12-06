@@ -20,7 +20,7 @@ object NewReleaseAlbumPage {
                     ?.firstOrNull()
                     ?.text ?: return null,
             artists =
-                PageHelper.extractArtists(renderer.subtitle?.runs),
+                PageHelper.extractArtistsFromSegments(renderer.subtitle?.runs),
             year =
                 renderer.subtitle
                     ?.runs
@@ -32,6 +32,7 @@ object NewReleaseAlbumPage {
                 renderer.subtitleBadges?.find {
                     it.musicInlineBadgeRenderer?.icon?.iconType == "MUSIC_EXPLICIT_BADGE"
                 } != null,
+            type = PageHelper.extractAlbumType(renderer.subtitle?.runs),
         )
     }
 }

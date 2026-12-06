@@ -172,6 +172,10 @@
         <item quantity="one">"%d tane şarkı"</item>
         <item quantity="other">"%d tane şarkı"</item>
     </plurals>
+    <plurals name="n_episode">
+        <item quantity="one">%d bölüm</item>
+        <item quantity="other">%d bölüm</item>
+    </plurals>
     <plurals name="n_artist">
         <item quantity="one">"%d sanatçı"</item>
         <item quantity="other">"%d sanatçı"</item>

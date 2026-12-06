@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -58,6 +59,7 @@ sealed interface PresentedExportSheet {
 data class SingleExportTaskState(
     val song: Song,
     val state: ExportState = ExportState.IDLE,
+    val resumeState: ExportState = ExportState.DOWNLOADING,
     val phase: ExportPhase = ExportPhase.DOWNLOADING,
     val progress: Float = 0f,
     val downloadedBytes: Long = 0L,
@@ -69,6 +71,12 @@ data class SingleExportTaskState(
 ) {
     val isActive: Boolean
         get() = state == ExportState.FETCHING || state == ExportState.DOWNLOADING
+
+    val isPaused: Boolean
+        get() = state == ExportState.PAUSED
+
+    val isOngoing: Boolean
+        get() = isActive || isPaused
 }
 
 data class BatchExportTaskState(
@@ -92,6 +100,12 @@ data class BatchExportTaskState(
 ) {
     val isActive: Boolean
         get() = state == BatchExportState.RUNNING
+
+    val isPaused: Boolean
+        get() = state == BatchExportState.PAUSED
+
+    val isOngoing: Boolean
+        get() = isActive || isPaused
 }
 
 sealed interface ExportNotificationEvent {
@@ -138,9 +152,15 @@ class AudioExportManager @Inject constructor(
         singles.values.any { it.isActive } || (batch?.isActive == true)
     }.stateIn(scope, SharingStarted.Eagerly, false)
 
+    val hasOngoingExports: StateFlow<Boolean> = combine(_singleTasks, _batchTask) { singles, batch ->
+        singles.values.any { it.isOngoing } || (batch?.isOngoing == true)
+    }.stateIn(scope, SharingStarted.Eagerly, false)
+
     private val singleJobs = ConcurrentHashMap<String, Job>()
+    private val singlePauseGates = ConcurrentHashMap<String, MutableStateFlow<Boolean>>()
     private var batchJob: Job? = null
     private var batchFetchJob: Job? = null
+    private val batchPauseGate = MutableStateFlow(false)
 
     @Volatile
     private var lastNotificationTargetType: String? = null
@@ -170,7 +190,7 @@ class AudioExportManager @Inject constructor(
         val batchKey = buildBatchKey(title, songs)
         val existing = _batchTask.value
         val shouldKeepExisting = existing != null && (
-            existing.isActive ||
+            existing.isOngoing ||
                 (existing.batchKey == batchKey && !existing.isLoadingTracks && existing.loadError == null)
             )
         if (!shouldKeepExisting) {
@@ -207,7 +227,7 @@ class AudioExportManager @Inject constructor(
         }
 
         val existing = _batchTask.value
-        if (existing != null && existing.isActive) {
+        if (existing != null && existing.isOngoing) {
             _presentedSheet.value = PresentedExportSheet.Batch(existing.batchKey, existing.title)
             return
         }
@@ -293,7 +313,9 @@ class AudioExportManager @Inject constructor(
     }
 
     fun startSingleExport(song: Song, options: AudioExportOptions) {
+        singlePauseGates.remove(song.id)?.value = false
         singleJobs.remove(song.id)?.cancel()
+        singlePauseGates[song.id] = MutableStateFlow(false)
         lastNotificationTargetType = TARGET_SINGLE
         lastNotificationSongId = song.id
 
@@ -301,6 +323,7 @@ class AudioExportManager @Inject constructor(
             current + (song.id to SingleExportTaskState(
                 song = song,
                 state = ExportState.FETCHING,
+                resumeState = ExportState.FETCHING,
                 phase = ExportPhase.FETCHING_STREAM,
                 source = context.getString(R.string.source_google_innertube),
             ))
@@ -346,8 +369,10 @@ class AudioExportManager @Inject constructor(
                             ))
                         }
                     },
+                    awaitIfPaused = { awaitSingleNotPaused(song.id) },
                 )
                 coroutineContext.ensureActive()
+                awaitSingleNotPaused(song.id)
 
                 if (cachedOutcome != null) {
                     _singleTasks.update { current ->
@@ -439,13 +464,16 @@ class AudioExportManager @Inject constructor(
                 )
             } finally {
                 singleJobs.remove(song.id)
+                singlePauseGates.remove(song.id)?.value = false
             }
         }
         singleJobs[song.id] = job
     }
 
     fun startSingleWithStream(song: Song, stream: StreamInfo, options: AudioExportOptions) {
+        singlePauseGates.remove(song.id)?.value = false
         singleJobs.remove(song.id)?.cancel()
+        singlePauseGates[song.id] = MutableStateFlow(false)
         lastNotificationTargetType = TARGET_SINGLE
         lastNotificationSongId = song.id
 
@@ -453,6 +481,7 @@ class AudioExportManager @Inject constructor(
             current + (song.id to SingleExportTaskState(
                 song = song,
                 state = ExportState.DOWNLOADING,
+                resumeState = ExportState.DOWNLOADING,
                 phase = ExportPhase.DOWNLOADING,
                 source = stream.source,
                 totalSizeBytes = stream.sizeBytes,
@@ -490,6 +519,7 @@ class AudioExportManager @Inject constructor(
                 )
             } finally {
                 singleJobs.remove(song.id)
+                singlePauseGates.remove(song.id)?.value = false
             }
         }
         singleJobs[song.id] = job
@@ -534,7 +564,8 @@ class AudioExportManager @Inject constructor(
                         progress = fraction,
                     ))
                 }
-            }
+            },
+            awaitIfPaused = { awaitSingleNotPaused(song.id) },
         )
 
         _singleTasks.update { current ->
@@ -556,7 +587,35 @@ class AudioExportManager @Inject constructor(
         )
     }
 
+    fun pauseSingleExport(songId: String) {
+        val currentTask = _singleTasks.value[songId] ?: return
+        if (!currentTask.isActive) return
+        singlePauseGates.getOrPut(songId) { MutableStateFlow(false) }.value = true
+        _singleTasks.update { current ->
+            val existing = current[songId] ?: return@update current
+            if (!existing.isActive) return@update current
+            current + (songId to existing.copy(
+                state = ExportState.PAUSED,
+                resumeState = existing.state,
+            ))
+        }
+    }
+
+    fun resumeSingleExport(songId: String) {
+        val currentTask = _singleTasks.value[songId] ?: return
+        if (currentTask.state != ExportState.PAUSED) return
+        singlePauseGates[songId]?.value = false
+        _singleTasks.update { current ->
+            val existing = current[songId] ?: return@update current
+            if (existing.state != ExportState.PAUSED) return@update current
+            current + (songId to existing.copy(
+                state = existing.resumeState,
+            ))
+        }
+    }
+
     fun cancelSingleExport(songId: String) {
+        singlePauseGates.remove(songId)?.value = false
         singleJobs.remove(songId)?.cancel()
         _singleTasks.update { current ->
             val existing = current[songId] ?: return@update current
@@ -570,6 +629,7 @@ class AudioExportManager @Inject constructor(
 
     fun resetSingleExport(songId: String) {
         if (singleJobs[songId]?.isActive == true) return
+        singlePauseGates.remove(songId)?.value = false
         _singleTasks.update { current ->
             val existing = current[songId] ?: return@update current
             current + (songId to SingleExportTaskState(
@@ -587,6 +647,7 @@ class AudioExportManager @Inject constructor(
         val currentBatch = _batchTask.value ?: return
         if (targetSongs.isEmpty()) return
 
+        batchPauseGate.value = false
         batchJob?.cancel()
         lastNotificationTargetType = TARGET_BATCH
 
@@ -616,6 +677,7 @@ class AudioExportManager @Inject constructor(
             try {
                 targetSongs.forEachIndexed { idx, song ->
                     coroutineContext.ensureActive()
+                    awaitBatchNotPaused()
                     _batchTask.update { state ->
                         state?.copy(
                             currentIndex = idx + 1,
@@ -651,9 +713,11 @@ class AudioExportManager @Inject constructor(
                                     state?.copy(currentTrackProgress = fraction)
                                 }
                             },
+                            awaitIfPaused = { awaitBatchNotPaused() },
                         )
 
                         if (cachedOutcome == null) {
+                            awaitBatchNotPaused()
                             val streams = AudioExportHelper.fetchCandidateStreams(
                                 context = context,
                                 database = database,
@@ -685,7 +749,8 @@ class AudioExportManager @Inject constructor(
                                     _batchTask.update { state ->
                                         state?.copy(currentTrackProgress = fraction)
                                     }
-                                }
+                                },
+                                awaitIfPaused = { awaitBatchNotPaused() },
                             )
                         }
 
@@ -712,6 +777,7 @@ class AudioExportManager @Inject constructor(
             } catch (_: CancellationException) {
                 cancelled = true
             } finally {
+                batchPauseGate.value = false
                 _batchTask.update { state ->
                     state?.copy(
                         failedTracks = failures.toList(),
@@ -732,12 +798,36 @@ class AudioExportManager @Inject constructor(
         }
     }
 
+    fun pauseBatchExport() {
+        val current = _batchTask.value ?: return
+        if (current.state != BatchExportState.RUNNING) return
+        batchPauseGate.value = true
+        _batchTask.update { state ->
+            if (state?.state == BatchExportState.RUNNING) {
+                state.copy(state = BatchExportState.PAUSED)
+            } else state
+        }
+    }
+
+    fun resumeBatchExport() {
+        val current = _batchTask.value ?: return
+        if (current.state != BatchExportState.PAUSED) return
+        batchPauseGate.value = false
+        _batchTask.update { state ->
+            if (state?.state == BatchExportState.PAUSED) {
+                state.copy(state = BatchExportState.RUNNING)
+            } else state
+        }
+    }
+
     fun cancelBatchExport() {
+        batchPauseGate.value = false
         batchJob?.cancel()
     }
 
     fun resetBatchToConfigure() {
         if (batchJob?.isActive == true) return
+        batchPauseGate.value = false
         _batchTask.update { state ->
             state?.copy(
                 state = BatchExportState.CONFIGURE,
@@ -748,9 +838,41 @@ class AudioExportManager @Inject constructor(
         }
     }
 
+    fun pauseAllExports() {
+        _singleTasks.value.values.filter { it.isActive }.forEach { pauseSingleExport(it.song.id) }
+        pauseBatchExport()
+    }
+
+    fun resumeAllExports() {
+        _singleTasks.value.values.filter { it.isPaused }.forEach { resumeSingleExport(it.song.id) }
+        resumeBatchExport()
+    }
+
+    fun clearFinishedExports() {
+        _singleTasks.update { current ->
+            current.filterValues { it.isOngoing }
+        }
+        _batchTask.update { current ->
+            if (current != null && !current.isOngoing) null else current
+        }
+    }
+
     fun cancelAllActiveExports() {
         singleJobs.keys.toList().forEach { cancelSingleExport(it) }
         cancelBatchExport()
+    }
+
+    private suspend fun awaitSingleNotPaused(songId: String) {
+        val gate = singlePauseGates[songId] ?: return
+        if (gate.value) {
+            gate.first { !it }
+        }
+    }
+
+    private suspend fun awaitBatchNotPaused() {
+        if (batchPauseGate.value) {
+            batchPauseGate.first { !it }
+        }
     }
 
     private fun startForegroundExportService() {
