@@ -676,6 +676,7 @@ private fun SingleExportTransferCard(
             ExportPhase.FETCHING_STREAM -> stringResource(R.string.securing_stream)
             ExportPhase.DOWNLOADING -> stringResource(R.string.downloading)
             ExportPhase.PROCESSING_AUDIO -> stringResource(R.string.export_phase_processing)
+            ExportPhase.ENCODING_MP3 -> stringResource(R.string.export_phase_encoding_mp3)
             ExportPhase.EMBEDDING_METADATA -> stringResource(R.string.export_phase_embedding)
             ExportPhase.SAVING_TO_MEDIASTORE -> stringResource(R.string.export_phase_saving)
         }
@@ -754,7 +755,7 @@ private fun SingleExportTransferCard(
                             )
                         }
                         if (task.state == ExportState.DOWNLOADING &&
-                            task.phase == ExportPhase.PROCESSING_AUDIO &&
+                            (task.phase == ExportPhase.PROCESSING_AUDIO || task.phase == ExportPhase.ENCODING_MP3) &&
                             task.progress > 0f
                         ) {
                             Text(
@@ -792,7 +793,7 @@ private fun SingleExportTransferCard(
                 }
                 task.state == ExportState.DOWNLOADING -> {
                     val showDeterminate = (task.phase == ExportPhase.DOWNLOADING && task.totalSizeBytes > 0L) ||
-                        (task.phase == ExportPhase.PROCESSING_AUDIO && task.progress > 0f)
+                        ((task.phase == ExportPhase.PROCESSING_AUDIO || task.phase == ExportPhase.ENCODING_MP3) && task.progress > 0f)
                     if (showDeterminate) {
                         LinearWavyProgressIndicator(
                             progress = { task.progress.coerceIn(0f, 1f) },

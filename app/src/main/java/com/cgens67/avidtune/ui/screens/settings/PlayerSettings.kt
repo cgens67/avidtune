@@ -211,6 +211,7 @@ fun PlayerSettings(
                             when (it) {
                                 AudioQuality.AUTO -> stringResource(R.string.audio_quality_auto)
                                 AudioQuality.HIGH -> stringResource(R.string.audio_quality_high)
+                                AudioQuality.LOSSLESS -> stringResource(R.string.audio_quality_lossless)
                                 AudioQuality.LOW -> stringResource(R.string.audio_quality_low)
                             }
                         }

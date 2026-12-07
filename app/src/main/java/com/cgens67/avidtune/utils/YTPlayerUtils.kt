@@ -267,9 +267,14 @@ object YTPlayerUtils {
             val qualityMultiplier = when (audioQuality) {
                 AudioQuality.AUTO -> if (isMetered) -1 else 1
                 AudioQuality.HIGH -> 1
+                AudioQuality.LOSSLESS -> 1
                 AudioQuality.LOW -> -1
             }
-            (format.bitrate * qualityMultiplier) + (if (format.mimeType.startsWith("audio/webm")) 10240 else 0)
+            val losslessBonus = if (audioQuality == AudioQuality.LOSSLESS) {
+                (if ((format.audioSampleRate ?: 0) >= 48000) 25000 else 0) +
+                (if ((format.audioChannels ?: 0) >= 2) 5000 else 0)
+            } else 0
+            (format.bitrate * qualityMultiplier) + (if (format.mimeType.startsWith("audio/webm")) 10240 else 0) + losslessBonus
         }
     }
 

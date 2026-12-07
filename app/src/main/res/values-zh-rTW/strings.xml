@@ -1870,6 +1870,8 @@
     <string name="storage_limit_label">快取上限</string>
     <string name="view_ongoing_downloads">檢視進行中</string>
     <string name="export_phase_processing">正在套用速度與音調…</string>
+    <string name="export_phase_encoding_mp3">正在編碼為 MP3…</string>
+    <string name="audio_quality_lossless">無損</string>
     <string name="export_tempo_pitch_original">原始 (1.00x)</string>
     <string name="export_tempo_pitch_summary">速度 %1$.2fx • 音調 %2$.2fx</string>
     <string name="export_effects_m4a_note">速度與音調調整將渲染輸出為 M4A (AAC) 格式，不會影響目前播放。</string>

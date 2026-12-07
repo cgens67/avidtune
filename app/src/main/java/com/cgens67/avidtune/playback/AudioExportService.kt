@@ -195,9 +195,13 @@ class AudioExportService : Service() {
                 val knownTotal = ongoingSingle.totalSizeBytes > 0L
                 val isDownloading = (ongoingSingle.state == ExportState.DOWNLOADING || ongoingSingle.state == ExportState.PAUSED) &&
                     ongoingSingle.phase == ExportPhase.DOWNLOADING && knownTotal
-                progressPercent = if (isDownloading) (ongoingSingle.progress * 100).toInt().coerceIn(0, 100) else 0
-                indeterminate = !ongoingSingle.isPaused && !isDownloading
-                text = if (isDownloading) "$phaseStr • $progressPercent%" else phaseStr
+                val isProcessing = (ongoingSingle.state == ExportState.DOWNLOADING || ongoingSingle.state == ExportState.PAUSED) &&
+                    (ongoingSingle.phase == ExportPhase.PROCESSING_AUDIO || ongoingSingle.phase == ExportPhase.ENCODING_MP3) &&
+                    ongoingSingle.progress > 0f
+                val hasProgress = isDownloading || isProcessing
+                progressPercent = if (hasProgress) (ongoingSingle.progress * 100).toInt().coerceIn(0, 100) else 0
+                indeterminate = !ongoingSingle.isPaused && !hasProgress
+                text = if (hasProgress) "$phaseStr • $progressPercent%" else phaseStr
             }
 
             else -> {
@@ -325,6 +329,7 @@ class AudioExportService : Service() {
         ExportPhase.FETCHING_STREAM -> getString(R.string.securing_stream)
         ExportPhase.DOWNLOADING -> getString(R.string.downloading)
         ExportPhase.PROCESSING_AUDIO -> getString(R.string.export_phase_processing)
+        ExportPhase.ENCODING_MP3 -> getString(R.string.export_phase_encoding_mp3)
         ExportPhase.EMBEDDING_METADATA -> getString(R.string.export_phase_embedding)
         ExportPhase.SAVING_TO_MEDIASTORE -> getString(R.string.export_phase_saving)
     }

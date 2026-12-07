@@ -147,9 +147,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavController
+import androidx.media3.exoplayer.offline.Download
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.cgens67.avidtune.BuildConfig
+import com.cgens67.avidtune.LocalAudioExportManager
+import com.cgens67.avidtune.LocalDownloadUtil
 import com.cgens67.avidtune.LocalPlayerAwareWindowInsets
 import com.cgens67.avidtune.R
 import com.cgens67.avidtune.constants.AccountEmailKey
@@ -451,10 +454,28 @@ fun SettingsScreen(
         focusManager.clearFocus()
     }
 
+    val downloadUtil = LocalDownloadUtil.current
+    val audioExportManager = LocalAudioExportManager.current
+    val downloadsMap by downloadUtil.downloads.collectAsState()
+    val hasActiveExports by audioExportManager.hasActiveExports.collectAsState()
+    val isDownloadHappening = remember(downloadsMap, hasActiveExports) {
+        hasActiveExports || downloadsMap.values.any {
+            it.state == Download.STATE_DOWNLOADING ||
+            it.state == Download.STATE_QUEUED ||
+            it.state == Download.STATE_RESTARTING
+        }
+    }
+
     val quickActions = buildQuickActions(navController, resetSearch)
     val integrationActions = buildIntegrationActions(navController, resetSearch) { showTogetherScreen = true }
-    val settingsGroups = buildSettingsGroups(navController, resetSearch, onChangelogClick = { navController.navigate("settings/changelog") }, hasUnreadNews)
-    val internalItems = buildInternalItems(navController, resetSearch)
+    val settingsGroups = buildSettingsGroups(
+        navController = navController,
+        resetSearch = resetSearch,
+        onChangelogClick = { navController.navigate("settings/changelog") },
+        hasUnreadNews = hasUnreadNews,
+        isDownloadHappening = isDownloadHappening,
+    )
+    val internalItems = buildInternalItems(navController, resetSearch, isDownloadHappening)
 
     val queryText = query.text.trim()
     val showSearchBar = isSearching || queryText.isNotBlank()
@@ -822,7 +843,8 @@ private fun buildSettingsGroups(
     navController: NavController,
     resetSearch: () -> Unit,
     onChangelogClick: () -> Unit,
-    hasUnreadNews: Boolean
+    hasUnreadNews: Boolean,
+    isDownloadHappening: Boolean = false,
 ): List<SettingsGroup> {
     val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
@@ -875,6 +897,7 @@ private fun buildSettingsGroups(
                     title = stringResource(R.string.ongoing_downloads),
                     subtitle = stringResource(R.string.ongoing_downloads_subtitle),
                     accentColor = MaterialTheme.colorScheme.secondary,
+                    showUpdateIndicator = isDownloadHappening,
                     keywords = listOf("ongoing", "downloads", "export", "pause", "cancel", "queue"),
                     onClick = { resetSearch(); navController.navigate("ongoing_downloads") }
                 ),
@@ -960,7 +983,11 @@ private fun buildSettingsGroups(
 }
 
 @Composable
-private fun buildInternalItems(navController: NavController, resetSearch: () -> Unit): List<SettingsItem> {
+private fun buildInternalItems(
+    navController: NavController,
+    resetSearch: () -> Unit,
+    isDownloadHappening: Boolean = false,
+): List<SettingsItem> {
     val context = LocalContext.current
     return listOf(
         // Account
@@ -1529,6 +1556,7 @@ private fun buildInternalItems(navController: NavController, resetSearch: () -> 
         SettingsItem(
             icon = painterResource(R.drawable.download),
             title = stringResource(R.string.ongoing_downloads),
+            showUpdateIndicator = isDownloadHappening,
             keywords = listOf("ongoing", "downloads", "export", "pause", "resume", "cancel", "transfers"),
             onClick = { resetSearch(); navController.navigate("ongoing_downloads") }
         ),

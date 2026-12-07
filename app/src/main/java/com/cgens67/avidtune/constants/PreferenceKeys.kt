@@ -100,6 +100,7 @@ enum class AudioQuality {
     AUTO,
     HIGH,
     LOW,
+    LOSSLESS,
 }
 
 val PersistentQueueKey = booleanPreferencesKey("persistentQueue")

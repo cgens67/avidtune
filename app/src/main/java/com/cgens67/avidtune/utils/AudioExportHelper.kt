@@ -79,6 +79,7 @@ enum class ExportPhase {
     FETCHING_STREAM,
     DOWNLOADING,
     PROCESSING_AUDIO,
+    ENCODING_MP3,
     EMBEDDING_METADATA,
     SAVING_TO_MEDIASTORE,
 }
@@ -880,7 +881,11 @@ object AudioExportHelper {
                 targetIsMp3 -> {
                     currentCoroutineContext().ensureActive()
                     awaitIfPaused()
-                    onPhase(ExportPhase.PROCESSING_AUDIO)
+                    if (applyEffects) {
+                        onPhase(ExportPhase.PROCESSING_AUDIO)
+                    } else {
+                        onPhase(ExportPhase.ENCODING_MP3)
+                    }
                     onProcessingProgress(0f)
                     val targetKbps = resolveTargetExportBitrateKbps(options.quality, defaultKbps = 192)
                     AudioEffectsExportProcessor.processToMp3(
@@ -1051,7 +1056,7 @@ object AudioExportHelper {
     private fun resolveTargetExportBitrateKbps(preferredQuality: String, defaultKbps: Int): Int {
         return when (preferredQuality) {
             "Default" -> defaultKbps
-            "Highest" -> 320
+            "Lossless", "Highest" -> 320
             "Lowest" -> 64
             else -> preferredQuality.substringBefore(" ").toIntOrNull() ?: defaultKbps
         }

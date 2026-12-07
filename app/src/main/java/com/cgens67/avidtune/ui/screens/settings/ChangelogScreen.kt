@@ -901,7 +901,7 @@ fun ReleasesContent(
         coroutineScope.launch(Dispatchers.IO) {
             try {
                 val cachedJson = if (!bypassCache) loadReleasesFromCache(context) else null
-                val array = if (cachedJson != null) {
+                val array = if (cachedJson != null && runCatching { JSONArray(cachedJson).length() > 10 }.getOrDefault(false)) {
                     JSONArray(cachedJson)
                 } else {
                     val fetched = Updater.fetchReleasesJsonArray(httpClient)

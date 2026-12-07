@@ -1964,6 +1964,8 @@
     <string name="storage_limit_label">Cache limit</string>
     <string name="view_ongoing_downloads">View ongoing</string>
     <string name="export_phase_processing">Applying tempo &amp; pitch…</string>
+    <string name="export_phase_encoding_mp3">Encoding to MP3…</string>
+    <string name="audio_quality_lossless">Lossless</string>
     <string name="export_tempo_pitch_original">Original (1.00x)</string>
     <string name="export_tempo_pitch_summary">Tempo %1$.2fx • Pitch %2$.2fx</string>
     <string name="export_effects_m4a_note">Tempo &amp; pitch adjustments are rendered into M4A (AAC) without altering playback.</string>

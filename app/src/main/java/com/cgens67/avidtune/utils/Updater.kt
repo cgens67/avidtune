@@ -104,7 +104,7 @@ object Updater {
     fun fetchReleasesJsonArray(httpClient: OkHttpClient = okHttpClient): Result<JSONArray> = runCatching {
         val apiResult = runCatching {
             val request = Request.Builder()
-                .url("https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/releases?per_page=50")
+                .url("https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/releases?per_page=100")
                 .header("User-Agent", WEB_USER_AGENT)
                 .header("Accept", "application/vnd.github+json")
                 .build()
@@ -120,17 +120,17 @@ object Updater {
 
         if (apiResult != null) return@runCatching apiResult
 
-        // Fallback 1: GitHub Releases Atom feed + Releases HTML page for pre-release flags
+        // Fallback 1: Multi-page direct HTML scraping of github.com/.../releases (fetches all pages/releases)
+        val htmlArray = fetchReleasesFromHtmlOnly(httpClient)
+        if (htmlArray != null && htmlArray.length() > 0) {
+            return@runCatching htmlArray
+        }
+
+        // Fallback 2: GitHub Releases Atom feed + Releases HTML page for pre-release flags
         val htmlPrereleaseMap = fetchPrereleaseFlagsFromHtml(httpClient)
         val atomArray = fetchReleasesFromAtom(httpClient, htmlPrereleaseMap)
         if (atomArray != null && atomArray.length() > 0) {
             return@runCatching atomArray
-        }
-
-        // Fallback 2: Direct HTML scraping of github.com/.../releases
-        val htmlArray = fetchReleasesFromHtmlOnly(httpClient)
-        if (htmlArray != null && htmlArray.length() > 0) {
-            return@runCatching htmlArray
         }
 
         throw IllegalStateException("GitHub releases temporarily unavailable")
@@ -301,16 +301,30 @@ object Updater {
 
     private fun fetchReleasesFromHtmlOnly(httpClient: OkHttpClient): JSONArray? {
         return runCatching {
-            val req = Request.Builder()
-                .url("https://github.com/$REPO_OWNER/$REPO_NAME/releases")
-                .header("User-Agent", WEB_USER_AGENT)
-                .build()
-            httpClient.newCall(req).execute().use { response ->
-                if (!response.isSuccessful) return@runCatching null
-                val doc = Jsoup.parse(response.body?.string().orEmpty())
-                val out = JSONArray()
-                val seen = mutableSetOf<String>()
-                for (section in doc.select("section")) {
+            val out = JSONArray()
+            val seen = mutableSetOf<String>()
+            var page = 1
+            val maxPages = 10
+
+            while (page <= maxPages) {
+                val url = if (page == 1) {
+                    "https://github.com/$REPO_OWNER/$REPO_NAME/releases"
+                } else {
+                    "https://github.com/$REPO_OWNER/$REPO_NAME/releases?page=$page"
+                }
+                val req = Request.Builder()
+                    .url(url)
+                    .header("User-Agent", WEB_USER_AGENT)
+                    .build()
+                val html = httpClient.newCall(req).execute().use { response ->
+                    if (!response.isSuccessful) null else response.body?.string()
+                } ?: break
+
+                val doc = Jsoup.parse(html)
+                val sections = doc.select("section")
+                var addedOnThisPage = 0
+
+                for (section in sections) {
                     val tagLink = section.selectFirst("a[href*=/releases/tag/]") ?: continue
                     val rawTag = tagLink.attr("href").substringAfter("/releases/tag/").substringBefore("?")
                     val tagName = runCatching { URLDecoder.decode(rawTag, "UTF-8") }.getOrDefault(rawTag).trim()
@@ -341,9 +355,16 @@ object Updater {
                         put("body", bodyText)
                         put("assets", assets)
                     })
+                    addedOnThisPage++
                 }
-                out
+
+                val hasNext = doc.selectFirst("a.next_page[href], a[rel=next]") != null
+                if (!hasNext || addedOnThisPage == 0) {
+                    break
+                }
+                page++
             }
+            if (out.length() > 0) out else null
         }.getOrNull()
     }
 }

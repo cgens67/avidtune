@@ -1721,6 +1721,8 @@
     <string name="storage_limit_label">Limite da cache</string>
     <string name="view_ongoing_downloads">Ver em curso</string>
     <string name="export_phase_processing">A aplicar andamento e tom…</string>
+    <string name="export_phase_encoding_mp3">A codificar para MP3…</string>
+    <string name="audio_quality_lossless">Sem perdas (Lossless)</string>
     <string name="export_tempo_pitch_original">Original (1,00x)</string>
     <string name="export_tempo_pitch_summary">Andamento %1$.2fx • Tom %2$.2fx</string>
     <string name="export_effects_m4a_note">Os ajustes de andamento e tom são renderizados em M4A (AAC) sem alterar a reprodução atual.</string>

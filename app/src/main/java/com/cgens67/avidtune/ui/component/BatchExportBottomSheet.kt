@@ -157,6 +157,7 @@ fun BatchExportBottomSheet(
     }
 
     val effectivePitch = if (isTempoPitchMerged) exportTempo else exportPitch
+    val hasEffects = AudioEffectsExportProcessor.hasEffects(exportTempo, effectivePitch)
 
     BackHandler(enabled = !isDismissing) {
         dismissWithAnimation()
@@ -172,8 +173,8 @@ fun BatchExportBottomSheet(
             filenameTemplate = filenameTemplate,
             createSubfolder = createSubfolder,
             subfolderName = subfolderDefault,
-            tempo = exportTempo,
-            pitch = effectivePitch,
+            tempo = if (hasEffects) exportTempo else 1.0f,
+            pitch = if (hasEffects) effectivePitch else 1.0f,
         )
     }
 
@@ -302,12 +303,13 @@ fun BatchExportBottomSheet(
                                         ExportDropdown(
                                             label = stringResource(R.string.audio_quality),
                                             selected = selectedQuality,
-                                            options = listOf("Default", "Highest", "160 kbps", "128 kbps", "70 kbps", "48 kbps", "Lowest"),
+                                            options = listOf("Default", "Lossless", "Highest", "160 kbps", "128 kbps", "70 kbps", "48 kbps", "Lowest"),
                                             onSelect = { selectedQuality = it },
                                             modifier = Modifier.weight(1f),
                                             transform = { opt ->
                                                 when (opt) {
                                                     "Default" -> context.getString(R.string.default_)
+                                                    "Lossless" -> context.getString(R.string.audio_quality_lossless)
                                                     "Highest" -> context.getString(R.string.quality_highest)
                                                     "Lowest" -> context.getString(R.string.quality_lowest)
                                                     else -> opt.substringBefore(" ").toIntOrNull()?.let { kbps ->
@@ -634,6 +636,7 @@ fun BatchExportBottomSheet(
                                     ExportPhase.FETCHING_STREAM -> stringResource(R.string.securing_stream)
                                     ExportPhase.DOWNLOADING -> stringResource(R.string.downloading)
                                     ExportPhase.PROCESSING_AUDIO -> stringResource(R.string.export_phase_processing)
+                                    ExportPhase.ENCODING_MP3 -> stringResource(R.string.export_phase_encoding_mp3)
                                     ExportPhase.EMBEDDING_METADATA -> stringResource(R.string.export_phase_embedding)
                                     ExportPhase.SAVING_TO_MEDIASTORE -> stringResource(R.string.export_phase_saving)
                                 }
