@@ -1,11 +1,22 @@
 package com.cgens67.avidtune.ui.screens
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -17,7 +28,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,11 +38,8 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -41,8 +48,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
@@ -52,10 +57,7 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -76,8 +78,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.unit.sp
 import com.cgens67.avidtune.LocalPlayerAwareWindowInsets
 import com.cgens67.avidtune.LocalPlayerConnection
 import com.cgens67.avidtune.R
@@ -121,7 +121,6 @@ fun NewReleaseScreen(
 
     val coroutineScope = rememberCoroutineScope()
     val pullRefreshState = rememberPullToRefreshState()
-    var showSortMenu by remember { mutableStateOf(false) }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -145,66 +144,6 @@ fun NewReleaseScreen(
                             contentDescription = stringResource(R.string.back),
                             tint = MaterialTheme.colorScheme.onSurface,
                         )
-                    }
-                },
-                actions = {
-                    Box {
-                        androidx.compose.material3.IconButton(
-                            onClick = { showSortMenu = true },
-                            modifier = Modifier.testTag("new_releases_sort_button"),
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.tune),
-                                contentDescription = stringResource(R.string.sort_recommended),
-                                tint = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                        MaterialTheme(
-                            shapes = MaterialTheme.shapes.copy(extraSmall = RoundedCornerShape(16.dp))
-                        ) {
-                            DropdownMenu(
-                                expanded = showSortMenu,
-                                onDismissRequest = { showSortMenu = false },
-                                modifier = Modifier.widthIn(min = 172.dp),
-                            ) {
-                                SortOptionRow(
-                                    label = stringResource(R.string.sort_recommended),
-                                    selected = sortOption == NewReleaseSort.RECOMMENDED,
-                                    testTag = "sort_option_recommended",
-                                    onClick = {
-                                        viewModel.setSortOption(NewReleaseSort.RECOMMENDED)
-                                        showSortMenu = false
-                                    },
-                                )
-                                SortOptionRow(
-                                    label = stringResource(R.string.sort_title),
-                                    selected = sortOption == NewReleaseSort.TITLE_ASC,
-                                    testTag = "sort_option_title",
-                                    onClick = {
-                                        viewModel.setSortOption(NewReleaseSort.TITLE_ASC)
-                                        showSortMenu = false
-                                    },
-                                )
-                                SortOptionRow(
-                                    label = stringResource(R.string.sort_artist),
-                                    selected = sortOption == NewReleaseSort.ARTIST_ASC,
-                                    testTag = "sort_option_artist",
-                                    onClick = {
-                                        viewModel.setSortOption(NewReleaseSort.ARTIST_ASC)
-                                        showSortMenu = false
-                                    },
-                                )
-                                SortOptionRow(
-                                    label = stringResource(R.string.sort_year),
-                                    selected = sortOption == NewReleaseSort.YEAR_DESC,
-                                    testTag = "sort_option_year",
-                                    onClick = {
-                                        viewModel.setSortOption(NewReleaseSort.YEAR_DESC)
-                                        showSortMenu = false
-                                    },
-                                )
-                            }
-                        }
                     }
                 },
                 scrollBehavior = scrollBehavior,
@@ -252,8 +191,6 @@ fun NewReleaseScreen(
                             totalCount = allReleases.size,
                             visibleCount = filteredAlbums.size,
                             typeCounts = typeCounts,
-                            sortOption = sortOption,
-                            onSortClick = { showSortMenu = true },
                         )
 
                         ReleaseTypeFilterBar(
@@ -418,8 +355,6 @@ private fun NewReleasesHeroCard(
     totalCount: Int,
     visibleCount: Int,
     typeCounts: Map<AlbumType, Int>,
-    sortOption: NewReleaseSort,
-    onSortClick: () -> Unit,
 ) {
     Card(
         shape = RoundedCornerShape(28.dp),
@@ -454,18 +389,29 @@ private fun NewReleasesHeroCard(
                 }
 
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (totalCount > 0) {
-                            pluralStringResource(R.plurals.n_album, visibleCount, visibleCount)
-                        } else {
-                            stringResource(R.string.new_release_albums)
+                    val countTitle = if (totalCount > 0) {
+                        pluralStringResource(R.plurals.n_album, visibleCount, visibleCount)
+                    } else {
+                        stringResource(R.string.new_release_albums)
+                    }
+                    AnimatedContent(
+                        targetState = countTitle,
+                        transitionSpec = {
+                            (fadeIn(tween(220)) + slideInVertically(tween(220)) { it / 3 })
+                                .togetherWith(fadeOut(tween(150)) + slideOutVertically(tween(150)) { -it / 3 })
+                                .using(SizeTransform(clip = false))
                         },
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                        label = "new_releases_hero_count",
+                    ) { titleText ->
+                        Text(
+                            text = titleText,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     Text(
                         text = stringResource(R.string.new_releases_subtitle),
                         style = MaterialTheme.typography.bodySmall,
@@ -473,40 +419,6 @@ private fun NewReleasesHeroCard(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-                }
-
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .clickable(onClick = onSortClick)
-                        .testTag("new_releases_hero_sort_badge"),
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    ) {
-                        Text(
-                            text = when (sortOption) {
-                                NewReleaseSort.RECOMMENDED -> stringResource(R.string.sort_recommended)
-                                NewReleaseSort.TITLE_ASC -> stringResource(R.string.sort_title)
-                                NewReleaseSort.ARTIST_ASC -> stringResource(R.string.sort_artist)
-                                NewReleaseSort.YEAR_DESC -> stringResource(R.string.sort_year)
-                            },
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            maxLines = 1,
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Icon(
-                            painter = painterResource(R.drawable.expand_more),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
                 }
             }
 
@@ -552,17 +464,26 @@ private fun CountPill(
         shape = RoundedCornerShape(12.dp),
         color = containerColor,
     ) {
-        Text(
-            text = "$label · $count",
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = contentColor,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-        )
+        AnimatedContent(
+            targetState = count,
+            transitionSpec = {
+                (fadeIn(tween(220)) + slideInVertically(tween(220)) { it / 3 })
+                    .togetherWith(fadeOut(tween(150)) + slideOutVertically(tween(150)) { -it / 3 })
+                    .using(SizeTransform(clip = false))
+            },
+            label = "count_pill_anim",
+        ) { animatedCount ->
+            Text(
+                text = "$label · $animatedCount",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = contentColor,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            )
+        }
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ReleaseTypeFilterBar(
     selectedTypes: Set<AlbumType>,
@@ -576,35 +497,32 @@ private fun ReleaseTypeFilterBar(
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        FilterSegmentButton(
+        AnimatedReleaseFilterChip(
             label = stringResource(R.string.filter_all),
             checked = allSelected,
-            shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
             testTag = "new_release_filter_all",
             onClick = onSelectAll,
         )
-        FilterSegmentButton(
+        AnimatedReleaseFilterChip(
             label = stringResource(R.string.filter_albums),
             checked = AlbumType.ALBUM in selectedTypes,
-            shapes = ButtonGroupDefaults.connectedMiddleButtonShapes(),
             testTag = "new_release_filter_albums",
             enabled = (typeCounts[AlbumType.ALBUM] ?: 0) > 0 || AlbumType.ALBUM in selectedTypes,
             onClick = { onToggleType(AlbumType.ALBUM) },
         )
-        FilterSegmentButton(
+        AnimatedReleaseFilterChip(
             label = stringResource(R.string.filter_eps),
             checked = AlbumType.EP in selectedTypes,
-            shapes = ButtonGroupDefaults.connectedMiddleButtonShapes(),
             testTag = "new_release_filter_eps",
             enabled = (typeCounts[AlbumType.EP] ?: 0) > 0 || AlbumType.EP in selectedTypes,
             onClick = { onToggleType(AlbumType.EP) },
         )
-        FilterSegmentButton(
+        AnimatedReleaseFilterChip(
             label = stringResource(R.string.filter_singles),
             checked = AlbumType.SINGLE in selectedTypes,
-            shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
             testTag = "new_release_filter_singles",
             enabled = (typeCounts[AlbumType.SINGLE] ?: 0) > 0 || AlbumType.SINGLE in selectedTypes,
             onClick = { onToggleType(AlbumType.SINGLE) },
@@ -612,86 +530,77 @@ private fun ReleaseTypeFilterBar(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun FilterSegmentButton(
+private fun AnimatedReleaseFilterChip(
     label: String,
     checked: Boolean,
-    shapes: androidx.compose.material3.ToggleButtonShapes,
     testTag: String,
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    ToggleButton(
-        checked = checked,
-        onCheckedChange = { onClick() },
+    val containerColor by animateColorAsState(
+        targetValue = when {
+            !enabled -> MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.5f)
+            checked -> MaterialTheme.colorScheme.secondaryContainer
+            else -> MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        animationSpec = tween(220),
+        label = "release_chip_bg",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = when {
+            !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+            checked -> MaterialTheme.colorScheme.onSecondaryContainer
+            else -> MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = tween(220),
+        label = "release_chip_fg",
+    )
+    val cornerRadius by animateDpAsState(
+        targetValue = if (checked) 12.dp else 20.dp,
+        animationSpec = tween(220),
+        label = "release_chip_radius",
+    )
+
+    Surface(
+        onClick = onClick,
         enabled = enabled,
-        shapes = shapes,
-        colors = ToggleButtonDefaults.toggleButtonColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-            checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        ),
+        shape = RoundedCornerShape(cornerRadius),
+        color = containerColor,
+        contentColor = contentColor,
         modifier = Modifier
             .testTag(testTag)
             .semantics { role = Role.Checkbox },
     ) {
-        AnimatedVisibility(
-            visible = checked,
-            enter = fadeIn(),
-            exit = fadeOut(),
+        Row(
+            modifier = Modifier
+                .animateContentSize(animationSpec = tween(220, easing = FastOutSlowInEasing))
+                .padding(horizontal = 14.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    painter = painterResource(R.drawable.check),
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                )
-                Spacer(modifier = Modifier.width(6.dp))
+            AnimatedVisibility(
+                visible = checked,
+                enter = fadeIn(tween(180)) + expandHorizontally(tween(220)),
+                exit = fadeOut(tween(140)) + shrinkHorizontally(tween(180)),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        painter = painterResource(R.drawable.check),
+                        contentDescription = null,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                }
             }
-        }
-        Text(
-            text = label,
-            maxLines = 1,
-            fontWeight = if (checked) FontWeight.Bold else FontWeight.Medium,
-        )
-    }
-}
-
-@Composable
-private fun SortOptionRow(
-    label: String,
-    selected: Boolean,
-    testTag: String,
-    onClick: () -> Unit,
-) {
-    DropdownMenuItem(
-        text = {
             Text(
                 text = label,
-                fontSize = 16.sp,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (checked) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1,
+                softWrap = false,
             )
-        },
-        trailingIcon = {
-            Icon(
-                painter = painterResource(
-                    if (selected) R.drawable.radio_button_checked
-                    else R.drawable.radio_button_unchecked
-                ),
-                contentDescription = null,
-                tint = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        },
-        onClick = onClick,
-        modifier = Modifier
-            .padding(horizontal = 8.dp, vertical = 4.dp)
-            .clip(CircleShape)
-            .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
-            .testTag(testTag),
-    )
+        }
+    }
 }
 
 @Composable

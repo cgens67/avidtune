@@ -324,6 +324,7 @@ class AudioExportService : Service() {
     private fun phaseLabel(phase: ExportPhase): String = when (phase) {
         ExportPhase.FETCHING_STREAM -> getString(R.string.securing_stream)
         ExportPhase.DOWNLOADING -> getString(R.string.downloading)
+        ExportPhase.PROCESSING_AUDIO -> getString(R.string.export_phase_processing)
         ExportPhase.EMBEDDING_METADATA -> getString(R.string.export_phase_embedding)
         ExportPhase.SAVING_TO_MEDIASTORE -> getString(R.string.export_phase_saving)
     }

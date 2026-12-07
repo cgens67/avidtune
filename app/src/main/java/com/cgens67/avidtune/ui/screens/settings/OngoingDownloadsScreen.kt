@@ -12,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -158,16 +159,7 @@ fun OngoingDownloadsScreen(
                         )
                     }
                 },
-                actions = {
-                    if (hasFinishedExports) {
-                        TextButton(
-                            onClick = { audioExportManager.clearFinishedExports() },
-                            modifier = Modifier.testTag("ongoing_downloads_clear_finished"),
-                        ) {
-                            Text(stringResource(R.string.clear_finished))
-                        }
-                    }
-                },
+                actions = {},
                 scrollBehavior = scrollBehavior,
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color.Transparent,
@@ -194,6 +186,8 @@ fun OngoingDownloadsScreen(
                     canPauseAll = activeTotal > 0,
                     canResumeAll = pausedTotal > 0 || ongoingDownloads.any { it.state == Download.STATE_FAILED },
                     canCancelAll = hasAnyStoppable,
+                    hasFinishedExports = hasFinishedExports,
+                    onClearFinished = { audioExportManager.clearFinishedExports() },
                     onPauseAll = {
                         pauseAllOfflineDownloads(context, ongoingDownloads)
                         audioExportManager.pauseAllExports()
@@ -220,6 +214,8 @@ fun OngoingDownloadsScreen(
                     SectionLabel(
                         title = stringResource(R.string.exports_section),
                         count = visibleSingleExports.size + if (visibleBatch != null) 1 else 0,
+                        actionText = if (hasFinishedExports) stringResource(R.string.clear_finished) else null,
+                        onAction = if (hasFinishedExports) { { audioExportManager.clearFinishedExports() } } else null,
                     )
                 }
 
@@ -324,6 +320,8 @@ private fun OngoingSummaryHeroCard(
     canPauseAll: Boolean,
     canResumeAll: Boolean,
     canCancelAll: Boolean,
+    hasFinishedExports: Boolean = false,
+    onClearFinished: () -> Unit = {},
     onPauseAll: () -> Unit,
     onResumeAll: () -> Unit,
     onCancelAll: () -> Unit,
@@ -384,11 +382,14 @@ private fun OngoingSummaryHeroCard(
                         onClick = onPauseAll,
                         enabled = canPauseAll,
                         shape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 6.dp, bottomEnd = 6.dp),
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
                         modifier = Modifier.weight(1f).testTag("ongoing_pause_all_button"),
                     ) {
                         Text(
                             text = stringResource(R.string.pause_all),
+                            style = MaterialTheme.typography.labelMedium,
                             maxLines = 1,
+                            softWrap = false,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
@@ -396,11 +397,14 @@ private fun OngoingSummaryHeroCard(
                         onClick = onResumeAll,
                         enabled = canResumeAll,
                         shape = RoundedCornerShape(6.dp),
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
                         modifier = Modifier.weight(1f).testTag("ongoing_resume_all_button"),
                     ) {
                         Text(
                             text = stringResource(R.string.resume_all),
+                            style = MaterialTheme.typography.labelMedium,
                             maxLines = 1,
+                            softWrap = false,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
@@ -408,15 +412,41 @@ private fun OngoingSummaryHeroCard(
                         onClick = onCancelAll,
                         enabled = canCancelAll,
                         shape = RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 20.dp, bottomEnd = 20.dp),
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                         modifier = Modifier.weight(1f).testTag("ongoing_cancel_all_button"),
                     ) {
                         Text(
                             text = stringResource(R.string.cancel_all),
+                            style = MaterialTheme.typography.labelMedium,
                             maxLines = 1,
+                            softWrap = false,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
+                }
+            }
+
+            if (hasFinishedExports) {
+                OutlinedButton(
+                    onClick = onClearFinished,
+                    shape = RoundedCornerShape(16.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("ongoing_downloads_clear_finished"),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.clear_all),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.clear_finished),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
                 }
             }
         }
@@ -427,6 +457,8 @@ private fun OngoingSummaryHeroCard(
 private fun SectionLabel(
     title: String,
     count: Int,
+    actionText: String? = null,
+    onAction: (() -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier
@@ -441,17 +473,42 @@ private fun SectionLabel(
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
         )
-        Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.secondaryContainer,
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(
-                text = count.toString(),
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-            )
+            if (actionText != null && onAction != null) {
+                TextButton(
+                    onClick = onAction,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    modifier = Modifier
+                        .height(32.dp)
+                        .testTag("ongoing_downloads_clear_finished_section"),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.clear_all),
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = actionText,
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                }
+            }
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+            ) {
+                Text(
+                    text = count.toString(),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                )
+            }
         }
     }
 }
@@ -538,9 +595,10 @@ private fun OfflineDownloadTransferCard(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    Row(
+                    FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.padding(top = 4.dp),
                     ) {
                         StatusChip(text = statusText, containerColor = badgeContainer, contentColor = badgeContent)
@@ -549,6 +607,8 @@ private fun OfflineDownloadTransferCard(
                                 text = bytesSummary,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                softWrap = false,
                             )
                         }
                     }
@@ -615,6 +675,7 @@ private fun SingleExportTransferCard(
         ExportState.DOWNLOADING -> when (task.phase) {
             ExportPhase.FETCHING_STREAM -> stringResource(R.string.securing_stream)
             ExportPhase.DOWNLOADING -> stringResource(R.string.downloading)
+            ExportPhase.PROCESSING_AUDIO -> stringResource(R.string.export_phase_processing)
             ExportPhase.EMBEDDING_METADATA -> stringResource(R.string.export_phase_embedding)
             ExportPhase.SAVING_TO_MEDIASTORE -> stringResource(R.string.export_phase_saving)
         }
@@ -657,9 +718,10 @@ private fun SingleExportTransferCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Row(
+                    FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.padding(top = 4.dp),
                     ) {
                         StatusChip(
@@ -678,10 +740,17 @@ private fun SingleExportTransferCard(
                             },
                         )
                         if (task.totalSizeBytes > 0L) {
+                            val sizeText = if (task.state == ExportState.SUCCESS) {
+                                formatTransferBytes(task.totalSizeBytes)
+                            } else {
+                                "${formatTransferBytes(task.downloadedBytes)} / ${formatTransferBytes(task.totalSizeBytes)}"
+                            }
                             Text(
-                                text = "${formatTransferBytes(task.downloadedBytes)} / ${formatTransferBytes(task.totalSizeBytes)}",
+                                text = sizeText,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                softWrap = false,
                             )
                         }
                     }
@@ -815,9 +884,10 @@ private fun BatchExportTransferCard(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    Row(
+                    FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.padding(top = 4.dp),
                     ) {
                         StatusChip(
@@ -841,6 +911,8 @@ private fun BatchExportTransferCard(
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                softWrap = false,
                             )
                         }
                     }
@@ -924,6 +996,7 @@ private fun StatusChip(
             fontWeight = FontWeight.SemiBold,
             color = contentColor,
             maxLines = 1,
+            softWrap = false,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
         )

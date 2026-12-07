@@ -110,6 +110,7 @@ import com.cgens67.avidtune.LocalPlayerAwareWindowInsets
 import com.cgens67.avidtune.R
 import com.cgens67.avidtune.ui.component.LocaleManager
 import com.cgens67.avidtune.utils.TranslationHelper
+import com.cgens67.avidtune.utils.Updater
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -802,19 +803,57 @@ fun ReleasesContent(
                         changelogLoadingStates[tag] = false
                     }
                 } else {
-                    withContext(Dispatchers.Main) {
-                        changelogFetchErrors[tag] = if (response.code == 403) {
-                            context.getString(R.string.github_api_rate_limit_exceeded)
-                        } else {
-                            "HTTP ${response.code}: ${response.message}\nURL: $defaultUrl"
+                    val releaseBodyItems = release?.body
+                        ?.lines()
+                        ?.map { it.trim().removePrefix("- ").removePrefix("* ").trim() }
+                        ?.filter { it.isNotBlank() }
+                        .orEmpty()
+                    val fallbackData = if (releaseBodyItems.isNotEmpty()) {
+                        val fallbackSections = listOf(ChangelogSection("", releaseBodyItems))
+                        CachedChangelogData(
+                            sections = fallbackSections,
+                            image = null,
+                            description = null,
+                            warning = null,
+                            isTranslated = false,
+                            isNativeLanguage = false,
+                            originalSections = fallbackSections
+                        )
+                    } else {
+                        loadChangelogFromCache(context, tag, langCacheKey)
+                    }
+
+                    if (fallbackData != null) {
+                        withContext(Dispatchers.Main) {
+                            allChangelogsData[tag] = fallbackData
+                            changelogLoadingStates[tag] = false
                         }
-                        changelogLoadingStates[tag] = false
+                    } else {
+                        withContext(Dispatchers.Main) {
+                            changelogFetchErrors[tag] = if (response.code == 403) {
+                                context.getString(R.string.github_api_rate_limit_exceeded)
+                            } else {
+                                "HTTP ${response.code}: ${response.message}\nURL: $defaultUrl"
+                            }
+                            changelogLoadingStates[tag] = false
+                        }
                     }
                 }
             } catch (e: Exception) {
-                withContext(Dispatchers.Main) {
-                    changelogFetchErrors[tag] = context.getString(R.string.network_error_details, "${e.javaClass.simpleName} - ${e.message ?: context.getString(R.string.error_unknown)}")
-                    changelogLoadingStates[tag] = false
+                val staleData = loadChangelogFromCache(context, tag, getEffectiveLanguage(context).let {
+                    val norm = TranslationHelper.normalizeTargetLanguage(it)
+                    if (norm.startsWith("en", ignoreCase = true)) "en" else norm
+                })
+                if (staleData != null) {
+                    withContext(Dispatchers.Main) {
+                        allChangelogsData[tag] = staleData
+                        changelogLoadingStates[tag] = false
+                    }
+                } else {
+                    withContext(Dispatchers.Main) {
+                        changelogFetchErrors[tag] = context.getString(R.string.network_error_details, "${e.javaClass.simpleName} - ${e.message ?: context.getString(R.string.error_unknown)}")
+                        changelogLoadingStates[tag] = false
+                    }
                 }
             }
         }
@@ -862,52 +901,52 @@ fun ReleasesContent(
         coroutineScope.launch(Dispatchers.IO) {
             try {
                 val cachedJson = if (!bypassCache) loadReleasesFromCache(context) else null
-                val json = if (cachedJson != null) {
-                    cachedJson
+                val array = if (cachedJson != null) {
+                    JSONArray(cachedJson)
                 } else {
-                    val request = Request.Builder()
-                        .url("https://api.github.com/repos/cgens67/AvidTune/releases?per_page=50")
-                        .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
-                        .header("Accept", "application/vnd.github.v3+json")
-                        .build()
-
-                    val response = httpClient.newCall(request).execute()
-
-                    if (response.isSuccessful) {
-                        val bodyString = response.body?.string() ?: "[]"
-                        saveReleasesToCache(context, bodyString)
-                        bodyString
+                    val fetched = Updater.fetchReleasesJsonArray(httpClient)
+                    val resolvedArray = fetched.getOrNull() ?: loadReleasesFromCache(context, ignoreExpiry = true)?.let { JSONArray(it) }
+                    if (resolvedArray != null) {
+                        if (fetched.isSuccess) {
+                            saveReleasesToCache(context, resolvedArray.toString())
+                        }
+                        resolvedArray
                     } else {
+                        val err = fetched.exceptionOrNull()
                         withContext(Dispatchers.Main) {
                             isFetchingOldReleases = false
-                            releasesFetchError = if (response.code == 403) context.getString(R.string.github_api_rate_limit_exceeded) else "HTTP ${response.code}: ${response.message}"
+                            releasesFetchError = context.getString(
+                                R.string.network_error_details,
+                                err?.message ?: context.getString(R.string.error_unknown)
+                            )
                         }
                         return@launch
                     }
                 }
 
-                val array = JSONArray(json)
                 val list = mutableListOf<ReleaseMetadata>()
 
                 for (i in 0 until array.length()) {
                     val obj = array.getJSONObject(i)
                     val tagName = obj.getString("tag_name")
                     val name = obj.optString("name", tagName)
-                    val publishedAt = obj.getString("published_at")
-                    val isPrerelease = obj.getBoolean("prerelease")
+                    val publishedAt = obj.optString("published_at", "")
+                    val isPrerelease = obj.optBoolean("prerelease", false)
                     val bodyText = obj.optString("body", "")
                     val formattedDate = getTimeAgo(context, publishedAt)
 
-                    val assets = obj.getJSONArray("assets")
+                    val assets = obj.optJSONArray("assets")
                     var changelogUrl: String? = null
                     val assetUrls = mutableMapOf<String, String>()
-                    for (j in 0 until assets.length()) {
-                        val asset = assets.getJSONObject(j)
-                        val assetName = asset.getString("name")
-                        val browserUrl = asset.getString("browser_download_url")
-                        assetUrls[assetName.lowercase()] = browserUrl
-                        if (assetName.equals("changelog.json", ignoreCase = true)) {
-                            changelogUrl = browserUrl
+                    if (assets != null) {
+                        for (j in 0 until assets.length()) {
+                            val asset = assets.getJSONObject(j)
+                            val assetName = asset.getString("name")
+                            val browserUrl = asset.getString("browser_download_url")
+                            assetUrls[assetName.lowercase()] = browserUrl
+                            if (assetName.equals("changelog.json", ignoreCase = true)) {
+                                changelogUrl = browserUrl
+                            }
                         }
                     }
 
@@ -1415,32 +1454,29 @@ fun CommitsContent(
         coroutineScope.launch(Dispatchers.IO) {
             try {
                 val cachedJson = if (!bypassCache) loadCommitsFromCache(context) else null
-                val json = if (cachedJson != null) {
-                    cachedJson
+                val array = if (cachedJson != null) {
+                    JSONArray(cachedJson)
                 } else {
-                    val request = Request.Builder()
-                        .url("https://api.github.com/repos/cgens67/AvidTune/commits?branch=main&per_page=50")
-                        .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
-                        .header("Accept", "application/vnd.github.v3+json")
-                        .build()
-
-                    val response = httpClient.newCall(request).execute()
-
-                    if (response.isSuccessful) {
-                        val bodyString = response.body?.string() ?: "[]"
-                        saveCommitsToCache(context, bodyString)
-                        bodyString
+                    val fetched = Updater.fetchCommitsJsonArray(httpClient)
+                    val resolvedArray = fetched.getOrNull() ?: loadCommitsFromCache(context, ignoreExpiry = true)?.let { JSONArray(it) }
+                    if (resolvedArray != null) {
+                        if (fetched.isSuccess) {
+                            saveCommitsToCache(context, resolvedArray.toString())
+                        }
+                        resolvedArray
                     } else {
+                        val err = fetched.exceptionOrNull()
                         withContext(Dispatchers.Main) {
                             isLoading = false
                             hasError = true
-                            detailedError = if (response.code == 403) context.getString(R.string.github_api_rate_limit_exceeded) else "HTTP ${response.code}: ${response.message}"
+                            detailedError = context.getString(
+                                R.string.network_error_details,
+                                err?.message ?: context.getString(R.string.error_unknown)
+                            )
                         }
                         return@launch
                     }
                 }
-
-                val array = JSONArray(json)
 
                 val list = mutableListOf<CommitData>()
                 for (i in 0 until array.length()) {
@@ -1458,10 +1494,10 @@ fun CommitsContent(
                     val formattedDate = getTimeAgo(context, rawDate)
 
                     val authorLogin = if (!obj.isNull("author")) {
-                        obj.getJSONObject("author").optString("login", null)
+                        obj.getJSONObject("author").optString("login").takeIf { it.isNotBlank() }
                     } else null
                     val authorAvatarUrl = if (!obj.isNull("author")) {
-                        obj.getJSONObject("author").optString("avatar_url", null)
+                        obj.getJSONObject("author").optString("avatar_url").takeIf { it.isNotBlank() }
                     } else null
 
                     list.add(CommitData(sha, message, authorName, authorAvatarUrl, authorLogin, formattedDate, htmlUrl))
@@ -1779,10 +1815,10 @@ private fun saveReleasesToCache(context: Context, json: String) {
     } catch (e: Exception) { Log.e("ChangelogCache", "Error saving releases cache", e) }
 }
 
-private fun loadReleasesFromCache(context: Context): String? {
+private fun loadReleasesFromCache(context: Context, ignoreExpiry: Boolean = false): String? {
     val prefs = context.getSharedPreferences("changelog_prefs", Context.MODE_PRIVATE)
     val time = prefs.getLong("releases_cache_time", 0)
-    if (System.currentTimeMillis() - time > 3600_000) return null // 1 hour expiration
+    if (!ignoreExpiry && System.currentTimeMillis() - time > 3600_000) return null // 1 hour expiration
     return try {
         val file = File(context.filesDir, "releases_cache.json")
         if (!file.exists()) return null
@@ -1797,10 +1833,10 @@ private fun saveCommitsToCache(context: Context, json: String) {
     } catch (e: Exception) { Log.e("ChangelogCache", "Error saving commits cache", e) }
 }
 
-private fun loadCommitsFromCache(context: Context): String? {
+private fun loadCommitsFromCache(context: Context, ignoreExpiry: Boolean = false): String? {
     val prefs = context.getSharedPreferences("changelog_prefs", Context.MODE_PRIVATE)
     val time = prefs.getLong("commits_cache_time", 0)
-    if (System.currentTimeMillis() - time > 3600_000) return null // 1 hour expiration
+    if (!ignoreExpiry && System.currentTimeMillis() - time > 3600_000) return null // 1 hour expiration
     return try {
         val file = File(context.filesDir, "commits_cache.json")
         if (!file.exists()) return null

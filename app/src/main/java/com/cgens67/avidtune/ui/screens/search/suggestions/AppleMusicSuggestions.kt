@@ -846,7 +846,7 @@ fun AppleMusicTrendingScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = stringResource(R.string.apple_music_trending),
+                        text = stringResource(R.string.trending),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )

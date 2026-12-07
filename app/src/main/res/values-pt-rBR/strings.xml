@@ -1590,6 +1590,8 @@
     <string name="export_notification_failed_title">Falha na exportação de áudio</string>
     <string name="export_another">Exportar novamente</string>
     <string name="export_fetching_tracks">Carregando faixas da playlist…</string>
+    <string name="together_room_settings">Configurações da sala</string>
+    <string name="together_room_settings_desc">Altere permissões e recursos da sala ao vivo</string>
     <string name="together_allow_chat">Permitir chat da sala</string>
     <string name="together_room_chat">Chat da sala</string>
     <string name="together_chat_empty">Nenhuma mensagem ainda</string>
@@ -1717,4 +1719,8 @@
     <string name="storage_hero_subtitle">Toque em qualquer segmento do gráfico para ver o uso de espaço</string>
     <string name="storage_limit_label">Limite de cache</string>
     <string name="view_ongoing_downloads">Ver em andamento</string>
+    <string name="export_phase_processing">Aplicando andamento e tom…</string>
+    <string name="export_tempo_pitch_original">Original (1,00x)</string>
+    <string name="export_tempo_pitch_summary">Andamento %1$.2fx • Tom %2$.2fx</string>
+    <string name="export_effects_m4a_note">Ajustes de andamento e tom são renderizados em M4A (AAC) sem alterar a reprodução atual.</string>
 </resources>

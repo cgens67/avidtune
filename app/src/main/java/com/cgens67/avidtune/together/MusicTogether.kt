@@ -675,7 +675,7 @@ class TogetherManager(
             scope.launch(Dispatchers.Main) {
                 try {
                     val roomState = getCurrentRoomState(currentState.sessionId)
-                    sessionState.value = currentState.copy(roomState = roomState)
+                    sessionState.value = currentState.copy(settings = roomSettings, roomState = roomState)
 
                     val rawStateMsg = TogetherJson.json.encodeToString(TogetherMessage.serializer(), RoomStateMessage(roomState))
                     withContext(Dispatchers.IO) {
@@ -1404,9 +1404,11 @@ class TogetherManager(
                                         }
                                     }
                                     is SendReaction -> {
-                                        reactionsFlow.tryEmit(
-                                            FloatingReaction(id = msg.id, emoji = msg.emoji, senderName = msg.senderName)
-                                        )
+                                        if (roomSettings.allowReactions) {
+                                            reactionsFlow.tryEmit(
+                                                FloatingReaction(id = msg.id, emoji = msg.emoji, senderName = msg.senderName)
+                                            )
+                                        }
                                     }
                                     is HostCommand -> {
                                         if (msg.command == "KICK") {
@@ -1914,8 +1916,15 @@ class TogetherManager(
         }
     }
 
-    fun updateSettings(s: TogetherRoomSettings) { 
-        roomSettings = s 
+    fun updateSettings(s: TogetherRoomSettings) {
+        roomSettings = s
+        if (!s.requireHostApprovalToJoin) {
+            hostParticipants.forEach { (pid, participant) ->
+                if (participant.isPending) {
+                    hostParticipants[pid] = participant.copy(isPending = false)
+                }
+            }
+        }
         broadcastRoomState()
     }
 
@@ -2022,17 +2031,25 @@ private fun FloatingReactionItem(
 @Composable
 private fun FloatingReactionsOverlay(
     togetherManager: TogetherManager?,
+    enabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     if (togetherManager == null) return
     val activeReactions = remember { mutableStateListOf<FloatingReaction>() }
 
-    LaunchedEffect(togetherManager) {
+    LaunchedEffect(enabled) {
+        if (!enabled) activeReactions.clear()
+    }
+
+    LaunchedEffect(togetherManager, enabled) {
+        if (!enabled) return@LaunchedEffect
         togetherManager.reactionsFlow.collect { reaction ->
             if (activeReactions.size > 20) activeReactions.removeAt(0)
             activeReactions.add(reaction)
         }
     }
+
+    if (!enabled) return
 
     Box(
         modifier = modifier
@@ -2287,6 +2304,7 @@ fun MusicTogetherScreen(
     var showRelayServerDialog by rememberSaveable { mutableStateOf(false) }
     var showJoinDialog by rememberSaveable { mutableStateOf(false) }
     var showRequestTrackDialog by rememberSaveable { mutableStateOf(false) }
+    var showRoomSettingsSheet by rememberSaveable { mutableStateOf(false) }
 
     val hostingLan = sessionState as? TogetherSessionState.Hosting
     val lanParticipants = hostingLan?.roomState?.participants.orEmpty()
@@ -2315,15 +2333,34 @@ fun MusicTogetherScreen(
         if (disableJoinUi || isJoining || isHosting) showJoinDialog = false
     }
 
+    LaunchedEffect(isHostRole) {
+        if (!isHostRole) showRoomSettingsSheet = false
+    }
+
+    val activeRoomState = when (val s = sessionState) {
+        is TogetherSessionState.Hosting -> s.roomState
+        is TogetherSessionState.Joined -> s.roomState
+        else -> null
+    }
+    val activeHostSettings = (sessionState as? TogetherSessionState.Hosting)?.let { it.roomState?.settings ?: it.settings }
+    val roomSettingsActive = activeRoomState?.settings ?: activeHostSettings ?: TogetherRoomSettings(
+        allowGuestsToAddTracks = allowAddTracks,
+        allowGuestsToControlPlayback = allowControlPlayback,
+        requireHostApprovalToJoin = requireApproval,
+        autoEnqueueRequests = autoEnqueue,
+        allowReactions = allowReactions,
+        allowChat = allowChat
+    )
+
     fun pushSettingsToActiveSession(
-        addTracks: Boolean = allowAddTracks,
-        controlPlayback: Boolean = allowControlPlayback,
-        approval: Boolean = requireApproval,
-        autoAdd: Boolean = autoEnqueue,
-        reactions: Boolean = allowReactions,
-        chat: Boolean = allowChat
+        addTracks: Boolean = roomSettingsActive.allowGuestsToAddTracks,
+        controlPlayback: Boolean = roomSettingsActive.allowGuestsToControlPlayback,
+        approval: Boolean = roomSettingsActive.requireHostApprovalToJoin,
+        autoAdd: Boolean = roomSettingsActive.autoEnqueueRequests,
+        reactions: Boolean = roomSettingsActive.allowReactions,
+        chat: Boolean = roomSettingsActive.allowChat
     ) {
-        if (isHosting) {
+        if (isHostRole) {
             playerConnection.service.updateTogetherSettings(
                 TogetherRoomSettings(
                     allowGuestsToAddTracks = addTracks,
@@ -2487,6 +2524,19 @@ fun MusicTogetherScreen(
         )
     }
 
+    if (showRoomSettingsSheet && isHostRole) {
+        HostRoomSettingsModalSheet(
+            settings = roomSettingsActive,
+            onAllowAddTracksChange = setAllowAddTracks,
+            onAutoEnqueueChange = setAutoEnqueue,
+            onAllowControlPlaybackChange = setAllowControlPlayback,
+            onRequireApprovalChange = setRequireApproval,
+            onAllowReactionsChange = setAllowReactions,
+            onAllowChatChange = setAllowChat,
+            onDismiss = { showRoomSettingsSheet = false }
+        )
+    }
+
     AnimatedVisibility(
         visible = isVisible,
         enter = slideInHorizontally(
@@ -2504,8 +2554,10 @@ fun MusicTogetherScreen(
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.surface)
         ) {
+            val showReactionsUi = (isHosting || isJoinedAsAcceptedGuest) && roomSettingsActive.allowReactions
             FloatingReactionsOverlay(
                 togetherManager = playerConnection.service.togetherManager,
+                enabled = showReactionsUi,
                 modifier = Modifier.fillMaxSize().zIndex(150f)
             )
 
@@ -2534,21 +2586,21 @@ fun MusicTogetherScreen(
                 )
 
                 if (isHosting || isJoinedAsAcceptedGuest) {
-                    val activeRoomState = when (val s = sessionState) {
-                        is TogetherSessionState.Hosting -> s.roomState
-                        is TogetherSessionState.Joined -> s.roomState
-                        else -> null
-                    }
-                    val roomSettingsActive = activeRoomState?.settings ?: TogetherRoomSettings()
                     val activeListeners = activeRoomState?.participants?.count { !it.isPending && it.isConnected }?.coerceAtLeast(1) ?: 1
                     val skipVoterIds = activeRoomState?.skipVoterIds.orEmpty()
 
-                    EmojiReactionsBar(
-                        onSendReaction = { emoji ->
-                            playerConnection.service.togetherManager.sendReaction(emoji, displayName)
-                        },
-                        modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp)
-                    )
+                    AnimatedVisibility(
+                        visible = roomSettingsActive.allowReactions,
+                        enter = expandVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
+                        exit = shrinkVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut()
+                    ) {
+                        EmojiReactionsBar(
+                            onSendReaction = { emoji ->
+                                playerConnection.service.togetherManager.sendReaction(emoji, displayName)
+                            },
+                            modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp)
+                        )
+                    }
 
                     TogetherRoomChatCard(
                         messages = chatMessages,
@@ -2598,6 +2650,19 @@ fun MusicTogetherScreen(
                         onKick = { confirmKickParticipantId = it },
                         onBan = { confirmBanParticipantId = it },
                         onTransferHost = { confirmTransferHostParticipantId = it },
+                        modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp)
+                    )
+                }
+
+                if (isHostRole) {
+                    HostRoomSettingsCard(
+                        settings = roomSettingsActive,
+                        onAllowAddTracksChange = setAllowAddTracks,
+                        onAutoEnqueueChange = setAutoEnqueue,
+                        onAllowControlPlaybackChange = setAllowControlPlayback,
+                        onRequireApprovalChange = setRequireApproval,
+                        onAllowReactionsChange = setAllowReactions,
+                        onAllowChatChange = setAllowChat,
                         modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp)
                     )
                 }
@@ -2718,6 +2783,20 @@ fun MusicTogetherScreen(
                 navigationIcon = {
                     AtIconButton(onClick = handleBack, onLongClick = { handleBack(); navController.backToMain() }) {
                         Icon(painterResource(R.drawable.arrow_back), null)
+                    }
+                },
+                actions = {
+                    if (isHostRole) {
+                        AtIconButton(
+                            onClick = { showRoomSettingsSheet = true },
+                            onLongClick = { showRoomSettingsSheet = true },
+                            modifier = Modifier.testTag("together_room_settings_button")
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.tune),
+                                contentDescription = stringResource(R.string.together_room_settings)
+                            )
+                        }
                     }
                 },
                 scrollBehavior = scrollBehavior,
@@ -2901,6 +2980,169 @@ private fun HostSectionCard(
                     Text(stringResource(if (isOnline) R.string.together_start_worldwide_session else R.string.start_session), fontWeight = FontWeight.SemiBold) 
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun HostRoomSettingsCard(
+    settings: TogetherRoomSettings,
+    onAllowAddTracksChange: (Boolean) -> Unit,
+    onAutoEnqueueChange: (Boolean) -> Unit,
+    onAllowControlPlaybackChange: (Boolean) -> Unit,
+    onRequireApprovalChange: (Boolean) -> Unit,
+    onAllowReactionsChange: (Boolean) -> Unit,
+    onAllowChatChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow)),
+        shape = RoundedCornerShape(28.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Column(modifier = Modifier.padding(vertical = 8.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = !expanded }
+                    .padding(horizontal = 18.dp, vertical = 10.dp)
+                    .testTag("together_room_settings_card_toggle"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.secondaryContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painterResource(R.drawable.tune),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.together_room_settings),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = stringResource(R.string.together_room_settings_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Icon(
+                    painter = painterResource(if (expanded) R.drawable.expand_less else R.drawable.expand_more),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            AnimatedVisibility(visible = expanded) {
+                Column(modifier = Modifier.padding(top = 4.dp)) {
+                    SettingsDivider()
+                    ToggleRow(icon = R.drawable.playlist_add, title = stringResource(R.string.together_allow_guests_add), checked = settings.allowGuestsToAddTracks, onCheckedChange = onAllowAddTracksChange)
+                    SettingsDivider()
+                    ToggleRow(icon = R.drawable.playlist_play, title = stringResource(R.string.together_auto_enqueue_requests), checked = settings.autoEnqueueRequests, onCheckedChange = onAutoEnqueueChange)
+                    SettingsDivider()
+                    ToggleRow(icon = R.drawable.play, title = stringResource(R.string.together_allow_guests_control), checked = settings.allowGuestsToControlPlayback, onCheckedChange = onAllowControlPlaybackChange)
+                    SettingsDivider()
+                    ToggleRow(icon = R.drawable.lock, title = stringResource(R.string.together_require_approval), checked = settings.requireHostApprovalToJoin, onCheckedChange = onRequireApprovalChange)
+                    SettingsDivider()
+                    ToggleRow(icon = R.drawable.auto_awesome, title = stringResource(R.string.together_allow_reactions), checked = settings.allowReactions, onCheckedChange = onAllowReactionsChange)
+                    SettingsDivider()
+                    ToggleRow(icon = R.drawable.lyrics, title = stringResource(R.string.together_allow_chat), checked = settings.allowChat, onCheckedChange = onAllowChatChange)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HostRoomSettingsModalSheet(
+    settings: TogetherRoomSettings,
+    onAllowAddTracksChange: (Boolean) -> Unit,
+    onAutoEnqueueChange: (Boolean) -> Unit,
+    onAllowControlPlaybackChange: (Boolean) -> Unit,
+    onRequireApprovalChange: (Boolean) -> Unit,
+    onAllowReactionsChange: (Boolean) -> Unit,
+    onAllowChatChange: (Boolean) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = 24.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.secondaryContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painterResource(R.drawable.tune),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.together_room_settings),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = stringResource(R.string.together_room_settings_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+            SettingsDivider()
+            ToggleRow(icon = R.drawable.playlist_add, title = stringResource(R.string.together_allow_guests_add), checked = settings.allowGuestsToAddTracks, onCheckedChange = onAllowAddTracksChange)
+            SettingsDivider()
+            ToggleRow(icon = R.drawable.playlist_play, title = stringResource(R.string.together_auto_enqueue_requests), checked = settings.autoEnqueueRequests, onCheckedChange = onAutoEnqueueChange)
+            SettingsDivider()
+            ToggleRow(icon = R.drawable.play, title = stringResource(R.string.together_allow_guests_control), checked = settings.allowGuestsToControlPlayback, onCheckedChange = onAllowControlPlaybackChange)
+            SettingsDivider()
+            ToggleRow(icon = R.drawable.lock, title = stringResource(R.string.together_require_approval), checked = settings.requireHostApprovalToJoin, onCheckedChange = onRequireApprovalChange)
+            SettingsDivider()
+            ToggleRow(icon = R.drawable.auto_awesome, title = stringResource(R.string.together_allow_reactions), checked = settings.allowReactions, onCheckedChange = onAllowReactionsChange)
+            SettingsDivider()
+            ToggleRow(icon = R.drawable.lyrics, title = stringResource(R.string.together_allow_chat), checked = settings.allowChat, onCheckedChange = onAllowChatChange)
         }
     }
 }
@@ -3171,7 +3413,7 @@ private fun OnlineParticipantsCard(
                                 Text(
                                     text = when {
                                         participant.isHost -> stringResource(R.string.together_role_host)
-                                        participant.isPending && hostApprovalEnabled -> stringResource(R.string.together_pending_approval)
+                                        participant.isPending -> stringResource(R.string.together_pending_approval)
                                         else -> stringResource(R.string.together_role_guest)
                                     },
                                     style = MaterialTheme.typography.bodySmall,
@@ -3186,7 +3428,7 @@ private fun OnlineParticipantsCard(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    if (participant.isPending && hostApprovalEnabled) {
+                                    if (participant.isPending) {
                                         Surface(
                                             onClick = { onApprove(participant.id, true) },
                                             shape = CircleShape,

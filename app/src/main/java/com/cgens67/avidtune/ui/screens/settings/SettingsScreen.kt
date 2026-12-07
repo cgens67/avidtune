@@ -3358,39 +3358,11 @@ fun installApk(context: Context, apkUri: Uri) {
     context.startActivity(installIntent)
 }
 
-suspend fun checkForUpdates(): String? = withContext(Dispatchers.IO) {
-    try {
-        val url = URL("https://api.github.com/repos/cgens67/AvidTune/releases/latest")
-        val connection = url.openConnection()
-        connection.connect()
-        val json = connection.getInputStream().bufferedReader().use { it.readText() }
-        val jsonObject = JSONObject(json)
-        jsonObject.getString("tag_name")
-    } catch (e: Exception) {
-        e.printStackTrace()
-        null
-    }
-}
+suspend fun checkForUpdates(): String? =
+    com.cgens67.avidtune.utils.Updater.fetchLatestReleaseTag(includePrerelease = false)
 
-suspend fun checkForBetaUpdates(): String? = withContext(Dispatchers.IO) {
-    try {
-        val url = URL("https://api.github.com/repos/cgens67/AvidTune/releases")
-        val connection = url.openConnection()
-        connection.connect()
-        val json = connection.getInputStream().bufferedReader().use { it.readText() }
-        val jsonArray = JSONArray(json)
-        for (i in 0 until jsonArray.length()) {
-            val release = jsonArray.getJSONObject(i)
-            if (release.getBoolean("prerelease")) {
-                return@withContext release.getString("tag_name")
-            }
-        }
-        null
-    } catch (e: Exception) {
-        e.printStackTrace()
-        null
-    }
-}
+suspend fun checkForBetaUpdates(): String? =
+    com.cgens67.avidtune.utils.Updater.fetchLatestReleaseTag(includePrerelease = true)
 
 fun isNewerVersion(remoteVersion: String, currentVersion: String): Boolean {
     val cleanRemote = remoteVersion.removePrefix("v").substringBefore("-")

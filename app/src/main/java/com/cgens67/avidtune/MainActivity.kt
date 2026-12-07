@@ -2011,19 +2011,8 @@ private fun openNotificationSettings(context: Context) {
     }
 }
 
-suspend fun checkForUpdates(): String? = withContext(Dispatchers.IO) {
-    try {
-        val url = URL("https://api.github.com/repos/cgens67/AvidTune/releases/latest")
-        val connection = url.openConnection()
-        connection.connect()
-        val json = connection.getInputStream().bufferedReader().use { it.readText() }
-        val jsonObject = JSONObject(json)
-        return@withContext jsonObject.getString("tag_name")
-    } catch (e: Exception) {
-        e.printStackTrace()
-        return@withContext null
-    }
-}
+suspend fun checkForUpdates(): String? =
+    com.cgens67.avidtune.utils.Updater.fetchLatestReleaseTag(includePrerelease = false)
 
 fun isNewerVersion(remoteVersion: String, currentVersion: String): Boolean {
     val remote = remoteVersion.removePrefix("v").split(".").map { it.toIntOrNull() ?: 0 }

@@ -379,71 +379,77 @@ fun Lyrics(
             scope.launch {
                 isTranslating = true
                 showTranslatePrompt = false
-                
-                val isZhConversion = translationPromptText == context.getString(R.string.translate_zh_tw_prompt)
-                
-                val itemsToTranslate = mutableListOf<String>()
-                lines.forEach { entry ->
-                    if (entry.text.isNotBlank()) {
-                        itemsToTranslate.add(entry.text)
-                        if (isZhConversion && entry.words != null) {
-                            entry.words.forEach { word ->
-                                itemsToTranslate.add(word.text)
-                            }
-                        }
-                    }
-                }
-                
-                val textToTranslate = itemsToTranslate.joinToString("\n")
 
-                val targetLang = if (isZhConversion) {
-                    "zh-CN"
-                } else {
-                    val effectiveCode = runCatching {
-                        LocaleManager.getInstance(context).getEffectiveLanguageCode()
-                    }.getOrNull()
-                    val locale = java.util.Locale.getDefault()
-                    val code = when {
-                        !effectiveCode.isNullOrBlank() && effectiveCode != "system" && effectiveCode != "SYSTEM_DEFAULT" && effectiveCode != "system_default" -> effectiveCode
-                        locale.language.isNotBlank() -> locale.toLanguageTag()
-                        else -> "en"
-                    }
-                    TranslationHelper.normalizeTargetLanguage(code)
-                }
+                val effectiveCode = runCatching {
+                    LocaleManager.getInstance(context).getEffectiveLanguageCode()
+                }.getOrNull()
+                val locale = java.util.Locale.getDefault()
+                val rawUserLang = when {
+                    !effectiveCode.isNullOrBlank() && effectiveCode != "system" && effectiveCode != "SYSTEM_DEFAULT" && effectiveCode != "system_default" -> effectiveCode
+                    locale.language.isNotBlank() -> locale.toLanguageTag()
+                    else -> "en"
+                }.replace('_', '-').lowercase()
+                val userBase = rawUserLang.substringBefore('-')
+                val isUserZhCn = userBase == "zh" &&
+                    !rawUserLang.contains("tw") &&
+                    !rawUserLang.contains("hk") &&
+                    !rawUserLang.contains("mo") &&
+                    !rawUserLang.contains("hant")
 
-                val translatedText = TranslationHelper.translate(textToTranslate, targetLang)
-                
-                if (translatedText != null) {
-                    val translatedSplit = translatedText.replace("\r", "").split("\n")
-                    val newEntries = lines.toMutableList()
-                    
-                    var transIdx = 0
-                    for (i in newEntries.indices) {
-                        val entry = newEntries[i]
-                        if (entry.text.isNotBlank()) {
-                            val newLineText = translatedSplit.getOrElse(transIdx++) { entry.text }
-                            
-                            val newWords = if (isZhConversion && entry.words != null) {
-                                entry.words.map { word ->
-                                    val newWordText = translatedSplit.getOrElse(transIdx++) { word.text }
-                                    word.copy(text = newWordText)
+                val fullLyricsText = lines.mapNotNull { it.text }.filter { it.isNotBlank() }.joinToString("\n")
+                val isZhConversion = translationPromptText == context.getString(R.string.translate_zh_tw_prompt) ||
+                    (isUserZhCn && TranslationHelper.isLikelyTraditionalChinese(fullLyricsText))
+
+                if (isZhConversion) {
+                    val convertedEntries = withContext(Dispatchers.Default) {
+                        lines.map { entry ->
+                            if (entry.text.isNotBlank()) {
+                                val newLineText = TranslationHelper.convertTraditionalToSimplified(entry.text)
+                                val newWords = entry.words?.map { word ->
+                                    word.copy(text = TranslationHelper.convertTraditionalToSimplified(word.text))
                                 }
+                                entry.copy(text = newLineText, words = newWords)
                             } else {
-                                null
+                                entry.copy(words = null)
                             }
-                            
-                            newEntries[i] = entry.copy(text = newLineText, words = newWords)
-                        } else {
-                            newEntries[i] = entry.copy(words = null)
                         }
                     }
-                    
-                    translatedLines = newEntries
+                    translatedLines = convertedEntries
                     showTranslated = true
                 } else {
-                    Toast.makeText(context, R.string.translation_failed, Toast.LENGTH_SHORT).show()
+                    val itemsToTranslate = mutableListOf<String>()
+                    lines.forEach { entry ->
+                        if (entry.text.isNotBlank()) {
+                            itemsToTranslate.add(entry.text)
+                        }
+                    }
+
+                    val textToTranslate = itemsToTranslate.joinToString("\n")
+                    val targetLang = TranslationHelper.normalizeTargetLanguage(rawUserLang)
+                    val translatedText = TranslationHelper.translate(textToTranslate, targetLang)
+
+                    if (translatedText != null) {
+                        val translatedSplit = translatedText.replace("\r", "").split("\n")
+                        val newEntries = lines.toMutableList()
+
+                        var transIdx = 0
+                        for (i in newEntries.indices) {
+                            val entry = newEntries[i]
+                            if (entry.text.isNotBlank()) {
+                                val newLineText = translatedSplit.getOrElse(transIdx++) { entry.text }
+                                newEntries[i] = entry.copy(text = newLineText, words = null)
+                            } else {
+                                newEntries[i] = entry.copy(words = null)
+                            }
+                        }
+
+                        translatedLines = newEntries
+                        showTranslated = true
+                    } else {
+                        Toast.makeText(context, R.string.translation_failed, Toast.LENGTH_SHORT).show()
+                    }
                 }
-                
+
                 isTranslating = false
             }
         }
@@ -638,31 +644,44 @@ fun Lyrics(
         initialScrollDone = false
         shouldScrollToFirstLine = true
         isAutoScrollEnabled = true
+        translatedLines = null
+        showTranslated = false
+        showTranslatePrompt = false
 
         if (lines.isNotEmpty() && originalLyrics != LYRICS_NOT_FOUND) {
-            val textOnly = lines.mapNotNull { it.text }.filter { it.isNotBlank() }.joinToString("\n").take(500)
+            val fullText = lines.mapNotNull { it.text }.filter { it.isNotBlank() }.joinToString("\n")
+            val textOnly = fullText.take(500)
             if (textOnly.isNotBlank()) {
-                val detectedLang = TranslationHelper.detectLanguage(textOnly)
                 val effectiveCode = runCatching {
                     LocaleManager.getInstance(context).getEffectiveLanguageCode()
                 }.getOrNull()
                 val locale = java.util.Locale.getDefault()
                 val userLang = when {
                     !effectiveCode.isNullOrBlank() && effectiveCode != "system" && effectiveCode != "SYSTEM_DEFAULT" && effectiveCode != "system_default" -> effectiveCode
-                    locale.language.isNotBlank() -> locale.language
+                    locale.language.isNotBlank() -> locale.toLanguageTag()
                     else -> "en"
-                }.lowercase()
+                }.replace('_', '-').lowercase()
                 val userBase = userLang.substringBefore('-')
-                val isUserZhCn = userLang.contains("zh-cn") || userLang.contains("zh-hans") || (userLang == "zh")
-                
-                if (detectedLang != null && detectedLang != "und") {
-                    val detectedLower = detectedLang.lowercase()
-                    if (isUserZhCn && (detectedLower == "zh-tw" || detectedLower == "zh-hant")) {
-                        translationPromptText = context.getString(R.string.translate_zh_tw_prompt)
-                        showTranslatePrompt = true
-                    } else if (!detectedLower.startsWith(userBase)) {
-                        translationPromptText = context.getString(R.string.translate_lyrics_prompt)
-                        showTranslatePrompt = true
+                val isUserZhCn = userBase == "zh" &&
+                    !userLang.contains("tw") &&
+                    !userLang.contains("hk") &&
+                    !userLang.contains("mo") &&
+                    !userLang.contains("hant")
+
+                if (isUserZhCn && TranslationHelper.isLikelyTraditionalChinese(fullText)) {
+                    translationPromptText = context.getString(R.string.translate_zh_tw_prompt)
+                    showTranslatePrompt = true
+                } else {
+                    val detectedLang = TranslationHelper.detectLanguage(textOnly)
+                    if (detectedLang != null && detectedLang != "und") {
+                        val detectedLower = detectedLang.replace('_', '-').lowercase()
+                        if (isUserZhCn && (detectedLower == "zh-tw" || detectedLower == "zh-hant")) {
+                            translationPromptText = context.getString(R.string.translate_zh_tw_prompt)
+                            showTranslatePrompt = true
+                        } else if (!detectedLower.startsWith(userBase)) {
+                            translationPromptText = context.getString(R.string.translate_lyrics_prompt)
+                            showTranslatePrompt = true
+                        }
                     }
                 }
             }

@@ -78,10 +78,14 @@ import com.cgens67.avidtune.constants.ExportEmbedLyricsKey
 import com.cgens67.avidtune.constants.ExportEmbedMetadataKey
 import com.cgens67.avidtune.constants.ExportFilenameTemplateKey
 import com.cgens67.avidtune.constants.ExportFormatKey
+import com.cgens67.avidtune.constants.ExportPitchKey
 import com.cgens67.avidtune.constants.ExportQualityKey
+import com.cgens67.avidtune.constants.ExportTempoKey
+import com.cgens67.avidtune.constants.ExportTempoPitchMergedKey
 import com.cgens67.avidtune.db.entities.Song
 import com.cgens67.avidtune.playback.AudioExportManager
 import com.cgens67.avidtune.playback.BatchExportTaskState
+import com.cgens67.avidtune.utils.AudioEffectsExportProcessor
 import com.cgens67.avidtune.utils.AudioExportOptions
 import com.cgens67.avidtune.utils.AudioTagWriter
 import com.cgens67.avidtune.utils.ExportPhase
@@ -141,12 +145,18 @@ fun BatchExportBottomSheet(
     var embedLyrics by rememberPreference(ExportEmbedLyricsKey, true)
     var filenameTemplate by rememberPreference(ExportFilenameTemplateKey, "{title} - {artist}")
     var createSubfolder by rememberPreference(ExportCreateSubfolderKey, true)
+    var exportTempo by rememberPreference(ExportTempoKey, 1.0f)
+    var exportPitch by rememberPreference(ExportPitchKey, 1.0f)
+    var isTempoPitchMerged by rememberPreference(ExportTempoPitchMergedKey, false)
 
     var showMetadataOptions by rememberSaveable { mutableStateOf(false) }
+    var showTempoPitchOptions by rememberSaveable { mutableStateOf(false) }
     var showTrackSelection by rememberSaveable { mutableStateOf(false) }
     var selectedSongIds by rememberSaveable(task.batchKey, songs.size) {
         mutableStateOf(songs.map { it.id }.toSet())
     }
+
+    val effectivePitch = if (isTempoPitchMerged) exportTempo else exportPitch
 
     BackHandler(enabled = !isDismissing) {
         dismissWithAnimation()
@@ -162,6 +172,8 @@ fun BatchExportBottomSheet(
             filenameTemplate = filenameTemplate,
             createSubfolder = createSubfolder,
             subfolderName = subfolderDefault,
+            tempo = exportTempo,
+            pitch = effectivePitch,
         )
     }
 
@@ -399,6 +411,36 @@ fun BatchExportBottomSheet(
 
                                     Spacer(Modifier.height(10.dp))
 
+                                    ExportTempoPitchCard(
+                                        tempo = exportTempo,
+                                        pitch = effectivePitch,
+                                        isMerged = isTempoPitchMerged,
+                                        expanded = showTempoPitchOptions,
+                                        onToggleExpanded = { showTempoPitchOptions = !showTempoPitchOptions },
+                                        onMergedChange = { merged ->
+                                            isTempoPitchMerged = merged
+                                            if (merged) {
+                                                exportPitch = exportTempo
+                                            }
+                                        },
+                                        onTempoChange = { value ->
+                                            exportTempo = value
+                                            if (isTempoPitchMerged) {
+                                                exportPitch = value
+                                            }
+                                        },
+                                        onPitchChange = { value ->
+                                            exportPitch = value
+                                        },
+                                        onReset = {
+                                            exportTempo = 1.0f
+                                            exportPitch = 1.0f
+                                        },
+                                        testTagPrefix = "batch",
+                                    )
+
+                                    Spacer(Modifier.height(10.dp))
+
                                     Surface(
                                         shape = RoundedCornerShape(14.dp),
                                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -511,6 +553,36 @@ fun BatchExportBottomSheet(
                                         }
                                     }
 
+                                    AnimatedVisibility(
+                                        visible = AudioEffectsExportProcessor.hasEffects(exportTempo, effectivePitch)
+                                    ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(top = 12.dp)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(12.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.info),
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                                Spacer(Modifier.width(10.dp))
+                                                Text(
+                                                    text = stringResource(R.string.export_effects_m4a_note),
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                    }
+
                                     Spacer(Modifier.height(20.dp))
 
                                     Row(
@@ -554,6 +626,7 @@ fun BatchExportBottomSheet(
                                 val phaseLabel = when (currentPhase) {
                                     ExportPhase.FETCHING_STREAM -> stringResource(R.string.securing_stream)
                                     ExportPhase.DOWNLOADING -> stringResource(R.string.downloading)
+                                    ExportPhase.PROCESSING_AUDIO -> stringResource(R.string.export_phase_processing)
                                     ExportPhase.EMBEDDING_METADATA -> stringResource(R.string.export_phase_embedding)
                                     ExportPhase.SAVING_TO_MEDIASTORE -> stringResource(R.string.export_phase_saving)
                                 }

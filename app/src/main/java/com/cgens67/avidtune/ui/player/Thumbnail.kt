@@ -1,10 +1,18 @@
 package com.cgens67.avidtune.ui.player
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -129,7 +137,35 @@ fun Thumbnail(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 val playingFrom = queueTitle
-                if (!isAppleMusicStyle && !isLandscape && !playingFrom.isNullOrBlank()) {
+                val shouldShowPlayingFrom = !isAppleMusicStyle && !isLandscape && !playingFrom.isNullOrBlank()
+                var playingFromReady by remember { mutableStateOf(false) }
+                LaunchedEffect(Unit) {
+                    playingFromReady = true
+                }
+
+                AnimatedVisibility(
+                    visible = shouldShowPlayingFrom && playingFromReady,
+                    enter = slideInVertically(
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = Spring.StiffnessMediumLow
+                        ),
+                        initialOffsetY = { -it }
+                    ) + expandVertically(
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = Spring.StiffnessMediumLow
+                        ),
+                        expandFrom = Alignment.Top
+                    ) + fadeIn(animationSpec = tween(220)),
+                    exit = slideOutVertically(
+                        animationSpec = tween(180),
+                        targetOffsetY = { -it }
+                    ) + shrinkVertically(
+                        animationSpec = tween(180),
+                        shrinkTowards = Alignment.Top
+                    ) + fadeOut(animationSpec = tween(160)),
+                ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier.padding(horizontal = 32.dp, vertical = 16.dp)
@@ -141,15 +177,25 @@ fun Thumbnail(
                         )
 
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = playingFrom,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = textBackgroundColor.copy(alpha = 0.8f),
-                            maxLines = 1,
-                            modifier = Modifier.basicMarquee()
-                        )
+                        AnimatedContent(
+                            targetState = playingFrom.orEmpty(),
+                            transitionSpec = {
+                                (slideInVertically(tween(220)) { -it / 2 } + fadeIn(tween(220)))
+                                    .togetherWith(slideOutVertically(tween(150)) { it / 2 } + fadeOut(tween(150)))
+                            },
+                            label = "playingFromTitleAnim",
+                        ) { titleText ->
+                            Text(
+                                text = titleText,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = textBackgroundColor.copy(alpha = 0.8f),
+                                maxLines = 1,
+                                modifier = Modifier.basicMarquee()
+                            )
+                        }
                     }
-                } else if (!isLandscape) {
+                }
+                if (!shouldShowPlayingFrom && !isLandscape) {
                     Spacer(modifier = Modifier.height(24.dp))
                 }
                 BoxWithConstraints(

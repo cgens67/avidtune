@@ -189,7 +189,7 @@ fun ExploreScreen(
                     ) {
                         ExploreShortcutCard(
                             title = stringResource(R.string.trending),
-                            subtitle = stringResource(R.string.apple_music_trending),
+                            subtitle = stringResource(R.string.data_from_apple_music),
                             iconRes = R.drawable.trending_up,
                             containerColor = MaterialTheme.colorScheme.primaryContainer,
                             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -312,7 +312,7 @@ fun ExploreScreen(
                         ) {
                             ExploreShortcutCard(
                                 title = stringResource(R.string.trending),
-                                subtitle = stringResource(R.string.apple_music_trending),
+                                subtitle = stringResource(R.string.data_from_apple_music),
                                 iconRes = R.drawable.trending_up,
                                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,

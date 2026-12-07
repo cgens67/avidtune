@@ -1,5 +1,8 @@
 package com.cgens67.avidtune.utils
 
+import android.icu.text.Transliterator
+import android.os.Build
+import androidx.annotation.RequiresApi
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpTimeout
@@ -55,8 +58,126 @@ object TranslationHelper {
 
     fun getDefaultTargetLanguage(): String {
         val locale = Locale.getDefault()
-        val code = locale.language.ifBlank { locale.toLanguageTag() }
+        val code = locale.toLanguageTag().ifBlank { locale.language }
         return normalizeTargetLanguage(code)
+    }
+
+    private val TRAD_TO_SIMP: Map<Char, Char> = mapOf(
+        '愛' to '爱', '這' to '这', '說' to '说', '們' to '们', '來' to '来',
+        '會' to '会', '過' to '过', '為' to '为', '個' to '个', '時' to '时',
+        '對' to '对', '開' to '开', '關' to '关', '門' to '门', '問' to '问',
+        '間' to '间', '聽' to '听', '寫' to '写', '見' to '见', '頭' to '头',
+        '長' to '长', '東' to '东', '車' to '车', '風' to '风', '雲' to '云',
+        '電' to '电', '飛' to '飞', '夢' to '梦', '聲' to '声', '樂' to '乐',
+        '歡' to '欢', '淚' to '泪', '臉' to '脸', '紅' to '红', '綠' to '绿',
+        '藍' to '蓝', '黃' to '黄', '髮' to '发', '發' to '发', '後' to '后',
+        '裡' to '里', '臺' to '台', '萬' to '万', '億' to '亿', '還' to '还',
+        '覺' to '觉', '讓' to '让', '給' to '给', '著' to '着', '麼' to '么',
+        '學' to '学', '實' to '实', '體' to '体', '無' to '无', '從' to '从',
+        '經' to '经', '記' to '记', '憶' to '忆', '戀' to '恋', '離' to '离',
+        '斷' to '断', '絕' to '绝', '終' to '终', '結' to '结', '變' to '变',
+        '轉' to '转', '動' to '动', '靜' to '静', '遠' to '远', '鳥' to '鸟',
+        '閃' to '闪', '銀' to '银', '鐘' to '钟', '燈' to '灯', '燒' to '烧',
+        '熱' to '热', '溫' to '温', '凍' to '冻', '飄' to '飘', '蕩' to '荡',
+        '搖' to '摇', '擁' to '拥', '緊' to '紧', '棄' to '弃', '尋' to '寻',
+        '趕' to '赶', '躍' to '跃', '腳' to '脚', '蹤' to '踪', '跡' to '迹',
+        '視' to '视', '線' to '线', '觀' to '观', '願' to '愿', '護' to '护',
+        '隨' to '随', '幫' to '帮', '寬' to '宽', '錯' to '错', '誤' to '误',
+        '敗' to '败', '勝' to '胜', '輸' to '输', '難' to '难', '艱' to '艰',
+        '憊' to '惫', '遲' to '迟', '緩' to '缓', '張' to '张', '亂' to '乱',
+        '懼' to '惧', '驚' to '惊', '訝' to '讶', '異' to '异', '謎' to '谜',
+        '題' to '题', '釋' to '释', '證' to '证', '際' to '际', '誠' to '诚',
+        '虛' to '虚', '靈' to '灵', '聖' to '圣', '獸' to '兽', '龍' to '龙',
+        '鳳' to '凤', '魚' to '鱼', '蟲' to '虫', '葉' to '叶', '樹' to '树',
+        '幹' to '干', '麥' to '麦', '飯' to '饭', '麵' to '面', '餅' to '饼',
+        '湯' to '汤', '鍋' to '锅', '盤' to '盘', '壺' to '壶', '劍' to '剑',
+        '槍' to '枪', '戰' to '战', '鬥' to '斗', '擊' to '击', '殺' to '杀',
+        '傷' to '伤', '殘' to '残', '毀' to '毁', '滅' to '灭', '壞' to '坏',
+        '錄' to '录', '簽' to '签', '買' to '买', '賣' to '卖', '賺' to '赚',
+        '費' to '费', '錢' to '钱', '財' to '财', '貧' to '贫', '窮' to '穷',
+        '貴' to '贵', '價' to '价', '數' to '数', '總' to '总', '齊' to '齐',
+        '單' to '单', '雙' to '双', '兩' to '两', '幾' to '几', '許' to '许',
+        '滿' to '满', '餘' to '余', '處' to '处', '區' to '区', '場' to '场',
+        '環' to '环', '圍' to '围', '團' to '团', '圓' to '圆', '彎' to '弯',
+        '淺' to '浅', '濁' to '浊', '淨' to '净', '潔' to '洁', '髒' to '脏',
+        '舊' to '旧', '歲' to '岁', '歷' to '历', '節' to '节', '慶' to '庆',
+        '禮' to '礼', '儀' to '仪', '規' to '规', '條' to '条', '準' to '准',
+        '備' to '备', '確' to '确', '議' to '议', '論' to '论', '談' to '谈',
+        '講' to '讲', '訴' to '诉', '語' to '语', '詞' to '词', '詩' to '诗',
+        '韻' to '韵', '調' to '调', '響' to '响', '鳴' to '鸣', '嘆' to '叹',
+        '氣' to '气', '脈' to '脉', '顫' to '颤', '湧' to '涌', '瀉' to '泻',
+        '滾' to '滚', '騰' to '腾', '燼' to '烬', '塵' to '尘', '島' to '岛',
+        '陸' to '陆', '橋' to '桥', '徑' to '径', '軌' to '轨', '輪' to '轮',
+        '艦' to '舰', '機' to '机', '艙' to '舱', '樓' to '楼', '閣' to '阁',
+        '簾' to '帘', '櫃' to '柜', '網' to '网', '訊' to '讯', '號' to '号',
+        '碼' to '码', '鍵' to '键', '鏡' to '镜', '攝' to '摄', '頻' to '频',
+        '選' to '选', '擇' to '择', '閉' to '闭', '啟' to '启', '隱' to '隐',
+        '顯' to '显', '鎖' to '锁', '鑰' to '钥', '寶' to '宝', '謝' to '谢',
+        '係' to '系', '聯' to '联', '連' to '连', '歸' to '归', '達' to '达',
+        '試' to '试', '測' to '测', '評' to '评', '賞' to '赏', '讚' to '赞',
+        '獎' to '奖', '勵' to '励', '懲' to '惩', '責' to '责', '義' to '义',
+        '務' to '务', '權' to '权', '損' to '损', '險' to '险', '衛' to '卫',
+        '醫' to '医', '藥' to '药', '癒' to '愈', '壯' to '壮', '強' to '强',
+        '優' to '优', '惡' to '恶', '醜' to '丑', '鬧' to '闹', '獨' to '独',
+        '鬱' to '郁', '悶' to '闷', '煩' to '烦', '惱' to '恼', '憂' to '忧',
+        '憤' to '愤', '癡' to '痴', '聰' to '聪', '謀' to '谋', '恆' to '恒',
+        '暫' to '暂', '剎' to '刹', '頃' to '顷', '雖' to '虽', '盡' to '尽',
+        '簡' to '简', '徹' to '彻', '虧' to '亏', '興' to '兴', '奮' to '奋',
+        '觸' to '触', '豔' to '艳', '燦' to '灿', '爛' to '烂', '輝' to '辉',
+        '奪' to '夺', '擾' to '扰', '糾' to '纠', '纏' to '缠', '綿' to '绵',
+        '貼' to '贴', '細' to '细', '膩' to '腻', '濕' to '湿', '潤' to '润',
+        '乾' to '干', '濃' to '浓', '廣' to '广', '狹' to '狭', '闊' to '阔',
+        '遼' to '辽', '偉' to '伟', '傳' to '传', '載' to '载', '續' to '续',
+        '國' to '国', '華' to '华', '誰' to '谁', '請' to '请', '樣' to '样',
+        '種' to '种', '嗎' to '吗', '點' to '点', '剛' to '刚', '將' to '将',
+        '與' to '与', '卻' to '却', '該' to '该', '應' to '应', '當' to '当',
+        '於' to '于', '現' to '现', '話' to '话', '進' to '进', '邊' to '边',
+        '內' to '内', '霧' to '雾',
+    )
+
+    private val TRAD_ONLY_CHARS: Set<Char> by lazy { TRAD_TO_SIMP.keys - TRAD_TO_SIMP.values }
+    private val SIMP_ONLY_CHARS: Set<Char> by lazy { TRAD_TO_SIMP.values.toSet() - TRAD_TO_SIMP.keys }
+
+    fun isLikelyTraditionalChinese(text: String): Boolean {
+        if (text.isBlank()) return false
+        var cjkCount = 0
+        var kanaOrHangulCount = 0
+        var tradCount = 0
+        var simpCount = 0
+
+        for (ch in text) {
+            val code = ch.code
+            when {
+                code in 0x3040..0x30FF || code in 0xAC00..0xD7AF -> kanaOrHangulCount++
+                code in 0x4E00..0x9FFF || code in 0x3400..0x4DBF -> {
+                    cjkCount++
+                    if (ch in TRAD_ONLY_CHARS) tradCount++
+                    else if (ch in SIMP_ONLY_CHARS) simpCount++
+                }
+            }
+        }
+
+        if (cjkCount < 2) return false
+        if (kanaOrHangulCount >= 3 || kanaOrHangulCount * 5 > cjkCount) return false
+        return tradCount >= 2 && tradCount > simpCount * 2
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun transliterateTraditionalToSimplifiedQ(text: String): String {
+        return Transliterator.getInstance("Traditional-Simplified").transliterate(text)
+    }
+
+    fun convertTraditionalToSimplified(text: String): String {
+        if (text.isEmpty()) return text
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val icuResult = runCatching { transliterateTraditionalToSimplifiedQ(text) }.getOrNull()
+            if (!icuResult.isNullOrEmpty()) return icuResult
+        }
+        val sb = StringBuilder(text.length)
+        for (ch in text) {
+            sb.append(TRAD_TO_SIMP[ch] ?: ch)
+        }
+        return sb.toString()
     }
 
     private suspend fun executeTranslateRequest(chunk: String, targetLang: String): String? {

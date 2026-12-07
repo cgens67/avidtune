@@ -8,6 +8,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +39,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -49,6 +58,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -66,6 +76,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -80,11 +93,16 @@ import com.cgens67.avidtune.constants.ExportEmbedLyricsKey
 import com.cgens67.avidtune.constants.ExportEmbedMetadataKey
 import com.cgens67.avidtune.constants.ExportFilenameTemplateKey
 import com.cgens67.avidtune.constants.ExportFormatKey
+import com.cgens67.avidtune.constants.ExportPitchKey
 import com.cgens67.avidtune.constants.ExportQualityKey
+import com.cgens67.avidtune.constants.ExportTempoKey
+import com.cgens67.avidtune.constants.ExportTempoPitchMergedKey
 import com.cgens67.avidtune.db.entities.Song
 import com.cgens67.avidtune.playback.AudioExportManager
 import com.cgens67.avidtune.playback.PresentedExportSheet
 import com.cgens67.avidtune.playback.SingleExportTaskState
+import com.cgens67.avidtune.ui.menu.ContinuousValueAdjuster
+import com.cgens67.avidtune.utils.AudioEffectsExportProcessor
 import com.cgens67.avidtune.utils.AudioExportMetadata
 import com.cgens67.avidtune.utils.AudioExportOptions
 import com.cgens67.avidtune.utils.AudioTagWriter
@@ -231,7 +249,14 @@ fun ExportAudioBottomSheet(
     var embedArtwork by rememberPreference(ExportEmbedArtworkKey, true)
     var embedLyrics by rememberPreference(ExportEmbedLyricsKey, true)
     var filenameTemplate by rememberPreference(ExportFilenameTemplateKey, "{title} - {artist}")
+    var exportTempo by rememberPreference(ExportTempoKey, 1.0f)
+    var exportPitch by rememberPreference(ExportPitchKey, 1.0f)
+    var isTempoPitchMerged by rememberPreference(ExportTempoPitchMergedKey, false)
     var showMetadataOptions by rememberSaveable { mutableStateOf(false) }
+    var showTempoPitchOptions by rememberSaveable { mutableStateOf(false) }
+
+    val effectivePitch = if (isTempoPitchMerged) exportTempo else exportPitch
+    val hasEffects = AudioEffectsExportProcessor.hasEffects(exportTempo, effectivePitch)
 
     BackHandler(enabled = !isDismissing) {
         dismissWithAnimation()
@@ -245,6 +270,8 @@ fun ExportAudioBottomSheet(
             embedArtwork = embedArtwork,
             embedLyrics = embedLyrics,
             filenameTemplate = filenameTemplate,
+            tempo = exportTempo,
+            pitch = effectivePitch,
         )
     }
 
@@ -281,7 +308,8 @@ fun ExportAudioBottomSheet(
         }
     }
 
-    val previewFilename = remember(song, filenameTemplate, selectedFormat) {
+    val previewExt = if (hasEffects) "m4a" else selectedFormat
+    val previewFilename = remember(song, filenameTemplate, previewExt) {
         val sampleMeta = AudioExportMetadata(
             title = song.song.title,
             artist = song.artists.joinToString { it.name }.ifBlank { "Artist" },
@@ -289,7 +317,7 @@ fun ExportAudioBottomSheet(
             year = song.song.year,
             trackNumber = 1
         )
-        "${AudioTagWriter.formatExportFilename(filenameTemplate, sampleMeta)}.$selectedFormat"
+        "${AudioTagWriter.formatExportFilename(filenameTemplate, sampleMeta)}.$previewExt"
     }
 
     ModalBottomSheet(
@@ -472,6 +500,36 @@ fun ExportAudioBottomSheet(
                                 }
                             }
 
+                            Spacer(Modifier.height(12.dp))
+
+                            ExportTempoPitchCard(
+                                tempo = exportTempo,
+                                pitch = effectivePitch,
+                                isMerged = isTempoPitchMerged,
+                                expanded = showTempoPitchOptions,
+                                onToggleExpanded = { showTempoPitchOptions = !showTempoPitchOptions },
+                                onMergedChange = { merged ->
+                                    isTempoPitchMerged = merged
+                                    if (merged) {
+                                        exportPitch = exportTempo
+                                    }
+                                },
+                                onTempoChange = { value ->
+                                    exportTempo = value
+                                    if (isTempoPitchMerged) {
+                                        exportPitch = value
+                                    }
+                                },
+                                onPitchChange = { value ->
+                                    exportPitch = value
+                                },
+                                onReset = {
+                                    exportTempo = 1.0f
+                                    exportPitch = 1.0f
+                                },
+                                testTagPrefix = "export",
+                            )
+
                             Spacer(Modifier.height(14.dp))
 
                             Surface(
@@ -491,7 +549,10 @@ fun ExportAudioBottomSheet(
                                     )
                                     Spacer(Modifier.width(10.dp))
                                     Text(
-                                        text = stringResource(R.string.export_audio_lossless_note),
+                                        text = stringResource(
+                                            if (hasEffects) R.string.export_effects_m4a_note
+                                            else R.string.export_audio_lossless_note
+                                        ),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -610,6 +671,7 @@ fun ExportAudioBottomSheet(
                         val phaseLabel = when (activePhase) {
                             ExportPhase.FETCHING_STREAM -> stringResource(R.string.securing_stream)
                             ExportPhase.DOWNLOADING -> stringResource(R.string.downloading)
+                            ExportPhase.PROCESSING_AUDIO -> stringResource(R.string.export_phase_processing)
                             ExportPhase.EMBEDDING_METADATA -> stringResource(R.string.export_phase_embedding)
                             ExportPhase.SAVING_TO_MEDIASTORE -> stringResource(R.string.export_phase_saving)
                         }
@@ -869,3 +931,174 @@ internal fun ExportSwitchRow(
         )
     }
 }
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun ExportTempoPitchCard(
+    tempo: Float,
+    pitch: Float,
+    isMerged: Boolean,
+    expanded: Boolean,
+    onToggleExpanded: () -> Unit,
+    onMergedChange: (Boolean) -> Unit,
+    onTempoChange: (Float) -> Unit,
+    onPitchChange: (Float) -> Unit,
+    onReset: () -> Unit,
+    testTagPrefix: String,
+) {
+    val hasEffects = AudioEffectsExportProcessor.hasEffects(tempo, pitch)
+    val summaryText = if (hasEffects) {
+        stringResource(R.string.export_tempo_pitch_summary, tempo, pitch)
+    } else {
+        stringResource(R.string.export_tempo_pitch_original)
+    }
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onToggleExpanded)
+            .testTag("${testTagPrefix}_tempo_pitch_toggle")
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.tempo_and_pitch),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = summaryText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (hasEffects) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Icon(
+                    painter = painterResource(
+                        if (expanded) R.drawable.expand_less else R.drawable.expand_more
+                    ),
+                    contentDescription = stringResource(R.string.tempo_and_pitch),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            AnimatedVisibility(visible = expanded) {
+                Column(
+                    modifier = Modifier.padding(top = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
+                    ) {
+                        ToggleButton(
+                            checked = !isMerged,
+                            onCheckedChange = { if (it) onMergedChange(false) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .semantics { role = Role.RadioButton }
+                                .testTag("${testTagPrefix}_tempo_pitch_separate"),
+                            shapes = ButtonGroupDefaults.connectedLeadingButtonShapes()
+                        ) {
+                            Text(
+                                text = stringResource(R.string.separate),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        ToggleButton(
+                            checked = isMerged,
+                            onCheckedChange = { if (it) onMergedChange(true) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .semantics { role = Role.RadioButton }
+                                .testTag("${testTagPrefix}_tempo_pitch_merged"),
+                            shapes = ButtonGroupDefaults.connectedTrailingButtonShapes()
+                        ) {
+                            Text(
+                                text = stringResource(R.string.merged),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+
+                    AnimatedContent(
+                        targetState = isMerged,
+                        transitionSpec = {
+                            (fadeIn(animationSpec = tween(220)) + expandVertically(spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)))
+                                .togetherWith(
+                                    fadeOut(animationSpec = tween(180)) + shrinkVertically(spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow))
+                                )
+                        },
+                        label = "export_tempo_pitch_mode"
+                    ) { merged ->
+                        if (merged) {
+                            ContinuousValueAdjuster(
+                                title = stringResource(R.string.tempo_and_pitch),
+                                icon = R.drawable.speed,
+                                value = tempo,
+                                valueRange = 0.25f..3.0f,
+                                onValueChange = { value ->
+                                    onTempoChange(value)
+                                    onPitchChange(value)
+                                },
+                                valueText = { String.format(Locale.US, "%.2fx", it) },
+                                buttonStep = 0.05f
+                            )
+                        } else {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(16.dp)
+                            ) {
+                                ContinuousValueAdjuster(
+                                    title = stringResource(R.string.tempo),
+                                    icon = R.drawable.speed,
+                                    value = tempo,
+                                    valueRange = 0.25f..3.0f,
+                                    onValueChange = onTempoChange,
+                                    valueText = { String.format(Locale.US, "%.2fx", it) },
+                                    buttonStep = 0.05f
+                                )
+                                ContinuousValueAdjuster(
+                                    title = stringResource(R.string.pitch),
+                                    icon = R.drawable.discover_tune,
+                                    value = pitch,
+                                    valueRange = 0.25f..3.0f,
+                                    onValueChange = onPitchChange,
+                                    valueText = { String.format(Locale.US, "%.2fx", it) },
+                                    buttonStep = 0.05f
+                                )
+                            }
+                        }
+                    }
+
+                    if (hasEffects) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            OutlinedButton(
+                                onClick = onReset,
+                                modifier = Modifier.testTag("${testTagPrefix}_tempo_pitch_reset"),
+                                shape = CircleShape
+                            ) {
+                                Text(stringResource(R.string.reset))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+

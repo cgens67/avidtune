@@ -1740,6 +1740,8 @@
     <string name="export_notification_failed_title">音訊匯出失敗</string>
     <string name="export_another">再次匯出</string>
     <string name="export_fetching_tracks">正在載入播放清單曲目…</string>
+    <string name="together_room_settings">房間設定</string>
+    <string name="together_room_settings_desc">即時變更房間權限與功能</string>
     <string name="together_allow_chat">允許房間聊天</string>
     <string name="together_room_chat">房間聊天</string>
     <string name="together_chat_empty">尚無訊息</string>
@@ -1866,4 +1868,8 @@
     <string name="storage_hero_subtitle">輕觸圖表任一區段即可檢視空間使用量</string>
     <string name="storage_limit_label">快取上限</string>
     <string name="view_ongoing_downloads">檢視進行中</string>
+    <string name="export_phase_processing">正在套用速度與音調…</string>
+    <string name="export_tempo_pitch_original">原始 (1.00x)</string>
+    <string name="export_tempo_pitch_summary">速度 %1$.2fx • 音調 %2$.2fx</string>
+    <string name="export_effects_m4a_note">速度與音調調整將渲染輸出為 M4A (AAC) 格式，不會影響目前播放。</string>
 </resources>

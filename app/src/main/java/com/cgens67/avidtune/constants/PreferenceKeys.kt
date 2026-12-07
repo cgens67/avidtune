@@ -228,6 +228,9 @@ val ExportFilenameTemplateKey = stringPreferencesKey("exportFilenameTemplate")
 val ExportFormatKey = stringPreferencesKey("exportFormat")
 val ExportQualityKey = stringPreferencesKey("exportQuality")
 val ExportCreateSubfolderKey = booleanPreferencesKey("exportCreateSubfolder")
+val ExportTempoKey = floatPreferencesKey("exportTempo")
+val ExportPitchKey = floatPreferencesKey("exportPitch")
+val ExportTempoPitchMergedKey = booleanPreferencesKey("exportTempoPitchMerged")
 
 // Multi-Device Ecosystem Preferences
 val EnableCastSupportKey = booleanPreferencesKey("enableCastSupport")

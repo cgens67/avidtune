@@ -56,11 +56,14 @@ data class AudioExportOptions(
     val filenameTemplate: String = "{title} - {artist}",
     val createSubfolder: Boolean = false,
     val subfolderName: String? = null,
+    val tempo: Float = 1.0f,
+    val pitch: Float = 1.0f,
 )
 
 enum class ExportPhase {
     FETCHING_STREAM,
     DOWNLOADING,
+    PROCESSING_AUDIO,
     EMBEDDING_METADATA,
     SAVING_TO_MEDIASTORE,
 }
@@ -254,7 +257,16 @@ object AudioExportHelper {
                             }
 
                             val detectedExt = detectCachedContainerExt(header, headerRead)
+                            val isOggContainer = headerRead >= 4 &&
+                                header[0] == 'O'.code.toByte() &&
+                                header[1] == 'g'.code.toByte() &&
+                                header[2] == 'g'.code.toByte() &&
+                                header[3] == 'S'.code.toByte()
+                            val oggUnsupportedForEffects = isOggContainer &&
+                                AudioEffectsExportProcessor.hasEffects(options.tempo, options.pitch) &&
+                                Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
                             val formatMatches = detectedExt != null &&
+                                !oggUnsupportedForEffects &&
                                 detectedExt.equals(options.format, ignoreCase = true)
                             val qualityMatches = matchesRequestedCacheQuality(
                                 preferredQuality = options.quality,
@@ -333,6 +345,7 @@ object AudioExportHelper {
                                 lyricsDeferred = lyricsDeferred,
                                 artworkDeferred = artworkDeferred,
                                 onPhase = onPhase,
+                                awaitIfPaused = awaitIfPaused,
                             )
                         } finally {
                             runCatching { dataSource.close() }
@@ -478,6 +491,7 @@ object AudioExportHelper {
                     lyricsDeferred = lyricsDeferred,
                     artworkDeferred = artworkDeferred,
                     onPhase = onPhase,
+                    awaitIfPaused = awaitIfPaused,
                 )
             }
         } finally {
@@ -499,127 +513,157 @@ object AudioExportHelper {
         lyricsDeferred: Deferred<String?>,
         artworkDeferred: Deferred<ByteArray?>,
         onPhase: (ExportPhase) -> Unit,
+        awaitIfPaused: suspend () -> Unit = {},
     ): ExportedTrackOutcome {
         val artistStr = song.artists.joinToString { it.name }.ifBlank { "Unknown Artist" }
         val albumTitle = song.album?.title ?: song.song.albumName
         val shouldTag = options.embedMetadata || options.embedArtwork || options.embedLyrics
+        val applyEffects = AudioEffectsExportProcessor.hasEffects(options.tempo, options.pitch)
+        val processedTempFile = File(rawTempFile.parentFile, "${rawTempFile.nameWithoutExtension}.processed.m4a")
 
-        var lyricsText: String? = null
-        var artworkBytes: ByteArray? = null
-        if (shouldTag) {
-            currentCoroutineContext().ensureActive()
-            onPhase(ExportPhase.EMBEDDING_METADATA)
-            lyricsText = lyricsDeferred.await()
-            artworkBytes = artworkDeferred.await()
-        } else {
-            lyricsDeferred.cancel()
-            artworkDeferred.cancel()
-        }
-
-        currentCoroutineContext().ensureActive()
-        val metadata = AudioExportMetadata(
-            title = song.song.title,
-            artist = artistStr,
-            album = albumTitle,
-            albumArtist = artistStr,
-            year = song.song.year,
-            trackNumber = trackNumber,
-            totalTracks = totalTracks,
-            lyrics = if (options.embedLyrics) lyricsText else null,
-            artworkBytes = if (options.embedArtwork) artworkBytes else null,
-            artworkMimeType = "image/jpeg"
-        )
-
-        val fileToSave: File
-        var tagsEmbedded = false
-        if (shouldTag) {
-            val taggedOk = AudioTagWriter.writeTags(
-                inputFile = rawTempFile,
-                outputFile = taggedTempFile,
-                targetExt = ext,
-                metadata = metadata
-            )
-            if (taggedOk && taggedTempFile.exists() && taggedTempFile.length() > 0L) {
-                fileToSave = taggedTempFile
-                tagsEmbedded = true
-            } else {
-                fileToSave = rawTempFile
-            }
-        } else {
-            fileToSave = rawTempFile
-        }
-
-        currentCoroutineContext().ensureActive()
-        onPhase(ExportPhase.SAVING_TO_MEDIASTORE)
-        val baseFilename = AudioTagWriter.formatExportFilename(options.filenameTemplate, metadata)
-        val sanitizedSubfolder = options.subfolderName
-            ?.replace(Regex("""[\\/:*?"<>|]"""), "_")
-            ?.trim()
-            ?.take(64)
-            ?.takeIf { options.createSubfolder && it.isNotEmpty() }
-
-        val relativePath = if (sanitizedSubfolder != null) {
-            "${Environment.DIRECTORY_MUSIC}/AvidTune/$sanitizedSubfolder"
-        } else {
-            "${Environment.DIRECTORY_MUSIC}/AvidTune"
-        }
-
-        val mimeType = when (ext.lowercase()) {
-            "opus", "ogg" -> "audio/ogg"
-            else -> "audio/mp4"
-        }
-
-        val contentValues = ContentValues().apply {
-            put(MediaStore.Audio.Media.DISPLAY_NAME, "$baseFilename.$ext")
-            put(MediaStore.Audio.Media.TITLE, song.song.title)
-            put(MediaStore.Audio.Media.ARTIST, artistStr)
-            albumTitle?.let { put(MediaStore.Audio.Media.ALBUM, it) }
-            song.song.year?.takeIf { it > 0 }?.let { put(MediaStore.Audio.Media.YEAR, it) }
-            trackNumber?.takeIf { it > 0 }?.let { put(MediaStore.Audio.Media.TRACK, it) }
-            put(MediaStore.Audio.Media.MIME_TYPE, mimeType)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                put(MediaStore.Audio.Media.RELATIVE_PATH, relativePath)
-                put(MediaStore.Audio.Media.IS_PENDING, 1)
-            }
-        }
-
-        val resolver = context.contentResolver
-        val uri = resolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, contentValues)
-            ?: throw IllegalStateException(context.getString(R.string.export_error_mediastore))
-
-        var savedBytes = 0L
         try {
-            resolver.openOutputStream(uri)?.use { out ->
-                FileInputStream(fileToSave).use { fis ->
-                    val buffer = ByteArray(64 * 1024)
-                    var n: Int
-                    while (fis.read(buffer).also { n = it } != -1) {
-                        currentCoroutineContext().ensureActive()
-                        out.write(buffer, 0, n)
-                        savedBytes += n
-                    }
+            val sourceAudioFile: File
+            val effectiveExt: String
+            if (applyEffects) {
+                currentCoroutineContext().ensureActive()
+                awaitIfPaused()
+                onPhase(ExportPhase.PROCESSING_AUDIO)
+                AudioEffectsExportProcessor.processToM4a(
+                    inputFile = rawTempFile,
+                    outputFile = processedTempFile,
+                    tempo = options.tempo,
+                    pitch = options.pitch,
+                    awaitIfPaused = awaitIfPaused,
+                )
+                if (!processedTempFile.exists() || processedTempFile.length() <= 0L) {
+                    throw IllegalStateException("Audio processing produced an empty file")
                 }
-                out.flush()
-            } ?: throw IllegalStateException(context.getString(R.string.export_error_mediastore))
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                val publishValues = ContentValues().apply {
-                    put(MediaStore.Audio.Media.IS_PENDING, 0)
-                }
-                resolver.update(uri, publishValues, null, null)
+                sourceAudioFile = processedTempFile
+                effectiveExt = "m4a"
+            } else {
+                sourceAudioFile = rawTempFile
+                effectiveExt = ext
             }
-        } catch (e: Throwable) {
-            runCatching { resolver.delete(uri, null, null) }
-            throw e
-        }
 
-        return ExportedTrackOutcome(
-            uri = uri,
-            source = sourceLabel,
-            ext = ext,
-            bytesWritten = savedBytes,
-            tagsEmbedded = tagsEmbedded,
-        )
+            var lyricsText: String? = null
+            var artworkBytes: ByteArray? = null
+            if (shouldTag) {
+                currentCoroutineContext().ensureActive()
+                onPhase(ExportPhase.EMBEDDING_METADATA)
+                lyricsText = lyricsDeferred.await()
+                artworkBytes = artworkDeferred.await()
+            } else {
+                lyricsDeferred.cancel()
+                artworkDeferred.cancel()
+            }
+
+            currentCoroutineContext().ensureActive()
+            val metadata = AudioExportMetadata(
+                title = song.song.title,
+                artist = artistStr,
+                album = albumTitle,
+                albumArtist = artistStr,
+                year = song.song.year,
+                trackNumber = trackNumber,
+                totalTracks = totalTracks,
+                lyrics = if (options.embedLyrics) lyricsText else null,
+                artworkBytes = if (options.embedArtwork) artworkBytes else null,
+                artworkMimeType = "image/jpeg"
+            )
+
+            val fileToSave: File
+            var tagsEmbedded = false
+            if (shouldTag) {
+                val taggedOk = AudioTagWriter.writeTags(
+                    inputFile = sourceAudioFile,
+                    outputFile = taggedTempFile,
+                    targetExt = effectiveExt,
+                    metadata = metadata
+                )
+                if (taggedOk && taggedTempFile.exists() && taggedTempFile.length() > 0L) {
+                    fileToSave = taggedTempFile
+                    tagsEmbedded = true
+                } else {
+                    fileToSave = sourceAudioFile
+                }
+            } else {
+                fileToSave = sourceAudioFile
+            }
+
+            currentCoroutineContext().ensureActive()
+            onPhase(ExportPhase.SAVING_TO_MEDIASTORE)
+            val baseFilename = AudioTagWriter.formatExportFilename(options.filenameTemplate, metadata)
+            val sanitizedSubfolder = options.subfolderName
+                ?.replace(Regex("""[\\/:*?"<>|]"""), "_")
+                ?.trim()
+                ?.take(64)
+                ?.takeIf { options.createSubfolder && it.isNotEmpty() }
+
+            val relativePath = if (sanitizedSubfolder != null) {
+                "${Environment.DIRECTORY_MUSIC}/AvidTune/$sanitizedSubfolder"
+            } else {
+                "${Environment.DIRECTORY_MUSIC}/AvidTune"
+            }
+
+            val mimeType = when (effectiveExt.lowercase()) {
+                "opus", "ogg" -> "audio/ogg"
+                else -> "audio/mp4"
+            }
+
+            val contentValues = ContentValues().apply {
+                put(MediaStore.Audio.Media.DISPLAY_NAME, "$baseFilename.$effectiveExt")
+                put(MediaStore.Audio.Media.TITLE, song.song.title)
+                put(MediaStore.Audio.Media.ARTIST, artistStr)
+                albumTitle?.let { put(MediaStore.Audio.Media.ALBUM, it) }
+                song.song.year?.takeIf { it > 0 }?.let { put(MediaStore.Audio.Media.YEAR, it) }
+                trackNumber?.takeIf { it > 0 }?.let { put(MediaStore.Audio.Media.TRACK, it) }
+                put(MediaStore.Audio.Media.MIME_TYPE, mimeType)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    put(MediaStore.Audio.Media.RELATIVE_PATH, relativePath)
+                    put(MediaStore.Audio.Media.IS_PENDING, 1)
+                }
+            }
+
+            val resolver = context.contentResolver
+            val uri = resolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, contentValues)
+                ?: throw IllegalStateException(context.getString(R.string.export_error_mediastore))
+
+            var savedBytes = 0L
+            try {
+                resolver.openOutputStream(uri)?.use { out ->
+                    FileInputStream(fileToSave).use { fis ->
+                        val buffer = ByteArray(64 * 1024)
+                        var n: Int
+                        while (fis.read(buffer).also { n = it } != -1) {
+                            currentCoroutineContext().ensureActive()
+                            out.write(buffer, 0, n)
+                            savedBytes += n
+                        }
+                    }
+                    out.flush()
+                } ?: throw IllegalStateException(context.getString(R.string.export_error_mediastore))
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val publishValues = ContentValues().apply {
+                        put(MediaStore.Audio.Media.IS_PENDING, 0)
+                    }
+                    resolver.update(uri, publishValues, null, null)
+                }
+            } catch (e: Throwable) {
+                runCatching { resolver.delete(uri, null, null) }
+                throw e
+            }
+
+            return ExportedTrackOutcome(
+                uri = uri,
+                source = sourceLabel,
+                ext = effectiveExt,
+                bytesWritten = savedBytes,
+                tagsEmbedded = tagsEmbedded,
+            )
+        } finally {
+            runCatching { processedTempFile.delete() }
+        }
     }
 
     private fun detectCachedContainerExt(header: ByteArray, length: Int): String? {

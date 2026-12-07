@@ -220,7 +220,7 @@ fun OnlineSearchScreen(
                                 onDismiss()
                                 navController.navigate("apple_music_trending")
                             },
-                            label = { Text(stringResource(R.string.apple_music_trending)) },
+                            label = { Text(stringResource(R.string.trending)) },
                             leadingIcon = {
                                 Icon(
                                     painter = painterResource(R.drawable.trending_up),
@@ -463,7 +463,7 @@ fun OnlineSearchScreen(
                                     }
                                     Spacer(Modifier.width(12.dp))
                                     Text(
-                                        text = stringResource(R.string.apple_music_trending),
+                                        text = stringResource(R.string.trending),
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.SemiBold,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -740,7 +740,7 @@ fun OnlineSearchScreen(
                                         modifier = Modifier.size(18.dp),
                                     )
                                     Spacer(Modifier.width(8.dp))
-                                    Text(stringResource(R.string.apple_music_trending))
+                                    Text(stringResource(R.string.trending))
                                 }
                             }
                         }

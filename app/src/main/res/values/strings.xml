@@ -1831,6 +1831,8 @@
     <string name="export_fetching_tracks">Loading playlist tracks…</string>
 
     <!-- Music Together Quality-of-Life -->
+    <string name="together_room_settings">Room settings</string>
+    <string name="together_room_settings_desc">Change permissions and room features live</string>
     <string name="together_allow_chat">Allow room chat</string>
     <string name="together_room_chat">Room chat</string>
     <string name="together_chat_empty">No messages yet</string>
@@ -1960,4 +1962,8 @@
     <string name="storage_hero_subtitle">Tap any chart segment to inspect space usage</string>
     <string name="storage_limit_label">Cache limit</string>
     <string name="view_ongoing_downloads">View ongoing</string>
+    <string name="export_phase_processing">Applying tempo &amp; pitch…</string>
+    <string name="export_tempo_pitch_original">Original (1.00x)</string>
+    <string name="export_tempo_pitch_summary">Tempo %1$.2fx • Pitch %2$.2fx</string>
+    <string name="export_effects_m4a_note">Tempo &amp; pitch adjustments are rendered into M4A (AAC) without altering playback.</string>
 </resources>

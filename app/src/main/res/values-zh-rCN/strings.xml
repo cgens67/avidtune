@@ -1803,6 +1803,8 @@
     <string name="export_fetching_tracks">正在加载播放列表曲目…</string>
 
     <!-- 一起听体验优化 -->
+    <string name="together_room_settings">房间设置</string>
+    <string name="together_room_settings_desc">实时更改房间权限和功能</string>
     <string name="together_allow_chat">允许房间聊天</string>
     <string name="together_room_chat">房间聊天</string>
     <string name="together_chat_empty">暂无消息</string>
@@ -1936,4 +1938,8 @@
     <string name="storage_hero_subtitle">点按图表任意分段以查看空间占用详情</string>
     <string name="storage_limit_label">缓存上限</string>
     <string name="view_ongoing_downloads">查看进行中</string>
+    <string name="export_phase_processing">正在应用速度和音调…</string>
+    <string name="export_tempo_pitch_original">原始 (1.00x)</string>
+    <string name="export_tempo_pitch_summary">速度 %1$.2fx • 音调 %2$.2fx</string>
+    <string name="export_effects_m4a_note">速度和音调调整将渲染输出为 M4A (AAC) 格式，不会影响当前播放。</string>
 </resources>
