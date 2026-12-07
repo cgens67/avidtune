@@ -191,17 +191,42 @@ object YTPlayerUtils {
         videoId: String,
         playlistId: String? = null
     ): Result<List<Pair<PlayerResponse.StreamingData.Format, String>>> = runCatching {
-        val signatureTimestamp = getSignatureTimestampOrNull(videoId)
         val isLoggedIn = YouTube.cookie != null
         val sessionId = if (isLoggedIn) YouTube.dataSyncId else YouTube.visitorData
-        val webPoToken = PoTokenGenerator.getWebClientPoToken(videoId, sessionId ?: "")?.playerRequestPoToken
+        var cachedSignatureTimestamp: Int? = null
+        var sigFetched = false
+        var cachedWebPoToken: String? = null
+        var poTokenFetched = false
 
         val validStreams = mutableListOf<Pair<PlayerResponse.StreamingData.Format, String>>()
         val clientChain = getClientFallbackChain()
 
         for ((clientKey, client) in clientChain) {
             if (client.loginRequired && !isLoggedIn) continue
-            val clientPoToken = if (clientKey == "WEB_REMIX" || clientKey == "WEB") webPoToken else null
+            val isWebOrTvClient = clientKey.startsWith("WEB") ||
+                clientKey == "MWEB" ||
+                clientKey.startsWith("TV")
+
+            val signatureTimestamp = if (isWebOrTvClient) {
+                if (!sigFetched) {
+                    sigFetched = true
+                    cachedSignatureTimestamp = getSignatureTimestampOrNull(videoId)
+                }
+                cachedSignatureTimestamp
+            } else {
+                null
+            }
+
+            val clientPoToken = if (clientKey == "WEB_REMIX" || clientKey == "WEB") {
+                if (!poTokenFetched) {
+                    poTokenFetched = true
+                    cachedWebPoToken = PoTokenGenerator.getWebClientPoToken(videoId, sessionId ?: "")?.playerRequestPoToken
+                }
+                cachedWebPoToken
+            } else {
+                null
+            }
+
             val response = YouTube.player(videoId, playlistId, client, signatureTimestamp, clientPoToken).getOrNull()
 
             if (response?.playabilityStatus?.status == "OK") {

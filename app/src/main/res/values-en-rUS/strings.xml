@@ -682,6 +682,7 @@
     <!-- Lyrics Translate -->
     <string name="translate_lyrics_prompt">This song appears to have words that are not from your language, translate?</string>
     <string name="translate_zh_tw_prompt">This song appears to be in Traditional Chinese, convert to Simplified Chinese?</string>
+    <string name="translate_zh_cn_prompt">This song appears to be in Simplified Chinese, convert to Traditional Chinese?</string>
     <string name="show_original">Show Original</string>
     <string name="translation_failed">Translation Failed</string>
     

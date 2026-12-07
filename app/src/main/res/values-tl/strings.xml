@@ -682,6 +682,7 @@
     <!-- Lyrics Translate -->
     <string name="translate_lyrics_prompt">Tila may mga salitang hindi mula sa iyong wika ang kantang ito, isalin?</string>
     <string name="translate_zh_tw_prompt">Tila nasa Traditional Chinese ang kantang ito, i-convert sa Simplified Chinese?</string>
+    <string name="translate_zh_cn_prompt">Tila nasa Simplified Chinese ang kantang ito, i-convert sa Traditional Chinese?</string>
     <string name="show_original">Ipakita ang Orihinal</string>
     <string name="translation_failed">Nabigo ang Pagsasalin</string>
     

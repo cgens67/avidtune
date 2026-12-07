@@ -390,23 +390,36 @@ fun Lyrics(
                     else -> "en"
                 }.replace('_', '-').lowercase()
                 val userBase = rawUserLang.substringBefore('-')
-                val isUserZhCn = userBase == "zh" &&
-                    !rawUserLang.contains("tw") &&
-                    !rawUserLang.contains("hk") &&
-                    !rawUserLang.contains("mo") &&
-                    !rawUserLang.contains("hant")
+                val isUserZhTw = userBase == "zh" && (
+                    rawUserLang.contains("tw") ||
+                    rawUserLang.contains("hk") ||
+                    rawUserLang.contains("mo") ||
+                    rawUserLang.contains("hant")
+                )
+                val isUserZhCn = userBase == "zh" && !isUserZhTw
 
                 val fullLyricsText = lines.mapNotNull { it.text }.filter { it.isNotBlank() }.joinToString("\n")
-                val isZhConversion = translationPromptText == context.getString(R.string.translate_zh_tw_prompt) ||
-                    (isUserZhCn && TranslationHelper.isLikelyTraditionalChinese(fullLyricsText))
+                val isTradToSimp = isUserZhCn && (
+                    translationPromptText == context.getString(R.string.translate_zh_tw_prompt) ||
+                        TranslationHelper.isLikelyTraditionalChinese(fullLyricsText)
+                )
+                val isSimpToTrad = isUserZhTw && (
+                    translationPromptText == context.getString(R.string.translate_zh_cn_prompt) ||
+                        TranslationHelper.isLikelySimplifiedChinese(fullLyricsText)
+                )
 
-                if (isZhConversion) {
+                if (isTradToSimp || isSimpToTrad) {
                     val convertedEntries = withContext(Dispatchers.Default) {
                         lines.map { entry ->
                             if (entry.text.isNotBlank()) {
-                                val newLineText = TranslationHelper.convertTraditionalToSimplified(entry.text)
+                                val convertFn: (String) -> String = if (isSimpToTrad) {
+                                    TranslationHelper::convertSimplifiedToTraditional
+                                } else {
+                                    TranslationHelper::convertTraditionalToSimplified
+                                }
+                                val newLineText = convertFn(entry.text)
                                 val newWords = entry.words?.map { word ->
-                                    word.copy(text = TranslationHelper.convertTraditionalToSimplified(word.text))
+                                    word.copy(text = convertFn(word.text))
                                 }
                                 entry.copy(text = newLineText, words = newWords)
                             } else {
@@ -662,14 +675,19 @@ fun Lyrics(
                     else -> "en"
                 }.replace('_', '-').lowercase()
                 val userBase = userLang.substringBefore('-')
-                val isUserZhCn = userBase == "zh" &&
-                    !userLang.contains("tw") &&
-                    !userLang.contains("hk") &&
-                    !userLang.contains("mo") &&
-                    !userLang.contains("hant")
+                val isUserZhTw = userBase == "zh" && (
+                    userLang.contains("tw") ||
+                    userLang.contains("hk") ||
+                    userLang.contains("mo") ||
+                    userLang.contains("hant")
+                )
+                val isUserZhCn = userBase == "zh" && !isUserZhTw
 
                 if (isUserZhCn && TranslationHelper.isLikelyTraditionalChinese(fullText)) {
                     translationPromptText = context.getString(R.string.translate_zh_tw_prompt)
+                    showTranslatePrompt = true
+                } else if (isUserZhTw && TranslationHelper.isLikelySimplifiedChinese(fullText)) {
+                    translationPromptText = context.getString(R.string.translate_zh_cn_prompt)
                     showTranslatePrompt = true
                 } else {
                     val detectedLang = TranslationHelper.detectLanguage(textOnly)
@@ -677,6 +695,9 @@ fun Lyrics(
                         val detectedLower = detectedLang.replace('_', '-').lowercase()
                         if (isUserZhCn && (detectedLower == "zh-tw" || detectedLower == "zh-hant")) {
                             translationPromptText = context.getString(R.string.translate_zh_tw_prompt)
+                            showTranslatePrompt = true
+                        } else if (isUserZhTw && (detectedLower == "zh-cn" || detectedLower == "zh-hans" || detectedLower == "zh")) {
+                            translationPromptText = context.getString(R.string.translate_zh_cn_prompt)
                             showTranslatePrompt = true
                         } else if (!detectedLower.startsWith(userBase)) {
                             translationPromptText = context.getString(R.string.translate_lyrics_prompt)

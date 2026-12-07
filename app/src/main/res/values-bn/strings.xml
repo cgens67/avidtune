@@ -678,6 +678,7 @@
     <!-- Lyrics Translate -->
     <string name="translate_lyrics_prompt">মনে হচ্ছে এই গানে এমন কিছু শব্দ আছে যা আপনার ভাষার নয়, অনুবাদ করবেন কি?</string>
     <string name="translate_zh_tw_prompt">মনে হচ্ছে এই গানটি ট্র্যাডিশনাল চাইনিজে রয়েছে, সিমপ্লিফাইড চাইনিজে রূপান্তর করবেন কি?</string>
+    <string name="translate_zh_cn_prompt">মনে হচ্ছে এই গানটি সিমপ্লিফাইড চাইনিজে রয়েছে, ট্র্যাডিশনাল চাইনিজে রূপান্তর করবেন কি?</string>
     <string name="show_original">মূলটি দেখান</string>
     <string name="translation_failed">অনুবাদ ব্যর্থ হয়েছে</string>
     

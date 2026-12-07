@@ -683,6 +683,7 @@
     <!-- Lyrics Translate -->
     <string name="translate_lyrics_prompt">Ce titre semble contenir des paroles qui ne sont pas dans votre langue, traduire ?</string>
     <string name="translate_zh_tw_prompt">Ce titre semble être en chinois traditionnel, le convertir en chinois simplifié ?</string>
+    <string name="translate_zh_cn_prompt">Ce titre semble être en chinois simplifié, le convertir en chinois traditionnel ?</string>
     <string name="show_original">Afficher l\'original</string>
     <string name="translation_failed">Échec de la traduction</string>
     

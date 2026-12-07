@@ -294,7 +294,7 @@ fun BatchExportBottomSheet(
                                         ExportDropdown(
                                             label = stringResource(R.string.format),
                                             selected = selectedFormat,
-                                            options = listOf("m4a", "opus"),
+                                            options = listOf("m4a", "opus", "mp3"),
                                             onSelect = { selectedFormat = it },
                                             modifier = Modifier.weight(1f),
                                             transform = { it.uppercase() }
@@ -554,7 +554,8 @@ fun BatchExportBottomSheet(
                                     }
 
                                     AnimatedVisibility(
-                                        visible = AudioEffectsExportProcessor.hasEffects(exportTempo, effectivePitch)
+                                        visible = selectedFormat.equals("mp3", ignoreCase = true) ||
+                                            AudioEffectsExportProcessor.hasEffects(exportTempo, effectivePitch)
                                     ) {
                                         Surface(
                                             shape = RoundedCornerShape(12.dp),
@@ -575,7 +576,13 @@ fun BatchExportBottomSheet(
                                                 )
                                                 Spacer(Modifier.width(10.dp))
                                                 Text(
-                                                    text = stringResource(R.string.export_effects_m4a_note),
+                                                    text = stringResource(
+                                                        if (selectedFormat.equals("mp3", ignoreCase = true)) {
+                                                            R.string.export_audio_mp3_note
+                                                        } else {
+                                                            R.string.export_effects_m4a_note
+                                                        }
+                                                    ),
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )

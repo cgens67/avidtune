@@ -548,6 +548,7 @@
     <string name="network">Rangkaian</string>
     <string name="translate_lyrics_prompt">Lagu ini seolah-olah mengandungi perkataan yang bukan dari bahasa anda, terjemahkan?</string>
     <string name="translate_zh_tw_prompt">Lagu ini seolah-olah dalam Bahasa Cina Tradisional, tukar kepada Bahasa Cina Ringkas?</string>
+    <string name="translate_zh_cn_prompt">Lagu ini seolah-olah dalam Bahasa Cina Ringkas, tukar kepada Bahasa Cina Tradisional?</string>
     <string name="show_original">Tunjukkan Asal</string>
     <string name="translation_failed">Terjemahan Gagal</string>
     <string name="new_version_available">Versi baharu tersedia!</string>

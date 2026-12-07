@@ -9,6 +9,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
@@ -16,20 +18,29 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -51,6 +62,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -80,6 +92,7 @@ import com.cgens67.avidtune.models.MediaMetadata
 import com.cgens67.avidtune.models.toMediaMetadata
 import com.cgens67.avidtune.ui.screens.settings.LyricsPosition
 import com.cgens67.avidtune.ui.utils.fadingEdge
+import com.cgens67.avidtune.utils.TranslationHelper
 import com.cgens67.avidtune.utils.rememberEnumPreference
 import com.cgens67.avidtune.utils.rememberPreference
 import dagger.hilt.android.EntryPointAccessors
@@ -92,6 +105,7 @@ import kotlinx.coroutines.withContext
 import timber.log.Timber
 import kotlin.math.abs
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LyricsV2(
     mediaMetadata: MediaMetadata?,
@@ -100,6 +114,8 @@ fun LyricsV2(
     modifier: Modifier = Modifier,
     textColor: Color = MaterialTheme.colorScheme.onSurface,
     showRomanized: Boolean? = null,
+    translateTrigger: Int = 0,
+    onTranslatedStateChange: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val database = LocalDatabase.current
@@ -344,6 +360,180 @@ fun LyricsV2(
         }
     }
 
+    var translatedLines by remember(songId) { mutableStateOf<List<LyricsEntry>?>(null) }
+    var showTranslated by remember(songId) { mutableStateOf(false) }
+    var isTranslating by remember(songId) { mutableStateOf(false) }
+    var showTranslatePrompt by remember(songId) { mutableStateOf(false) }
+    var translationPromptText by remember(songId) { mutableStateOf("") }
+
+    val displayedLines = remember(lines, translatedLines, showTranslated) {
+        if (showTranslated && translatedLines != null) translatedLines!! else lines
+    }
+
+    LaunchedEffect(showTranslated, songId) {
+        onTranslatedStateChange(showTranslated)
+    }
+
+    val toggleTranslation = {
+        if (!isTranslating) {
+            if (showTranslated) {
+                showTranslated = false
+            } else if (translatedLines != null) {
+                showTranslated = true
+            } else {
+                coroutineScope.launch {
+                    isTranslating = true
+                    showTranslatePrompt = false
+
+                    val effectiveCode = runCatching {
+                        LocaleManager.getInstance(context).getEffectiveLanguageCode()
+                    }.getOrNull()
+                    val locale = java.util.Locale.getDefault()
+                    val rawUserLang = when {
+                        !effectiveCode.isNullOrBlank() &&
+                            effectiveCode != "system" &&
+                            effectiveCode != "SYSTEM_DEFAULT" &&
+                            effectiveCode != "system_default" -> effectiveCode
+                        locale.language.isNotBlank() -> locale.toLanguageTag()
+                        else -> "en"
+                    }.replace('_', '-').lowercase()
+                    val userBase = rawUserLang.substringBefore('-')
+                    val isUserZhTw = userBase == "zh" && (
+                        rawUserLang.contains("tw") ||
+                            rawUserLang.contains("hk") ||
+                            rawUserLang.contains("mo") ||
+                            rawUserLang.contains("hant")
+                        )
+                    val isUserZhCn = userBase == "zh" && !isUserZhTw
+
+                    val fullLyricsText = lines.mapNotNull { it.text }.filter { it.isNotBlank() }.joinToString("\n")
+                    val isTradToSimp = isUserZhCn && (
+                        translationPromptText == context.getString(R.string.translate_zh_tw_prompt) ||
+                            TranslationHelper.isLikelyTraditionalChinese(fullLyricsText)
+                        )
+                    val isSimpToTrad = isUserZhTw && (
+                        translationPromptText == context.getString(R.string.translate_zh_cn_prompt) ||
+                            TranslationHelper.isLikelySimplifiedChinese(fullLyricsText)
+                        )
+
+                    if (isTradToSimp || isSimpToTrad) {
+                        val convertedEntries = withContext(Dispatchers.Default) {
+                            lines.map { entry ->
+                                if (entry.text.isNotBlank()) {
+                                    val convertFn: (String) -> String = if (isSimpToTrad) {
+                                        TranslationHelper::convertSimplifiedToTraditional
+                                    } else {
+                                        TranslationHelper::convertTraditionalToSimplified
+                                    }
+                                    val newLineText = convertFn(entry.text)
+                                    val newWords = entry.words?.map { word ->
+                                        word.copy(text = convertFn(word.text))
+                                    }
+                                    entry.copy(text = newLineText, words = newWords)
+                                } else {
+                                    entry.copy(words = null)
+                                }
+                            }
+                        }
+                        translatedLines = convertedEntries
+                        showTranslated = true
+                    } else {
+                        val itemsToTranslate = lines.map { it.text }.filter { it.isNotBlank() }
+                        val textToTranslate = itemsToTranslate.joinToString("\n")
+                        val targetLang = TranslationHelper.normalizeTargetLanguage(rawUserLang)
+                        val translatedText = TranslationHelper.translate(textToTranslate, targetLang)
+
+                        if (translatedText != null) {
+                            val translatedSplit = translatedText.replace("\r", "").split("\n")
+                            val newEntries = lines.toMutableList()
+                            var transIdx = 0
+                            for (i in newEntries.indices) {
+                                val entry = newEntries[i]
+                                if (entry.text.isNotBlank()) {
+                                    val newLineText = translatedSplit.getOrElse(transIdx++) { entry.text }
+                                    newEntries[i] = entry.copy(text = newLineText, words = null)
+                                } else {
+                                    newEntries[i] = entry.copy(words = null)
+                                }
+                            }
+                            translatedLines = newEntries
+                            showTranslated = true
+                        } else {
+                            Toast.makeText(context, R.string.translation_failed, Toast.LENGTH_SHORT).show()
+                        }
+                    }
+
+                    isTranslating = false
+                }
+            }
+        }
+    }
+
+    var handledTranslateTrigger by remember(songId) { mutableIntStateOf(translateTrigger) }
+    LaunchedEffect(translateTrigger) {
+        if (translateTrigger > handledTranslateTrigger) {
+            handledTranslateTrigger = translateTrigger
+            toggleTranslation()
+        }
+    }
+
+    LaunchedEffect(lines) {
+        translatedLines = null
+        showTranslated = false
+        showTranslatePrompt = false
+        translationPromptText = ""
+
+        if (lines.isNotEmpty() && originalLyrics != LYRICS_NOT_FOUND) {
+            val fullText = lines.mapNotNull { it.text }.filter { it.isNotBlank() }.joinToString("\n")
+            val textOnly = fullText.take(500)
+            if (textOnly.isNotBlank()) {
+                val effectiveCode = runCatching {
+                    LocaleManager.getInstance(context).getEffectiveLanguageCode()
+                }.getOrNull()
+                val locale = java.util.Locale.getDefault()
+                val userLang = when {
+                    !effectiveCode.isNullOrBlank() &&
+                        effectiveCode != "system" &&
+                        effectiveCode != "SYSTEM_DEFAULT" &&
+                        effectiveCode != "system_default" -> effectiveCode
+                    locale.language.isNotBlank() -> locale.toLanguageTag()
+                    else -> "en"
+                }.replace('_', '-').lowercase()
+                val userBase = userLang.substringBefore('-')
+                val isUserZhTw = userBase == "zh" && (
+                    userLang.contains("tw") ||
+                        userLang.contains("hk") ||
+                        userLang.contains("mo") ||
+                        userLang.contains("hant")
+                    )
+                val isUserZhCn = userBase == "zh" && !isUserZhTw
+
+                if (isUserZhCn && TranslationHelper.isLikelyTraditionalChinese(fullText)) {
+                    translationPromptText = context.getString(R.string.translate_zh_tw_prompt)
+                    showTranslatePrompt = true
+                } else if (isUserZhTw && TranslationHelper.isLikelySimplifiedChinese(fullText)) {
+                    translationPromptText = context.getString(R.string.translate_zh_cn_prompt)
+                    showTranslatePrompt = true
+                } else {
+                    val detectedLang = TranslationHelper.detectLanguage(textOnly)
+                    if (detectedLang != null && detectedLang != "und") {
+                        val detectedLower = detectedLang.replace('_', '-').lowercase()
+                        if (isUserZhCn && (detectedLower == "zh-tw" || detectedLower == "zh-hant")) {
+                            translationPromptText = context.getString(R.string.translate_zh_tw_prompt)
+                            showTranslatePrompt = true
+                        } else if (isUserZhTw && (detectedLower == "zh-cn" || detectedLower == "zh-hans" || detectedLower == "zh")) {
+                            translationPromptText = context.getString(R.string.translate_zh_cn_prompt)
+                            showTranslatePrompt = true
+                        } else if (!detectedLower.startsWith(userBase)) {
+                            translationPromptText = context.getString(R.string.translate_lyrics_prompt)
+                            showTranslatePrompt = true
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     var romanizedLines by remember(
         songId,
         lines,
@@ -372,7 +562,7 @@ fun LyricsV2(
     val isPlaying by playerConnection.isPlaying.collectAsState()
 
     // Sync position tracking
-    LaunchedEffect(songId, originalLyrics, lyricsOffsetMs, currentSkipSegments, sponsorBlockEnabled, isPlaying) {
+    LaunchedEffect(songId, originalLyrics, lyricsOffsetMs, currentSkipSegments, sponsorBlockEnabled, isPlaying, displayedLines) {
         if (originalLyrics.isNullOrEmpty() || !isSynced) {
             currentMainLineIndex = -1
             return@LaunchedEffect
@@ -392,11 +582,11 @@ fun LyricsV2(
             }
 
             val rawIndex = findCurrentLineIndex(
-                lines,
+                displayedLines,
                 basePosition - sponsorBlockOffset + lyricsOffsetMs
             )
             var mainIdx = rawIndex
-            while (mainIdx >= 0 && lines.getOrNull(mainIdx)?.isBackground == true) {
+            while (mainIdx >= 0 && displayedLines.getOrNull(mainIdx)?.isBackground == true) {
                 mainIdx--
             }
             currentMainLineIndex = mainIdx
@@ -412,7 +602,7 @@ fun LyricsV2(
     }
 
     suspend fun scrollToCenter(targetIndex: Int, animate: Boolean = true) {
-        if (targetIndex !in lines.indices) return
+        if (targetIndex !in displayedLines.indices) return
         val viewportHeight = lazyListState.layoutInfo.viewportEndOffset - lazyListState.layoutInfo.viewportStartOffset
         val center = lazyListState.layoutInfo.viewportStartOffset + (viewportHeight / 2)
         var itemInfo = lazyListState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == targetIndex }
@@ -483,12 +673,10 @@ fun LyricsV2(
     }
 
     Box(
-        modifier = modifier
-            .fillMaxSize()
-            .fadingEdge(vertical = 48.dp),
+        modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
-        if (lines.isEmpty()) {
+        if (displayedLines.isEmpty()) {
             if (isLoadingLyrics || activeLyricsEntity == null) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -519,17 +707,36 @@ fun LyricsV2(
         } else {
             LazyColumn(
                 state = lazyListState,
-                contentPadding = PaddingValues(top = 100.dp, bottom = 120.dp, start = 8.dp, end = 8.dp),
+                contentPadding = PaddingValues(
+                    top = if (showTranslatePrompt && !isTranslating && !showTranslated) 140.dp else 100.dp,
+                    bottom = 120.dp,
+                    start = 8.dp,
+                    end = 8.dp
+                ),
                 modifier = Modifier
                     .fillMaxSize()
+                    .fadingEdge(vertical = 48.dp)
                     .nestedScroll(nestedScrollConnection)
             ) {
-                itemsIndexed(lines, key = { idx, item -> "$idx-${item.time}" }) { index, item ->
+                if (isTranslating) {
+                    item(key = "translating_indicator") {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(24.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            LoadingIndicator(color = textColor)
+                        }
+                    }
+                }
+
+                itemsIndexed(displayedLines, key = { idx, item -> "$idx-${item.time}" }) { index, item ->
                     val isSelected = selectedIndices.contains(index)
                     val isAssociatedBg = item.isBackground &&
                             currentMainLineIndex >= 0 &&
                             index > currentMainLineIndex &&
-                            lines.subList(currentMainLineIndex + 1, index + 1).all { it.isBackground }
+                            displayedLines.subList(currentMainLineIndex + 1, index + 1).all { it.isBackground }
                     val isActiveLine = (index == currentMainLineIndex || isAssociatedBg) && isSynced
                     val distance = if (isActiveLine) 0 else abs(index - currentMainLineIndex)
 
@@ -610,6 +817,84 @@ fun LyricsV2(
             }
         }
 
+        // Translation / Simplified<->Traditional Chinese Prompt Banner
+        AnimatedVisibility(
+            visible = showTranslatePrompt && !isTranslating && !showTranslated && displayedLines.isNotEmpty(),
+            enter = slideInVertically { -it } + fadeIn(),
+            exit = slideOutVertically { -it } + fadeOut(),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+        ) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("lyrics_v2_translate_prompt"),
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.92f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.translate),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = translationPromptText,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            TextButton(
+                                onClick = { showTranslatePrompt = false },
+                                contentPadding = PaddingValues(horizontal = 12.dp),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("lyrics_v2_translate_dismiss")
+                            ) {
+                                Text(
+                                    stringResource(R.string.dismiss),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Button(
+                                onClick = { toggleTranslation() },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary
+                                ),
+                                contentPadding = PaddingValues(horizontal = 16.dp),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("lyrics_v2_translate_confirm")
+                            ) {
+                                Text(stringResource(R.string.Translate))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // Auto-scroll Floating Pill
         AnimatedVisibility(
             visible = !isAutoScrollEnabled && isSynced && !isSelectionModeActive,
@@ -650,7 +935,7 @@ fun LyricsV2(
                     onShare = {
                         val sortedIndices = selectedIndices.sorted()
                         val selectedLyricsText = sortedIndices
-                            .mapNotNull { lines.getOrNull(it)?.text }
+                            .mapNotNull { displayedLines.getOrNull(it)?.text }
                             .filter { it.isNotBlank() }
                             .joinToString("\n")
 

@@ -695,6 +695,7 @@
     <string name="network">Red</string>
     <string name="translate_lyrics_prompt">Esta canción parece tener palabras que no están en tu idioma, ¿traducir?</string>
     <string name="translate_zh_tw_prompt">Esta canción parece estar en chino tradicional, ¿convertir a chino simplificado?</string>
+    <string name="translate_zh_cn_prompt">Esta canción parece estar en chino simplificado, ¿convertir a chino tradicional?</string>
     <string name="show_original">Mostrar original</string>
     <string name="translation_failed">Error en la traducción</string>
     <string name="download_update_prompt">¿Te gustaría descargar la actualización?</string>

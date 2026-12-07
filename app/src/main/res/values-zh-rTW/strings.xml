@@ -666,6 +666,7 @@
     <!-- Lyrics Translate -->
     <string name="translate_lyrics_prompt">這首歌似乎包含非您首選語言的歌詞，是否翻譯？</string>
     <string name="translate_zh_tw_prompt">這首歌似乎是繁體中文，是否轉換為簡體中文？</string>
+    <string name="translate_zh_cn_prompt">這首歌似乎是簡體中文，是否轉換為繁體中文？</string>
     <string name="show_original">顯示原歌詞</string>
     <string name="translation_failed">翻譯失敗</string>
 
@@ -1872,4 +1873,5 @@
     <string name="export_tempo_pitch_original">原始 (1.00x)</string>
     <string name="export_tempo_pitch_summary">速度 %1$.2fx • 音調 %2$.2fx</string>
     <string name="export_effects_m4a_note">速度與音調調整將渲染輸出為 M4A (AAC) 格式，不會影響目前播放。</string>
+    <string name="export_audio_mp3_note">音訊將編碼為通用 MP3 格式，並內嵌 ID3v2 標籤、封面與歌詞（支援速度與音調調整）。</string>
 </resources>

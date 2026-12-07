@@ -308,7 +308,11 @@ fun ExportAudioBottomSheet(
         }
     }
 
-    val previewExt = if (hasEffects) "m4a" else selectedFormat
+    val previewExt = when {
+        selectedFormat.equals("mp3", ignoreCase = true) -> "mp3"
+        hasEffects -> "m4a"
+        else -> selectedFormat
+    }
     val previewFilename = remember(song, filenameTemplate, previewExt) {
         val sampleMeta = AudioExportMetadata(
             title = song.song.title,
@@ -386,7 +390,7 @@ fun ExportAudioBottomSheet(
                                 ExportDropdown(
                                     label = stringResource(R.string.format),
                                     selected = selectedFormat,
-                                    options = listOf("m4a", "opus"),
+                                    options = listOf("m4a", "opus", "mp3"),
                                     onSelect = { selectedFormat = it },
                                     modifier = Modifier.weight(1f),
                                     transform = { it.uppercase() }
@@ -550,8 +554,11 @@ fun ExportAudioBottomSheet(
                                     Spacer(Modifier.width(10.dp))
                                     Text(
                                         text = stringResource(
-                                            if (hasEffects) R.string.export_effects_m4a_note
-                                            else R.string.export_audio_lossless_note
+                                            when {
+                                                selectedFormat.equals("mp3", ignoreCase = true) -> R.string.export_audio_mp3_note
+                                                hasEffects -> R.string.export_effects_m4a_note
+                                                else -> R.string.export_audio_lossless_note
+                                            }
                                         ),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -681,9 +688,11 @@ fun ExportAudioBottomSheet(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)
                         ) {
                             Text(phaseLabel, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                            if (activePhase == ExportPhase.DOWNLOADING && currentTotalSize > 0) {
+                            val showDeterminateProgress = (activePhase == ExportPhase.DOWNLOADING && currentTotalSize > 0) ||
+                                (activePhase == ExportPhase.PROCESSING_AUDIO && progress > 0f)
+                            if (showDeterminateProgress) {
                                 LinearProgressIndicator(
-                                    progress = { progress },
+                                    progress = { progress.coerceIn(0f, 1f) },
                                     modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
                                     color = MaterialTheme.colorScheme.primary,
                                     trackColor = MaterialTheme.colorScheme.surfaceVariant
@@ -711,7 +720,7 @@ fun ExportAudioBottomSheet(
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    if (activePhase == ExportPhase.DOWNLOADING && currentTotalSize > 0) "${(progress * 100).toInt()}%"
+                                    if (showDeterminateProgress) "${(progress.coerceIn(0f, 1f) * 100).toInt()}%"
                                     else stringResource(R.string.working),
                                     color = MaterialTheme.colorScheme.primary,
                                     fontWeight = FontWeight.Bold,
@@ -719,12 +728,20 @@ fun ExportAudioBottomSheet(
                                 )
                             }
                             val unknownSizeLabel = stringResource(R.string.unknown_size)
-                            Text(
-                                if (currentTotalSize > 0) "${formatBytes((progress * currentTotalSize).toLong(), unknownSizeLabel)} / ${formatBytes(currentTotalSize, unknownSizeLabel)}"
-                                else stringResource(R.string.downloaded_size, formatBytes(downloadedBytes, unknownSizeLabel)),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            if (activePhase == ExportPhase.DOWNLOADING) {
+                                Text(
+                                    if (currentTotalSize > 0) "${formatBytes((progress * currentTotalSize).toLong(), unknownSizeLabel)} / ${formatBytes(currentTotalSize, unknownSizeLabel)}"
+                                    else stringResource(R.string.downloaded_size, formatBytes(downloadedBytes, unknownSizeLabel)),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            } else if (currentTotalSize > 0) {
+                                Text(
+                                    formatBytes(currentTotalSize, unknownSizeLabel),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                             Text(
                                 text = stringResource(R.string.export_running_in_background_hint),
                                 style = MaterialTheme.typography.bodySmall,

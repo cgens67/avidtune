@@ -553,6 +553,7 @@
     <string name="network">ネットワーク</string>
     <string name="translate_lyrics_prompt">この曲にはお使いの言語以外の歌詞が含まれているようです。翻訳しますか？</string>
     <string name="translate_zh_tw_prompt">この曲は繁体字中国語のようです。簡体字中国語に変換しますか？</string>
+    <string name="translate_zh_cn_prompt">この曲は簡体字中国語のようです。繁体字中国語に変換しますか？</string>
     <string name="show_original">原文を表示</string>
     <string name="translation_failed">翻訳に失敗しました</string>
     <string name="new_version_available">"アプリが更新できます"</string>

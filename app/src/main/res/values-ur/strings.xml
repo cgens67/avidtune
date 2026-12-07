@@ -682,6 +682,7 @@
     <!-- Lyrics Translate -->
     <string name="translate_lyrics_prompt">ایسا لگتا ہے کہ اس گانے میں ایسے الفاظ ہیں جو آپ کی زبان کے نہیں ہیں، کیا ترجمہ کریں؟</string>
     <string name="translate_zh_tw_prompt">ایسا لگتا ہے کہ یہ گانا روایتی چینی (Traditional Chinese) میں ہے، کیا اسے آسان چینی (Simplified) میں تبدیل کریں؟</string>
+    <string name="translate_zh_cn_prompt">ایسا لگتا ہے کہ یہ گانا آسان چینی (Simplified Chinese) میں ہے، کیا اسے روایتی چینی (Traditional) میں تبدیل کریں؟</string>
     <string name="show_original">اصل دکھائیں</string>
     <string name="translation_failed">ترجمہ ناکام ہو گیا</string>
     

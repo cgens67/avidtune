@@ -553,6 +553,7 @@
     <string name="network">네트워크</string>
     <string name="translate_lyrics_prompt">이 노래에 사용 중인 언어와 다른 언어가 포함된 것 같습니다. 번역할까요?</string>
     <string name="translate_zh_tw_prompt">이 노래는 중국어 번체인 것 같습니다. 중국어 간체로 변환할까요?</string>
+    <string name="translate_zh_cn_prompt">이 노래는 중국어 간체인 것 같습니다. 중국어 번체로 변환할까요?</string>
     <string name="show_original">원문 보기</string>
     <string name="translation_failed">번역 실패</string>
     <string name="new_version_available">새로운 버전 있습니다</string>

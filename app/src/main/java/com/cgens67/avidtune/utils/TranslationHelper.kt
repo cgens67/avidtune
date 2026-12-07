@@ -135,8 +135,36 @@ object TranslationHelper {
         '內' to '内', '霧' to '雾',
     )
 
+    private val AMBIGUOUS_SIMP_IN_TRAD: Set<Char> = setOf(
+        '台', '云', '后', '里', '余', '几', '丑', '干', '面', '系', '于', '准', '叶', '斗'
+    )
+
     private val TRAD_ONLY_CHARS: Set<Char> by lazy { TRAD_TO_SIMP.keys - TRAD_TO_SIMP.values }
-    private val SIMP_ONLY_CHARS: Set<Char> by lazy { TRAD_TO_SIMP.values.toSet() - TRAD_TO_SIMP.keys }
+    private val SIMP_ONLY_CHARS: Set<Char> by lazy {
+        (TRAD_TO_SIMP.values.toSet() - TRAD_TO_SIMP.keys) - AMBIGUOUS_SIMP_IN_TRAD
+    }
+
+    private val SIMP_TO_TRAD: Map<Char, Char> by lazy {
+        buildMap {
+            for ((trad, simp) in TRAD_TO_SIMP) {
+                putIfAbsent(simp, trad)
+            }
+            // Prefer primary Traditional forms for one-to-many Simplified mappings (API < 29 fallback)
+            put('发', '發')
+            put('干', '幹')
+            put('台', '台')
+            put('后', '後')
+            put('里', '裡')
+            put('余', '餘')
+            put('面', '面')
+            put('云', '雲')
+            put('系', '係')
+            put('于', '於')
+            put('准', '準')
+            put('叶', '葉')
+            put('斗', '鬥')
+        }
+    }
 
     fun isLikelyTraditionalChinese(text: String): Boolean {
         if (text.isBlank()) return false
@@ -162,9 +190,38 @@ object TranslationHelper {
         return tradCount >= 2 && tradCount > simpCount * 2
     }
 
+    fun isLikelySimplifiedChinese(text: String): Boolean {
+        if (text.isBlank()) return false
+        var cjkCount = 0
+        var kanaOrHangulCount = 0
+        var tradCount = 0
+        var simpCount = 0
+
+        for (ch in text) {
+            val code = ch.code
+            when {
+                code in 0x3040..0x30FF || code in 0xAC00..0xD7AF -> kanaOrHangulCount++
+                code in 0x4E00..0x9FFF || code in 0x3400..0x4DBF -> {
+                    cjkCount++
+                    if (ch in TRAD_ONLY_CHARS) tradCount++
+                    else if (ch in SIMP_ONLY_CHARS) simpCount++
+                }
+            }
+        }
+
+        if (cjkCount < 2) return false
+        if (kanaOrHangulCount >= 3 || kanaOrHangulCount * 5 > cjkCount) return false
+        return simpCount >= 2 && simpCount > tradCount * 2
+    }
+
     @RequiresApi(Build.VERSION_CODES.Q)
     private fun transliterateTraditionalToSimplifiedQ(text: String): String {
         return Transliterator.getInstance("Traditional-Simplified").transliterate(text)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun transliterateSimplifiedToTraditionalQ(text: String): String {
+        return Transliterator.getInstance("Simplified-Traditional").transliterate(text)
     }
 
     fun convertTraditionalToSimplified(text: String): String {
@@ -176,6 +233,19 @@ object TranslationHelper {
         val sb = StringBuilder(text.length)
         for (ch in text) {
             sb.append(TRAD_TO_SIMP[ch] ?: ch)
+        }
+        return sb.toString()
+    }
+
+    fun convertSimplifiedToTraditional(text: String): String {
+        if (text.isEmpty()) return text
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val icuResult = runCatching { transliterateSimplifiedToTraditionalQ(text) }.getOrNull()
+            if (!icuResult.isNullOrEmpty()) return icuResult
+        }
+        val sb = StringBuilder(text.length)
+        for (ch in text) {
+            sb.append(SIMP_TO_TRAD[ch] ?: ch)
         }
         return sb.toString()
     }

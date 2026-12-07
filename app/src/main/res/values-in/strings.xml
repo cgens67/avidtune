@@ -553,6 +553,7 @@ Aplikasi akan dimulai ulang secara otomatis.</string>
     <string name="network">Jaringan</string>
     <string name="translate_lyrics_prompt">Lagu ini tampaknya berisi lirik yang bukan dalam bahasa Anda, terjemahkan?</string>
     <string name="translate_zh_tw_prompt">Lagu ini tampaknya berbahasa Mandarin Tradisional, ubah ke Mandarin Sederhana?</string>
+    <string name="translate_zh_cn_prompt">Lagu ini tampaknya berbahasa Mandarin Sederhana, ubah ke Mandarin Tradisional?</string>
     <string name="show_original">Tampilkan Asli</string>
     <string name="translation_failed">Terjemahan gagal</string>
     <string name="new_version_available">Versi baru tersedia</string>

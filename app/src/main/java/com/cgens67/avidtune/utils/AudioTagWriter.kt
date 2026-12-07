@@ -96,8 +96,15 @@ object AudioTagWriter {
                 (header[2].toInt() and 0xFF) == 0xDF &&
                 (header[3].toInt() and 0xFF) == 0xA3
 
+            val isId3 = header[0] == 'I'.code.toByte() &&
+                header[1] == 'D'.code.toByte() &&
+                header[2] == '3'.code.toByte()
+
+            val isMpegSync = (header[0].toInt() and 0xFF) == 0xFF &&
+                (header[1].toInt() and 0xE0) == 0xE0
+
             when {
-                isMp4 || targetExt.equals("m4a", ignoreCase = true) -> {
+                isMp4 -> {
                     writeMp4Tags(inputFile, outputFile, metadata)
                 }
                 isOgg -> {
@@ -105,6 +112,12 @@ object AudioTagWriter {
                 }
                 isWebm -> {
                     remuxWebmOpusToOgg(inputFile, outputFile, metadata)
+                }
+                isId3 || isMpegSync || targetExt.equals("mp3", ignoreCase = true) -> {
+                    writeMp3Tags(inputFile, outputFile, metadata)
+                }
+                targetExt.equals("m4a", ignoreCase = true) -> {
+                    writeMp4Tags(inputFile, outputFile, metadata)
                 }
                 else -> false
             }
@@ -947,6 +960,133 @@ object AudioTagWriter {
             crc = (crc shl 8) xor OGG_CRC_TABLE[idx]
         }
         return crc
+    }
+
+    // ============================================================================================
+    // MP3 ID3v2.3 Metadata Writer (TIT2, TPE1, TALB, TPE2, TYER, TRCK, USLT, APIC)
+    // ============================================================================================
+
+    private fun writeMp3Tags(
+        inputFile: File,
+        outputFile: File,
+        metadata: AudioExportMetadata,
+    ): Boolean {
+        val framesOut = ByteArrayOutputStream()
+        fun addText(id: String, value: String?) {
+            val cleaned = value?.trim()?.takeIf { it.isNotEmpty() } ?: return
+            framesOut.write(buildId3TextFrame(id, cleaned))
+        }
+
+        addText("TIT2", metadata.title)
+        addText("TPE1", metadata.artist)
+        addText("TALB", metadata.album)
+        addText("TPE2", metadata.albumArtist ?: metadata.artist)
+        metadata.year?.takeIf { it > 0 }?.let { addText("TYER", it.toString()) }
+        metadata.trackNumber?.takeIf { it > 0 }?.let { track ->
+            val trackValue = if (metadata.totalTracks != null && metadata.totalTracks > 0) {
+                "$track/${metadata.totalTracks}"
+            } else {
+                track.toString()
+            }
+            addText("TRCK", trackValue)
+        }
+        addText("TSSE", "AvidTune")
+        metadata.lyrics?.trim()?.takeIf { it.isNotEmpty() }?.let { lyrics ->
+            framesOut.write(buildId3UsltFrame(lyrics))
+        }
+        metadata.artworkBytes?.takeIf { it.isNotEmpty() }?.let { art ->
+            framesOut.write(buildId3ApicFrame(art, metadata.artworkMimeType))
+        }
+
+        val framesBytes = framesOut.toByteArray()
+        val id3Header = ByteArray(10)
+        id3Header[0] = 'I'.code.toByte()
+        id3Header[1] = 'D'.code.toByte()
+        id3Header[2] = '3'.code.toByte()
+        id3Header[3] = 3.toByte() // ID3v2.3
+        id3Header[4] = 0.toByte()
+        id3Header[5] = 0.toByte()
+        val syncSafeSize = framesBytes.size
+        id3Header[6] = ((syncSafeSize ushr 21) and 0x7F).toByte()
+        id3Header[7] = ((syncSafeSize ushr 14) and 0x7F).toByte()
+        id3Header[8] = ((syncSafeSize ushr 7) and 0x7F).toByte()
+        id3Header[9] = (syncSafeSize and 0x7F).toByte()
+
+        val audioStartOffset = detectId3v2EndOffset(inputFile)
+
+        FileOutputStream(outputFile).use { fos ->
+            fos.write(id3Header)
+            fos.write(framesBytes)
+            copyRemaining(inputFile, fos, audioStartOffset)
+            fos.flush()
+        }
+        return true
+    }
+
+    private fun detectId3v2EndOffset(file: File): Long {
+        if (file.length() < 10L) return 0L
+        val head = ByteArray(10)
+        FileInputStream(file).use { fis ->
+            val n = fis.read(head)
+            if (n < 10) return 0L
+        }
+        if (head[0] != 'I'.code.toByte() || head[1] != 'D'.code.toByte() || head[2] != '3'.code.toByte()) {
+            return 0L
+        }
+        val flags = head[5].toInt() and 0xFF
+        val size = ((head[6].toInt() and 0x7F) shl 21) or
+            ((head[7].toInt() and 0x7F) shl 14) or
+            ((head[8].toInt() and 0x7F) shl 7) or
+            (head[9].toInt() and 0x7F)
+        val footerSize = if ((flags and 0x10) != 0) 10L else 0L
+        val total = 10L + size.toLong() + footerSize
+        return if (total in 10L..file.length()) total else 0L
+    }
+
+    private fun buildId3TextFrame(frameId: String, text: String): ByteArray {
+        val textBytes = text.toByteArray(StandardCharsets.UTF_16LE)
+        val payload = ByteArrayOutputStream(3 + textBytes.size)
+        payload.write(0x01) // UTF-16 with BOM
+        payload.write(0xFF)
+        payload.write(0xFE)
+        payload.write(textBytes)
+        return wrapId3v23Frame(frameId, payload.toByteArray())
+    }
+
+    private fun buildId3UsltFrame(lyrics: String): ByteArray {
+        val lyricsBytes = lyrics.toByteArray(StandardCharsets.UTF_16LE)
+        val payload = ByteArrayOutputStream(8 + lyricsBytes.size)
+        payload.write(0x01) // UTF-16 with BOM
+        payload.write("und".toByteArray(StandardCharsets.US_ASCII))
+        payload.write(0x00) // Empty content descriptor (UTF-16 null terminator)
+        payload.write(0x00)
+        payload.write(0xFF) // Text BOM
+        payload.write(0xFE)
+        payload.write(lyricsBytes)
+        return wrapId3v23Frame("USLT", payload.toByteArray())
+    }
+
+    private fun buildId3ApicFrame(artwork: ByteArray, mimeType: String): ByteArray {
+        val cleanMime = mimeType.ifBlank { "image/jpeg" }.toByteArray(StandardCharsets.ISO_8859_1)
+        val payload = ByteArrayOutputStream(cleanMime.size + 4 + artwork.size)
+        payload.write(0x00) // ISO-8859-1 for MIME & description
+        payload.write(cleanMime)
+        payload.write(0x00) // MIME null terminator
+        payload.write(0x03) // Picture type: Front cover
+        payload.write(0x00) // Empty description null terminator
+        payload.write(artwork)
+        return wrapId3v23Frame("APIC", payload.toByteArray())
+    }
+
+    private fun wrapId3v23Frame(frameId: String, payload: ByteArray): ByteArray {
+        val out = ByteArray(10 + payload.size)
+        val idBytes = frameId.toByteArray(StandardCharsets.US_ASCII)
+        System.arraycopy(idBytes, 0, out, 0, 4)
+        writeUInt32BE(out, 4, payload.size.toLong())
+        out[8] = 0
+        out[9] = 0
+        System.arraycopy(payload, 0, out, 10, payload.size)
+        return out
     }
 
     // ============================================================================================

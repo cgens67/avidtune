@@ -30,6 +30,7 @@ mpandroidchart = "v3.1.0"
 innertubex = "v0.11.0"
 desugaring = "2.1.5"
 glyphmind = "0.1.0"
+jump3r = "1.0.5"
 
 [libraries]
 annotation = { module = "androidx.annotation:annotation", version.ref = "annotation" }
@@ -117,6 +118,7 @@ work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version
 constraintlayout = { group = "androidx.constraintlayout", name = "constraintlayout", version.ref = "constraintlayout" }
 itextg = { group = "com.itextpdf", name = "itextg", version.ref = "itextg" }
 mpandroidchart = { group = "com.github.PhilJay", name = "MPAndroidChart", version.ref = "mpandroidchart" }
+jump3r = { group = "de.sciss", name = "jump3r", version.ref = "jump3r" }
 
 [plugins]
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }

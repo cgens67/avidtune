@@ -599,6 +599,7 @@
     <string name="network">Rede</string>
     <string name="translate_lyrics_prompt">Esta música parece ter palavras de outro idioma, traduzir?</string>
     <string name="translate_zh_tw_prompt">Esta música parece estar em chinês tradicional, converter para chinês simplificado?</string>
+    <string name="translate_zh_cn_prompt">Esta música parece estar em chinês simplificado, converter para chinês tradicional?</string>
     <string name="show_original">Mostrar original</string>
     <string name="translation_failed">Falha na tradução</string>
     <string name="new_version_available">Nova versão disponível</string>
@@ -1723,4 +1724,5 @@
     <string name="export_tempo_pitch_original">Original (1,00x)</string>
     <string name="export_tempo_pitch_summary">Andamento %1$.2fx • Tom %2$.2fx</string>
     <string name="export_effects_m4a_note">Ajustes de andamento e tom são renderizados em M4A (AAC) sem alterar a reprodução atual.</string>
+    <string name="export_audio_mp3_note">O áudio é codificado em MP3 universal com tags ID3v2, capa e letras (além de andamento e tom opcionais).</string>
 </resources>

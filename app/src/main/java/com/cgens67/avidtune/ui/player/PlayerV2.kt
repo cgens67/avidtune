@@ -808,6 +808,12 @@ fun PlayerV2(
     var isRomanizedV2 by rememberSaveable(resolvedMetadata?.id, enableLyricsRomanization) {
         mutableStateOf(enableLyricsRomanization)
     }
+    var isLyricsTranslatedV2 by remember(resolvedMetadata?.id) {
+        mutableStateOf(false)
+    }
+    var translateTriggerV2 by remember {
+        mutableIntStateOf(0)
+    }
 
     val playerBackground by rememberEnumPreference(
         key = PlayerBackgroundStyleKey,
@@ -1065,6 +1071,8 @@ fun PlayerV2(
             currentSkipSegments = currentSkipSegments,
             sponsorBlockEnabled = sponsorBlockEnabled,
             showRomanized = isRomanizedV2,
+            translateTrigger = translateTriggerV2,
+            onTranslatedStateChange = { isLyricsTranslatedV2 = it },
             onOpenFullscreenVideo = onOpenFullscreenVideo,
             onOpenVideoQuality = onOpenVideoQuality,
             showCommentsSheet = showCommentsSheet,
@@ -1120,6 +1128,10 @@ fun PlayerV2(
             sponsorBlockEnabled = sponsorBlockEnabled,
             showRomanized = isRomanizedV2,
             onToggleRomanized = { isRomanizedV2 = !isRomanizedV2 },
+            isLyricsTranslated = isLyricsTranslatedV2,
+            translateTrigger = translateTriggerV2,
+            onTranslateClick = { translateTriggerV2++ },
+            onTranslatedStateChange = { isLyricsTranslatedV2 = it },
             onOpenFullscreenVideo = onOpenFullscreenVideo,
             onOpenVideoQuality = onOpenVideoQuality,
             showCommentsSheet = showCommentsSheet,
@@ -1233,6 +1245,8 @@ private fun PlayerV2Landscape(
     currentSkipSegments: List<Pair<Long, Long>> = emptyList(),
     sponsorBlockEnabled: Boolean = false,
     showRomanized: Boolean = false,
+    translateTrigger: Int = 0,
+    onTranslatedStateChange: (Boolean) -> Unit = {},
     onOpenFullscreenVideo: () -> Unit = {},
     onOpenVideoQuality: () -> Unit = {},
     showCommentsSheet: Boolean = false,
@@ -2069,7 +2083,9 @@ private fun PlayerV2Landscape(
                             showLyrics = true,
                             positionProvider = { sliderPosition ?: playerConnection.player.currentPosition },
                             textColor = adaptivePrimary,
-                            showRomanized = showRomanized
+                            showRomanized = showRomanized,
+                            translateTrigger = translateTrigger,
+                            onTranslatedStateChange = onTranslatedStateChange,
                         )
                     } else if (currentUiState == PlayerInternalState.QUEUE) {
                         QueueV2(
@@ -2129,6 +2145,10 @@ private fun PlayerV2Portrait(
     sponsorBlockEnabled: Boolean = false,
     showRomanized: Boolean = false,
     onToggleRomanized: () -> Unit = {},
+    isLyricsTranslated: Boolean = false,
+    translateTrigger: Int = 0,
+    onTranslateClick: () -> Unit = {},
+    onTranslatedStateChange: (Boolean) -> Unit = {},
     onOpenFullscreenVideo: () -> Unit = {},
     onOpenVideoQuality: () -> Unit = {},
     showCommentsSheet: Boolean = false,
@@ -2720,6 +2740,8 @@ private fun PlayerV2Portrait(
                                                         lyricsEntity = currentLyrics,
                                                         mediaMetadata = mediaMetadata!!,
                                                         onDismiss = menuState::dismiss,
+                                                        isTranslated = isLyricsTranslated,
+                                                        onTranslateClick = onTranslateClick,
                                                         isRomanized = showRomanized,
                                                         onRomanizeClick = onToggleRomanized,
                                                         navController = navController
@@ -2753,7 +2775,9 @@ private fun PlayerV2Portrait(
                                             showLyrics = true,
                                             positionProvider = { sliderPosition ?: playerConnection.player.currentPosition },
                                             textColor = adaptivePrimary,
-                                            showRomanized = showRomanized
+                                            showRomanized = showRomanized,
+                                            translateTrigger = translateTrigger,
+                                            onTranslatedStateChange = onTranslatedStateChange,
                                         )
 
                                         Box(

@@ -740,7 +740,7 @@ private fun SingleExportTransferCard(
                             },
                         )
                         if (task.totalSizeBytes > 0L) {
-                            val sizeText = if (task.state == ExportState.SUCCESS) {
+                            val sizeText = if (task.state == ExportState.SUCCESS || task.phase != ExportPhase.DOWNLOADING) {
                                 formatTransferBytes(task.totalSizeBytes)
                             } else {
                                 "${formatTransferBytes(task.downloadedBytes)} / ${formatTransferBytes(task.totalSizeBytes)}"
@@ -749,6 +749,19 @@ private fun SingleExportTransferCard(
                                 text = sizeText,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
+                        if (task.state == ExportState.DOWNLOADING &&
+                            task.phase == ExportPhase.PROCESSING_AUDIO &&
+                            task.progress > 0f
+                        ) {
+                            Text(
+                                text = "${(task.progress * 100).toInt().coerceIn(0, 100)}%",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
                                 maxLines = 1,
                                 softWrap = false,
                             )
@@ -778,7 +791,9 @@ private fun SingleExportTransferCard(
                     )
                 }
                 task.state == ExportState.DOWNLOADING -> {
-                    if (task.totalSizeBytes > 0L) {
+                    val showDeterminate = (task.phase == ExportPhase.DOWNLOADING && task.totalSizeBytes > 0L) ||
+                        (task.phase == ExportPhase.PROCESSING_AUDIO && task.progress > 0f)
+                    if (showDeterminate) {
                         LinearWavyProgressIndicator(
                             progress = { task.progress.coerceIn(0f, 1f) },
                             modifier = Modifier.fillMaxWidth(),

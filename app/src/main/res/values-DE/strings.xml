@@ -679,6 +679,7 @@
     <!-- Lyrics Translate -->
     <string name="translate_lyrics_prompt">Dieser Song scheint Wörter in einer anderen Sprache zu enthalten. Übersetzen?</string>
     <string name="translate_zh_tw_prompt">Dieser Song scheint in traditionellem Chinesisch zu sein. In vereinfachtes Chinesisch konvertieren?</string>
+    <string name="translate_zh_cn_prompt">Dieser Song scheint in vereinfachtem Chinesisch zu sein. In traditionelles Chinesisch konvertieren?</string>
     <string name="show_original">Original anzeigen</string>
     <string name="translation_failed">Übersetzung fehlgeschlagen</string>
 
