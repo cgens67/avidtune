@@ -10,15 +10,20 @@ import android.os.Environment
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,9 +50,10 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -74,6 +80,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -393,14 +400,57 @@ private fun OngoingDownloadsEntryCard(
         MaterialTheme.colorScheme.onSurface
     }
 
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val cardCorner by animateDpAsState(
+        targetValue = if (isPressed) 18.dp else 28.dp,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "ongoingEntryCardCorner",
+    )
+    val cardScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.985f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "ongoingEntryCardScale",
+    )
+    val ctaCorner by animateDpAsState(
+        targetValue = if (isPressed) 10.dp else 20.dp,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "ongoingEntryCtaCorner",
+    )
+    val ctaScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.93f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "ongoingEntryCtaScale",
+    )
+
     Card(
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(cardCorner),
         colors = CardDefaults.cardColors(containerColor = containerColor),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
-            .clickable(onClick = onClick)
+            .graphicsLayer {
+                scaleX = cardScale
+                scaleY = cardScale
+            }
+            .clip(RoundedCornerShape(cardCorner))
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(),
+                onClick = onClick,
+            )
             .testTag("storage_ongoing_downloads_card"),
     ) {
         Column(
@@ -449,9 +499,13 @@ private fun OngoingDownloadsEntryCard(
                 }
 
                 Surface(
-                    shape = CircleShape,
+                    shape = RoundedCornerShape(ctaCorner),
                     color = if (hasOngoing) MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
                     else MaterialTheme.colorScheme.surfaceContainerHighest,
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = ctaScale
+                        scaleY = ctaScale
+                    },
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -699,7 +753,10 @@ private fun ExpressiveStorageCategoryCard(
                 if (onManageClick != null) {
                     FilledTonalButton(
                         onClick = onManageClick,
-                        shape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 6.dp, bottomEnd = 6.dp),
+                        shapes = ButtonDefaults.shapes(
+                            shape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 6.dp, bottomEnd = 6.dp),
+                            pressedShape = RoundedCornerShape(12.dp),
+                        ),
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp)
@@ -722,11 +779,14 @@ private fun ExpressiveStorageCategoryCard(
 
                 FilledTonalButton(
                     onClick = onClearClick,
-                    shape = if (onManageClick != null) {
-                        RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 20.dp, bottomEnd = 20.dp)
-                    } else {
-                        CircleShape
-                    },
+                    shapes = ButtonDefaults.shapes(
+                        shape = if (onManageClick != null) {
+                            RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 20.dp, bottomEnd = 20.dp)
+                        } else {
+                            CircleShape
+                        },
+                        pressedShape = RoundedCornerShape(12.dp),
+                    ),
                     colors = ButtonDefaults.filledTonalButtonColors(
                         containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f),
                         contentColor = MaterialTheme.colorScheme.onErrorContainer,
@@ -1129,7 +1189,7 @@ private fun CachedSongsBottomSheet(
                 }
 
                 if (displayedSongs.isNotEmpty()) {
-                    IconButton(
+                    FilledTonalIconButton(
                         onClick = {
                             coroutineScope.launch(Dispatchers.IO) {
                                 try {
@@ -1144,11 +1204,15 @@ private fun CachedSongsBottomSheet(
                                 }
                             }
                         },
+                        shapes = IconButtonDefaults.shapes(),
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.75f),
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                        ),
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.delete),
                             contentDescription = stringResource(R.string.clear_all_downloads),
-                            tint = MaterialTheme.colorScheme.error,
                         )
                     }
                 }
@@ -1244,11 +1308,17 @@ private fun CachedSongItem(
                 )
             }
 
-            IconButton(onClick = onDeleteClick) {
+            FilledTonalIconButton(
+                onClick = onDeleteClick,
+                shapes = IconButtonDefaults.shapes(),
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f),
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                ),
+            ) {
                 Icon(
                     painter = painterResource(R.drawable.delete),
                     contentDescription = stringResource(R.string.clear_song_cache),
-                    tint = MaterialTheme.colorScheme.error,
                     modifier = Modifier.size(20.dp),
                 )
             }

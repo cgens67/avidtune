@@ -652,8 +652,11 @@ fun AppearanceSettings(
                         valueText = {
                             when (it) {
                                 MiniPlayerStyle.DEFAULT -> stringResource(R.string.default_style)
-                                MiniPlayerStyle.APPLE -> stringResource(R.string.apple_music)
+                                MiniPlayerStyle.APPLE -> stringResource(R.string.mini_player_expressive_card)
                                 MiniPlayerStyle.MODERN -> stringResource(R.string.mini_player_modern)
+                                MiniPlayerStyle.VINYL_DISC -> stringResource(R.string.mini_player_vinyl)
+                                MiniPlayerStyle.DOCKED_BAR -> stringResource(R.string.mini_player_docked)
+                                MiniPlayerStyle.COMPACT_CAPSULE -> stringResource(R.string.mini_player_capsule)
                             }
                         },
                     )

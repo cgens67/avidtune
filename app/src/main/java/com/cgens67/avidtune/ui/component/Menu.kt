@@ -6,7 +6,13 @@ package com.cgens67.avidtune.ui.component
  */
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,9 +29,14 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.unit.dp
 
@@ -38,16 +49,50 @@ fun MenuGroup(
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         items.forEachIndexed { index, item ->
-            val shape = when {
-                items.size == 1 -> RoundedCornerShape(24.dp)
-                index == 0 -> RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 6.dp, bottomEnd = 6.dp)
-                index == items.size - 1 -> RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 24.dp, bottomEnd = 24.dp)
-                else -> RoundedCornerShape(6.dp)
-            }
+            val interactionSource = remember(index, items.size) { MutableInteractionSource() }
+            val isPressed by interactionSource.collectIsPressedAsState()
+            val clickable = item.onClick != null
+            val targetTopCorner = if (isPressed && clickable) 14.dp else if (index == 0) 24.dp else 6.dp
+            val targetBottomCorner = if (isPressed && clickable) 14.dp else if (index == items.lastIndex) 24.dp else 6.dp
+            val topCorner by animateDpAsState(
+                targetValue = targetTopCorner,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                ),
+                label = "menuGroupTopCorner"
+            )
+            val bottomCorner by animateDpAsState(
+                targetValue = targetBottomCorner,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                ),
+                label = "menuGroupBottomCorner"
+            )
+            val scale by animateFloatAsState(
+                targetValue = if (isPressed && clickable) 0.985f else 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMedium
+                ),
+                label = "menuGroupItemScale"
+            )
+            val shape = RoundedCornerShape(
+                topStart = topCorner,
+                topEnd = topCorner,
+                bottomStart = bottomCorner,
+                bottomEnd = bottomCorner
+            )
 
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                    .clip(shape)
                     .animateContentSize(),
                 shape = shape,
                 colors = item.cardColors ?: CardDefaults.cardColors(
@@ -55,7 +100,10 @@ fun MenuGroup(
                 ),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
-                Material3MenuItemRow(item = item)
+                Material3MenuItemRow(
+                    item = item,
+                    interactionSource = interactionSource,
+                )
             }
         }
     }
@@ -63,13 +111,16 @@ fun MenuGroup(
 
 @Composable
 private fun Material3MenuItemRow(
-    item: MenuItemData
+    item: MenuItemData,
+    interactionSource: MutableInteractionSource,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(
                 enabled = item.onClick != null,
+                interactionSource = interactionSource,
+                indication = ripple(),
                 onClick = { item.onClick?.invoke() }
             )
             .padding(horizontal = 20.dp, vertical = 16.dp),

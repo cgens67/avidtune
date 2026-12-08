@@ -214,6 +214,28 @@ object Updater {
         }
     }
 
+    private fun extractSingleReleaseTag(element: org.jsoup.nodes.Element): String? {
+        val uniqueTags = element.select("a[href*=/releases/tag/]")
+            .mapNotNull { link ->
+                val raw = link.attr("href").substringAfter("/releases/tag/", "").substringBefore("?").substringBefore("#")
+                runCatching { URLDecoder.decode(raw, "UTF-8") }.getOrNull()?.trim()?.takeIf { it.isNotBlank() }
+            }
+            .distinct()
+        return if (uniqueTags.size == 1) uniqueTags.first() else null
+    }
+
+    private fun isPreReleaseCard(section: org.jsoup.nodes.Element, tagName: String): Boolean {
+        val headerClone = section.clone()
+        headerClone.select("div.markdown-body").remove()
+        val labelText = headerClone.select("span.Label, span[title*=Pre-release], span[title*=Prerelease], [data-test-selector='prerelease-badge']").text()
+        if (labelText.contains("Pre-release", ignoreCase = true) ||
+            labelText.contains("Prerelease", ignoreCase = true)
+        ) {
+            return true
+        }
+        return tagName.removePrefix("v").contains("-")
+    }
+
     private fun fetchPrereleaseFlagsFromHtml(httpClient: OkHttpClient): Map<String, Boolean> {
         return runCatching {
             val req = Request.Builder()
@@ -226,15 +248,8 @@ object Updater {
                 val doc = Jsoup.parse(html)
                 val map = mutableMapOf<String, Boolean>()
                 for (section in doc.select("section")) {
-                    val tagLink = section.selectFirst("a[href*=/releases/tag/]") ?: continue
-                    val rawTag = tagLink.attr("href").substringAfter("/releases/tag/").substringBefore("?")
-                    val tag = URLDecoder.decode(rawTag, "UTF-8").trim()
-                    if (tag.isNotBlank()) {
-                        val badgeText = section.select("span.Label, span[title*=Pre-release], span").text()
-                        val isPre = badgeText.contains("Pre-release", ignoreCase = true) ||
-                            badgeText.contains("Prerelease", ignoreCase = true)
-                        map[tag] = isPre
-                    }
+                    val tag = extractSingleReleaseTag(section) ?: continue
+                    map[tag] = isPreReleaseCard(section, tag)
                 }
                 map
             }
@@ -325,16 +340,12 @@ object Updater {
                 var addedOnThisPage = 0
 
                 for (section in sections) {
-                    val tagLink = section.selectFirst("a[href*=/releases/tag/]") ?: continue
-                    val rawTag = tagLink.attr("href").substringAfter("/releases/tag/").substringBefore("?")
-                    val tagName = runCatching { URLDecoder.decode(rawTag, "UTF-8") }.getOrDefault(rawTag).trim()
-                    if (tagName.isBlank() || !seen.add(tagName)) continue
+                    val tagName = extractSingleReleaseTag(section) ?: continue
+                    if (!seen.add(tagName)) continue
 
                     val title = section.selectFirst("h1, h2, a.Link--primary")?.text()?.trim()?.ifBlank { tagName } ?: tagName
                     val dateTime = section.selectFirst("relative-time[datetime]")?.attr("datetime")?.trim().orEmpty()
-                    val badgeText = section.select("span.Label, span").text()
-                    val isPre = badgeText.contains("Pre-release", ignoreCase = true) ||
-                        tagName.removePrefix("v").contains("-")
+                    val isPre = isPreReleaseCard(section, tagName)
                     val bodyText = section.selectFirst("div.markdown-body")?.wholeText()?.trim().orEmpty()
 
                     val assets = JSONArray().apply {

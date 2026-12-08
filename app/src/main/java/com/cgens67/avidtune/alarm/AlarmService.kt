@@ -326,6 +326,7 @@ class AlarmService : Service() {
                         videoId = mediaId,
                         audioQuality = audioQuality,
                         connectivityManager = connectivityManager,
+                        context = this@AlarmService,
                     ).getOrNull()
                 }
             }.getOrNull()
@@ -338,7 +339,7 @@ class AlarmService : Service() {
 
             val altData = runCatching {
                 runBlocking(Dispatchers.IO) {
-                    AlternativeStreamClient.getStreamData(mediaId)
+                    AlternativeStreamClient.getStreamData(mediaId, audioQuality)
                 }
             }.getOrNull() ?: throw IllegalStateException("Unable to resolve alarm stream for $mediaId")
 

@@ -20,6 +20,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -53,6 +54,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -72,6 +74,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -106,6 +109,7 @@ import com.cgens67.avidtune.models.MediaMetadata
 import com.cgens67.avidtune.models.toMediaMetadata
 import com.cgens67.avidtune.playback.PlayerConnection
 import com.cgens67.avidtune.ui.screens.settings.DarkMode
+import com.cgens67.avidtune.utils.makeTimeString
 import com.cgens67.avidtune.utils.rememberEnumPreference
 import com.cgens67.avidtune.utils.rememberPreference
 import com.cgens67.innertube.YouTube
@@ -288,6 +292,39 @@ fun MiniPlayer(
                     playerConnection = playerConnection,
                     pureBlack = pureBlack,
                     playerBackground = playerBackground,
+                    isLiveMesh = playerBackground == PlayerBackgroundStyle.LIVE_MESH,
+                    isExplicit = isExplicit
+                )
+            }
+            MiniPlayerStyle.VINYL_DISC -> {
+                VinylMiniPlayerContent(
+                    offsetX = offsetX,
+                    position = position,
+                    duration = duration,
+                    playerConnection = playerConnection,
+                    pureBlack = pureBlack,
+                    isLiveMesh = playerBackground == PlayerBackgroundStyle.LIVE_MESH,
+                    isExplicit = isExplicit
+                )
+            }
+            MiniPlayerStyle.DOCKED_BAR -> {
+                DockedBarMiniPlayerContent(
+                    offsetX = offsetX,
+                    position = position,
+                    duration = duration,
+                    playerConnection = playerConnection,
+                    pureBlack = pureBlack,
+                    isLiveMesh = playerBackground == PlayerBackgroundStyle.LIVE_MESH,
+                    isExplicit = isExplicit
+                )
+            }
+            MiniPlayerStyle.COMPACT_CAPSULE -> {
+                CompactCapsuleMiniPlayerContent(
+                    offsetX = offsetX,
+                    position = position,
+                    duration = duration,
+                    playerConnection = playerConnection,
+                    pureBlack = pureBlack,
                     isLiveMesh = playerBackground == PlayerBackgroundStyle.LIVE_MESH,
                     isExplicit = isExplicit
                 )
@@ -765,6 +802,676 @@ fun AppleMiniPlayerContent(
                     contentDescription = null,
                     tint = if (canSkipNext) onSurfaceColor else onSurfaceColor.copy(alpha = 0.3f),
                     modifier = Modifier.size(28.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniPlayerLiveMeshLayer(
+    thumbnailUrl: String?,
+    isPlaying: Boolean,
+) {
+    if (thumbnailUrl == null) return
+    val rotation = if (isPlaying) {
+        val infiniteTransition = rememberInfiniteTransition(label = "mini_mesh_shared")
+        val animatedRot by infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(tween(60000, easing = LinearEasing)),
+            label = "mini_mesh_shared_rot"
+        )
+        animatedRot
+    } else {
+        0f
+    }
+    val saturationMatrix = remember { ColorMatrix().apply { setToSaturation(1.6f) } }
+
+    Box(modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.5f; scaleY = 1.5f }) {
+        AsyncImage(
+            model = ImageRequest.Builder(LocalContext.current)
+                .data(thumbnailUrl)
+                .size(64, 64)
+                .allowHardware(true)
+                .build(),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            colorFilter = ColorFilter.colorMatrix(saturationMatrix),
+            modifier = Modifier
+                .fillMaxSize()
+                .blur(40.dp)
+                .graphicsLayer { rotationZ = rotation }
+        )
+        Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.32f)))
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun VinylMiniPlayerContent(
+    offsetX: Float,
+    position: Long,
+    duration: Long,
+    playerConnection: PlayerConnection,
+    pureBlack: Boolean,
+    isLiveMesh: Boolean,
+    isExplicit: Boolean = false,
+) {
+    val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
+    val currentSong by playerConnection.currentSong.collectAsState(initial = null)
+    val resolvedMetadata = rememberResolvedPlayerMetadata(rawMediaMetadata = mediaMetadata, currentSong = currentSong)
+    val displayMetadata = resolvedMetadata ?: mediaMetadata
+    val isPlaying by playerConnection.isPlaying.collectAsState()
+    val playbackState by playerConnection.playbackState.collectAsState()
+    val canSkipNext by playerConnection.canSkipNext.collectAsState()
+    val error by playerConnection.error.collectAsState()
+
+    val isSystemInDarkTheme = isSystemInDarkTheme()
+    val darkTheme by rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.AUTO)
+    val useDarkTheme = remember(darkTheme, isSystemInDarkTheme) {
+        if (darkTheme == DarkMode.AUTO) isSystemInDarkTheme else darkTheme == DarkMode.ON
+    }
+
+    val backgroundColor = when {
+        isLiveMesh -> Color.Black
+        pureBlack && useDarkTheme -> Color.Black
+        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+    val primaryColor = if (isLiveMesh) Color.White else MaterialTheme.colorScheme.primary
+    val onSurfaceColor = if (isLiveMesh) Color.White else MaterialTheme.colorScheme.onSurface
+    val secondaryColor = if (isLiveMesh) Color.White.copy(alpha = 0.72f) else MaterialTheme.colorScheme.onSurfaceVariant
+    val borderColor = if (isLiveMesh) Color.White.copy(alpha = 0.16f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+    val progress = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
+
+    val vinylAngle = remember { Animatable(0f) }
+    LaunchedEffect(isPlaying) {
+        if (isPlaying) {
+            while (true) {
+                val startAngle = vinylAngle.value % 360f
+                vinylAngle.snapTo(startAngle)
+                vinylAngle.animateTo(
+                    targetValue = startAngle + 360f,
+                    animationSpec = tween(durationMillis = 7000, easing = LinearEasing)
+                )
+            }
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(64.dp)
+            .offset { IntOffset(offsetX.roundToInt(), 0) }
+            .clip(RoundedCornerShape(20.dp))
+            .background(backgroundColor)
+            .border(1.dp, borderColor, RoundedCornerShape(20.dp))
+    ) {
+        if (isLiveMesh) {
+            MiniPlayerLiveMeshLayer(displayMetadata?.thumbnailUrl, isPlaying)
+        }
+
+        // Thin bottom progress accent
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(2.5.dp)
+                .align(Alignment.BottomCenter)
+                .drawWithContent {
+                    drawRect(onSurfaceColor.copy(alpha = 0.12f))
+                    drawRect(primaryColor, size = Size(size.width * progress, size.height))
+                }
+        )
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 10.dp)
+        ) {
+            // Spinning Vinyl Disc with album art label
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(48.dp)
+                    .graphicsLayer { rotationZ = vinylAngle.value }
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    drawCircle(color = Color(0xFF17171A))
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.14f),
+                        radius = size.minDimension * 0.44f,
+                        style = Stroke(width = 1.dp.toPx())
+                    )
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.09f),
+                        radius = size.minDimension * 0.36f,
+                        style = Stroke(width = 0.8.dp.toPx())
+                    )
+                }
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    if (displayMetadata?.thumbnailUrl != null) {
+                        AsyncImage(
+                            model = displayMetadata.thumbnailUrl,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        Icon(
+                            painter = painterResource(R.drawable.music_note),
+                            contentDescription = null,
+                            tint = secondaryColor,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(backgroundColor)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(10.dp))
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.Center
+            ) {
+                displayMetadata?.let { metadata ->
+                    Text(
+                        text = metadata.title,
+                        color = onSurfaceColor,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.basicMarquee(iterations = 1, initialDelayMillis = 2500, velocity = 30.dp)
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        MiniPlayerExplicitIcon(
+                            isExplicit = isExplicit || metadata.explicit,
+                            mediaId = metadata.id,
+                            tint = secondaryColor,
+                            modifier = Modifier.padding(end = 4.dp).size(13.dp)
+                        )
+                        if (metadata.artists.any { it.name.isNotBlank() }) {
+                            Text(
+                                text = metadata.artists.joinToString { it.name },
+                                color = secondaryColor,
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .weight(1f, fill = false)
+                                    .basicMarquee(iterations = 1, initialDelayMillis = 2500, velocity = 30.dp)
+                            )
+                        }
+                    }
+                    AnimatedVisibility(visible = error != null, enter = fadeIn(), exit = fadeOut()) {
+                        Text(
+                            text = stringResource(R.string.error_unknown),
+                            color = MaterialTheme.colorScheme.error,
+                            fontSize = 10.sp,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.width(6.dp))
+
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .size(42.dp)
+                    .clip(CircleShape)
+                    .background(primaryColor.copy(alpha = 0.16f))
+                    .clickable {
+                        if (playbackState == Player.STATE_ENDED) {
+                            playerConnection.player.seekTo(0, 0)
+                            playerConnection.player.playWhenReady = true
+                        } else {
+                            playerConnection.togglePlayPause()
+                        }
+                    }
+            ) {
+                CircularWavyProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.fillMaxSize(),
+                    color = primaryColor,
+                    trackColor = Color.Transparent,
+                )
+                Icon(
+                    painter = painterResource(
+                        when {
+                            playbackState == Player.STATE_ENDED -> R.drawable.replay
+                            isPlaying -> R.drawable.pause
+                            else -> R.drawable.play
+                        }
+                    ),
+                    contentDescription = stringResource(
+                        if (playbackState == Player.STATE_ENDED || !isPlaying) R.string.play_action else R.string.pause_action
+                    ),
+                    tint = primaryColor,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .clickable(enabled = canSkipNext) { playerConnection.seekToNext() }
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.skip_next),
+                    contentDescription = null,
+                    tint = if (canSkipNext) onSurfaceColor else onSurfaceColor.copy(alpha = 0.35f),
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun DockedBarMiniPlayerContent(
+    offsetX: Float,
+    position: Long,
+    duration: Long,
+    playerConnection: PlayerConnection,
+    pureBlack: Boolean,
+    isLiveMesh: Boolean,
+    isExplicit: Boolean = false,
+) {
+    val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
+    val currentSong by playerConnection.currentSong.collectAsState(initial = null)
+    val resolvedMetadata = rememberResolvedPlayerMetadata(rawMediaMetadata = mediaMetadata, currentSong = currentSong)
+    val displayMetadata = resolvedMetadata ?: mediaMetadata
+    val isPlaying by playerConnection.isPlaying.collectAsState()
+    val playbackState by playerConnection.playbackState.collectAsState()
+    val canSkipPrevious by playerConnection.canSkipPrevious.collectAsState()
+    val canSkipNext by playerConnection.canSkipNext.collectAsState()
+
+    val isSystemInDarkTheme = isSystemInDarkTheme()
+    val darkTheme by rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.AUTO)
+    val useDarkTheme = remember(darkTheme, isSystemInDarkTheme) {
+        if (darkTheme == DarkMode.AUTO) isSystemInDarkTheme else darkTheme == DarkMode.ON
+    }
+
+    val barShape = RoundedCornerShape(12.dp)
+    val backgroundColor = when {
+        isLiveMesh -> Color.Black
+        pureBlack && useDarkTheme -> Color.Black
+        else -> MaterialTheme.colorScheme.surfaceContainerLow
+    }
+    val primaryColor = if (isLiveMesh) Color.White else MaterialTheme.colorScheme.primary
+    val onSurfaceColor = if (isLiveMesh) Color.White else MaterialTheme.colorScheme.onSurface
+    val secondaryColor = if (isLiveMesh) Color.White.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant
+    val progress = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(64.dp)
+            .offset { IntOffset(offsetX.roundToInt(), 0) }
+            .clip(barShape)
+            .background(backgroundColor)
+            .border(1.dp, onSurfaceColor.copy(alpha = 0.08f), barShape)
+    ) {
+        if (isLiveMesh) {
+            MiniPlayerLiveMeshLayer(displayMetadata?.thumbnailUrl, isPlaying)
+        }
+
+        // Top linear progress bar
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(3.dp)
+                .align(Alignment.TopCenter)
+                .drawWithContent {
+                    drawRect(onSurfaceColor.copy(alpha = 0.1f))
+                    drawRect(primaryColor, size = Size(size.width * progress, size.height))
+                }
+        )
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(start = 10.dp, end = 8.dp, top = 3.dp)
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                if (displayMetadata?.thumbnailUrl != null) {
+                    AsyncImage(
+                        model = displayMetadata.thumbnailUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Icon(
+                        painter = painterResource(R.drawable.music_note),
+                        contentDescription = null,
+                        tint = secondaryColor,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(10.dp))
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.Center
+            ) {
+                displayMetadata?.let { metadata ->
+                    Text(
+                        text = metadata.title,
+                        color = onSurfaceColor,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.basicMarquee(iterations = 1, initialDelayMillis = 2500, velocity = 30.dp)
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        MiniPlayerExplicitIcon(
+                            isExplicit = isExplicit || metadata.explicit,
+                            mediaId = metadata.id,
+                            tint = secondaryColor,
+                            modifier = Modifier.padding(end = 4.dp).size(13.dp)
+                        )
+                        val artistText = metadata.artists.joinToString { it.name }.takeIf { it.isNotBlank() }
+                        val timeText = if (duration > 0L) {
+                            "${makeTimeString(position)} / ${makeTimeString(duration)}"
+                        } else null
+                        val subtitle = listOfNotNull(artistText, timeText).joinToString(" • ")
+                        if (subtitle.isNotBlank()) {
+                            Text(
+                                text = subtitle,
+                                color = secondaryColor,
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .weight(1f, fill = false)
+                                    .basicMarquee(iterations = 1, initialDelayMillis = 2500, velocity = 30.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.width(6.dp))
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .clickable(enabled = canSkipPrevious) { playerConnection.seekToPrevious() }
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.skip_previous),
+                        contentDescription = null,
+                        tint = if (canSkipPrevious) onSurfaceColor else onSurfaceColor.copy(alpha = 0.35f),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .width(44.dp)
+                        .height(36.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(
+                            if (isLiveMesh) Color.White.copy(alpha = 0.22f)
+                            else MaterialTheme.colorScheme.primaryContainer
+                        )
+                        .clickable {
+                            if (playbackState == Player.STATE_ENDED) {
+                                playerConnection.player.seekTo(0, 0)
+                                playerConnection.player.playWhenReady = true
+                            } else {
+                                playerConnection.togglePlayPause()
+                            }
+                        }
+                ) {
+                    Icon(
+                        painter = painterResource(
+                            when {
+                                playbackState == Player.STATE_ENDED -> R.drawable.replay
+                                isPlaying -> R.drawable.pause
+                                else -> R.drawable.play
+                            }
+                        ),
+                        contentDescription = stringResource(
+                            if (playbackState == Player.STATE_ENDED || !isPlaying) R.string.play_action else R.string.pause_action
+                        ),
+                        tint = if (isLiveMesh) Color.White else MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .clickable(enabled = canSkipNext) { playerConnection.seekToNext() }
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.skip_next),
+                        contentDescription = null,
+                        tint = if (canSkipNext) onSurfaceColor else onSurfaceColor.copy(alpha = 0.35f),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun CompactCapsuleMiniPlayerContent(
+    offsetX: Float,
+    position: Long,
+    duration: Long,
+    playerConnection: PlayerConnection,
+    pureBlack: Boolean,
+    isLiveMesh: Boolean,
+    isExplicit: Boolean = false,
+) {
+    val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
+    val currentSong by playerConnection.currentSong.collectAsState(initial = null)
+    val resolvedMetadata = rememberResolvedPlayerMetadata(rawMediaMetadata = mediaMetadata, currentSong = currentSong)
+    val displayMetadata = resolvedMetadata ?: mediaMetadata
+    val isPlaying by playerConnection.isPlaying.collectAsState()
+    val playbackState by playerConnection.playbackState.collectAsState()
+    val canSkipNext by playerConnection.canSkipNext.collectAsState()
+
+    val isSystemInDarkTheme = isSystemInDarkTheme()
+    val darkTheme by rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.AUTO)
+    val useDarkTheme = remember(darkTheme, isSystemInDarkTheme) {
+        if (darkTheme == DarkMode.AUTO) isSystemInDarkTheme else darkTheme == DarkMode.ON
+    }
+
+    val backgroundColor = when {
+        isLiveMesh -> Color.Black
+        pureBlack && useDarkTheme -> Color.Black
+        else -> MaterialTheme.colorScheme.surfaceContainerHighest
+    }
+    val primaryColor = if (isLiveMesh) Color.White else MaterialTheme.colorScheme.primary
+    val onPrimaryColor = if (isLiveMesh) Color.Black else MaterialTheme.colorScheme.onPrimary
+    val onSurfaceColor = if (isLiveMesh) Color.White else MaterialTheme.colorScheme.onSurface
+    val secondaryColor = if (isLiveMesh) Color.White.copy(alpha = 0.72f) else MaterialTheme.colorScheme.onSurfaceVariant
+    val progress = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(64.dp)
+            .offset { IntOffset(offsetX.roundToInt(), 0) }
+            .clip(CircleShape)
+            .background(backgroundColor)
+            .border(1.dp, onSurfaceColor.copy(alpha = 0.1f), CircleShape)
+            .drawWithContent {
+                drawContent()
+                drawRect(
+                    color = primaryColor.copy(alpha = 0.09f),
+                    size = Size(size.width * progress, size.height)
+                )
+            }
+    ) {
+        if (isLiveMesh) {
+            MiniPlayerLiveMeshLayer(displayMetadata?.thumbnailUrl, isPlaying)
+        }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 10.dp)
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                if (displayMetadata?.thumbnailUrl != null) {
+                    AsyncImage(
+                        model = displayMetadata.thumbnailUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Icon(
+                        painter = painterResource(R.drawable.music_note),
+                        contentDescription = null,
+                        tint = secondaryColor,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(10.dp))
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.Center
+            ) {
+                displayMetadata?.let { metadata ->
+                    Text(
+                        text = metadata.title,
+                        color = onSurfaceColor,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.basicMarquee(iterations = 1, initialDelayMillis = 2500, velocity = 30.dp)
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        MiniPlayerExplicitIcon(
+                            isExplicit = isExplicit || metadata.explicit,
+                            mediaId = metadata.id,
+                            tint = secondaryColor,
+                            modifier = Modifier.padding(end = 4.dp).size(13.dp)
+                        )
+                        if (metadata.artists.any { it.name.isNotBlank() }) {
+                            Text(
+                                text = metadata.artists.joinToString { it.name },
+                                color = secondaryColor,
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .weight(1f, fill = false)
+                                    .basicMarquee(iterations = 1, initialDelayMillis = 2500, velocity = 30.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(primaryColor)
+                    .clickable {
+                        if (playbackState == Player.STATE_ENDED) {
+                            playerConnection.player.seekTo(0, 0)
+                            playerConnection.player.playWhenReady = true
+                        } else {
+                            playerConnection.togglePlayPause()
+                        }
+                    }
+            ) {
+                Icon(
+                    painter = painterResource(
+                        when {
+                            playbackState == Player.STATE_ENDED -> R.drawable.replay
+                            isPlaying -> R.drawable.pause
+                            else -> R.drawable.play
+                        }
+                    ),
+                    contentDescription = stringResource(
+                        if (playbackState == Player.STATE_ENDED || !isPlaying) R.string.play_action else R.string.pause_action
+                    ),
+                    tint = onPrimaryColor,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.width(2.dp))
+
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .clickable(enabled = canSkipNext) { playerConnection.seekToNext() }
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.skip_next),
+                    contentDescription = null,
+                    tint = if (canSkipNext) onSurfaceColor else onSurfaceColor.copy(alpha = 0.35f),
+                    modifier = Modifier.size(22.dp)
                 )
             }
         }

@@ -57,9 +57,10 @@ import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -459,6 +460,7 @@ fun ColumnScope.PlayerMenu(
                                 showSleepTimerDialog = false
                                 playerConnection.service.sleepTimer.clear()
                             },
+                            shapes = ButtonDefaults.shapes(),
                         ) {
                             Text(stringResource(R.string.cancel_timer))
                         }
@@ -471,6 +473,7 @@ fun ColumnScope.PlayerMenu(
                                 playerConnection.service.sleepTimer.start(sleepTimerValue.roundToInt())
                             }
                         },
+                        shapes = ButtonDefaults.shapes(),
                     ) {
                         Text(
                             text = if (sleepTimerEnabled)
@@ -484,6 +487,7 @@ fun ColumnScope.PlayerMenu(
             dismissButton = {
                 TextButton(
                     onClick = { showSleepTimerDialog = false },
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(android.R.string.cancel))
                 }
@@ -533,6 +537,7 @@ fun ColumnScope.PlayerMenu(
                                 showSleepTimerDialog = false
                                 playerConnection.service.sleepTimer.start(-1)
                             },
+                            shapes = ButtonDefaults.shapes(),
                         ) {
                             Text(stringResource(R.string.end_of_song))
                         }
@@ -604,13 +609,13 @@ fun ColumnScope.PlayerMenu(
                         modifier = Modifier.weight(1f)
                     )
 
-                    IconButton(
+                    FilledTonalIconButton(
                         onClick = { showSleepTimerDialog = true },
-                        modifier = Modifier.size(32.dp)
+                        shapes = IconButtonDefaults.shapes(),
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.edit),
-                            contentDescription = null,
+                            contentDescription = stringResource(R.string.sleep_timer),
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -1354,6 +1359,7 @@ fun TempoPitchBottomSheet(onDismiss: () -> Unit) {
                         pitch = 1f
                         updatePlaybackParameters()
                     },
+                    shapes = ButtonDefaults.shapes(),
                     modifier = Modifier.weight(1f)
                 ) {
                     Text(stringResource(R.string.reset))
@@ -1361,6 +1367,7 @@ fun TempoPitchBottomSheet(onDismiss: () -> Unit) {
 
                 Button(
                     onClick = { dismissWithAnimation() },
+                    shapes = ButtonDefaults.shapes(),
                     modifier = Modifier.weight(1f)
                 ) {
                     Text(stringResource(android.R.string.ok))
@@ -1414,12 +1421,12 @@ fun ContinuousValueAdjuster(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            IconButton(
+            FilledTonalIconButton(
                 onClick = {
                     val newValue = kotlin.math.round((value - buttonStep) * 100) / 100f
                     onValueChange(newValue.coerceIn(valueRange))
                 },
-                modifier = Modifier.size(36.dp)
+                shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(
                     painter = painterResource(R.drawable.remove),
@@ -1437,12 +1444,12 @@ fun ContinuousValueAdjuster(
                 modifier = Modifier.weight(1f)
             )
 
-            IconButton(
+            FilledTonalIconButton(
                 onClick = {
                     val newValue = kotlin.math.round((value + buttonStep) * 100) / 100f
                     onValueChange(newValue.coerceIn(valueRange))
                 },
-                modifier = Modifier.size(36.dp)
+                shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(
                     painter = painterResource(R.drawable.add),

@@ -1,6 +1,8 @@
 @file:Suppress("DEPRECATION")
 package com.cgens67.avidtune.playback
 
+import android.app.ActivityManager
+import android.app.ForegroundServiceStartNotAllowedException
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
@@ -15,6 +17,7 @@ import android.os.Binder
 import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.getSystemService
 import androidx.core.net.toUri
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -55,8 +58,10 @@ import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaController
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
+import androidx.media3.session.MediaNotification
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionToken
+import com.google.common.collect.ImmutableList
 import com.cgens67.avidtune.MainActivity
 import com.cgens67.avidtune.MusicWidget
 import com.cgens67.avidtune.R
@@ -268,14 +273,45 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
 
         equalizerService.add(customEqualizerAudioProcessor)
 
+        val baseNotificationProvider = DefaultMediaNotificationProvider(
+            this,
+            { NOTIFICATION_ID },
+            CHANNEL_ID,
+            R.string.music_player
+        ).apply {
+            setSmallIcon(R.drawable.avidtune_monochrome)
+        }
         setMediaNotificationProvider(
-            DefaultMediaNotificationProvider(
-                this,
-                { NOTIFICATION_ID },
-                CHANNEL_ID,
-                R.string.music_player
-            ).apply {
-                setSmallIcon(R.drawable.avidtune_monochrome)
+            object : MediaNotification.Provider {
+                override fun createNotification(
+                    mediaSession: MediaSession,
+                    customLayout: ImmutableList<CommandButton>,
+                    actionFactory: MediaNotification.ActionFactory,
+                    onNotificationChangedCallback: MediaNotification.Provider.Callback,
+                ): MediaNotification {
+                    val safeCallback = MediaNotification.Provider.Callback { updatedNotification ->
+                        if (isProcessForegroundOrFgs()) {
+                            onNotificationChangedCallback.onNotificationChanged(updatedNotification)
+                        } else {
+                            runCatching {
+                                NotificationManagerCompat.from(this@MusicService)
+                                    .notify(updatedNotification.notificationId, updatedNotification.notification)
+                            }
+                        }
+                    }
+                    return baseNotificationProvider.createNotification(
+                        mediaSession,
+                        customLayout,
+                        actionFactory,
+                        safeCallback,
+                    )
+                }
+
+                override fun handleCustomCommand(
+                    session: MediaSession,
+                    action: String,
+                    extras: android.os.Bundle,
+                ): Boolean = baseNotificationProvider.handleCustomCommand(session, action, extras)
             }
         )
 
@@ -363,9 +399,15 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                 isNetworkConnected.value = isConnected
                 if (isConnected && waitingForNetworkConnection.value) {
                     waitingForNetworkConnection.value = false
-                    if (player.currentMediaItem != null && player.playWhenReady) {
-                        player.prepare()
-                        player.play()
+                    if (player.currentMediaItem != null && player.playWhenReady && isProcessForegroundOrFgs()) {
+                        runCatching {
+                            player.prepare()
+                            player.play()
+                        }.onFailure {
+                            Log.w(TAG, "Unable to auto-resume playback after network reconnect", it)
+                        }
+                    } else if (!isProcessForegroundOrFgs()) {
+                        player.playWhenReady = false
                     }
                 }
             }
@@ -596,6 +638,22 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         }
     }
 
+    override fun startForegroundService(service: Intent?): ComponentName? {
+        return try {
+            super.startForegroundService(service)
+        } catch (e: Exception) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && e is ForegroundServiceStartNotAllowedException) {
+                Log.w(TAG, "startForegroundService blocked while backgrounded", e)
+                null
+            } else if (e is IllegalStateException) {
+                Log.w(TAG, "startForegroundService failed with IllegalStateException", e)
+                null
+            } else {
+                throw e
+            }
+        }
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_WIDGET_PLAY) {
             scope.launch {
@@ -616,6 +674,22 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             }
         }
         return super.onStartCommand(intent, flags, startId)
+    }
+
+    override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {
+        if (!startInForegroundRequired && !isProcessForegroundOrFgs() && !player.playWhenReady) {
+            return
+        }
+        super.onUpdateNotification(session, startInForegroundRequired)
+    }
+
+    private fun isProcessForegroundOrFgs(): Boolean {
+        return runCatching {
+            val am = getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return@runCatching true
+            val pid = android.os.Process.myPid()
+            val proc = am.runningAppProcesses?.firstOrNull { it.pid == pid } ?: return@runCatching true
+            proc.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE
+        }.getOrDefault(true)
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
@@ -810,17 +884,11 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                 videoId = mediaId,
                 audioQuality = audioQuality,
                 connectivityManager = connectivityManager,
+                context = this@MusicService,
             ).getOrNull()?.let { data ->
                 return@withContext CastResolvedMedia(
                     streamUrl = data.streamUrl,
                     mimeType = data.format.mimeType.substringBefore(";").trim(),
-                )
-            }
-
-            AlternativeStreamClient.getStreamData(mediaId)?.let { fallback ->
-                return@withContext CastResolvedMedia(
-                    streamUrl = fallback.streamUrl,
-                    mimeType = fallback.mimeType.substringBefore(";").trim(),
                 )
             }
             null
@@ -1444,6 +1512,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                         mediaId,
                         audioQuality = audioQuality,
                         connectivityManager = connectivityManager,
+                        context = this@MusicService,
                     )
                 }.getOrElse { throwable ->
                     when (throwable) {
@@ -1478,8 +1547,8 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                         FormatEntity(
                             id = mediaId,
                             itag = format.itag,
-                            mimeType = format.mimeType.split(";")[0],
-                            codecs = format.mimeType.split("codecs=")[1].removeSurrounding("\""),
+                            mimeType = format.mimeType.substringBefore(";").trim(),
+                            codecs = format.mimeType.split("codecs=").getOrNull(1)?.removeSurrounding("\"")?.trim() ?: "",
                             bitrate = format.bitrate,
                             sampleRate = format.audioSampleRate,
                             contentLength = format.contentLength ?: 0L,
@@ -1499,40 +1568,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                 songUrlCache[mediaId] = streamUrl to System.currentTimeMillis() + (playbackData.streamExpiresInSeconds * 1000L)
                 return@Factory dataSpec.withUri(streamUrl.toUri())
             } catch (e: Exception) {
-                Timber.tag(ytLogTag).e(e, "YouTube stream resolution failed, attempting alternative stream fallback...")
-
-                val fallbackData = runCatching {
-                    runBlocking(Dispatchers.IO) {
-                        AlternativeStreamClient.getStreamData(mediaId)
-                    }
-                }.getOrNull()
-
-                if (fallbackData != null) {
-                    Timber.tag("AlternativeStream").i("Using fallback stream URL: ${fallbackData.streamUrl} via ${fallbackData.clientName}")
-                    currentPlaybackClient.value = fallbackData.clientName
-
-                    database.query {
-                        upsert(
-                            FormatEntity(
-                                id = mediaId,
-                                itag = fallbackData.itag,
-                                mimeType = fallbackData.mimeType,
-                                codecs = fallbackData.codecs,
-                                bitrate = fallbackData.bitrate,
-                                sampleRate = fallbackData.sampleRate,
-                                contentLength = fallbackData.contentLength,
-                                loudnessDb = null,
-                                playbackUrl = fallbackData.streamUrl
-                            )
-                        )
-                    }
-
-                    scope.launch(Dispatchers.IO) {
-                        recoverSong(mediaId)
-                    }
-                    return@Factory dataSpec.withUri(fallbackData.streamUrl.toUri())
-                }
-
+                Timber.tag(ytLogTag).e(e, "Stream resolution failed for $mediaId")
                 throw e
             }
         }

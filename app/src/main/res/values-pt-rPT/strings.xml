@@ -1722,9 +1722,36 @@
     <string name="view_ongoing_downloads">Ver em curso</string>
     <string name="export_phase_processing">A aplicar andamento e tom…</string>
     <string name="export_phase_encoding_mp3">A codificar para MP3…</string>
-    <string name="audio_quality_lossless">Sem perdas (Lossless)</string>
+    <string name="audio_quality_medium">Média (61–120 kbps)</string>
     <string name="export_tempo_pitch_original">Original (1,00x)</string>
     <string name="export_tempo_pitch_summary">Andamento %1$.2fx • Tom %2$.2fx</string>
     <string name="export_effects_m4a_note">Os ajustes de andamento e tom são renderizados em M4A (AAC) sem alterar a reprodução atual.</string>
     <string name="export_audio_mp3_note">O áudio é codificado em MP3 universal com etiquetas ID3v2, capa e letras (além de andamento e tom opcionais).</string>
+
+    <string name="enable_jiosaavn">Transmissão JioSaavn</string>
+    <string name="enable_jiosaavn_desc">Reproduzir faixas correspondidas automaticamente do JioSaavn (até 320 kbps)</string>
+    <string name="jiosaavn_warning_title">Ativar transmissão JioSaavn?</string>
+    <string name="jiosaavn_warning_message">Como as músicas são correspondidas automaticamente entre o YouTube Music e o JioSaavn, poderá ocasionalmente ouvir uma versão, edição ou lançamento diferente de uma faixa.</string>
+    <string name="jiosaavn_fallback_note">Mesmo desativado, o JioSaavn continua a ser utilizado automaticamente como último recurso se todos os outros clientes de reprodução falharem.</string>
+    <string name="jiosaavn_quality_badge">Até 320 kbps</string>
+    <string name="jiosaavn_enable_confirm">Ativar</string>
+    <string name="jiosaavn_audio_quality">Qualidade de áudio do JioSaavn</string>
+    <string name="saavn_quality_high">Alta (320 kbps)</string>
+    <string name="saavn_quality_medium">Média (160 kbps)</string>
+    <string name="saavn_quality_low">Baixa (96 kbps)</string>
+    <string name="client_name_alternative_streams">Piped e Invidious</string>
+    <string name="client_desc_alternative_streams">Instâncias alternativas utilizadas quando os clientes diretos do YouTube falham</string>
+    <string name="client_name_jiosaavn">JioSaavn</string>
+    <string name="client_desc_jiosaavn">Catálogo de áudio externo correspondido automaticamente por título e artista</string>
+    <string name="cancel_all_downloads_confirm_title">Cancelar todas as transferências?</string>
+    <string name="cancel_all_downloads_confirm_message">Tem a certeza de que pretende cancelar todas as transferências e exportações em curso? O progresso por concluir será perdido.</string>
+    <string name="cancel_download_confirm_title">Cancelar transferência?</string>
+    <string name="cancel_download_confirm_message">Tem a certeza de que pretende cancelar \"%1$s\"? O progresso por concluir será perdido.</string>
+    <string name="keep_downloading">Manter</string>
+    <string name="confirm_cancel_transfer">Sim, cancelar</string>
+    <string name="video_zoom_reset">Repor</string>
+    <string name="mini_player_expressive_card">Cartão Expressivo</string>
+    <string name="mini_player_vinyl">Disco de Vinil</string>
+    <string name="mini_player_docked">Barra Acoplada</string>
+    <string name="mini_player_capsule">Cápsula Flutuante</string>
 </resources>

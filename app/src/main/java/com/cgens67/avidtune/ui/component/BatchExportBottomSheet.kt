@@ -303,13 +303,12 @@ fun BatchExportBottomSheet(
                                         ExportDropdown(
                                             label = stringResource(R.string.audio_quality),
                                             selected = selectedQuality,
-                                            options = listOf("Default", "Lossless", "Highest", "160 kbps", "128 kbps", "70 kbps", "48 kbps", "Lowest"),
+                                            options = listOf("Default", "Highest", "160 kbps", "128 kbps", "70 kbps", "48 kbps", "Lowest"),
                                             onSelect = { selectedQuality = it },
                                             modifier = Modifier.weight(1f),
                                             transform = { opt ->
                                                 when (opt) {
                                                     "Default" -> context.getString(R.string.default_)
-                                                    "Lossless" -> context.getString(R.string.audio_quality_lossless)
                                                     "Highest" -> context.getString(R.string.quality_highest)
                                                     "Lowest" -> context.getString(R.string.quality_lowest)
                                                     else -> opt.substringBefore(" ").toIntOrNull()?.let { kbps ->

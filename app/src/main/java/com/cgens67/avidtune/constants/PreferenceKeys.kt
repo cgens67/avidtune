@@ -99,8 +99,21 @@ val AudioQualityKey = stringPreferencesKey("audioQuality")
 enum class AudioQuality {
     AUTO,
     HIGH,
+    MEDIUM,
     LOW,
-    LOSSLESS,
+}
+
+val EnableSaavnStreamingKey = booleanPreferencesKey("enableSaavnStreaming")
+val SaavnAudioQualityKey = stringPreferencesKey("saavnAudioQuality")
+
+enum class SaavnAudioQuality(
+    val label: String,
+    val bitrateBps: Int,
+    val bitrateKbps: Int,
+) {
+    HIGH("320 kbps", 320_000, 320),
+    MEDIUM("160 kbps", 160_000, 160),
+    LOW("96 kbps", 96_000, 96),
 }
 
 val PersistentQueueKey = booleanPreferencesKey("persistentQueue")
@@ -209,7 +222,7 @@ val SeekIncrementKey = intPreferencesKey("seekIncrement")
 
 val MiniPlayerStyleKey = stringPreferencesKey("miniPlayerStyle")
 enum class MiniPlayerStyle {
-    DEFAULT, APPLE, MODERN
+    DEFAULT, APPLE, MODERN, VINYL_DISC, DOCKED_BAR, COMPACT_CAPSULE
 }
 
 // Share Link Format settings

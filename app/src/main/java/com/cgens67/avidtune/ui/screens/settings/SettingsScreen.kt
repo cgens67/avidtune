@@ -42,6 +42,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -59,6 +60,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -1560,6 +1562,12 @@ private fun buildInternalItems(
             keywords = listOf("ongoing", "downloads", "export", "pause", "resume", "cancel", "transfers"),
             onClick = { resetSearch(); navController.navigate("ongoing_downloads") }
         ),
+        SettingsItem(
+            icon = painterResource(R.drawable.music_note),
+            title = stringResource(R.string.enable_jiosaavn),
+            keywords = listOf("jiosaavn", "saavn", "320kbps", "160kbps", "96kbps", "quality", "streaming"),
+            onClick = { resetSearch(); navController.navigate("settings/player") }
+        ),
 
         // Privacy
         SettingsItem(
@@ -3006,30 +3014,14 @@ fun SettingsRow(
                 ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(SettingsDimensions.RowIconSize)
-                    .clip(RoundedCornerShape(SettingsDimensions.RowIconCornerRadius))
-                    .background(effectiveAccent.copy(alpha = 0.12f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (item.showUpdateIndicator) {
-                    BadgedBox(
-                        badge = {
-                            Badge(
-                                containerColor = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(8.dp),
-                            )
-                        },
-                    ) {
-                        Icon(
-                            painter = item.icon,
-                            contentDescription = null,
-                            tint = effectiveAccent,
-                            modifier = Modifier.size(SettingsDimensions.RowIconInnerSize),
-                        )
-                    }
-                } else {
+            val iconBox: @Composable () -> Unit = {
+                Box(
+                    modifier = Modifier
+                        .size(SettingsDimensions.RowIconSize)
+                        .clip(RoundedCornerShape(SettingsDimensions.RowIconCornerRadius))
+                        .background(effectiveAccent.copy(alpha = 0.12f)),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Icon(
                         painter = item.icon,
                         contentDescription = null,
@@ -3037,6 +3029,28 @@ fun SettingsRow(
                         modifier = Modifier.size(SettingsDimensions.RowIconInnerSize),
                     )
                 }
+            }
+
+            if (item.showUpdateIndicator) {
+                BadgedBox(
+                    badge = {
+                        Badge(
+                            containerColor = MaterialTheme.colorScheme.error,
+                            modifier = Modifier
+                                .offset(x = (-3).dp, y = 3.dp)
+                                .size(10.dp)
+                                .border(
+                                    width = 1.5.dp,
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    shape = CircleShape,
+                                ),
+                        )
+                    },
+                ) {
+                    iconBox()
+                }
+            } else {
+                iconBox()
             }
 
             Spacer(modifier = Modifier.width(14.dp))

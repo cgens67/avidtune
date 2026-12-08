@@ -15,6 +15,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateOffsetAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -26,6 +27,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -68,6 +73,7 @@ import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.HighQuality
+import androidx.compose.material.icons.rounded.ZoomOutMap
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -98,11 +104,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -126,6 +135,7 @@ import com.cgens67.avidtune.utils.makeTimeString
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.Locale
 import kotlin.math.roundToInt
 
 private const val VIDEO_CONTROLS_IDLE_MS = 3_500L
@@ -321,6 +331,25 @@ internal fun FullscreenVideoPlayer(
     var seekIsRewind by remember { mutableStateOf(false) }
     var seekFeedbackNonce by remember { mutableIntStateOf(0) }
 
+    var zoomScale by remember(currentMetadata.id) { mutableFloatStateOf(1f) }
+    var panOffset by remember(currentMetadata.id) { mutableStateOf(Offset.Zero) }
+    val animatedZoomScale by animateFloatAsState(
+        targetValue = zoomScale,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessHigh,
+        ),
+        label = "fullscreenVideoZoomScale",
+    )
+    val animatedPanOffset by animateOffsetAsState(
+        targetValue = panOffset,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessHigh,
+        ),
+        label = "fullscreenVideoPanOffset",
+    )
+
     val context = LocalContext.current
     val view = LocalView.current
     val audioManager = remember(context) {
@@ -394,6 +423,61 @@ internal fun FullscreenVideoPlayer(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Black)
+            .pointerInput(currentMetadata.id) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    var pastTouchSlop = false
+                    var totalPan = Offset.Zero
+                    do {
+                        val event = awaitPointerEvent()
+                        val canceled = event.changes.any { it.isConsumed }
+                        if (!canceled) {
+                            val pressedCount = event.changes.count { it.pressed }
+                            if (pressedCount >= 2) {
+                                val zoomChange = event.calculateZoom()
+                                val panChange = event.calculatePan()
+                                val newScale = (zoomScale * zoomChange).coerceIn(1f, 3.5f)
+                                zoomScale = newScale
+                                if (newScale <= 1.02f) {
+                                    panOffset = Offset.Zero
+                                } else {
+                                    val maxX = (size.width * (newScale - 1f)) / 2f
+                                    val maxY = (size.height * (newScale - 1f)) / 2f
+                                    panOffset = Offset(
+                                        x = (panOffset.x + panChange.x).coerceIn(-maxX, maxX),
+                                        y = (panOffset.y + panChange.y).coerceIn(-maxY, maxY),
+                                    )
+                                }
+                                event.changes.forEach { if (it.positionChanged()) it.consume() }
+                                touches++
+                                pastTouchSlop = true
+                            } else if (zoomScale > 1.02f && pressedCount == 1) {
+                                val panChange = event.calculatePan()
+                                if (!pastTouchSlop) {
+                                    totalPan += panChange
+                                    if (totalPan.getDistance() > viewConfiguration.touchSlop) {
+                                        pastTouchSlop = true
+                                    }
+                                }
+                                if (pastTouchSlop) {
+                                    val maxX = (size.width * (zoomScale - 1f)) / 2f
+                                    val maxY = (size.height * (zoomScale - 1f)) / 2f
+                                    panOffset = Offset(
+                                        x = (panOffset.x + panChange.x).coerceIn(-maxX, maxX),
+                                        y = (panOffset.y + panChange.y).coerceIn(-maxY, maxY),
+                                    )
+                                    event.changes.forEach { if (it.positionChanged()) it.consume() }
+                                    touches++
+                                }
+                            }
+                        }
+                    } while (event.changes.any { it.pressed })
+                    if (zoomScale <= 1.02f) {
+                        zoomScale = 1f
+                        panOffset = Offset.Zero
+                    }
+                }
+            }
             .pointerInput(Unit) {
                 detectTapGestures(
                     onTap = { controlsShown = !controlsShown },
@@ -503,22 +587,36 @@ internal fun FullscreenVideoPlayer(
                 )
             },
     ) {
-        if (!rendered) {
-            VideoLoadingBackdrop(
-                modifier = Modifier.fillMaxSize(),
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clipToBounds(),
+        ) {
+            if (!rendered) {
+                VideoLoadingBackdrop(
+                    modifier = Modifier.fillMaxSize(),
+                    videoId = currentMetadata.id,
+                )
+            }
+
+            AndroidMusicVideo(
                 videoId = currentMetadata.id,
+                fit = true,
+                onRenderedChanged = { rendered = it },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = animatedZoomScale
+                        scaleY = animatedZoomScale
+                        translationX = animatedPanOffset.x
+                        translationY = animatedPanOffset.y
+                    },
+                priority = 2,
+                showErrorOverlay = !controlsShown,
+                showLoadingOverlay = false,
+                enablePinchZoom = false,
             )
         }
-
-        AndroidMusicVideo(
-            videoId = currentMetadata.id,
-            fit = true,
-            onRenderedChanged = { rendered = it },
-            modifier = Modifier.fillMaxSize(),
-            priority = 2,
-            showErrorOverlay = !controlsShown,
-            showLoadingOverlay = false,
-        )
 
         AnimatedVisibility(
             visible = controlsShown,
@@ -880,6 +978,78 @@ internal fun FullscreenVideoPlayer(
                         .fillMaxWidth(),
                     verticalArrangement = Arrangement.Bottom,
                 ) {
+                    AnimatedVisibility(
+                        visible = zoomScale > 1.02f,
+                        enter = fadeIn(tween(180)) + scaleIn(
+                            initialScale = 0.85f,
+                            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                        ),
+                        exit = fadeOut(tween(160)) + scaleOut(targetScale = 0.85f),
+                        modifier = Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .padding(bottom = 10.dp),
+                    ) {
+                        val zoomInteraction = remember { MutableInteractionSource() }
+                        val isZoomPressed by zoomInteraction.collectIsPressedAsState()
+                        val zoomCorner by animateDpAsState(
+                            targetValue = if (isZoomPressed) 10.dp else 24.dp,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMedium,
+                            ),
+                            label = "zoomResetCorner",
+                        )
+                        val zoomBtnScale by animateFloatAsState(
+                            targetValue = if (isZoomPressed) 0.93f else 1f,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMedium,
+                            ),
+                            label = "zoomResetScale",
+                        )
+                        val zoomLabel = String.format(
+                            Locale.US,
+                            "%.1fx • %s",
+                            zoomScale,
+                            stringResource(R.string.video_zoom_reset),
+                        )
+                        Surface(
+                            onClick = {
+                                zoomScale = 1f
+                                panOffset = Offset.Zero
+                            },
+                            interactionSource = zoomInteraction,
+                            shape = RoundedCornerShape(zoomCorner),
+                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.92f),
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .graphicsLayer {
+                                    scaleX = zoomBtnScale
+                                    scaleY = zoomBtnScale
+                                }
+                                .testTag("fullscreen_video_zoom_reset"),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ZoomOutMap,
+                                    contentDescription = stringResource(R.string.video_zoom_reset),
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Text(
+                                    text = zoomLabel,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                    }
+
                     if (isVideoFailed) {
                         val retryInteraction = remember { MutableInteractionSource() }
                         val isRetryPressed by retryInteraction.collectIsPressedAsState()

@@ -73,7 +73,12 @@ class MusicWidget : AppWidgetProvider() {
                                     val svcIntent = Intent(context, MusicService::class.java).apply {
                                         this.action = MusicService.ACTION_WIDGET_PLAY
                                     }
-                                    ContextCompat.startForegroundService(context, svcIntent)
+                                    try {
+                                        ContextCompat.startForegroundService(context, svcIntent)
+                                    } catch (e: Exception) {
+                                        Timber.tag(TAG).w(e, "Cannot start MusicService in foreground from widget; opening app")
+                                        openApp(context)
+                                    }
                                 }
                                 else -> openApp(context)
                             }

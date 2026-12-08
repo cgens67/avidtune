@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -32,6 +33,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -40,14 +42,17 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -69,6 +74,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -76,6 +83,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.media3.common.Player
 import androidx.navigation.NavController
@@ -86,8 +95,11 @@ import com.cgens67.avidtune.constants.AudioNormalizationKey
 import com.cgens67.avidtune.constants.AudioQuality
 import com.cgens67.avidtune.constants.AudioQualityKey
 import com.cgens67.avidtune.constants.AutoSkipNextOnErrorKey
+import com.cgens67.avidtune.constants.EnableSaavnStreamingKey
 import com.cgens67.avidtune.constants.PersistentQueueKey
 import com.cgens67.avidtune.constants.PlaybackClientOrderKey
+import com.cgens67.avidtune.constants.SaavnAudioQuality
+import com.cgens67.avidtune.constants.SaavnAudioQualityKey
 import com.cgens67.avidtune.constants.SeekIncrementKey
 import com.cgens67.avidtune.constants.ShowMusicVideosKey
 import com.cgens67.avidtune.constants.SkipSilenceKey
@@ -121,6 +133,16 @@ fun PlayerSettings(
         AudioQualityKey,
         defaultValue = AudioQuality.AUTO
     )
+    val (enableSaavnStreaming, onEnableSaavnChange) = rememberPreference(
+        EnableSaavnStreamingKey,
+        defaultValue = false
+    )
+    val (saavnAudioQuality, onSaavnAudioQualityChange) = rememberEnumPreference(
+        SaavnAudioQualityKey,
+        defaultValue = SaavnAudioQuality.HIGH
+    )
+    var showSaavnDisclaimerDialog by remember { mutableStateOf(false) }
+
     val (showMusicVideos, onShowMusicVideosChange) = rememberPreference(
         ShowMusicVideosKey,
         defaultValue = true
@@ -164,7 +186,7 @@ fun PlayerSettings(
     )
 
     val defaultClientOrder = YTPlayerUtils.DEFAULT_CLIENT_FALLBACK_CHAIN
-    val allClientKeys = YTPlayerUtils.AVAILABLE_CLIENTS.keys.toList()
+    val allClientKeys = (YTPlayerUtils.AVAILABLE_CLIENTS.keys + YTPlayerUtils.SPECIAL_PLAYBACK_SOURCES)
 
     val (clientOrderStr, onClientOrderChange) = rememberPreference(
         PlaybackClientOrderKey,
@@ -174,12 +196,145 @@ fun PlayerSettings(
     val currentClientOrder = remember(clientOrderStr) {
         val saved = clientOrderStr.split(",").map { it.trim().uppercase() }.filter { it.isNotBlank() }
         val validSaved = saved.filter { it in allClientKeys }
-        val missing = allClientKeys.filter { it !in validSaved }
+        val missing = defaultClientOrder.filter { it !in validSaved }
         (validSaved + missing).distinct()
     }
     var showClientReorderDialog by remember { mutableStateOf(false) }
 
     val playerConnection = LocalPlayerConnection.current
+
+    if (showSaavnDisclaimerDialog) {
+        Dialog(
+            onDismissRequest = { showSaavnDisclaimerDialog = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Surface(
+                shape = RoundedCornerShape(32.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                tonalElevation = 6.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp)
+                    .widthIn(max = 420.dp),
+            ) {
+                Column(
+                    modifier = Modifier.padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(52.dp)
+                                .clip(MaterialShapes.Cookie4Sided.toShape())
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.music_note),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(26.dp),
+                            )
+                        }
+
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.tertiaryContainer,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.jiosaavn_quality_badge),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = stringResource(R.string.jiosaavn_warning_title),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.info),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .padding(top = 2.dp)
+                                    .size(20.dp),
+                            )
+                            Text(
+                                text = stringResource(R.string.jiosaavn_warning_message),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = stringResource(R.string.jiosaavn_fallback_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = { showSaavnDisclaimerDialog = false },
+                            shapes = ButtonDefaults.shapes(),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("jiosaavn_cancel_enable"),
+                        ) {
+                            Text(
+                                text = stringResource(android.R.string.cancel),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Button(
+                            onClick = {
+                                onEnableSaavnChange(true)
+                                showSaavnDisclaimerDialog = false
+                            },
+                            shapes = ButtonDefaults.shapes(),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("jiosaavn_confirm_enable"),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.jiosaavn_enable_confirm),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     if (showClientReorderDialog) {
         ReorderPlaybackClientsBottomSheet(
@@ -211,11 +366,55 @@ fun PlayerSettings(
                             when (it) {
                                 AudioQuality.AUTO -> stringResource(R.string.audio_quality_auto)
                                 AudioQuality.HIGH -> stringResource(R.string.audio_quality_high)
-                                AudioQuality.LOSSLESS -> stringResource(R.string.audio_quality_lossless)
+                                AudioQuality.MEDIUM -> stringResource(R.string.audio_quality_medium)
                                 AudioQuality.LOW -> stringResource(R.string.audio_quality_low)
                             }
                         }
                     )
+                },
+                {
+                    Column {
+                        SwitchPreference(
+                            title = { Text(stringResource(R.string.enable_jiosaavn)) },
+                            description = stringResource(R.string.enable_jiosaavn_desc),
+                            icon = { Icon(painterResource(R.drawable.music_note), null) },
+                            checked = enableSaavnStreaming,
+                            onCheckedChange = { checked ->
+                                if (checked) {
+                                    showSaavnDisclaimerDialog = true
+                                } else {
+                                    onEnableSaavnChange(false)
+                                }
+                            },
+                            modifier = Modifier.testTag("jiosaavn_enable_switch")
+                        )
+                        AnimatedVisibility(
+                            visible = enableSaavnStreaming,
+                            enter = expandVertically() + fadeIn(),
+                            exit = shrinkVertically() + fadeOut()
+                        ) {
+                            Column {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(start = 76.dp, end = 20.dp),
+                                    thickness = 0.5.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+                                )
+                                EnumListPreference(
+                                    title = { Text(stringResource(R.string.jiosaavn_audio_quality)) },
+                                    icon = { Icon(painterResource(R.drawable.tune), null) },
+                                    selectedValue = saavnAudioQuality,
+                                    onValueSelected = onSaavnAudioQualityChange,
+                                    valueText = {
+                                        when (it) {
+                                            SaavnAudioQuality.HIGH -> stringResource(R.string.saavn_quality_high)
+                                            SaavnAudioQuality.MEDIUM -> stringResource(R.string.saavn_quality_medium)
+                                            SaavnAudioQuality.LOW -> stringResource(R.string.saavn_quality_low)
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
                 },
                 {
                     SwitchPreference(
@@ -365,6 +564,8 @@ private fun getPlaybackClientDescription(clientName: String): String {
         "ANDROID_VR_1_61_48" -> stringResource(R.string.client_desc_android_vr_1_61_48)
         "ANDROID_VR_NO_AUTH" -> stringResource(R.string.client_desc_android_vr_no_auth)
         "ANDROID_VR" -> stringResource(R.string.client_desc_android_vr)
+        YTPlayerUtils.CLIENT_ALTERNATIVE_STREAMS -> stringResource(R.string.client_desc_alternative_streams)
+        YTPlayerUtils.CLIENT_JIOSAAVN -> stringResource(R.string.client_desc_jiosaavn)
         else -> YTPlayerUtils.AVAILABLE_CLIENTS[clientName]?.friendlyName
             ?: YTPlayerUtils.AVAILABLE_CLIENTS[clientName]?.clientName
             ?: stringResource(R.string.youtube_client)
@@ -497,8 +698,11 @@ fun ReorderPlaybackClientsBottomSheet(
                                 Spacer(Modifier.width(16.dp))
 
                                 Column(modifier = Modifier.weight(1f)) {
-                                    val clientObj = YTPlayerUtils.AVAILABLE_CLIENTS[item]
-                                    val displayName = clientObj?.friendlyName ?: item
+                                    val displayName = when (item) {
+                                        YTPlayerUtils.CLIENT_ALTERNATIVE_STREAMS -> stringResource(R.string.client_name_alternative_streams)
+                                        YTPlayerUtils.CLIENT_JIOSAAVN -> stringResource(R.string.client_name_jiosaavn)
+                                        else -> YTPlayerUtils.AVAILABLE_CLIENTS[item]?.friendlyName ?: item
+                                    }
                                     Text(
                                         text = displayName,
                                         style = MaterialTheme.typography.bodyLarge,

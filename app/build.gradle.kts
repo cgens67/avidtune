@@ -159,6 +159,7 @@ dependencies {
     implementation(project(":betterlyrics"))
     implementation(project(":paxsenix"))
     implementation(project(":simpmusic"))
+    implementation(project(":jiosaavn"))
 
     implementation(libs.ktor.client.core)
     implementation(libs.ktor.client.cio)

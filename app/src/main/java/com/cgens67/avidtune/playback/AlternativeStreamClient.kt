@@ -1,11 +1,13 @@
 package com.cgens67.avidtune.playback
 
+import com.cgens67.avidtune.constants.AudioQuality
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import timber.log.Timber
 import java.net.URI
 import java.util.concurrent.TimeUnit
+import kotlin.math.abs
 
 data class AlternativeStreamData(
     val streamUrl: String,
@@ -45,8 +47,22 @@ object AlternativeStreamClient {
         "https://yt.chocolatemoo53.com"
     )
 
-    fun getStreamData(videoId: String): AlternativeStreamData? {
-        Timber.tag(TAG).i("Starting alternative stream resolution for video ID: $videoId")
+    private fun scoreAudioStream(bitrate: Int, isWebmOrOpus: Boolean, audioQuality: AudioQuality): Int {
+        if (bitrate <= 0) return Int.MIN_VALUE
+        val opusBonus = if (isWebmOrOpus) 10_240 else 0
+        return when (audioQuality) {
+            AudioQuality.MEDIUM -> {
+                val rangeBonus = if (bitrate in 61_000..120_000) 1_000_000 else 0
+                val distancePenalty = abs(bitrate - 96_000)
+                rangeBonus - distancePenalty + opusBonus
+            }
+            AudioQuality.LOW -> -bitrate + opusBonus
+            AudioQuality.HIGH, AudioQuality.AUTO -> bitrate + opusBonus
+        }
+    }
+
+    fun getStreamData(videoId: String, audioQuality: AudioQuality = AudioQuality.HIGH): AlternativeStreamData? {
+        Timber.tag(TAG).i("Starting alternative stream resolution for video ID: $videoId (quality=$audioQuality)")
 
         // 1. Try Piped instances
         for (instance in PIPED_INSTANCES) {
@@ -76,14 +92,20 @@ object AlternativeStreamClient {
                     }
 
                     var bestStreamObj: JSONObject? = null
-                    var bestBitrate = -1
+                    var bestScore = Int.MIN_VALUE
+                    var bestBitrate = 0
 
                     for (i in 0 until audioStreams.length()) {
                         val stream = audioStreams.getJSONObject(i)
                         val streamUrl = stream.optString("url")
                         val bitrate = stream.optInt("bitrate", 0)
+                        val mime = stream.optString("mimeType", "")
+                        val codec = stream.optString("codec", "")
+                        val isWebm = mime.contains("webm", ignoreCase = true) || codec.contains("opus", ignoreCase = true)
+                        val score = scoreAudioStream(bitrate, isWebm, audioQuality)
 
-                        if (streamUrl.isNotBlank() && bitrate > bestBitrate) {
+                        if (streamUrl.isNotBlank() && score > bestScore) {
+                            bestScore = score
                             bestBitrate = bitrate
                             bestStreamObj = stream
                         }
@@ -152,7 +174,8 @@ object AlternativeStreamClient {
                     }
 
                     var bestFormatObj: JSONObject? = null
-                    var bestBitrate = -1
+                    var bestScore = Int.MIN_VALUE
+                    var bestBitrate = 0
 
                     for (i in 0 until adaptiveFormats.length()) {
                         val format = adaptiveFormats.getJSONObject(i)
@@ -161,8 +184,11 @@ object AlternativeStreamClient {
                         if (type.startsWith("audio/")) {
                             val streamUrl = format.optString("url")
                             val bitrate = format.optInt("bitrate", 0)
+                            val isWebm = type.contains("webm", ignoreCase = true) || type.contains("opus", ignoreCase = true)
+                            val score = scoreAudioStream(bitrate, isWebm, audioQuality)
 
-                            if (streamUrl.isNotBlank() && bitrate > bestBitrate) {
+                            if (streamUrl.isNotBlank() && score > bestScore) {
+                                bestScore = score
                                 bestBitrate = bitrate
                                 bestFormatObj = format
                             }

@@ -10,6 +10,7 @@ import android.text.format.Formatter
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.MutableTransitionState
@@ -1113,22 +1114,29 @@ fun PlayerBackground(
                 val isBgAnimating by remember(isPlaying) {
                     derivedStateOf { isPlaying && isSheetVisibleProvider() }
                 }
-                val coverScale = if (isBgAnimating) {
-                    val immersiveTransition = rememberInfiniteTransition(label = "immersiveArtworkScale")
-                    val maxCoverScale = 1.035f
-                    val animatedScale by immersiveTransition.animateFloat(
-                        initialValue = 1.0f,
-                        targetValue = maxCoverScale,
-                        animationSpec = infiniteRepeatable(
-                            animation = tween(durationMillis = 8000, easing = FastOutSlowInEasing),
-                            repeatMode = RepeatMode.Reverse
-                        ),
-                        label = "coverScale"
-                    )
-                    animatedScale
-                } else {
-                    1.0f
+                val coverScaleAnimatable = remember { Animatable(1.0f) }
+                var zoomingIn by remember { mutableStateOf(true) }
+                LaunchedEffect(isBgAnimating) {
+                    if (isBgAnimating) {
+                        while (true) {
+                            val target = if (zoomingIn) 1.035f else 1.0f
+                            val remainingFraction = if (zoomingIn) {
+                                ((1.035f - coverScaleAnimatable.value) / 0.035f).coerceIn(0.05f, 1f)
+                            } else {
+                                ((coverScaleAnimatable.value - 1.0f) / 0.035f).coerceIn(0.05f, 1f)
+                            }
+                            coverScaleAnimatable.animateTo(
+                                targetValue = target,
+                                animationSpec = tween(
+                                    durationMillis = (8000 * remainingFraction).toInt().coerceAtLeast(100),
+                                    easing = FastOutSlowInEasing
+                                )
+                            )
+                            zoomingIn = !zoomingIn
+                        }
+                    }
                 }
+                val coverScale = coverScaleAnimatable.value
 
                 AnimatedContent(
                     targetState = mediaMetadata?.thumbnailUrl,

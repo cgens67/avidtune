@@ -358,7 +358,7 @@ class WrappedAudioService(private val context: Context) {
         if (songId == null) return null
         return try {
             val audioQualityStr = context.dataStore.get(AudioQualityKey) ?: AudioQuality.AUTO.name
-            val audioQuality = AudioQuality.valueOf(audioQualityStr)
+            val audioQuality = runCatching { AudioQuality.valueOf(audioQualityStr) }.getOrDefault(AudioQuality.AUTO)
             val playbackData = withContext(Dispatchers.IO) {
                 YTPlayerUtils.playerResponseForPlayback(
                     videoId = songId,

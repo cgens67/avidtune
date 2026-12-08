@@ -1871,9 +1871,36 @@
     <string name="view_ongoing_downloads">檢視進行中</string>
     <string name="export_phase_processing">正在套用速度與音調…</string>
     <string name="export_phase_encoding_mp3">正在編碼為 MP3…</string>
-    <string name="audio_quality_lossless">無損</string>
+    <string name="audio_quality_medium">中等 (61–120 kbps)</string>
     <string name="export_tempo_pitch_original">原始 (1.00x)</string>
     <string name="export_tempo_pitch_summary">速度 %1$.2fx • 音調 %2$.2fx</string>
     <string name="export_effects_m4a_note">速度與音調調整將渲染輸出為 M4A (AAC) 格式，不會影響目前播放。</string>
     <string name="export_audio_mp3_note">音訊將編碼為通用 MP3 格式，並內嵌 ID3v2 標籤、封面與歌詞（支援速度與音調調整）。</string>
+
+    <string name="enable_jiosaavn">JioSaavn 音訊串流</string>
+    <string name="enable_jiosaavn_desc">播放自動比對的 JioSaavn 音訊（最高 320 kbps）</string>
+    <string name="jiosaavn_warning_title">啟用 JioSaavn 音訊串流？</string>
+    <string name="jiosaavn_warning_message">由於歌曲會在 YouTube Music 與 JioSaavn 之間自動比對，您偶爾可能會聽到同一首歌的不同版本、剪輯或發行版。</string>
+    <string name="jiosaavn_fallback_note">即使關閉此開關，當所有其他播放用戶端皆失敗時，仍會自動使用 JioSaavn 作為最後的備用來源。</string>
+    <string name="jiosaavn_quality_badge">最高 320 kbps</string>
+    <string name="jiosaavn_enable_confirm">啟用</string>
+    <string name="jiosaavn_audio_quality">JioSaavn 音質</string>
+    <string name="saavn_quality_high">高 (320 kbps)</string>
+    <string name="saavn_quality_medium">中 (160 kbps)</string>
+    <string name="saavn_quality_low">低 (96 kbps)</string>
+    <string name="client_name_alternative_streams">Piped 與 Invidious</string>
+    <string name="client_desc_alternative_streams">當 YouTube 直連用戶端失敗時使用的替代代理音訊來源</string>
+    <string name="client_name_jiosaavn">JioSaavn</string>
+    <string name="client_desc_jiosaavn">依曲名與藝人自動比對的備用音訊目錄</string>
+    <string name="cancel_all_downloads_confirm_title">取消所有傳輸？</string>
+    <string name="cancel_all_downloads_confirm_message">確定要取消所有進行中的下載與匯出嗎？未完成的進度將會遺失。</string>
+    <string name="cancel_download_confirm_title">取消傳輸？</string>
+    <string name="cancel_download_confirm_message">確定要取消「%1$s」嗎？未完成的進度將會遺失。</string>
+    <string name="keep_downloading">保留</string>
+    <string name="confirm_cancel_transfer">確認取消</string>
+    <string name="video_zoom_reset">重設</string>
+    <string name="mini_player_expressive_card">表現力卡片</string>
+    <string name="mini_player_vinyl">黑膠唱片</string>
+    <string name="mini_player_docked">停靠列</string>
+    <string name="mini_player_capsule">懸浮膠囊</string>
 </resources>

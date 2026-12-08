@@ -1810,19 +1810,19 @@ fun CommitItem(
 
 private fun saveReleasesToCache(context: Context, json: String) {
     try {
-        context.openFileOutput("releases_cache.json", Context.MODE_PRIVATE).use { it.write(json.toByteArray()) }
-        context.getSharedPreferences("changelog_prefs", Context.MODE_PRIVATE).edit().putLong("releases_cache_time", System.currentTimeMillis()).apply()
+        context.openFileOutput("releases_cache_v2.json", Context.MODE_PRIVATE).use { it.write(json.toByteArray()) }
+        context.getSharedPreferences("changelog_prefs", Context.MODE_PRIVATE).edit().putLong("releases_cache_time_v2", System.currentTimeMillis()).apply()
     } catch (e: Exception) { Log.e("ChangelogCache", "Error saving releases cache", e) }
 }
 
 private fun loadReleasesFromCache(context: Context, ignoreExpiry: Boolean = false): String? {
     val prefs = context.getSharedPreferences("changelog_prefs", Context.MODE_PRIVATE)
-    val time = prefs.getLong("releases_cache_time", 0)
+    val time = prefs.getLong("releases_cache_time_v2", 0)
     if (!ignoreExpiry && System.currentTimeMillis() - time > 3600_000) return null // 1 hour expiration
     return try {
-        val file = File(context.filesDir, "releases_cache.json")
+        val file = File(context.filesDir, "releases_cache_v2.json")
         if (!file.exists()) return null
-        context.openFileInput("releases_cache.json").use { it.bufferedReader().readText() }
+        context.openFileInput("releases_cache_v2.json").use { it.bufferedReader().readText() }
     } catch (e: Exception) { null }
 }
 

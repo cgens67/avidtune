@@ -1965,9 +1965,41 @@
     <string name="view_ongoing_downloads">View ongoing</string>
     <string name="export_phase_processing">Applying tempo &amp; pitch…</string>
     <string name="export_phase_encoding_mp3">Encoding to MP3…</string>
-    <string name="audio_quality_lossless">Lossless</string>
+    <string name="audio_quality_medium">Medium (61–120 kbps)</string>
     <string name="export_tempo_pitch_original">Original (1.00x)</string>
     <string name="export_tempo_pitch_summary">Tempo %1$.2fx • Pitch %2$.2fx</string>
     <string name="export_effects_m4a_note">Tempo &amp; pitch adjustments are rendered into M4A (AAC) without altering playback.</string>
     <string name="export_audio_mp3_note">Audio is encoded to universal MP3 with ID3v2 tags, artwork, and lyrics (plus optional tempo &amp; pitch).</string>
+
+    <!-- JioSaavn & Fallback Clients -->
+    <string name="enable_jiosaavn">JioSaavn streaming</string>
+    <string name="enable_jiosaavn_desc">Stream automatically matched audio from JioSaavn (up to 320 kbps)</string>
+    <string name="jiosaavn_warning_title">Enable JioSaavn streaming?</string>
+    <string name="jiosaavn_warning_message">Because songs are matched automatically between YouTube Music and JioSaavn, you may occasionally experience a different version, edit, or release of a song.</string>
+    <string name="jiosaavn_fallback_note">When disabled, JioSaavn is still used automatically as a last-resort fallback if all other playback clients fail.</string>
+    <string name="jiosaavn_quality_badge">Up to 320 kbps</string>
+    <string name="jiosaavn_enable_confirm">Enable</string>
+    <string name="jiosaavn_audio_quality">JioSaavn audio quality</string>
+    <string name="saavn_quality_high">High (320 kbps)</string>
+    <string name="saavn_quality_medium">Medium (160 kbps)</string>
+    <string name="saavn_quality_low">Low (96 kbps)</string>
+    <string name="client_name_alternative_streams">Piped &amp; Invidious</string>
+    <string name="client_desc_alternative_streams">Alternative proxy stream instances used when direct YouTube clients fail</string>
+    <string name="client_name_jiosaavn">JioSaavn</string>
+    <string name="client_desc_jiosaavn">Automatically matched external audio catalog (last-resort fallback)</string>
+
+    <!-- Ongoing Downloads Confirmations & Video Zoom -->
+    <string name="cancel_all_downloads_confirm_title">Cancel all transfers?</string>
+    <string name="cancel_all_downloads_confirm_message">Are you sure you want to cancel all ongoing downloads and exports? Unfinished progress will be lost.</string>
+    <string name="cancel_download_confirm_title">Cancel transfer?</string>
+    <string name="cancel_download_confirm_message">Are you sure you want to cancel \"%1$s\"? Unfinished progress will be lost.</string>
+    <string name="keep_downloading">Keep</string>
+    <string name="confirm_cancel_transfer">Yes, cancel</string>
+    <string name="video_zoom_reset">Reset</string>
+
+    <!-- Mini-Player Styles -->
+    <string name="mini_player_expressive_card">Expressive Card</string>
+    <string name="mini_player_vinyl">Vinyl Disc</string>
+    <string name="mini_player_docked">Docked Bar</string>
+    <string name="mini_player_capsule">Floating Capsule</string>
 </resources>
