@@ -193,11 +193,16 @@ fun PlayerSettings(
         defaultClientOrder.joinToString(",")
     )
 
-    val currentClientOrder = remember(clientOrderStr) {
+    val currentClientOrder = remember(clientOrderStr, enableSaavnStreaming) {
         val saved = clientOrderStr.split(",").map { it.trim().uppercase() }.filter { it.isNotBlank() }
         val validSaved = saved.filter { it in allClientKeys }
         val missing = defaultClientOrder.filter { it !in validSaved }
-        (validSaved + missing).distinct()
+        val merged = (validSaved + missing).distinct()
+        if (enableSaavnStreaming) {
+            listOf(YTPlayerUtils.CLIENT_JIOSAAVN) + merged.filterNot { it == YTPlayerUtils.CLIENT_JIOSAAVN }
+        } else {
+            merged
+        }
     }
     var showClientReorderDialog by remember { mutableStateOf(false) }
 
@@ -317,6 +322,9 @@ fun PlayerSettings(
                         Button(
                             onClick = {
                                 onEnableSaavnChange(true)
+                                val pinnedTop = listOf(YTPlayerUtils.CLIENT_JIOSAAVN) +
+                                    currentClientOrder.filterNot { it == YTPlayerUtils.CLIENT_JIOSAAVN }
+                                onClientOrderChange(pinnedTop.joinToString(","))
                                 showSaavnDisclaimerDialog = false
                             },
                             shapes = ButtonDefaults.shapes(),
@@ -340,9 +348,15 @@ fun PlayerSettings(
         ReorderPlaybackClientsBottomSheet(
             currentOrder = currentClientOrder,
             defaultOrder = defaultClientOrder,
+            isSaavnEnabled = enableSaavnStreaming,
             onDismiss = { showClientReorderDialog = false },
             onSave = { newOrder ->
-                onClientOrderChange(newOrder.joinToString(","))
+                val sanitized = if (enableSaavnStreaming) {
+                    listOf(YTPlayerUtils.CLIENT_JIOSAAVN) + newOrder.filterNot { it == YTPlayerUtils.CLIENT_JIOSAAVN }
+                } else {
+                    newOrder
+                }
+                onClientOrderChange(sanitized.joinToString(","))
                 showClientReorderDialog = false
             }
         )
@@ -384,6 +398,9 @@ fun PlayerSettings(
                                     showSaavnDisclaimerDialog = true
                                 } else {
                                     onEnableSaavnChange(false)
+                                    val movedToBottom = currentClientOrder.filterNot { it == YTPlayerUtils.CLIENT_JIOSAAVN } +
+                                        YTPlayerUtils.CLIENT_JIOSAAVN
+                                    onClientOrderChange(movedToBottom.joinToString(","))
                                 }
                             },
                             modifier = Modifier.testTag("jiosaavn_enable_switch")
@@ -577,12 +594,23 @@ private fun getPlaybackClientDescription(clientName: String): String {
 fun ReorderPlaybackClientsBottomSheet(
     currentOrder: List<String>,
     defaultOrder: List<String>,
+    isSaavnEnabled: Boolean = false,
     onDismiss: () -> Unit,
     onSave: (List<String>) -> Unit
 ) {
-    val list = remember { currentOrder.toMutableStateList() }
+    val list = remember(currentOrder, isSaavnEnabled) {
+        val initial = if (isSaavnEnabled) {
+            listOf(YTPlayerUtils.CLIENT_JIOSAAVN) + currentOrder.filterNot { it == YTPlayerUtils.CLIENT_JIOSAAVN }
+        } else {
+            currentOrder
+        }
+        initial.toMutableStateList()
+    }
     val lazyListState = rememberLazyListState()
     val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
+        if (isSaavnEnabled && (from.index == 0 || to.index == 0)) {
+            return@rememberReorderableLazyListState
+        }
         val item = list.removeAt(from.index)
         list.add(to.index, item)
     }
@@ -636,7 +664,12 @@ fun ReorderPlaybackClientsBottomSheet(
                 IconButton(
                     onClick = {
                         list.clear()
-                        list.addAll(defaultOrder)
+                        if (isSaavnEnabled) {
+                            list.add(YTPlayerUtils.CLIENT_JIOSAAVN)
+                            list.addAll(defaultOrder.filterNot { it == YTPlayerUtils.CLIENT_JIOSAAVN })
+                        } else {
+                            list.addAll(defaultOrder)
+                        }
                     },
                     modifier = Modifier.background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
                 ) {
@@ -662,6 +695,7 @@ fun ReorderPlaybackClientsBottomSheet(
                     ReorderableItem(reorderableState, key = item) { isDragging ->
                         val elevation by animateDpAsState(if (isDragging) 8.dp else 0.dp, label = "elevation")
                         val index = list.indexOf(item)
+                        val isLockedTop = isSaavnEnabled && item == YTPlayerUtils.CLIENT_JIOSAAVN && index == 0
 
                         Surface(
                             modifier = Modifier
@@ -708,27 +742,42 @@ fun ReorderPlaybackClientsBottomSheet(
                                         style = MaterialTheme.typography.bodyLarge,
                                         fontWeight = if (index == 0) FontWeight.Bold else FontWeight.SemiBold
                                     )
-                                    val desc = getPlaybackClientDescription(item)
+                                    val desc = if (isLockedTop) {
+                                        stringResource(R.string.client_desc_jiosaavn_pinned)
+                                    } else {
+                                        getPlaybackClientDescription(item)
+                                    }
                                     if (desc.isNotBlank()) {
                                         Spacer(Modifier.height(2.dp))
                                         Text(
                                             text = desc,
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            color = if (isLockedTop) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
 
-                                Icon(
-                                    painter = painterResource(R.drawable.drag_handle),
-                                    contentDescription = stringResource(R.string.drag_to_reorder),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier
-                                        .draggableHandle()
-                                        .padding(8.dp)
-                                )
+                                if (isLockedTop) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.lock),
+                                        contentDescription = stringResource(R.string.client_locked_top_desc),
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier
+                                            .padding(8.dp)
+                                            .testTag("jiosaavn_priority_lock_icon")
+                                    )
+                                } else {
+                                    Icon(
+                                        painter = painterResource(R.drawable.drag_handle),
+                                        contentDescription = stringResource(R.string.drag_to_reorder),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier
+                                            .draggableHandle()
+                                            .padding(8.dp)
+                                    )
+                                }
                             }
                         }
                     }

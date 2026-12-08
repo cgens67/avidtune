@@ -2654,19 +2654,6 @@ fun MusicTogetherScreen(
                     )
                 }
 
-                if (isHostRole) {
-                    HostRoomSettingsCard(
-                        settings = roomSettingsActive,
-                        onAllowAddTracksChange = setAllowAddTracks,
-                        onAutoEnqueueChange = setAutoEnqueue,
-                        onAllowControlPlaybackChange = setAllowControlPlayback,
-                        onRequireApprovalChange = setRequireApproval,
-                        onAllowReactionsChange = setAllowReactions,
-                        onAllowChatChange = setAllowChat,
-                        modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp)
-                    )
-                }
-
                 if (!isJoinedAsGuest && !isHostRole) {
                     AnimatedVisibility(
                         visible = discoveredSessions.isNotEmpty() && !isOnlineMode,
@@ -2978,92 +2965,6 @@ private fun HostSectionCard(
                     Icon(painterResource(R.drawable.auto_awesome), null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(if (isOnline) R.string.together_start_worldwide_session else R.string.start_session), fontWeight = FontWeight.SemiBold) 
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun HostRoomSettingsCard(
-    settings: TogetherRoomSettings,
-    onAllowAddTracksChange: (Boolean) -> Unit,
-    onAutoEnqueueChange: (Boolean) -> Unit,
-    onAllowControlPlaybackChange: (Boolean) -> Unit,
-    onRequireApprovalChange: (Boolean) -> Unit,
-    onAllowReactionsChange: (Boolean) -> Unit,
-    onAllowChatChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
-
-    Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow)),
-        shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-    ) {
-        Column(modifier = Modifier.padding(vertical = 8.dp)) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { expanded = !expanded }
-                    .padding(horizontal = 18.dp, vertical = 10.dp)
-                    .testTag("together_room_settings_card_toggle"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(MaterialTheme.colorScheme.secondaryContainer),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        painterResource(R.drawable.tune),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.together_room_settings),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = stringResource(R.string.together_room_settings_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Icon(
-                    painter = painterResource(if (expanded) R.drawable.expand_less else R.drawable.expand_more),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            AnimatedVisibility(visible = expanded) {
-                Column(modifier = Modifier.padding(top = 4.dp)) {
-                    SettingsDivider()
-                    ToggleRow(icon = R.drawable.playlist_add, title = stringResource(R.string.together_allow_guests_add), checked = settings.allowGuestsToAddTracks, onCheckedChange = onAllowAddTracksChange)
-                    SettingsDivider()
-                    ToggleRow(icon = R.drawable.playlist_play, title = stringResource(R.string.together_auto_enqueue_requests), checked = settings.autoEnqueueRequests, onCheckedChange = onAutoEnqueueChange)
-                    SettingsDivider()
-                    ToggleRow(icon = R.drawable.play, title = stringResource(R.string.together_allow_guests_control), checked = settings.allowGuestsToControlPlayback, onCheckedChange = onAllowControlPlaybackChange)
-                    SettingsDivider()
-                    ToggleRow(icon = R.drawable.lock, title = stringResource(R.string.together_require_approval), checked = settings.requireHostApprovalToJoin, onCheckedChange = onRequireApprovalChange)
-                    SettingsDivider()
-                    ToggleRow(icon = R.drawable.auto_awesome, title = stringResource(R.string.together_allow_reactions), checked = settings.allowReactions, onCheckedChange = onAllowReactionsChange)
-                    SettingsDivider()
-                    ToggleRow(icon = R.drawable.lyrics, title = stringResource(R.string.together_allow_chat), checked = settings.allowChat, onCheckedChange = onAllowChatChange)
                 }
             }
         }

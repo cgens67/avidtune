@@ -2,17 +2,22 @@
 
 package com.cgens67.avidtune.ui.player
 
+import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -24,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -33,6 +39,8 @@ import androidx.compose.ui.unit.dp
 import androidx.media3.common.PlaybackException
 import androidx.media3.datasource.HttpDataSource
 import com.cgens67.avidtune.R
+import com.cgens67.avidtune.utils.LogManager
+import com.cgens67.avidtune.utils.SaavnDiagnostics
 
 internal enum class PlaybackErrorKind {
     NoInternet,
@@ -80,6 +88,7 @@ internal fun PlaybackException.httpStatusCodeOrNull(): Int? {
     return null
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PlaybackError(
     error: PlaybackException,
@@ -95,8 +104,10 @@ fun PlaybackError(
     val retryText = stringResource(R.string.action_retry)
     val copyText = stringResource(android.R.string.copy)
     val copiedText = stringResource(R.string.copied)
-    
+    val sendLogText = stringResource(R.string.send_error_log)
+
     val errorInfo = remember(error, mediaId) { error.toPlaybackErrorInfo() }
+    val saavnReport = remember(error, mediaId) { SaavnDiagnostics.getReportForMedia(mediaId) }
     val httpCode = errorInfo.httpCode
     val title = fallbackUnknown
     val reason =
@@ -112,7 +123,7 @@ fun PlaybackError(
         }
 
     val details =
-        remember(error, reason, httpCode) {
+        remember(error, reason, httpCode, saavnReport) {
             buildString {
                 appendLine(reason)
                 appendLine("Code: ${error.errorCode}")
@@ -122,6 +133,11 @@ fun PlaybackError(
                 if (rootMessage.isNotBlank() && rootMessage != reason) {
                     appendLine()
                     appendLine("Message: $rootMessage")
+                }
+
+                if (saavnReport != null) {
+                    appendLine()
+                    appendLine("JioSaavn (${saavnReport.stage}): ${saavnReport.summary}")
                 }
 
                 var t: Throwable? = error.cause
@@ -136,6 +152,24 @@ fun PlaybackError(
                 }
             }.trim()
         }
+
+    val sharePayload = remember(details, saavnReport) {
+        buildString {
+            appendLine("=== AvidTune Playback Error Log ===")
+            if (!mediaId.isNullOrBlank()) appendLine("Media ID: $mediaId")
+            appendLine(details)
+            if (saavnReport != null) {
+                appendLine()
+                appendLine(saavnReport.toFormattedText())
+            }
+            val recent = LogManager.exportLogsAsText().take(4000)
+            if (recent.isNotBlank()) {
+                appendLine()
+                appendLine("--- Debug Logs ---")
+                appendLine(recent)
+            }
+        }.trim()
+    }
 
     Surface(
         shape = MaterialTheme.shapes.extraLarge,
@@ -187,40 +221,66 @@ fun PlaybackError(
                 )
             }
 
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
-                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 OutlinedButton(
                     onClick = retry,
-                    colors =
-                        ButtonDefaults.outlinedButtonColors(
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                        ),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    ),
                     shapes = ButtonDefaults.shapes(),
+                    modifier = Modifier.testTag("playback_error_retry_button"),
                 ) {
-                    Text(text = retryText)
+                    Text(text = retryText, maxLines = 1)
+                }
+
+                FilledTonalButton(
+                    onClick = {
+                        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                            putExtra(Intent.EXTRA_TEXT, sharePayload)
+                            type = "text/plain"
+                        }
+                        context.startActivity(
+                            Intent.createChooser(sendIntent, context.getString(R.string.send_error_log)),
+                        )
+                    },
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.14f),
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    ),
+                    shapes = ButtonDefaults.shapes(),
+                    modifier = Modifier.testTag("playback_error_send_log_button"),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.share),
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(text = sendLogText, maxLines = 1)
                 }
 
                 Button(
                     onClick = {
-                        clipboard.setText(AnnotatedString(details))
+                        clipboard.setText(AnnotatedString(sharePayload))
                         Toast.makeText(context, copiedText, Toast.LENGTH_SHORT).show()
                     },
-                    colors =
-                        ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                        ),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    ),
                     shapes = ButtonDefaults.shapes(),
+                    modifier = Modifier.testTag("playback_error_copy_button"),
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.select_all),
                         contentDescription = null,
                     )
                     Spacer(Modifier.width(8.dp))
-                    Text(text = copyText)
+                    Text(text = copyText, maxLines = 1)
                 }
             }
         }

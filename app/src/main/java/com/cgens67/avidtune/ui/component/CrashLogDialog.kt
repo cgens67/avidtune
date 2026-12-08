@@ -55,6 +55,8 @@ import com.cgens67.avidtune.utils.CrashReport
 fun CrashLogDialog(
     report: CrashReport,
     onDismiss: () -> Unit,
+    titleText: String? = null,
+    subtitleText: String? = null,
 ) {
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
@@ -102,7 +104,7 @@ fun CrashLogDialog(
 
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = stringResource(R.string.crash_dialog_title),
+                            text = titleText ?: stringResource(R.string.crash_dialog_title),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
@@ -118,7 +120,7 @@ fun CrashLogDialog(
                 }
 
                 Text(
-                    text = stringResource(R.string.crash_dialog_subtitle),
+                    text = subtitleText ?: stringResource(R.string.crash_dialog_subtitle),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

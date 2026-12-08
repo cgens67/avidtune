@@ -904,7 +904,7 @@ fun ReleasesContent(
                 val array = if (cachedJson != null && runCatching { JSONArray(cachedJson).length() > 10 }.getOrDefault(false)) {
                     JSONArray(cachedJson)
                 } else {
-                    val fetched = Updater.fetchReleasesJsonArray(httpClient)
+                    val fetched = Updater.fetchReleasesJsonArray(httpClient, forceNetwork = bypassCache)
                     val resolvedArray = fetched.getOrNull() ?: loadReleasesFromCache(context, ignoreExpiry = true)?.let { JSONArray(it) }
                     if (resolvedArray != null) {
                         if (fetched.isSuccess) {
@@ -1457,8 +1457,9 @@ fun CommitsContent(
                 val array = if (cachedJson != null) {
                     JSONArray(cachedJson)
                 } else {
-                    val fetched = Updater.fetchCommitsJsonArray(httpClient)
-                    val resolvedArray = fetched.getOrNull() ?: loadCommitsFromCache(context, ignoreExpiry = true)?.let { JSONArray(it) }
+                    val fetched = Updater.fetchCommitsJsonArray(httpClient, forceNetwork = bypassCache)
+                    val resolvedArray = fetched.getOrNull()
+                        ?: if (!bypassCache) loadCommitsFromCache(context, ignoreExpiry = true)?.let { JSONArray(it) } else null
                     if (resolvedArray != null) {
                         if (fetched.isSuccess) {
                             saveCommitsToCache(context, resolvedArray.toString())
@@ -1468,11 +1469,19 @@ fun CommitsContent(
                         val err = fetched.exceptionOrNull()
                         withContext(Dispatchers.Main) {
                             isLoading = false
-                            hasError = true
-                            detailedError = context.getString(
-                                R.string.network_error_details,
-                                err?.message ?: context.getString(R.string.error_unknown)
-                            )
+                            if (commits.isEmpty()) {
+                                hasError = true
+                                detailedError = context.getString(
+                                    R.string.network_error_details,
+                                    err?.message ?: context.getString(R.string.error_unknown)
+                                )
+                            } else {
+                                Toast.makeText(
+                                    context,
+                                    err?.message ?: context.getString(R.string.error_unknown),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
                         }
                         return@launch
                     }

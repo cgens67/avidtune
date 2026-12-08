@@ -30,6 +30,17 @@ data class SaavnStreamResult(
     val tier: SaavnStreamTier,
 )
 
+sealed class SaavnResolutionResult {
+    data class Success(val stream: SaavnStreamResult) : SaavnResolutionResult()
+
+    data class Failure(
+        val stage: String,
+        val summary: String,
+        val details: String,
+        val cause: Throwable? = null,
+    ) : SaavnResolutionResult()
+}
+
 internal fun String.unescapeHtmlEntities(): String {
     if (isEmpty() || !contains('&')) return this
     return this

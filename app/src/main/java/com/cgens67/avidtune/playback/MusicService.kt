@@ -986,6 +986,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         player.shuffleModeEnabled = false
 
         if (queue.preloadItem != null) {
+            YTPlayerUtils.rememberTrackMetadata(queue.preloadItem)
             player.setMediaItem(queue.preloadItem!!.toMediaItem())
             player.prepare()
             player.playWhenReady = playWhenReady
@@ -1005,6 +1006,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             }
 
             if (initialStatus.items.isEmpty()) return@launch
+            initialStatus.items.forEach { YTPlayerUtils.rememberTrackMetadata(it.metadata) }
 
             if (queue.preloadItem != null) {
                 val preloadedId = queue.preloadItem!!.id
@@ -1089,6 +1091,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     }
 
     fun playNext(items: List<MediaItem>) {
+        items.forEach { YTPlayerUtils.rememberTrackMetadata(it.metadata) }
         if (player.mediaItemCount == 0 || player.playbackState == STATE_IDLE) {
             player.setMediaItems(items)
             player.prepare()
@@ -1147,6 +1150,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     }
 
     fun addToQueue(items: List<MediaItem>) {
+        items.forEach { YTPlayerUtils.rememberTrackMetadata(it.metadata) }
         player.addMediaItems(items)
         player.prepare()
     }
@@ -1275,6 +1279,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     }
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+        YTPlayerUtils.rememberTrackMetadata(mediaItem?.metadata)
         lastPlaybackSpeed = -1.0f
         setupLoudnessEnhancer()
         discordUpdateJob?.cancel()
@@ -1452,6 +1457,20 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                     .retryOnConnectionFailure(true)
                     .connectTimeout(30, TimeUnit.SECONDS)
                     .readTimeout(30, TimeUnit.SECONDS)
+                    .addInterceptor { chain ->
+                        val req = chain.request()
+                        val host = req.url.host
+                        if (host.endsWith("saavncdn.com") || host.endsWith("jio.com") || host.endsWith("jiosaavn.com")) {
+                            chain.proceed(
+                                req.newBuilder()
+                                    .header("Referer", "https://www.jiosaavn.com/")
+                                    .header("Origin", "https://www.jiosaavn.com")
+                                    .build()
+                            )
+                        } else {
+                            chain.proceed(req)
+                        }
+                    }
                     .build()
             ).setUserAgent(userAgent)
         )

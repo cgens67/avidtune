@@ -10,6 +10,7 @@ import com.cgens67.avidtune.constants.PlaybackClientOrderKey
 import com.cgens67.avidtune.constants.SaavnAudioQuality
 import com.cgens67.avidtune.constants.SaavnAudioQualityKey
 import com.cgens67.avidtune.di.DatabaseEntryPoint
+import com.cgens67.avidtune.models.MediaMetadata
 import com.cgens67.avidtune.playback.AlternativeStreamClient
 import com.cgens67.avidtune.utils.potoken.PoTokenGenerator
 import com.cgens67.innertube.YouTube
@@ -18,12 +19,14 @@ import com.cgens67.innertube.models.response.PlayerResponse
 import com.cgens67.innertube.pages.NewPipeUtils
 import com.cgens67.jiosaavn.SaavnRepository
 import com.cgens67.jiosaavn.matching.MatchQuery
+import com.cgens67.jiosaavn.model.SaavnResolutionResult
 import com.cgens67.jiosaavn.model.SaavnStreamTier
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.flow.firstOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import timber.log.Timber
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 
 object YTPlayerUtils {
@@ -32,6 +35,22 @@ object YTPlayerUtils {
     const val CLIENT_ALTERNATIVE_STREAMS = "ALTERNATIVE_CLIENTS"
     const val CLIENT_JIOSAAVN = "JIOSAAVN"
     val SPECIAL_PLAYBACK_SOURCES = setOf(CLIENT_ALTERNATIVE_STREAMS, CLIENT_JIOSAAVN)
+
+    private val trackMetadataCache = ConcurrentHashMap<String, MediaMetadata>()
+
+    fun rememberTrackMetadata(metadata: MediaMetadata?) {
+        if (metadata == null || metadata.id.isBlank() || metadata.title.isBlank()) return
+        trackMetadataCache[metadata.id] = metadata
+        if (trackMetadataCache.size > 300) {
+            val iterator = trackMetadataCache.keys.iterator()
+            var removed = 0
+            while (iterator.hasNext() && removed < 60) {
+                iterator.next()
+                iterator.remove()
+                removed++
+            }
+        }
+    }
 
     private val httpClient = OkHttpClient.Builder()
         .proxy(YouTube.proxy)
@@ -101,16 +120,25 @@ object YTPlayerUtils {
 
     fun getOrderedPlaybackKeys(context: Context = App.instance): List<String> {
         val validKeys = AVAILABLE_CLIENTS.keys + SPECIAL_PLAYBACK_SOURCES
+        val saavnEnabled = runCatching { context.dataStore[EnableSaavnStreamingKey] ?: false }.getOrDefault(false)
         val orderStr = runCatching { context.dataStore[PlaybackClientOrderKey] }.getOrNull()
-        if (orderStr.isNullOrBlank()) {
-            return DEFAULT_CLIENT_FALLBACK_CHAIN
+        val baseOrder = if (orderStr.isNullOrBlank()) {
+            DEFAULT_CLIENT_FALLBACK_CHAIN
+        } else {
+            val saved = orderStr.split(",")
+                .map { it.trim().uppercase() }
+                .filter { it in validKeys }
+            val savedSet = saved.toSet()
+            val missing = DEFAULT_CLIENT_FALLBACK_CHAIN.filter { it !in savedSet }
+            (saved + missing).distinct()
         }
-        val saved = orderStr.split(",")
-            .map { it.trim().uppercase() }
-            .filter { it in validKeys }
-        val savedSet = saved.toSet()
-        val missing = DEFAULT_CLIENT_FALLBACK_CHAIN.filter { it !in savedSet }
-        return (saved + missing).distinct()
+
+        // When JioSaavn streaming is enabled, lock it cleanly at the top (#1) of fallback priority.
+        return if (saavnEnabled) {
+            listOf(CLIENT_JIOSAAVN) + baseOrder.filterNot { it == CLIENT_JIOSAAVN }
+        } else {
+            baseOrder
+        }
     }
 
     fun getClientFallbackChain(): List<Pair<String, YouTubeClient>> {
@@ -133,12 +161,6 @@ object YTPlayerUtils {
 
         var saavnAttempted = false
 
-        // When user explicitly enabled JioSaavn streaming, try it first; otherwise keep it at its fallback priority slot.
-        if (saavnEnabled) {
-            saavnAttempted = true
-            resolveJioSaavnPlayback(videoId, context, saavnQuality)?.let { return@runCatching it }
-        }
-
         val isLoggedIn = YouTube.cookie != null
         val sessionId = if (isLoggedIn) YouTube.dataSyncId else YouTube.visitorData
         var cachedSignatureTimestamp: Int? = null
@@ -151,6 +173,7 @@ object YTPlayerUtils {
         var chosenStreamUrl: String? = null
         var chosenExpiresInSeconds: Int? = null
         var chosenClientName = ""
+        var cachedMetadataFallback: PlayerResponse.VideoDetails? = null
 
         val playbackOrder = getOrderedPlaybackKeys(context)
 
@@ -198,8 +221,14 @@ object YTPlayerUtils {
             if (clientKey == CLIENT_JIOSAAVN) {
                 if (!saavnAttempted) {
                     saavnAttempted = true
-                    Timber.tag(logTag).d("Attempting JioSaavn fallback for videoId: $videoId")
-                    resolveJioSaavnPlayback(videoId, context, saavnQuality)?.let { return@runCatching it }
+                    Timber.tag(logTag).d("Attempting JioSaavn playback for videoId: $videoId (enabled=$saavnEnabled)")
+                    resolveJioSaavnPlayback(
+                        videoId = videoId,
+                        context = context,
+                        saavnQuality = saavnQuality,
+                        saavnEnabled = saavnEnabled,
+                        preFetchedDetails = cachedMetadataFallback,
+                    )?.let { return@runCatching it }
                 }
                 continue
             }
@@ -232,6 +261,10 @@ object YTPlayerUtils {
                 continue
             }
 
+            if (cachedMetadataFallback == null && playerRes.videoDetails != null) {
+                cachedMetadataFallback = playerRes.videoDetails
+            }
+
             val status = playerRes.playabilityStatus.status
             if (status != "OK") {
                 Timber.tag(logTag).w("Client $clientKey unplayable: $status (${playerRes.playabilityStatus.reason}), trying next client...")
@@ -261,10 +294,22 @@ object YTPlayerUtils {
             if (!saavnAttempted) {
                 saavnAttempted = true
                 Timber.tag(logTag).d("Attempting final JioSaavn fallback for videoId: $videoId")
-                resolveJioSaavnPlayback(videoId, context, saavnQuality)?.let { return@runCatching it }
+                resolveJioSaavnPlayback(
+                    videoId = videoId,
+                    context = context,
+                    saavnQuality = saavnQuality,
+                    saavnEnabled = saavnEnabled,
+                    preFetchedDetails = cachedMetadataFallback,
+                )?.let { return@runCatching it }
+            }
+            val saavnHint = SaavnDiagnostics.getReportForMedia(videoId)?.summary
+            val message = if (saavnEnabled && !saavnHint.isNullOrBlank()) {
+                "Unable to obtain playback stream. JioSaavn: $saavnHint"
+            } else {
+                "Unable to obtain playback stream from any client (bot detection or restrictions)"
             }
             throw PlaybackException(
-                "Unable to obtain playback stream from any client (bot detection or restrictions)",
+                message,
                 null,
                 PlaybackException.ERROR_CODE_REMOTE_ERROR
             )
@@ -286,8 +331,16 @@ object YTPlayerUtils {
         videoId: String,
         context: Context,
         saavnQuality: SaavnAudioQuality,
+        saavnEnabled: Boolean,
+        preFetchedDetails: PlayerResponse.VideoDetails? = null,
     ): PlaybackData? {
-        return runCatching {
+        var resolvedTitle = ""
+        var resolvedArtists: List<String> = emptyList()
+
+        return try {
+            SaavnRepository.configureProxy(YouTube.proxy, YouTube.proxyAuth)
+
+            val cachedMeta = trackMetadataCache[videoId]
             val dbSong = runCatching {
                 val db = EntryPointAccessors.fromApplication(
                     context.applicationContext,
@@ -296,21 +349,25 @@ object YTPlayerUtils {
                 db.song(videoId).firstOrNull()
             }.getOrNull()
 
-            var title = dbSong?.song?.title?.trim().orEmpty()
-            var artists = dbSong?.artists?.map { it.name }?.filter { it.isNotBlank() }.orEmpty()
-            var album = dbSong?.album?.title ?: dbSong?.song?.albumName
-            var durationSec = dbSong?.song?.duration?.takeIf { it > 0 }
+            var title = cachedMeta?.title?.trim().takeIf { !it.isNullOrBlank() }
+                ?: dbSong?.song?.title?.trim().orEmpty()
+            var artists = cachedMeta?.artists?.map { it.name }?.filter { it.isNotBlank() }.orEmpty()
+                .ifEmpty { dbSong?.artists?.map { it.name }?.filter { it.isNotBlank() }.orEmpty() }
+            var album = cachedMeta?.album?.title?.takeIf { it.isNotBlank() }
+                ?: dbSong?.album?.title
+                ?: dbSong?.song?.albumName
+            var durationSec = cachedMeta?.duration?.takeIf { it > 0 }
+                ?: dbSong?.song?.duration?.takeIf { it > 0 }
+            var artistsAreLikelyUploader = false
 
-            if (title.isBlank()) {
-                val meta = playerResponseForMetadata(videoId).getOrNull()?.videoDetails
-                if (meta != null) {
-                    title = meta.title.orEmpty().trim()
-                    if (artists.isEmpty() && !meta.author.isNullOrBlank()) {
-                        artists = listOf(meta.author!!)
-                    }
-                    if (durationSec == null) {
-                        durationSec = meta.lengthSeconds.toIntOrNull()?.takeIf { it > 0 }
-                    }
+            if (title.isBlank() && preFetchedDetails != null) {
+                title = preFetchedDetails.title.orEmpty().trim()
+                if (artists.isEmpty() && !preFetchedDetails.author.isNullOrBlank()) {
+                    artists = listOf(preFetchedDetails.author!!)
+                    artistsAreLikelyUploader = true
+                }
+                if (durationSec == null) {
+                    durationSec = preFetchedDetails.lengthSeconds.toIntOrNull()?.takeIf { it > 0 }
                 }
             }
 
@@ -320,6 +377,7 @@ object YTPlayerUtils {
                     title = queueSong.title.trim()
                     if (artists.isEmpty()) {
                         artists = queueSong.artists.map { it.name }.filter { it.isNotBlank() }
+                        artistsAreLikelyUploader = false
                     }
                     if (album.isNullOrBlank()) {
                         album = queueSong.album?.name
@@ -336,11 +394,40 @@ object YTPlayerUtils {
                     title = mediaInfo.title.orEmpty().trim()
                     if (artists.isEmpty() && !mediaInfo.author.isNullOrBlank()) {
                         artists = listOf(mediaInfo.author!!.trim())
+                        artistsAreLikelyUploader = true
                     }
                 }
             }
 
-            if (title.isBlank()) return@runCatching null
+            if (title.isBlank()) {
+                val meta = playerResponseForMetadata(videoId).getOrNull()?.videoDetails
+                if (meta != null) {
+                    title = meta.title.orEmpty().trim()
+                    if (artists.isEmpty() && !meta.author.isNullOrBlank()) {
+                        artists = listOf(meta.author!!)
+                        artistsAreLikelyUploader = true
+                    }
+                    if (durationSec == null) {
+                        durationSec = meta.lengthSeconds.toIntOrNull()?.takeIf { it > 0 }
+                    }
+                }
+            }
+
+            resolvedTitle = title
+            resolvedArtists = artists
+
+            if (title.isBlank()) {
+                SaavnDiagnostics.reportFailure(
+                    videoId = videoId,
+                    trackTitle = "",
+                    artists = emptyList(),
+                    stage = "METADATA",
+                    summary = "Could not resolve track title/artist metadata for JioSaavn search",
+                    details = "Queue cache, local Room DB, YouTube.queue, getMediaInfo, and WEB_REMIX metadata all returned blank title for videoId=$videoId.",
+                    notifyUser = saavnEnabled,
+                )
+                return null
+            }
 
             val tier = when (saavnQuality) {
                 SaavnAudioQuality.HIGH -> SaavnStreamTier.HIGH_320
@@ -348,16 +435,36 @@ object YTPlayerUtils {
                 SaavnAudioQuality.LOW -> SaavnStreamTier.LOW_96
             }
 
-            val resolved = SaavnRepository.resolvePlaybackStream(
+            val resolution = SaavnRepository.resolvePlaybackStreamDetailed(
                 videoId = videoId,
                 query = MatchQuery(
                     title = title,
                     artists = artists,
                     album = album,
                     durationSeconds = durationSec,
+                    artistsAreLikelyUploader = artistsAreLikelyUploader,
                 ),
                 tier = tier,
-            ) ?: return@runCatching null
+            )
+
+            val resolved = when (resolution) {
+                is SaavnResolutionResult.Success -> resolution.stream
+                is SaavnResolutionResult.Failure -> {
+                    SaavnDiagnostics.reportFailure(
+                        videoId = videoId,
+                        trackTitle = title,
+                        artists = artists,
+                        stage = resolution.stage,
+                        summary = resolution.summary,
+                        details = resolution.details,
+                        cause = resolution.cause,
+                        notifyUser = saavnEnabled,
+                    )
+                    return null
+                }
+            }
+
+            SaavnDiagnostics.clearReportForMedia(videoId)
 
             val contentLength = probeContentLength(resolved.streamUrl)
             val itag = when (resolved.tier) {
@@ -401,9 +508,19 @@ object YTPlayerUtils {
                 clientName = "JioSaavn (${resolved.tier.bitrateKbps} kbps)",
                 musicVideoType = null,
             )
-        }.onFailure {
-            Timber.tag(logTag).w(it, "JioSaavn resolution failed for videoId: $videoId")
-        }.getOrNull()
+        } catch (t: Throwable) {
+            SaavnDiagnostics.reportFailure(
+                videoId = videoId,
+                trackTitle = resolvedTitle,
+                artists = resolvedArtists,
+                stage = "UNEXPECTED",
+                summary = "Unexpected JioSaavn error: ${t.message ?: t.javaClass.simpleName}",
+                details = "Exception while resolving JioSaavn stream for videoId=$videoId",
+                cause = t,
+                notifyUser = saavnEnabled,
+            )
+            null
+        }
     }
 
     private fun probeContentLength(url: String): Long? {
@@ -412,6 +529,7 @@ object YTPlayerUtils {
                 .url(url)
                 .head()
                 .header("Referer", "https://www.jiosaavn.com/")
+                .header("Origin", "https://www.jiosaavn.com")
                 .build()
             httpClient.newCall(req).execute().use { res ->
                 if (!res.isSuccessful) return@use null
@@ -506,8 +624,10 @@ object YTPlayerUtils {
         val isMetered = connectivityManager?.isActiveNetworkMetered ?: false
 
         return formats.sortedByDescending { format ->
+            // Prefer streams with a direct URL first since NewPipe cipher extraction is not configured.
+            val directUrlBonus = if (!format.url.isNullOrBlank()) 5_000_000 else 0
             val webmBonus = if (format.mimeType.startsWith("audio/webm")) 10_240 else 0
-            when (audioQuality) {
+            directUrlBonus + when (audioQuality) {
                 AudioQuality.AUTO -> {
                     val mult = if (isMetered) -1 else 1
                     (format.bitrate * mult) + webmBonus

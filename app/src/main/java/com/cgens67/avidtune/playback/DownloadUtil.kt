@@ -66,6 +66,20 @@ constructor(
                             .retryOnConnectionFailure(true)
                             .connectTimeout(30, TimeUnit.SECONDS)
                             .readTimeout(30, TimeUnit.SECONDS)
+                            .addInterceptor { chain ->
+                                val req = chain.request()
+                                val host = req.url.host
+                                if (host.endsWith("saavncdn.com") || host.endsWith("jio.com") || host.endsWith("jiosaavn.com")) {
+                                    chain.proceed(
+                                        req.newBuilder()
+                                            .header("Referer", "https://www.jiosaavn.com/")
+                                            .header("Origin", "https://www.jiosaavn.com")
+                                            .build()
+                                    )
+                                } else {
+                                    chain.proceed(req)
+                                }
+                            }
                             .build(),
                     ).setUserAgent(userAgent)
                 ),

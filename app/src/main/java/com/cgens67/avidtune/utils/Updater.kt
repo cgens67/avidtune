@@ -5,6 +5,7 @@ import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.CacheControl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
@@ -101,14 +102,17 @@ object Updater {
      * Fetches GitHub releases reliably. Tries api.github.com first, and on HTTP 403 rate limits
      * or other API errors transparently falls back to GitHub web releases HTML and Atom feeds.
      */
-    fun fetchReleasesJsonArray(httpClient: OkHttpClient = okHttpClient): Result<JSONArray> = runCatching {
+    fun fetchReleasesJsonArray(
+        httpClient: OkHttpClient = okHttpClient,
+        forceNetwork: Boolean = false,
+    ): Result<JSONArray> = runCatching {
         val apiResult = runCatching {
-            val request = Request.Builder()
+            val reqBuilder = Request.Builder()
                 .url("https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/releases?per_page=100")
                 .header("User-Agent", WEB_USER_AGENT)
                 .header("Accept", "application/vnd.github+json")
-                .build()
-            httpClient.newCall(request).execute().use { response ->
+            if (forceNetwork) reqBuilder.cacheControl(CacheControl.FORCE_NETWORK)
+            httpClient.newCall(reqBuilder.build()).execute().use { response ->
                 if (response.isSuccessful) {
                     val body = response.body?.string().orEmpty()
                     val array = JSONArray(body)
@@ -121,14 +125,14 @@ object Updater {
         if (apiResult != null) return@runCatching apiResult
 
         // Fallback 1: Multi-page direct HTML scraping of github.com/.../releases (fetches all pages/releases)
-        val htmlArray = fetchReleasesFromHtmlOnly(httpClient)
+        val htmlArray = fetchReleasesFromHtmlOnly(httpClient, forceNetwork)
         if (htmlArray != null && htmlArray.length() > 0) {
             return@runCatching htmlArray
         }
 
         // Fallback 2: GitHub Releases Atom feed + Releases HTML page for pre-release flags
-        val htmlPrereleaseMap = fetchPrereleaseFlagsFromHtml(httpClient)
-        val atomArray = fetchReleasesFromAtom(httpClient, htmlPrereleaseMap)
+        val htmlPrereleaseMap = fetchPrereleaseFlagsFromHtml(httpClient, forceNetwork)
+        val atomArray = fetchReleasesFromAtom(httpClient, htmlPrereleaseMap, forceNetwork)
         if (atomArray != null && atomArray.length() > 0) {
             return@runCatching atomArray
         }
@@ -138,16 +142,19 @@ object Updater {
 
     /**
      * Fetches GitHub commits reliably. Tries api.github.com first, and on HTTP 403 rate limits
-     * or other API errors transparently falls back to commits/main.atom.
+     * or other API errors transparently falls back to commits.atom / commits/main.atom.
      */
-    fun fetchCommitsJsonArray(httpClient: OkHttpClient = okHttpClient): Result<JSONArray> = runCatching {
+    fun fetchCommitsJsonArray(
+        httpClient: OkHttpClient = okHttpClient,
+        forceNetwork: Boolean = false,
+    ): Result<JSONArray> = runCatching {
         val apiResult = runCatching {
-            val request = Request.Builder()
-                .url("https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/commits?sha=main&per_page=50")
+            val reqBuilder = Request.Builder()
+                .url("https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/commits?per_page=50")
                 .header("User-Agent", WEB_USER_AGENT)
                 .header("Accept", "application/vnd.github+json")
-                .build()
-            httpClient.newCall(request).execute().use { response ->
+            if (forceNetwork) reqBuilder.cacheControl(CacheControl.FORCE_NETWORK)
+            httpClient.newCall(reqBuilder.build()).execute().use { response ->
                 if (response.isSuccessful) {
                     val body = response.body?.string().orEmpty()
                     val array = JSONArray(body)
@@ -159,59 +166,72 @@ object Updater {
 
         if (apiResult != null) return@runCatching apiResult
 
-        val atomRequest = Request.Builder()
-            .url("https://github.com/$REPO_OWNER/$REPO_NAME/commits/main.atom")
-            .header("User-Agent", WEB_USER_AGENT)
-            .header("Accept", "application/atom+xml, application/xml, text/xml")
-            .build()
-        httpClient.newCall(atomRequest).execute().use { response ->
-            if (!response.isSuccessful) {
-                throw IllegalStateException("HTTP ${response.code}: ${response.message}")
-            }
-            val xml = response.body?.string().orEmpty()
-            val doc = Jsoup.parse(xml, "", Parser.xmlParser())
-            val entries = doc.select("entry")
-            val out = JSONArray()
-            for (entry in entries) {
-                val idText = entry.selectFirst("id")?.text()?.trim().orEmpty()
-                val htmlUrl = entry.selectFirst("link[href]")?.attr("href")?.trim().orEmpty()
-                val sha = htmlUrl.substringAfterLast("/commit/", "")
-                    .ifBlank { idText.substringAfterLast("/") }
-                    .ifBlank { continue }
-
-                val message = entry.selectFirst("title")?.text()?.trim().orEmpty()
-                val updated = entry.selectFirst("updated")?.text()?.trim().orEmpty()
-                val authorName = entry.selectFirst("author > name")?.text()?.trim().orEmpty()
-                val authorUri = entry.selectFirst("author > uri")?.text()?.trim().orEmpty()
-                val authorLogin = authorUri.substringAfterLast("/").takeIf { it.isNotBlank() }
-                val avatarUrl = entry.selectFirst("media|thumbnail, thumbnail")?.attr("url")?.trim()
-                    ?.takeIf { it.isNotBlank() }
-
-                val commitObj = JSONObject().apply {
-                    put("message", message)
-                    put("author", JSONObject().apply {
-                        put("name", authorName)
-                        put("date", updated)
-                    })
-                }
-                val itemObj = JSONObject().apply {
-                    put("sha", sha)
-                    put("html_url", htmlUrl.ifBlank { "https://github.com/$REPO_OWNER/$REPO_NAME/commit/$sha" })
-                    put("commit", commitObj)
-                    if (authorLogin != null || avatarUrl != null) {
-                        put("author", JSONObject().apply {
-                            if (authorLogin != null) put("login", authorLogin)
-                            if (avatarUrl != null) put("avatar_url", avatarUrl)
-                        })
+        val atomUrls = listOf(
+            "https://github.com/$REPO_OWNER/$REPO_NAME/commits.atom",
+            "https://github.com/$REPO_OWNER/$REPO_NAME/commits/main.atom",
+        )
+        var lastError: Exception? = null
+        for (atomUrl in atomUrls) {
+            val parsed = runCatching {
+                val reqBuilder = Request.Builder()
+                    .url(atomUrl)
+                    .header("User-Agent", WEB_USER_AGENT)
+                    .header("Accept", "application/atom+xml, application/xml, text/xml")
+                if (forceNetwork) reqBuilder.cacheControl(CacheControl.FORCE_NETWORK)
+                httpClient.newCall(reqBuilder.build()).execute().use { response ->
+                    if (!response.isSuccessful) {
+                        throw IllegalStateException("HTTP ${response.code}: ${response.message}")
                     }
+                    val xml = response.body?.string().orEmpty()
+                    val doc = Jsoup.parse(xml, "", Parser.xmlParser())
+                    val entries = doc.select("entry")
+                    val out = JSONArray()
+                    for (entry in entries) {
+                        val idText = entry.selectFirst("id")?.text()?.trim().orEmpty()
+                        val htmlUrl = entry.selectFirst("link[href]")?.attr("href")?.trim().orEmpty()
+                        val sha = htmlUrl.substringAfterLast("/commit/", "")
+                            .ifBlank { idText.substringAfterLast("/") }
+                            .ifBlank { continue }
+
+                        val message = entry.selectFirst("title")?.text()?.trim().orEmpty()
+                        val updated = entry.selectFirst("updated")?.text()?.trim().orEmpty()
+                        val authorName = entry.selectFirst("author > name")?.text()?.trim().orEmpty()
+                        val authorUri = entry.selectFirst("author > uri")?.text()?.trim().orEmpty()
+                        val authorLogin = authorUri.substringAfterLast("/").takeIf { it.isNotBlank() }
+                        val avatarUrl = entry.selectFirst("media|thumbnail, thumbnail")?.attr("url")?.trim()
+                            ?.takeIf { it.isNotBlank() }
+
+                        val commitObj = JSONObject().apply {
+                            put("message", message)
+                            put("author", JSONObject().apply {
+                                put("name", authorName)
+                                put("date", updated)
+                            })
+                        }
+                        val itemObj = JSONObject().apply {
+                            put("sha", sha)
+                            put("html_url", htmlUrl.ifBlank { "https://github.com/$REPO_OWNER/$REPO_NAME/commit/$sha" })
+                            put("commit", commitObj)
+                            if (authorLogin != null || avatarUrl != null) {
+                                put("author", JSONObject().apply {
+                                    if (authorLogin != null) put("login", authorLogin)
+                                    if (avatarUrl != null) put("avatar_url", avatarUrl)
+                                })
+                            }
+                        }
+                        out.put(itemObj)
+                    }
+                    if (out.length() == 0) {
+                        throw IllegalStateException("Empty commits Atom feed")
+                    }
+                    out
                 }
-                out.put(itemObj)
             }
-            if (out.length() == 0) {
-                throw IllegalStateException("Empty commits Atom feed")
-            }
-            out
+            parsed.getOrNull()?.let { return@runCatching it }
+            lastError = parsed.exceptionOrNull() as? Exception
         }
+
+        throw (lastError ?: IllegalStateException("GitHub commits temporarily unavailable"))
     }
 
     private fun extractSingleReleaseTag(element: org.jsoup.nodes.Element): String? {
@@ -236,13 +256,16 @@ object Updater {
         return tagName.removePrefix("v").contains("-")
     }
 
-    private fun fetchPrereleaseFlagsFromHtml(httpClient: OkHttpClient): Map<String, Boolean> {
+    private fun fetchPrereleaseFlagsFromHtml(
+        httpClient: OkHttpClient,
+        forceNetwork: Boolean = false,
+    ): Map<String, Boolean> {
         return runCatching {
-            val req = Request.Builder()
+            val reqBuilder = Request.Builder()
                 .url("https://github.com/$REPO_OWNER/$REPO_NAME/releases")
                 .header("User-Agent", WEB_USER_AGENT)
-                .build()
-            httpClient.newCall(req).execute().use { response ->
+            if (forceNetwork) reqBuilder.cacheControl(CacheControl.FORCE_NETWORK)
+            httpClient.newCall(reqBuilder.build()).execute().use { response ->
                 if (!response.isSuccessful) return@runCatching emptyMap()
                 val html = response.body?.string().orEmpty()
                 val doc = Jsoup.parse(html)
@@ -259,14 +282,15 @@ object Updater {
     private fun fetchReleasesFromAtom(
         httpClient: OkHttpClient,
         htmlPrereleaseMap: Map<String, Boolean>,
+        forceNetwork: Boolean = false,
     ): JSONArray? {
         return runCatching {
-            val req = Request.Builder()
+            val reqBuilder = Request.Builder()
                 .url("https://github.com/$REPO_OWNER/$REPO_NAME/releases.atom")
                 .header("User-Agent", WEB_USER_AGENT)
                 .header("Accept", "application/atom+xml, application/xml, text/xml")
-                .build()
-            httpClient.newCall(req).execute().use { response ->
+            if (forceNetwork) reqBuilder.cacheControl(CacheControl.FORCE_NETWORK)
+            httpClient.newCall(reqBuilder.build()).execute().use { response ->
                 if (!response.isSuccessful) return@runCatching null
                 val xml = response.body?.string().orEmpty()
                 val doc = Jsoup.parse(xml, "", Parser.xmlParser())
@@ -314,7 +338,10 @@ object Updater {
         }.getOrNull()
     }
 
-    private fun fetchReleasesFromHtmlOnly(httpClient: OkHttpClient): JSONArray? {
+    private fun fetchReleasesFromHtmlOnly(
+        httpClient: OkHttpClient,
+        forceNetwork: Boolean = false,
+    ): JSONArray? {
         return runCatching {
             val out = JSONArray()
             val seen = mutableSetOf<String>()
@@ -327,11 +354,11 @@ object Updater {
                 } else {
                     "https://github.com/$REPO_OWNER/$REPO_NAME/releases?page=$page"
                 }
-                val req = Request.Builder()
+                val reqBuilder = Request.Builder()
                     .url(url)
                     .header("User-Agent", WEB_USER_AGENT)
-                    .build()
-                val html = httpClient.newCall(req).execute().use { response ->
+                if (forceNetwork) reqBuilder.cacheControl(CacheControl.FORCE_NETWORK)
+                val html = httpClient.newCall(reqBuilder.build()).execute().use { response ->
                     if (!response.isSuccessful) null else response.body?.string()
                 } ?: break
 
