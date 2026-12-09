@@ -392,6 +392,18 @@ class PlayerConnection(
         }
     }
 
+    fun refetchAudio(mediaId: String? = null) {
+        if (isGuestPlaybackRestricted) {
+            Toast.makeText(
+                context,
+                context.getString(R.string.together_playback_controlled_by_host),
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+        service.refetchAudio(mediaId ?: activePlayer.currentMediaItem?.mediaId)
+    }
+
     private fun handlePlayerEvents(player: Player, events: Player.Events) {
         var shouldUpdateWidget = false
 

@@ -364,6 +364,11 @@ fun BottomSheetPlayer(
         else -> Color.White
     }
 
+    val secondaryTextBackgroundColor = when (playerBackground) {
+        PlayerBackgroundStyle.DEFAULT -> if (useDarkTheme) Color.White.copy(alpha = 0.65f) else MaterialTheme.colorScheme.onSurfaceVariant
+        else -> Color.White.copy(alpha = 0.65f)
+    }
+
     val icBackgroundColor = when (playerBackground) {
         PlayerBackgroundStyle.DEFAULT -> MaterialTheme.colorScheme.surface
         else -> Color.Black
@@ -668,6 +673,7 @@ fun BottomSheetPlayer(
                                     PlayerTitleSection(
                                         mediaMetadata = currentMetadata,
                                         textBackgroundColor = TextBackgroundColor,
+                                        secondaryTextColor = secondaryTextBackgroundColor,
                                         navController = navController,
                                         state = state
                                     )
@@ -827,6 +833,7 @@ fun BottomSheetPlayer(
                                 PlayerTitleSection(
                                     mediaMetadata = currentMetadata,
                                     textBackgroundColor = TextBackgroundColor,
+                                    secondaryTextColor = secondaryTextBackgroundColor,
                                     navController = navController,
                                     state = state
                                 )
@@ -1688,60 +1695,58 @@ fun PlayerTimeLabelV4(
 fun PlayerTitleSection(
     mediaMetadata: MediaMetadata,
     textBackgroundColor: Color,
+    secondaryTextColor: Color = textBackgroundColor.copy(alpha = 0.65f),
     navController: NavController,
     state: BottomSheetState,
 ) {
     val clipboardManager = androidx.compose.ui.platform.LocalClipboardManager.current
     val context = LocalContext.current
 
-    AnimatedContent(
-        targetState = mediaMetadata.title,
-        transitionSpec = { fadeIn() togetherWith fadeOut() },
-        label = "",
-    ) { title ->
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            color = textBackgroundColor,
-            modifier = Modifier
-                .basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp)
-                .combinedClickable(
-                    enabled = true,
-                    indication = null,
-                    interactionSource = remember { MutableInteractionSource() },
-                    onClick = {
-                        mediaMetadata.album?.id?.let { albumId ->
-                            state.collapseSoft()
-                            val dest = if (albumId.startsWith("MPSP")) {
-                                "online_playlist/$albumId"
-                            } else {
-                                "album/$albumId"
-                            }
-                            navController.navigate(dest)
+    Text(
+        text = mediaMetadata.title,
+        style = MaterialTheme.typography.titleLarge,
+        fontWeight = FontWeight.Bold,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        color = textBackgroundColor,
+        modifier = Modifier
+            .basicMarquee()
+            .combinedClickable(
+                enabled = true,
+                indication = null,
+                interactionSource = remember { MutableInteractionSource() },
+                onClick = {
+                    mediaMetadata.album?.id?.let { albumId ->
+                        state.collapseSoft()
+                        val dest = if (albumId.startsWith("MPSP")) {
+                            "online_playlist/$albumId"
+                        } else {
+                            "album/$albumId"
                         }
-                    },
-                    onLongClick = {
-                        clipboardManager.setText(AnnotatedString(title))
-                        Toast.makeText(context, R.string.copied, Toast.LENGTH_SHORT).show()
+                        navController.navigate(dest)
                     }
-                ),
-        )
-    }
+                },
+                onLongClick = {
+                    clipboardManager.setText(AnnotatedString(mediaMetadata.title))
+                    Toast.makeText(context, R.string.copied, Toast.LENGTH_SHORT).show()
+                }
+            ),
+    )
 
-    Spacer(Modifier.height(6.dp))
+    Spacer(Modifier.height(3.dp))
 
-    val annotatedString = buildAnnotatedString {
-        mediaMetadata.artists.forEachIndexed { index, artist ->
-            val tag = "artist_${artist.id.orEmpty()}"
-            pushStringAnnotation(tag = tag, annotation = artist.id.orEmpty())
-            withStyle(SpanStyle(color = textBackgroundColor, fontSize = 16.sp)) {
-                append(artist.name)
+    val artistsList = mediaMetadata.artists
+    val annotatedString = remember(artistsList, secondaryTextColor) {
+        buildAnnotatedString {
+            artistsList.forEachIndexed { index, artist ->
+                val tag = "artist_${artist.id.orEmpty()}"
+                pushStringAnnotation(tag = tag, annotation = artist.id.orEmpty())
+                withStyle(SpanStyle(color = secondaryTextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)) {
+                    append(artist.name)
+                }
+                pop()
+                if (index != artistsList.lastIndex) append(", ")
             }
-            pop()
-            if (index != mediaMetadata.artists.lastIndex) append(", ")
         }
     }
 
@@ -1790,10 +1795,10 @@ fun PlayerTitleSection(
             Icon(
                 painter = painterResource(R.drawable.explicit),
                 contentDescription = stringResource(R.string.hide_explicit),
-                tint = textBackgroundColor,
+                tint = secondaryTextColor,
                 modifier = Modifier
                     .padding(end = 6.dp)
-                    .size(18.dp)
+                    .size(15.dp)
             )
         }
 
@@ -1801,13 +1806,12 @@ fun PlayerTitleSection(
             modifier = Modifier
                 .weight(1f)
                 .basicMarquee()
-                .padding(end = 12.dp)
         ) {
             var layoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
             var clickOffset by remember { mutableStateOf<Offset?>(null) }
             Text(
                 text = annotatedString,
-                style = MaterialTheme.typography.titleMedium.copy(color = textBackgroundColor),
+                style = MaterialTheme.typography.bodyMedium.copy(color = secondaryTextColor),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 onTextLayout = { layoutResult = it },
@@ -1830,6 +1834,7 @@ fun PlayerTitleSection(
                         onClick = {
                             val tapPosition = clickOffset
                             val layout = layoutResult
+                            var navigated = false
                             if (tapPosition != null && layout != null) {
                                 val offset = layout.getOffsetForPosition(tapPosition)
                                 annotatedString.getStringAnnotations(offset, offset)
@@ -1844,8 +1849,21 @@ fun PlayerTitleSection(
                                             }
                                             navController.navigate(dest)
                                             state.collapseSoft()
+                                            navigated = true
                                         }
                                     }
+                            }
+                            if (!navigated) {
+                                val firstId = artistsList.firstOrNull { !it.id.isNullOrBlank() }?.id
+                                if (!firstId.isNullOrBlank()) {
+                                    val dest = when {
+                                        firstId.startsWith("MPSP") -> "online_playlist/$firstId"
+                                        firstId.startsWith("MPREb_") -> "album/$firstId"
+                                        else -> "artist/$firstId"
+                                    }
+                                    navController.navigate(dest)
+                                    state.collapseSoft()
+                                }
                             }
                         },
                         onLongClick = {

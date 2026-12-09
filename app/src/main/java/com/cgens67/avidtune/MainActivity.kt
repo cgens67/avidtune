@@ -553,36 +553,6 @@ class MainActivity : ComponentActivity() {
                     )
                 }
 
-                var pendingSaavnErrorReport by rememberSaveable {
-                    mutableStateOf<com.cgens67.avidtune.utils.CrashReport?>(null)
-                }
-                val saavnSnackbarHostState = remember { SnackbarHostState() }
-
-                LaunchedEffect(Unit) {
-                    com.cgens67.avidtune.utils.SaavnDiagnostics.errorEvents.collect { errorReport ->
-                        saavnSnackbarHostState.currentSnackbarData?.dismiss()
-                        val actionLabel = getString(R.string.send_error_log)
-                        val result = saavnSnackbarHostState.showSnackbar(
-                            message = getString(R.string.jiosaavn_error_snackbar, errorReport.summary),
-                            actionLabel = actionLabel,
-                            withDismissAction = true,
-                            duration = SnackbarDuration.Long,
-                        )
-                        if (result == SnackbarResult.ActionPerformed) {
-                            pendingSaavnErrorReport = errorReport.toCrashReport()
-                        }
-                    }
-                }
-
-                pendingSaavnErrorReport?.let { report ->
-                    com.cgens67.avidtune.ui.component.CrashLogDialog(
-                        report = report,
-                        titleText = stringResource(R.string.jiosaavn_error_log_title),
-                        subtitleText = stringResource(R.string.jiosaavn_error_log_subtitle),
-                        onDismiss = { pendingSaavnErrorReport = null },
-                    )
-                }
-
                 var showUpdateChangelog by rememberSaveable { mutableStateOf(false) }
 
                 LaunchedEffect(Unit) {
@@ -1736,15 +1706,6 @@ class MainActivity : ComponentActivity() {
 
                                 BottomSheetPage(
                                     state = LocalBottomSheetPageState.current
-                                )
-
-                                SnackbarHost(
-                                    hostState = saavnSnackbarHostState,
-                                    modifier = Modifier
-                                        .align(Alignment.BottomCenter)
-                                        .padding(bottom = animatedBottomPadding + 8.dp)
-                                        .padding(horizontal = 12.dp)
-                                        .zIndex(50f),
                                 )
 
                                 AudioExportSheetHost(audioExportManager = audioExportManager)

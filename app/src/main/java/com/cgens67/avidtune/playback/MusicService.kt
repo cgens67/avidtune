@@ -117,9 +117,13 @@ import com.cgens67.avidtune.playback.queues.filterExplicit
 import com.cgens67.avidtune.together.TogetherManager
 import com.cgens67.avidtune.together.TogetherRoomSettings
 import com.cgens67.avidtune.together.TogetherSessionState
+import androidx.media3.exoplayer.offline.Download
+import androidx.media3.exoplayer.offline.DownloadRequest
+import androidx.media3.exoplayer.offline.DownloadService
 import com.cgens67.avidtune.utils.CoilBitmapLoader
 import com.cgens67.avidtune.utils.DiscordRPC
 import com.cgens67.avidtune.utils.NetworkConnectivityObserver
+import com.cgens67.avidtune.utils.SaavnDiagnostics
 import com.cgens67.avidtune.utils.YTPlayerUtils
 import com.cgens67.avidtune.utils.dataStore
 import com.cgens67.avidtune.utils.enumPreference
@@ -128,6 +132,7 @@ import com.cgens67.avidtune.utils.reportException
 import com.cgens67.innertube.YouTube
 import com.cgens67.innertube.models.SongItem
 import com.cgens67.innertube.models.WatchEndpoint
+import com.cgens67.jiosaavn.SaavnRepository
 import com.google.common.util.concurrent.MoreExecutors
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -1175,6 +1180,93 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                 update(song.song.toggleLike())
             } else {
                 insert(metadata) { it.toggleLike() }
+            }
+        }
+    }
+
+    fun refetchAudio(mediaId: String? = activePlayerFlow.value.currentMediaItem?.mediaId) {
+        val targetId = mediaId?.takeIf { it.isNotBlank() } ?: return
+        if (!isNetworkConnected.value) {
+            android.widget.Toast.makeText(this, R.string.error_no_internet, android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val active = activePlayerFlow.value
+        val isCurrentActive = active.currentMediaItem?.mediaId == targetId
+        val wasDownloaded = mediaLibrarySessionCallback.downloadUtil.downloads.value[targetId]?.state ==
+            Download.STATE_COMPLETED
+
+        songUrlCache.remove(targetId)
+        mediaLibrarySessionCallback.downloadUtil.clearCachedUrl(targetId)
+        SaavnRepository.evict(targetId)
+        SaavnDiagnostics.clearReportForMedia(targetId)
+
+        if (isCurrentActive) {
+            currentPlaybackClient.value = null
+            consecutivePlaybackErr = 0
+        }
+
+        val currentItemSnapshot = if (isCurrentActive) active.currentMediaItem else null
+        val indexSnapshot = if (isCurrentActive) active.currentMediaItemIndex else -1
+        val posSnapshot = if (isCurrentActive) active.currentPosition.coerceAtLeast(0L) else 0L
+        val wasPlayingSnapshot = if (isCurrentActive) active.playWhenReady else false
+
+        if (wasDownloaded) {
+            DownloadService.sendRemoveDownload(
+                this,
+                ExoDownloadService::class.java,
+                targetId,
+                false,
+            )
+        }
+
+        scope.launch(Dispatchers.IO) {
+            if (wasDownloaded) {
+                var attempts = 0
+                while (attempts < 15) {
+                    val stillPresent = runCatching {
+                        val len = ContentMetadata.getContentLength(downloadCache.getContentMetadata(targetId))
+                        len > 0L && downloadCache.isCached(targetId, 0L, len)
+                    }.getOrDefault(false)
+                    if (!stillPresent) break
+                    delay(50)
+                    attempts++
+                }
+            }
+            runCatching { playerCache.removeResource(targetId) }
+
+            withContext(Dispatchers.Main) {
+                if (isCurrentActive &&
+                    currentItemSnapshot != null &&
+                    indexSnapshot in 0 until active.mediaItemCount &&
+                    active.currentMediaItem?.mediaId == targetId
+                ) {
+                    if (active === player) {
+                        player.stop()
+                        player.replaceMediaItem(indexSnapshot, currentItemSnapshot)
+                        player.seekTo(indexSnapshot, posSnapshot)
+                        player.prepare()
+                        player.playWhenReady = wasPlayingSnapshot
+                    } else {
+                        active.replaceMediaItem(indexSnapshot, currentItemSnapshot)
+                        active.seekTo(indexSnapshot, posSnapshot)
+                        active.prepare()
+                        active.playWhenReady = wasPlayingSnapshot
+                    }
+                }
+                if (wasDownloaded) {
+                    val downloadReq = DownloadRequest
+                        .Builder(targetId, targetId.toUri())
+                        .setCustomCacheKey(targetId)
+                        .setData((currentItemSnapshot?.mediaMetadata?.title?.toString() ?: targetId).toByteArray())
+                        .build()
+                    DownloadService.sendAddDownload(
+                        this@MusicService,
+                        ExoDownloadService::class.java,
+                        downloadReq,
+                        false,
+                    )
+                }
             }
         }
     }

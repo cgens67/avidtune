@@ -142,6 +142,69 @@ class SaavnModuleTest {
     }
 
     @Test
+    fun trackMatchEngine_rejectsCandidateWithDifferentArtist() {
+        val query = MatchQuery(
+            title = "Baby",
+            artists = listOf("Justin Bieber"),
+            durationSeconds = 214,
+        )
+        val candidateWrongArtist = SaavnTrackMatch(
+            id = "wrong_artist_1",
+            title = "Baby",
+            subtitle = "Guru Randhawa",
+            artists = listOf("Guru Randhawa"),
+            album = "Desi Hits",
+            durationSeconds = 210, // within 4 seconds, but artist has zero match
+            encryptedUrl = "enc",
+            has320Kbps = true,
+        )
+        val match = TrackMatchEngine.selectBestMatch(query, listOf(candidateWrongArtist))
+        assertNull("Candidate with different artist must be rejected", match)
+    }
+
+    @Test
+    fun trackMatchEngine_rejectsCandidateWithLargeDurationDrift() {
+        val query = MatchQuery(
+            title = "Starboy",
+            artists = listOf("The Weeknd"),
+            durationSeconds = 230,
+        )
+        val candidateLongDrift = SaavnTrackMatch(
+            id = "long_drift_1",
+            title = "Starboy",
+            subtitle = "The Weeknd",
+            artists = listOf("The Weeknd"),
+            album = "Starboy",
+            durationSeconds = 265, // 35s drift > 16s limit
+            encryptedUrl = "enc",
+            has320Kbps = true,
+        )
+        val match = TrackMatchEngine.selectBestMatch(query, listOf(candidateLongDrift))
+        assertNull("Candidate with >16s duration drift must be rejected", match)
+    }
+
+    @Test
+    fun trackMatchEngine_rejectsRemixWhenOriginalWanted() {
+        val query = MatchQuery(
+            title = "Blinding Lights",
+            artists = listOf("The Weeknd"),
+            durationSeconds = 200,
+        )
+        val candidateRemix = SaavnTrackMatch(
+            id = "remix_1",
+            title = "Blinding Lights (Remix)",
+            subtitle = "The Weeknd, Rosalía",
+            artists = listOf("The Weeknd", "Rosalía"),
+            album = "Blinding Lights",
+            durationSeconds = 200,
+            encryptedUrl = "enc",
+            has320Kbps = true,
+        )
+        val match = TrackMatchEngine.selectBestMatch(query, listOf(candidateRemix))
+        assertNull("Remix must be rejected when original is wanted", match)
+    }
+
+    @Test
     fun resolvePlaybackStreamDetailed_failsCleanlyOnBlankTitle() {
         val result = SaavnRepository.resolvePlaybackStreamDetailed(
             videoId = "vid1",
@@ -152,3 +215,4 @@ class SaavnModuleTest {
         assertEquals("METADATA", (result as SaavnResolutionResult.Failure).stage)
     }
 }
+

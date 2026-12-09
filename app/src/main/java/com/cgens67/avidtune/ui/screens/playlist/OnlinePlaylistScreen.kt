@@ -540,15 +540,12 @@ fun OnlinePlaylistScreen(
             songs.any { it.isEpisode }
         if (!isSearching && wrappedSongs.isNotEmpty()) {
             item(key = "tracklist_header") {
-                val trackCountText = if (isPodcastList) {
-                    val rawCount = currentPlaylist.songCountText
-                        ?.let { Regex("\\d+").find(it.replace(",", "").replace(".", ""))?.value?.toIntOrNull() }
-                        ?: songs.size
-                    pluralStringResource(R.plurals.n_episode, rawCount, rawCount)
-                } else {
-                    currentPlaylist.songCountText
-                        ?: pluralStringResource(R.plurals.n_song, songs.size, songs.size)
-                }
+                val trackCount = parsePlaylistTrackCount(currentPlaylist.songCountText) ?: songs.size
+                val trackCountText = pluralStringResource(
+                    if (isPodcastList) R.plurals.n_episode else R.plurals.n_song,
+                    trackCount,
+                    trackCount
+                )
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1632,15 +1629,13 @@ private fun OnlinePlaylistHeaderContent(
             playlist.id.startsWith("MPSP") ||
             playlist.id == "SE" ||
             songs.any { it.isEpisode }
-        val heroCountText = if (isPodcastOrEpisodes) {
-            val parsedCount = playlist.songCountText
-                ?.let { Regex("\\d+").find(it.replace(",", "").replace(".", ""))?.value?.toIntOrNull() }
-            val count = parsedCount ?: songs.size.takeIf { it > 0 }
-            count?.let { pluralStringResource(R.plurals.n_episode, it, it) }
-        } else {
-            playlist.songCountText ?: if (songs.isNotEmpty()) {
-                pluralStringResource(R.plurals.n_song, songs.size, songs.size)
-            } else null
+        val resolvedCount = parsePlaylistTrackCount(playlist.songCountText) ?: songs.size.takeIf { it > 0 }
+        val heroCountText = resolvedCount?.let { count ->
+            pluralStringResource(
+                if (isPodcastOrEpisodes) R.plurals.n_episode else R.plurals.n_song,
+                count,
+                count
+            )
         }
         Text(
             text = listOfNotNull(
@@ -1792,4 +1787,25 @@ private fun OnlinePlaylistHeaderContent(
 
         Spacer(Modifier.height(12.dp))
     }
+}
+
+private val PLAYLIST_DURATION_TEXT_REGEX = Regex(
+    """(hours?|hrs?|hr|minutes?|mins?|min|seconds?|secs?|sec|小时|小時|分钟|分鐘|秒|時間|分|\d+:\d{2}|\b\d+[hms]\b)""",
+    RegexOption.IGNORE_CASE
+)
+
+private val PLAYLIST_VIEWS_TEXT_REGEX = Regex(
+    """(views?|plays?|次播放|次观看|次觀看|回視聴|회)""",
+    RegexOption.IGNORE_CASE
+)
+
+private fun parsePlaylistTrackCount(rawText: String?): Int? {
+    val trimmed = rawText?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    if (PLAYLIST_DURATION_TEXT_REGEX.containsMatchIn(trimmed) ||
+        PLAYLIST_VIEWS_TEXT_REGEX.containsMatchIn(trimmed)
+    ) {
+        return null
+    }
+    return Regex("\\d+").find(trimmed.replace(",", "").replace(".", "").replace(" ", ""))
+        ?.value?.toIntOrNull()
 }

@@ -166,6 +166,10 @@ constructor(
 
     fun getDownload(songId: String): Flow<Download?> = downloads.map { it[songId] }
 
+    fun clearCachedUrl(mediaId: String) {
+        songUrlCache.remove(mediaId)
+    }
+
     init {
         val result = mutableMapOf<String, Download>()
         val cursor = downloadManager.downloadIndex.getDownloads()

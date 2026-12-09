@@ -15,6 +15,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -85,7 +86,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -162,6 +165,13 @@ fun ColumnScope.PlayerMenu(
 
     val download by LocalDownloadUtil.current.getDownload(mediaMetadata.id)
         .collectAsState(initial = null)
+
+    var refetchIconDegree by remember { mutableFloatStateOf(0f) }
+    val refetchRotation by animateFloatAsState(
+        targetValue = refetchIconDegree,
+        animationSpec = tween(durationMillis = 800),
+        label = "playerMenuRefetchRotation"
+    )
 
     val initialViewableArtists =
         remember(mediaMetadata.artists, mediaMetadata.album) {
@@ -930,6 +940,26 @@ fun ColumnScope.PlayerMenu(
                                 album = mediaMetadata.album?.let { AlbumEntity(id = it.id, title = it.title, duration = 0, songCount = 0) }
                             )
                             audioExportManager.openSingleExport(exportSong)
+                            onDismiss()
+                        }
+                    ),
+                    MenuItemData(
+                        title = { Text(text = stringResource(R.string.refetch)) },
+                        description = { Text(text = stringResource(R.string.refetch_audio_desc)) },
+                        icon = {
+                            Icon(
+                                painter = painterResource(R.drawable.sync),
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .graphicsLayer(rotationZ = refetchRotation)
+                            )
+                        },
+                        modifier = Modifier.testTag("player_menu_refetch_audio"),
+                        onClick = {
+                            refetchIconDegree -= 360f
+                            Toast.makeText(context, R.string.refetching_audio, Toast.LENGTH_SHORT).show()
+                            playerConnection.refetchAudio(mediaMetadata.id)
                             onDismiss()
                         }
                     )

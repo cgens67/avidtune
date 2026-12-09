@@ -213,7 +213,7 @@ To help with translations:
 3. Translate missing strings or improve existing translations
 4. The maintainer team will review and approve submissions
 
-If your language is not listed, contact us at [cervantescgens67@gmail.com](mailto:cervantescgens67@gmail.com).
+If your language is not listed, contact us at [cgenshin587@gmail.com](mailto:cgenshin587@gmail.com).
 
 ---
 

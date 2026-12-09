@@ -442,6 +442,8 @@ object YTPlayerUtils {
                     artists = artists,
                     album = album,
                     durationSeconds = durationSec,
+                    isExplicit = cachedMeta?.explicit?.takeIf { it },
+                    isVideo = cachedMeta?.isVideo == true,
                     artistsAreLikelyUploader = artistsAreLikelyUploader,
                 ),
                 tier = tier,
@@ -466,7 +468,7 @@ object YTPlayerUtils {
 
             SaavnDiagnostics.clearReportForMedia(videoId)
 
-            val contentLength = probeContentLength(resolved.streamUrl)
+            val contentLength = probeContentLength(resolved.streamUrl, resolved.durationSeconds, resolved.bitrateBps)
             val itag = when (resolved.tier) {
                 SaavnStreamTier.HIGH_320 -> 141
                 SaavnStreamTier.MEDIUM_160 -> 140
@@ -523,8 +525,12 @@ object YTPlayerUtils {
         }
     }
 
-    private fun probeContentLength(url: String): Long? {
-        return runCatching {
+    private fun probeContentLength(url: String, durationSec: Int? = null, bitrateBps: Int? = null): Long? {
+        val calculated = if (durationSec != null && durationSec > 0 && bitrateBps != null && bitrateBps > 0) {
+            (durationSec.toLong() * (bitrateBps / 8L))
+        } else null
+
+        val probed = runCatching {
             val req = Request.Builder()
                 .url(url)
                 .head()
@@ -536,6 +542,8 @@ object YTPlayerUtils {
                 res.header("Content-Length")?.toLongOrNull()?.takeIf { it > 0L }
             }
         }.getOrNull()
+
+        return probed ?: calculated
     }
 
     suspend fun playerResponseForMetadata(

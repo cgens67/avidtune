@@ -1980,4 +1980,7 @@
     <string name="jiosaavn_error_log_subtitle">JioSaavn 无法解析此曲目。您可以复制或发送此日志以协助排查问题。</string>
     <string name="client_desc_jiosaavn_pinned">启用 JioSaavn 音频流时固定在第 1 位</string>
     <string name="client_locked_top_desc">已锁定在顶部</string>
+    <string name="convert">转换</string>
+    <string name="refetch_audio_desc">清除缓存音频并重新加载音频流</string>
+    <string name="refetching_audio">正在重新获取音频…</string>
 </resources>

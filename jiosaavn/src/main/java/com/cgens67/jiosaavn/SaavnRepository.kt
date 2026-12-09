@@ -19,8 +19,6 @@ import java.util.concurrent.TimeUnit
 
 object SaavnRepository {
     private const val API_ENDPOINT = "https://www.jiosaavn.com/api.php"
-    private const val BROWSER_USER_AGENT =
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
     private val cache = SaavnTrackCache()
 
@@ -65,6 +63,10 @@ object SaavnRepository {
 
     fun clearCache() {
         cache.clear()
+    }
+
+    fun evict(videoId: String) {
+        cache.evict(videoId)
     }
 
     fun resolvePlaybackStream(
@@ -116,19 +118,7 @@ object SaavnRepository {
                 anySearchAttemptSucceeded = true
             }
 
-            var candidates = searchOutcome.tracks
-            if (candidates.isEmpty()) {
-                val autoOutcome = searchAutocompleteDetailed(q)
-                if (autoOutcome.cause != null) {
-                    lastErrorCause = autoOutcome.cause
-                }
-                trace.add("autocomplete.get('$q') -> ${autoOutcome.statusSummary}")
-                if (autoOutcome.succeeded) {
-                    anySearchAttemptSucceeded = true
-                }
-                candidates = autoOutcome.tracks
-            }
-
+            val candidates = searchOutcome.tracks
             totalCandidatesSeen += candidates.size
             if (candidates.isNotEmpty()) {
                 val report = TrackMatchEngine.selectBestMatchWithDiagnostics(query, candidates)
@@ -137,6 +127,27 @@ object SaavnRepository {
                 }
                 if (report.match != null) {
                     bestMatch = report.match
+                    break
+                }
+            }
+
+            val autoOutcome = searchAutocompleteDetailed(q)
+            if (autoOutcome.cause != null) {
+                lastErrorCause = autoOutcome.cause
+            }
+            trace.add("autocomplete.get('$q') -> ${autoOutcome.statusSummary}")
+            if (autoOutcome.succeeded) {
+                anySearchAttemptSucceeded = true
+            }
+            val autoCandidates = autoOutcome.tracks
+            totalCandidatesSeen += autoCandidates.size
+            if (autoCandidates.isNotEmpty()) {
+                val autoReport = TrackMatchEngine.selectBestMatchWithDiagnostics(query, autoCandidates)
+                if (autoReport.candidateSummaries.isNotEmpty()) {
+                    trace.add("Autocomplete match eval for '$q': ${autoReport.candidateSummaries.joinToString("; ")}")
+                }
+                if (autoReport.match != null) {
+                    bestMatch = autoReport.match
                     break
                 }
             }
@@ -202,17 +213,9 @@ object SaavnRepository {
             )
         }
 
-        val probeOutcome = selectReachableRendition(renditionCandidates, decryptedUrl)
-        trace.add("CDN probes: ${probeOutcome.probeLogs.joinToString("; ")}")
-        val chosenRendition = probeOutcome.chosen
-        if (chosenRendition == null) {
-            return SaavnResolutionResult.Failure(
-                stage = "CDN_UNREACHABLE",
-                summary = "JioSaavn CDN rejected or failed all audio renditions (${probeOutcome.summaryReason})",
-                details = trace.joinToString("\n"),
-                cause = probeOutcome.lastCause,
-            )
-        }
+        val chosenRendition = renditionCandidates.firstOrNull { it.first == tier }
+            ?: renditionCandidates.firstOrNull()
+            ?: (tier to decryptedUrl)
 
         val result = SaavnStreamResult(
             trackId = detailedMatch.id,
@@ -244,9 +247,9 @@ object SaavnRepository {
                 .addQueryParameter("_format", "json")
                 .addQueryParameter("_marker", "0")
                 .addQueryParameter("api_version", "4")
-                .addQueryParameter("ctx", "web6dot0")
+                .addQueryParameter("ctx", "android")
                 .addQueryParameter("cc", "in")
-                .addQueryParameter("n", "15")
+                .addQueryParameter("n", "10")
                 .addQueryParameter("p", "1")
                 .addQueryParameter("q", queryText)
                 .build()
@@ -353,97 +356,6 @@ object SaavnRepository {
         }
     }
 
-    private data class ProbeOutcome(
-        val chosen: Pair<SaavnStreamTier, String>?,
-        val probeLogs: List<String>,
-        val summaryReason: String,
-        val lastCause: Throwable? = null,
-    )
-
-    private fun selectReachableRendition(
-        candidates: List<Pair<SaavnStreamTier, String>>,
-        decryptedUrl: String,
-    ): ProbeOutcome {
-        val logs = mutableListOf<String>()
-        var lastCause: Throwable? = null
-        var sawHttpForbiddenOrNotFound = false
-        var sawOnlyTransientOrMethodRejection = true
-
-        for (candidate in candidates) {
-            val probe = probeUrlAccessibility(candidate.second)
-            logs.add("${candidate.first.bitrateKbps}kbps=${probe.summary}")
-            if (probe.cause != null) lastCause = probe.cause
-            if (probe.accessible) {
-                return ProbeOutcome(candidate, logs, "OK", lastCause)
-            }
-            if (probe.httpCode in setOf(403, 404, 410, 451)) {
-                sawHttpForbiddenOrNotFound = true
-            }
-            if (probe.httpCode != null && probe.httpCode != 405 && probe.httpCode != 400) {
-                sawOnlyTransientOrMethodRejection = false
-            }
-        }
-
-        // If probe only rejected HEAD/Range method (405/400) rather than hard 403/404 geo/missing block,
-        // still allow ExoPlayer to attempt the original decrypted URL directly.
-        if (sawOnlyTransientOrMethodRejection && !sawHttpForbiddenOrNotFound) {
-            val fallback = candidates.firstOrNull { it.second == decryptedUrl } ?: candidates.firstOrNull()
-            if (fallback != null) {
-                logs.add("fallback=${fallback.first.bitrateKbps}kbps(probe-inconclusive)")
-                return ProbeOutcome(fallback, logs, "probe inconclusive", lastCause)
-            }
-        }
-
-        val summaryReason = logs.firstOrNull() ?: "unreachable"
-        return ProbeOutcome(null, logs, summaryReason, lastCause)
-    }
-
-    private data class UrlProbeResult(
-        val accessible: Boolean,
-        val httpCode: Int? = null,
-        val summary: String,
-        val cause: Throwable? = null,
-    )
-
-    private fun probeUrlAccessibility(url: String): UrlProbeResult {
-        return try {
-            val headReq = Request.Builder()
-                .url(url)
-                .head()
-                .header("User-Agent", BROWSER_USER_AGENT)
-                .header("Referer", "https://www.jiosaavn.com/")
-                .header("Origin", "https://www.jiosaavn.com")
-                .build()
-
-            httpClient().newCall(headReq).execute().use { response ->
-                if (response.isSuccessful) {
-                    return UrlProbeResult(true, response.code, "HEAD ${response.code}")
-                }
-                if (response.code == 405 || response.code == 403 || response.code == 400) {
-                    val rangeReq = Request.Builder()
-                        .url(url)
-                        .get()
-                        .header("Range", "bytes=0-1023")
-                        .header("User-Agent", BROWSER_USER_AGENT)
-                        .header("Referer", "https://www.jiosaavn.com/")
-                        .header("Origin", "https://www.jiosaavn.com")
-                        .build()
-                    return httpClient().newCall(rangeReq).execute().use { rangeRes ->
-                        val ok = rangeRes.isSuccessful || rangeRes.code == 206
-                        UrlProbeResult(
-                            accessible = ok,
-                            httpCode = rangeRes.code,
-                            summary = "HEAD ${response.code}->Range ${rangeRes.code}",
-                        )
-                    }
-                }
-                UrlProbeResult(false, response.code, "HEAD ${response.code}")
-            }
-        } catch (t: Throwable) {
-            UrlProbeResult(false, null, "${t.javaClass.simpleName}:${t.message}", t)
-        }
-    }
-
     private data class HttpJsonResult(
         val code: Int,
         val body: String?,
@@ -455,15 +367,18 @@ object SaavnRepository {
         return try {
             val request = Request.Builder()
                 .url(url)
-                .header("User-Agent", BROWSER_USER_AGENT)
-                .header("Accept", "application/json, text/plain, */*")
-                .header("Accept-Language", "en-US,en;q=0.9")
+                .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36")
+                .header("Accept", "application/json")
+                .header("Accept-Language", "en-IN,en;q=0.9")
+                .header("X-Forwarded-For", "49.36.0.1")
+                .header("X-Real-IP", "49.36.0.1")
+                .header("Cookie", "explicit_content=1")
                 .header("Origin", "https://www.jiosaavn.com")
                 .header("Referer", "https://www.jiosaavn.com/")
                 .build()
 
             httpClient().newCall(request).execute().use { response ->
-                val rawBody = response.body?.string()
+                val rawBody = response.body.string()
                 if (!response.isSuccessful) {
                     val snippet = rawBody.orEmpty().take(160).replace("\n", " ")
                     HttpJsonResult(
@@ -539,6 +454,15 @@ object SaavnRepository {
                 ?: ""
             ).trim()
 
+        val isExplicit = obj.optString("explicit_content") == "1" ||
+            obj.optBoolean("explicit_content", false) ||
+            moreInfo?.optString("explicit_content") == "1"
+
+        val rightsObj = moreInfo?.optJSONObject("rights")
+        val rightsCode = rightsObj?.optString("code").orEmpty()
+        val rightsReason = rightsObj?.optString("reason").orEmpty()
+        val isProOnly = rightsCode == "1" || rightsReason.contains("Pro Only", ignoreCase = true)
+
         val artists = extractArtists(obj, moreInfo, subtitle)
 
         return SaavnTrackMatch(
@@ -551,6 +475,8 @@ object SaavnRepository {
             encryptedUrl = encryptedUrl,
             has320Kbps = has320,
             primaryLanguage = language,
+            isExplicit = isExplicit,
+            isProOnly = isProOnly,
         )
     }
 

@@ -86,7 +86,7 @@ fun MenuGroup(
             )
 
             Card(
-                modifier = Modifier
+                modifier = item.modifier
                     .fillMaxWidth()
                     .graphicsLayer {
                         scaleX = scale
@@ -162,5 +162,6 @@ data class MenuItemData(
     val description: (@Composable () -> Unit)? = null,
     val onClick: (() -> Unit)? = null,
     val cardColors: CardColors? = null,
-    val trailingContent: (@Composable () -> Unit)? = null
+    val trailingContent: (@Composable () -> Unit)? = null,
+    val modifier: Modifier = Modifier,
 )

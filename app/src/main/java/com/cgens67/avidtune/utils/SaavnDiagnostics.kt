@@ -3,8 +3,6 @@ package com.cgens67.avidtune.utils
 import android.os.Build
 import android.util.Log
 import com.cgens67.avidtune.BuildConfig
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import timber.log.Timber
 import java.io.PrintWriter
 import java.io.Serializable
@@ -70,17 +68,12 @@ data class SaavnErrorReport(
 
 object SaavnDiagnostics {
     private const val TAG = "JioSaavn"
-    private const val NOTIFY_COOLDOWN_MS = 12_000L
 
     private val reportsByVideoId = ConcurrentHashMap<String, SaavnErrorReport>()
-    private val lastNotifiedByVideoId = ConcurrentHashMap<String, Long>()
 
     @Volatile
     var latestReport: SaavnErrorReport? = null
         private set
-
-    private val _errorEvents = MutableSharedFlow<SaavnErrorReport>(extraBufferCapacity = 8)
-    val errorEvents = _errorEvents.asSharedFlow()
 
     fun getReportForMedia(videoId: String?): SaavnErrorReport? {
         if (videoId.isNullOrBlank()) return latestReport
@@ -131,14 +124,5 @@ object SaavnDiagnostics {
             Timber.tag(TAG).e(fullLogMessage)
         }
         LogManager.log(Log.ERROR, TAG, fullLogMessage, cause)
-
-        if (notifyUser) {
-            val now = System.currentTimeMillis()
-            val last = lastNotifiedByVideoId[videoId] ?: 0L
-            if (now - last >= NOTIFY_COOLDOWN_MS) {
-                lastNotifiedByVideoId[videoId] = now
-                _errorEvents.tryEmit(report)
-            }
-        }
     }
 }

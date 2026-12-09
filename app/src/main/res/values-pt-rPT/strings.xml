@@ -1761,4 +1761,7 @@
     <string name="jiosaavn_error_log_subtitle">O JioSaavn falhou ao obter esta faixa. Pode copiar ou enviar este registo para ajudar a diagnosticar o problema.</string>
     <string name="client_desc_jiosaavn_pinned">Fixado em #1 enquanto a transmissão JioSaavn estiver ativada</string>
     <string name="client_locked_top_desc">Fixado no topo</string>
+    <string name="convert">Converter</string>
+    <string name="refetch_audio_desc">Limpar áudio em cache e recarregar a transmissão</string>
+    <string name="refetching_audio">A obter o áudio novamente…</string>
 </resources>

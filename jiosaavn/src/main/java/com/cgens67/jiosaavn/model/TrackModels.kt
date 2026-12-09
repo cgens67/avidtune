@@ -16,6 +16,8 @@ data class SaavnTrackMatch(
     val encryptedUrl: String,
     val has320Kbps: Boolean,
     val primaryLanguage: String = "",
+    val isExplicit: Boolean = false,
+    val isProOnly: Boolean = false,
 )
 
 data class SaavnStreamResult(

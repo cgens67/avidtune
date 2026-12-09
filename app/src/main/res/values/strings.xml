@@ -414,6 +414,7 @@
     <string name="changelogs">Changelogs</string>
     <string name="no_changes">No changes</string>
     <string name="Translate">Translate</string>
+    <string name="convert">Convert</string>
     <string name="Redirección">Redirección</string>
     <string name="poeditor_redirect">You are about to be redirected to poeditor.com</string>
     <string name="barwar">Attention when restoring the backups, the previously downloaded songs are not downloaded. it is HIGHLY RECOMMENDED to play the restored songs in order to avoid any download errors.</string>
@@ -2010,4 +2011,6 @@
     <string name="jiosaavn_error_log_subtitle">JioSaavn failed to resolve this track. You can copy or send this log to help diagnose the issue.</string>
     <string name="client_desc_jiosaavn_pinned">Locked at #1 while JioSaavn streaming is enabled</string>
     <string name="client_locked_top_desc">Locked at top</string>
+    <string name="refetch_audio_desc">Clear cached audio and reload stream</string>
+    <string name="refetching_audio">Refetching audio…</string>
 </resources>

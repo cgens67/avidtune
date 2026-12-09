@@ -440,8 +440,9 @@ object YouTube {
             } else {
                 subtitleAuthor ?: straplineArtist
             }
-            val songCountText = (header?.secondSubtitle ?: detailHeader?.secondSubtitle ?: musicHeader?.secondSubtitle)
-                ?.runs?.findLast { it.text.any { c -> c.isDigit() } }?.text
+            val songCountText = extractPlaylistCountText(
+                (header?.secondSubtitle ?: detailHeader?.secondSubtitle ?: musicHeader?.secondSubtitle)?.runs
+            )
             val thumbnail = header?.thumbnail?.musicThumbnailRenderer?.thumbnail?.thumbnails?.lastOrNull()?.url
                 ?: detailHeader?.thumbnail?.musicThumbnailRenderer?.thumbnail?.thumbnails?.lastOrNull()?.url
                 ?: musicHeader?.thumbnail?.musicThumbnailRenderer?.thumbnails?.lastOrNull()?.url
@@ -1800,6 +1801,32 @@ object YouTube {
         response.bodyAsText()
         response.status.value in 200..299
     }
+
+    private fun extractPlaylistCountText(runs: List<Run>?): String? {
+        val candidates = runs
+            ?.map { it.text.trim() }
+            ?.filter { text ->
+                text.any { it.isDigit() } &&
+                    !DURATION_RUN_REGEX.containsMatchIn(text) &&
+                    !VIEW_RUN_REGEX.containsMatchIn(text)
+            }
+            .orEmpty()
+        return candidates.firstOrNull { TRACK_COUNT_HINT_REGEX.containsMatchIn(it) }
+            ?: candidates.firstOrNull()
+    }
+
+    private val DURATION_RUN_REGEX = Regex(
+        """(\d+\s*(hours?|hrs?|hr|minutes?|mins?|min|seconds?|secs?|sec|小时|小時|分钟|分鐘|秒|時間|分)|\d+:\d{2}|\b\d+[hms]\b)""",
+        RegexOption.IGNORE_CASE
+    )
+    private val VIEW_RUN_REGEX = Regex(
+        """(views?|plays?|次播放|次观看|次觀看|回視聴|회)""",
+        RegexOption.IGNORE_CASE
+    )
+    private val TRACK_COUNT_HINT_REGEX = Regex(
+        """(songs?|tracks?|episodes?|首|曲|集|곡)""",
+        RegexOption.IGNORE_CASE
+    )
 }
 
 internal class UploadProgressInputStream(

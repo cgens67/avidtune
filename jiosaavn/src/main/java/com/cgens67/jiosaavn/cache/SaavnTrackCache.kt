@@ -40,6 +40,14 @@ class SaavnTrackCache(
     }
 
     @Synchronized
+    fun evict(videoId: String) {
+        val vid = videoId.trim()
+        if (vid.isEmpty()) return
+        val prefix = "$vid|"
+        entries.keys.filter { it.startsWith(prefix) }.forEach { entries.remove(it) }
+    }
+
+    @Synchronized
     fun clear() {
         entries.clear()
     }
