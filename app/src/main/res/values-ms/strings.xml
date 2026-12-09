@@ -1761,4 +1761,6 @@
     <string name="together_room_settings">Tetapan bilik</string>
     <string name="together_room_settings_desc">Tukar kebenaran dan ciri bilik secara langsung</string>
     <string name="video_zoom_reset">Set semula</string>
+    <string name="show_lyrics_translate_prompt">Gesaan terjemahan lirik</string>
+    <string name="show_lyrics_translate_prompt_desc">Cadangkan untuk menterjemah lirik atau menukar skrip Cina secara automatik</string>
 </resources>

@@ -33,6 +33,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -104,6 +106,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -120,6 +123,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -171,6 +175,7 @@ import com.cgens67.avidtune.constants.LyricsTextPositionKey
 import com.cgens67.avidtune.lyrics.LyricsRomanizer
 import com.cgens67.avidtune.constants.PlayerBackgroundStyle
 import com.cgens67.avidtune.constants.PlayerBackgroundStyleKey
+import com.cgens67.avidtune.constants.ShowLyricsTranslatePromptKey
 import com.cgens67.avidtune.constants.SliderStyle
 import com.cgens67.avidtune.constants.SliderStyleKey
 import com.cgens67.avidtune.constants.SwipeThumbnailKey
@@ -196,7 +201,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import me.saket.squiggles.SquigglySlider
 import kotlin.math.abs
 import kotlin.math.absoluteValue
 import kotlin.math.exp
@@ -330,7 +334,9 @@ fun Lyrics(
     var showTranslated by remember(currentSongId) { mutableStateOf(false) }
     var showTranslatePrompt by remember(currentSongId) { mutableStateOf(false) }
     var translationPromptText by remember(currentSongId) { mutableStateOf("") }
+    var isScriptConversionPrompt by remember(currentSongId) { mutableStateOf(false) }
     var isTranslating by remember(currentSongId) { mutableStateOf(false) }
+    val showLyricsTranslatePrompt by rememberPreference(ShowLyricsTranslatePromptKey, true)
     
     val enableLyricsRomanization by rememberPreference(EnableLyricsRomanizationKey, false)
     val romanizeCyrillicByLine by rememberPreference(LyricsRomanizeCyrillicByLineKey, false)
@@ -647,7 +653,7 @@ fun Lyrics(
         }
     }
 
-    LaunchedEffect(lines) {
+    LaunchedEffect(lines, showLyricsTranslatePrompt) {
         isSelectionModeActive = false
         selectedIndices.clear()
         currentLineIndex = -1
@@ -660,8 +666,10 @@ fun Lyrics(
         translatedLines = null
         showTranslated = false
         showTranslatePrompt = false
+        translationPromptText = ""
+        isScriptConversionPrompt = false
 
-        if (lines.isNotEmpty() && originalLyrics != LYRICS_NOT_FOUND) {
+        if (showLyricsTranslatePrompt && lines.isNotEmpty() && originalLyrics != LYRICS_NOT_FOUND) {
             val fullText = lines.mapNotNull { it.text }.filter { it.isNotBlank() }.joinToString("\n")
             val textOnly = fullText.take(500)
             if (textOnly.isNotBlank()) {
@@ -685,9 +693,11 @@ fun Lyrics(
 
                 if (isUserZhCn && TranslationHelper.isLikelyTraditionalChinese(fullText)) {
                     translationPromptText = context.getString(R.string.translate_zh_tw_prompt)
+                    isScriptConversionPrompt = true
                     showTranslatePrompt = true
                 } else if (isUserZhTw && TranslationHelper.isLikelySimplifiedChinese(fullText)) {
                     translationPromptText = context.getString(R.string.translate_zh_cn_prompt)
+                    isScriptConversionPrompt = true
                     showTranslatePrompt = true
                 } else {
                     val detectedLang = TranslationHelper.detectLanguage(textOnly)
@@ -695,12 +705,15 @@ fun Lyrics(
                         val detectedLower = detectedLang.replace('_', '-').lowercase()
                         if (isUserZhCn && (detectedLower == "zh-tw" || detectedLower == "zh-hant")) {
                             translationPromptText = context.getString(R.string.translate_zh_tw_prompt)
+                            isScriptConversionPrompt = true
                             showTranslatePrompt = true
                         } else if (isUserZhTw && (detectedLower == "zh-cn" || detectedLower == "zh-hans" || detectedLower == "zh")) {
                             translationPromptText = context.getString(R.string.translate_zh_cn_prompt)
+                            isScriptConversionPrompt = true
                             showTranslatePrompt = true
                         } else if (!detectedLower.startsWith(userBase)) {
                             translationPromptText = context.getString(R.string.translate_lyrics_prompt)
+                            isScriptConversionPrompt = false
                             showTranslatePrompt = true
                         }
                     }
@@ -1050,33 +1063,24 @@ fun Lyrics(
                     }
                     PlayerBackgroundStyle.LIVE_MESH -> {
                         currentMetadata?.let { metadata ->
-                            val anchorRotation: Float
-                            val fastRotation: Float
-                            val slowRotation: Float
-                            if (isPlaying && !isAppMinimized) {
-                                val infiniteTransition = rememberInfiniteTransition(label = "live_mesh")
-                                val a by infiniteTransition.animateFloat(
-                                    initialValue = 0f, targetValue = -360f,
-                                    animationSpec = infiniteRepeatable(tween(80000, easing = LinearEasing), RepeatMode.Restart),
-                                    label = "anchor"
-                                )
-                                val f by infiniteTransition.animateFloat(
-                                    initialValue = 0f, targetValue = 360f,
-                                    animationSpec = infiniteRepeatable(tween(40000, easing = LinearEasing), RepeatMode.Restart),
-                                    label = "fast"
-                                )
-                                val s by infiniteTransition.animateFloat(
-                                    initialValue = 0f, targetValue = 360f,
-                                    animationSpec = infiniteRepeatable(tween(60000, easing = LinearEasing), RepeatMode.Restart),
-                                    label = "slow"
-                                )
-                                anchorRotation = a
-                                fastRotation = f
-                                slowRotation = s
-                            } else {
-                                anchorRotation = 0f
-                                fastRotation = 35f
-                                slowRotation = 140f
+                            var anchorRotation by remember { mutableFloatStateOf(0f) }
+                            var fastRotation by remember { mutableFloatStateOf(35f) }
+                            var slowRotation by remember { mutableFloatStateOf(140f) }
+                            val isMeshAnimating = isPlaying && !isAppMinimized
+                            LaunchedEffect(isMeshAnimating) {
+                                if (!isMeshAnimating) return@LaunchedEffect
+                                var lastNanos = 0L
+                                while (true) {
+                                    withFrameNanos { frameNanos ->
+                                        if (lastNanos != 0L) {
+                                            val dtSec = ((frameNanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
+                                            anchorRotation = (anchorRotation - dtSec * (360f / 80f)) % 360f
+                                            fastRotation = (fastRotation + dtSec * (360f / 40f)) % 360f
+                                            slowRotation = (slowRotation + dtSec * (360f / 60f)) % 360f
+                                        }
+                                        lastNanos = frameNanos
+                                    }
+                                }
                             }
 
                             val saturationMatrix = remember { ColorMatrix().apply { setToSaturation(1.8f) } }
@@ -1178,19 +1182,31 @@ fun Lyrics(
                     modifier = Modifier
                         .fillMaxSize()
                 ) {
-                    val topPadding = with(LocalDensity.current) {
+                    val isPromptOverlayVisible = showLyricsTranslatePrompt && showTranslatePrompt && !isTranslating && !showTranslated && displayedLines.isNotEmpty()
+                    val baseTopPadding = with(LocalDensity.current) {
                         100.dp + WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
                     }
+                    val animatedTopPadding by animateDpAsState(
+                        targetValue = if (isPromptOverlayVisible) baseTopPadding + 48.dp else baseTopPadding,
+                        animationSpec = tween(250),
+                        label = "lyricsV1TopPadding"
+                    )
+                    val lyricsContentAlpha by animateFloatAsState(
+                        targetValue = if (isTranslating) 0.45f else 1f,
+                        animationSpec = tween(250),
+                        label = "lyricsV1ContentAlpha"
+                    )
 
                     LazyColumn(
                         state = lazyListState,
                         contentPadding = PaddingValues(
-                            top = topPadding,
+                            top = animatedTopPadding,
                             bottom = if (isFullscreen) 180.dp else 0.dp,
                             start = 8.dp,
                             end = 8.dp
                         ),
                         modifier = Modifier
+                            .alpha(lyricsContentAlpha)
                             .fadingEdge(vertical = 32.dp)
                             .nestedScroll(nestedScrollConnection)
                     ) {
@@ -1229,84 +1245,6 @@ fun Lyrics(
                             }
                         }
                         else {
-                            if (showTranslatePrompt && !isTranslating && !showTranslated) {
-                                item(key = "translate_prompt") {
-                                    Surface(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                                        shape = RoundedCornerShape(20.dp),
-                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.8f),
-                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(16.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(48.dp)
-                                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f), CircleShape),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(
-                                                    painter = painterResource(R.drawable.translate),
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.primary
-                                                )
-                                            }
-                                            Spacer(Modifier.width(16.dp))
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    text = translationPromptText,
-                                                    style = MaterialTheme.typography.bodyMedium,
-                                                    fontWeight = FontWeight.Medium,
-                                                    color = MaterialTheme.colorScheme.onSurface
-                                                )
-                                                Spacer(Modifier.height(8.dp))
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    horizontalArrangement = Arrangement.End
-                                                ) {
-                                                    TextButton(
-                                                        onClick = { showTranslatePrompt = false },
-                                                        contentPadding = PaddingValues(horizontal = 12.dp)
-                                                    ) {
-                                                        Text(
-                                                            stringResource(R.string.dismiss),
-                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                        )
-                                                    }
-                                                    Spacer(Modifier.width(8.dp))
-                                                    Button(
-                                                        onClick = { toggleTranslation() },
-                                                        colors = ButtonDefaults.buttonColors(
-                                                            containerColor = MaterialTheme.colorScheme.primary,
-                                                            contentColor = MaterialTheme.colorScheme.onPrimary
-                                                        ),
-                                                        contentPadding = PaddingValues(horizontal = 16.dp)
-                                                    ) {
-                                                        Text(stringResource(R.string.Translate))
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            if (isTranslating) {
-                                item(key = "translating_indicator") {
-                                    Box(
-                                        modifier = Modifier.fillMaxWidth().padding(32.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        androidx.compose.material3.LoadingIndicator(
-                                            color = expressiveAccent
-                                        )
-                                    }
-                                }
-                            }
 
                             itemsIndexed(
                                 items = displayedLines,
@@ -1461,6 +1399,32 @@ fun Lyrics(
                             }
                         }
                     }
+
+                    val isDarkBackdrop = textColor.luminance() > 0.5f
+
+                    LyricsTranslatingPillOverlay(
+                        visible = isTranslating && displayedLines.isNotEmpty(),
+                        isDarkBackdrop = isDarkBackdrop,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 4.dp, start = 8.dp, end = 8.dp),
+                        tag = "lyrics_v1_translating_indicator"
+                    )
+
+                    LyricsTranslationPromptOverlay(
+                        visible = showLyricsTranslatePrompt && showTranslatePrompt && !isTranslating && !showTranslated && displayedLines.isNotEmpty(),
+                        promptText = translationPromptText,
+                        isScriptConversionPrompt = isScriptConversionPrompt,
+                        isDarkBackdrop = isDarkBackdrop,
+                        onDismiss = { showTranslatePrompt = false },
+                        onConfirm = { toggleTranslation() },
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 4.dp, start = 4.dp, end = 4.dp),
+                        promptTag = "lyrics_v1_translate_prompt",
+                        dismissTag = "lyrics_v1_translate_dismiss",
+                        confirmTag = "lyrics_v1_translate_confirm"
+                    )
                 }
             }
             Column(
@@ -1790,40 +1754,26 @@ fun Lyrics(
                     }
 
                     SliderStyle.SQUIGGLY -> {
-                        Box(
-                            contentAlignment = Alignment.Center,
+                        WavyPlayerSlider(
+                            value = (sliderPosition ?: position).toFloat(),
+                            valueRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat()),
+                            onValueChange = { sliderPosition = it.toLong() },
+                            onValueChangeFinished = {
+                                sliderPosition?.let {
+                                    playerConnection.player.seekTo(it)
+                                    position = it
+                                }
+                                sliderPosition = null
+                            },
+                            isPlaying = isPlaying && animateLyrics,
+                            colors = androidx.compose.material3.SliderDefaults.colors(
+                                activeTrackColor = textBackgroundColor,
+                                inactiveTrackColor = textBackgroundColor.copy(alpha = 0.3f),
+                                thumbColor = textBackgroundColor
+                            ),
+                            sponsorSegments = sponsorFractions,
                             modifier = Modifier.fillMaxWidth()
-                        ) {
-                            SquigglySlider(
-                                value = (sliderPosition ?: position).toFloat(),
-                                valueRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat()),
-                                onValueChange = { sliderPosition = it.toLong() },
-                                onValueChangeFinished = {
-                                    sliderPosition?.let {
-                                        playerConnection.player.seekTo(it)
-                                        position = it
-                                    }
-                                    sliderPosition = null
-                                },
-                                colors = androidx.compose.material3.SliderDefaults.colors(
-                                    activeTrackColor = textBackgroundColor,
-                                    inactiveTrackColor = textBackgroundColor.copy(alpha = 0.3f),
-                                    thumbColor = textBackgroundColor
-                                ),
-                                squigglesSpec = SquigglySlider.SquigglesSpec(
-                                    amplitude = if (isPlaying && animateLyrics) (4.dp).coerceAtLeast(2.dp) else 0.dp,
-                                    strokeWidth = 3.dp,
-                                    wavelength = 36.dp,
-                                ),
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            SponsorBlockOverlay(
-                                sponsorSegments = sponsorFractions,
-                                activeProgress = currentProgressFrac,
-                                trackHeight = 3.dp,
-                                thumbOffset = 10.dp
-                            )
-                        }
+                        )
                     }
 
                     SliderStyle.SLIM -> {

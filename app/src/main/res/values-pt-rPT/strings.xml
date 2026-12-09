@@ -1764,4 +1764,6 @@
     <string name="convert">Converter</string>
     <string name="refetch_audio_desc">Limpar áudio em cache e recarregar a transmissão</string>
     <string name="refetching_audio">A obter o áudio novamente…</string>
+    <string name="show_lyrics_translate_prompt">Pedidos de tradução de letras</string>
+    <string name="show_lyrics_translate_prompt_desc">Sugerir automaticamente a tradução das letras ou a conversão da escrita chinesa</string>
 </resources>

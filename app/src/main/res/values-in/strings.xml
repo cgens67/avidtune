@@ -1783,4 +1783,6 @@ sudah siap.</string>
     <string name="together_room_settings">Pengaturan ruangan</string>
     <string name="together_room_settings_desc">Ubah izin dan fitur ruangan secara langsung</string>
     <string name="video_zoom_reset">Atur ulang</string>
+    <string name="show_lyrics_translate_prompt">Perintah terjemahan lirik</string>
+    <string name="show_lyrics_translate_prompt_desc">Sarankan untuk menerjemahkan lirik atau mengonversi aksara Mandarin secara otomatis</string>
 </resources>

@@ -102,7 +102,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import me.saket.squiggles.SquigglySlider
 import java.util.concurrent.ConcurrentHashMap
 
 enum class PlayerInternalState { COVER, LYRICS, QUEUE }
@@ -475,48 +474,34 @@ fun PlayerV2Slider(
             }
         }
         SliderStyle.SQUIGGLY -> {
-            Box(
-                contentAlignment = Alignment.Center,
+            WavyPlayerSlider(
+                value = displayValue,
+                valueRange = 0f..maxRange,
+                onValueChange = { value ->
+                    if (!isListenTogetherGuest) {
+                        scrubbedValue = value
+                        onValueChange(value.toLong())
+                    }
+                },
+                onValueChangeFinished = {
+                    if (!isListenTogetherGuest) {
+                        val targetPos = scrubbedValue?.toLong()
+                        if (targetPos != null) {
+                            onSeekTo(targetPos)
+                        }
+                        scrubbedValue = null
+                    }
+                },
+                enabled = !isListenTogetherGuest && maxRange > 0f,
+                isPlaying = isPlaying && !LocalIsFullscreenVideoActive.current,
+                colors = SliderDefaults.colors(
+                    activeTrackColor = adaptivePrimary,
+                    inactiveTrackColor = adaptivePrimary.copy(alpha = 0.25f),
+                    thumbColor = adaptivePrimary
+                ),
+                sponsorSegments = sponsorFractions,
                 modifier = modifier.fillMaxWidth()
-            ) {
-                SquigglySlider(
-                    value = displayValue,
-                    valueRange = 0f..maxRange,
-                    onValueChange = { value ->
-                        if (!isListenTogetherGuest) {
-                            scrubbedValue = value
-                            onValueChange(value.toLong())
-                        }
-                    },
-                    onValueChangeFinished = {
-                        if (!isListenTogetherGuest) {
-                            val targetPos = scrubbedValue?.toLong()
-                            if (targetPos != null) {
-                                onSeekTo(targetPos)
-                            }
-                            scrubbedValue = null
-                        }
-                    },
-                    enabled = !isListenTogetherGuest && maxRange > 0f,
-                    colors = SliderDefaults.colors(
-                        activeTrackColor = adaptivePrimary,
-                        inactiveTrackColor = adaptivePrimary.copy(alpha = 0.25f),
-                        thumbColor = adaptivePrimary
-                    ),
-                    squigglesSpec = SquigglySlider.SquigglesSpec(
-                        amplitude = if (isPlaying && !LocalIsFullscreenVideoActive.current) (4.dp).coerceAtLeast(2.dp) else 0.dp,
-                        strokeWidth = 3.dp,
-                        wavelength = 36.dp,
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                SponsorBlockOverlay(
-                    sponsorSegments = sponsorFractions,
-                    activeProgress = currentProgressFrac,
-                    trackHeight = 3.dp,
-                    thumbOffset = 10.dp
-                )
-            }
+            )
         }
         SliderStyle.SLIM -> {
             Slider(

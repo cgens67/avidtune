@@ -136,6 +136,7 @@ constructor(
             }
 
             val streamUrl = playbackData.streamUrl
+            YTPlayerUtils.rememberPlaybackClient(context, mediaId, playbackData.clientName)
 
             songUrlCache[mediaId] =
                 streamUrl to System.currentTimeMillis() + (playbackData.streamExpiresInSeconds * 1000L)

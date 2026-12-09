@@ -1829,4 +1829,6 @@
     <string name="together_room_settings">Ajustes de la sala</string>
     <string name="together_room_settings_desc">Cambia permisos y funciones de la sala en directo</string>
     <string name="video_zoom_reset">Restablecer</string>
+    <string name="show_lyrics_translate_prompt">Avisos de traducción de letras</string>
+    <string name="show_lyrics_translate_prompt_desc">Sugerir automáticamente traducir las letras o convertir la escritura china</string>
 </resources>

@@ -80,12 +80,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -160,6 +162,7 @@ import com.cgens67.avidtune.ui.component.BottomSheetState
 import com.cgens67.avidtune.ui.component.LocalMenuState
 import com.cgens67.avidtune.ui.component.PlayerSliderTrack
 import com.cgens67.avidtune.ui.component.SponsorBlockOverlay
+import com.cgens67.avidtune.ui.component.WavyPlayerSlider
 import com.cgens67.avidtune.ui.component.rememberBottomSheetState
 import com.cgens67.avidtune.ui.menu.MediaInfoBottomSheet
 import com.cgens67.avidtune.ui.menu.PlayerMenu
@@ -175,7 +178,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import me.saket.squiggles.SquigglySlider
 import kotlin.math.roundToInt
 
 val LocalIsFullscreenVideoActive = compositionLocalOf { false }
@@ -821,6 +823,8 @@ fun BottomSheetPlayer(
                         }
                     }
 
+                    Spacer(Modifier.height(10.dp))
+
                     (resolvedV1Metadata ?: mediaMetadata)?.let { currentMetadata ->
                         Row(
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1402,36 +1406,26 @@ fun PlayerBackground(
                     label = "liveMeshBackground"
                 ) { thumbnailUrl ->
                     if (thumbnailUrl != null) {
-                        val anchorRotation: Float
-                        val fastRotation: Float
-                        val slowRotation: Float
+                        var anchorRotation by remember { mutableFloatStateOf(0f) }
+                        var fastRotation by remember { mutableFloatStateOf(35f) }
+                        var slowRotation by remember { mutableFloatStateOf(140f) }
                         val isBgAnimating by remember(isPlaying) {
                             derivedStateOf { isPlaying && isSheetVisibleProvider() }
                         }
-                        if (isBgAnimating) {
-                            val infiniteTransition = rememberInfiniteTransition(label = "mesh")
-                            val a by infiniteTransition.animateFloat(
-                                initialValue = 0f, targetValue = -360f,
-                                animationSpec = infiniteRepeatable(tween(80000, easing = LinearEasing), RepeatMode.Restart),
-                                label = "anchor"
-                            )
-                            val f by infiniteTransition.animateFloat(
-                                initialValue = 0f, targetValue = 360f,
-                                animationSpec = infiniteRepeatable(tween(40000, easing = LinearEasing), RepeatMode.Restart),
-                                label = "fast"
-                            )
-                            val s by infiniteTransition.animateFloat(
-                                initialValue = 0f, targetValue = 360f,
-                                animationSpec = infiniteRepeatable(tween(60000, easing = LinearEasing), RepeatMode.Restart),
-                                label = "slow"
-                            )
-                            anchorRotation = a
-                            fastRotation = f
-                            slowRotation = s
-                        } else {
-                            anchorRotation = 0f
-                            fastRotation = 35f
-                            slowRotation = 140f
+                        LaunchedEffect(isBgAnimating) {
+                            if (!isBgAnimating) return@LaunchedEffect
+                            var lastNanos = 0L
+                            while (true) {
+                                withFrameNanos { frameNanos ->
+                                    if (lastNanos != 0L) {
+                                        val dtSec = ((frameNanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
+                                        anchorRotation = (anchorRotation - dtSec * (360f / 80f)) % 360f
+                                        fastRotation = (fastRotation + dtSec * (360f / 40f)) % 360f
+                                        slowRotation = (slowRotation + dtSec * (360f / 60f)) % 360f
+                                    }
+                                    lastNanos = frameNanos
+                                }
+                            }
                         }
                         
                         Box(
@@ -1602,36 +1596,22 @@ fun PlayerSliderV4(
             }
         }
         SliderStyle.SQUIGGLY -> {
-            Box(
-                contentAlignment = Alignment.Center,
+            WavyPlayerSlider(
+                value = (sliderPosition ?: position).toFloat(),
+                valueRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat()),
+                onValueChange = { onValueChange(it.toLong()) },
+                onValueChangeFinished = onValueChangeFinished,
+                isPlaying = isPlaying && !LocalIsFullscreenVideoActive.current,
+                colors = SliderDefaults.colors(
+                    activeTrackColor = textBackgroundColor,
+                    inactiveTrackColor = textBackgroundColor.copy(alpha = 0.3f),
+                    thumbColor = textBackgroundColor
+                ),
+                sponsorSegments = sponsorFractions,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = PlayerHorizontalPadding)
-            ) {
-                SquigglySlider(
-                    value = (sliderPosition ?: position).toFloat(),
-                    valueRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat()),
-                    onValueChange = { onValueChange(it.toLong()) },
-                    onValueChangeFinished = onValueChangeFinished,
-                    colors = SliderDefaults.colors(
-                        activeTrackColor = textBackgroundColor,
-                        inactiveTrackColor = textBackgroundColor.copy(alpha = 0.3f),
-                        thumbColor = textBackgroundColor
-                    ),
-                    squigglesSpec = SquigglySlider.SquigglesSpec(
-                        amplitude = if (isPlaying && !LocalIsFullscreenVideoActive.current) (4.dp).coerceAtLeast(2.dp) else 0.dp,
-                        strokeWidth = 3.dp,
-                        wavelength = 36.dp,
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                SponsorBlockOverlay(
-                    sponsorSegments = sponsorFractions,
-                    activeProgress = currentProgressFrac,
-                    trackHeight = 3.dp,
-                    thumbOffset = 10.dp
-                )
-            }
+            )
         }
         SliderStyle.SLIM -> {
             Slider(

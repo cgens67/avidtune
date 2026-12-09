@@ -2000,4 +2000,6 @@
     <string name="together_room_settings">Paramètres du salon</string>
     <string name="together_room_settings_desc">Modifier les autorisations et fonctionnalités du salon en direct</string>
     <string name="video_zoom_reset">Réinitialiser</string>
+    <string name="show_lyrics_translate_prompt">Invites de traduction des paroles</string>
+    <string name="show_lyrics_translate_prompt_desc">Proposer automatiquement de traduire les paroles ou de convertir les caractères chinois</string>
 </resources>

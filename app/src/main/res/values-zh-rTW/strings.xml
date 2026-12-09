@@ -1913,4 +1913,6 @@
     <string name="convert">轉換</string>
     <string name="refetch_audio_desc">清除快取音訊並重新載入串流</string>
     <string name="refetching_audio">正在重新取得音訊…</string>
+    <string name="show_lyrics_translate_prompt">歌詞翻譯提示</string>
+    <string name="show_lyrics_translate_prompt_desc">自動提示翻譯歌詞或進行簡繁體中文轉換</string>
 </resources>

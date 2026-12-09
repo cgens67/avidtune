@@ -1762,4 +1762,6 @@
     <string name="together_room_settings">ルーム設定</string>
     <string name="together_room_settings_desc">権限やルーム機能をリアルタイムで変更</string>
     <string name="video_zoom_reset">リセット</string>
+    <string name="show_lyrics_translate_prompt">歌詞の翻訳プロンプト</string>
+    <string name="show_lyrics_translate_prompt_desc">歌詞の翻訳や中国語表記の変換を自動で提案します</string>
 </resources>

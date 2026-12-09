@@ -1762,4 +1762,6 @@
     <string name="together_room_settings">방 설정</string>
     <string name="together_room_settings_desc">권한과 방 기능을 실시간으로 변경</string>
     <string name="video_zoom_reset">재설정</string>
+    <string name="show_lyrics_translate_prompt">가사 번역 안내</string>
+    <string name="show_lyrics_translate_prompt_desc">가사 번역 또는 중국어 번체·간체 변환을 자동으로 제안</string>
 </resources>

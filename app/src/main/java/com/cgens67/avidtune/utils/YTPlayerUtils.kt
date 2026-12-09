@@ -22,6 +22,7 @@ import com.cgens67.jiosaavn.matching.MatchQuery
 import com.cgens67.jiosaavn.model.SaavnResolutionResult
 import com.cgens67.jiosaavn.model.SaavnStreamTier
 import dagger.hilt.android.EntryPointAccessors
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.firstOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -31,12 +32,61 @@ import kotlin.math.abs
 
 object YTPlayerUtils {
     private const val logTag = "YTPlayerUtils"
+    private const val CLIENT_REGISTRY_PREFS = "playback_client_registry"
+    private const val MAX_CLIENT_REGISTRY_ENTRIES = 500
 
     const val CLIENT_ALTERNATIVE_STREAMS = "ALTERNATIVE_CLIENTS"
     const val CLIENT_JIOSAAVN = "JIOSAAVN"
     val SPECIAL_PLAYBACK_SOURCES = setOf(CLIENT_ALTERNATIVE_STREAMS, CLIENT_JIOSAAVN)
 
     private val trackMetadataCache = ConcurrentHashMap<String, MediaMetadata>()
+    private val playbackClientCache = ConcurrentHashMap<String, String>()
+    private val inFlightPlaybackRequests = ConcurrentHashMap<String, CompletableDeferred<Result<PlaybackData>>>()
+
+    fun rememberPlaybackClient(context: Context = App.instance, videoId: String, clientName: String) {
+        if (videoId.isBlank() || clientName.isBlank()) return
+        playbackClientCache[videoId] = clientName
+        if (playbackClientCache.size > MAX_CLIENT_REGISTRY_ENTRIES) {
+            val iterator = playbackClientCache.keys.iterator()
+            var removed = 0
+            while (iterator.hasNext() && removed < 100) {
+                iterator.next()
+                iterator.remove()
+                removed++
+            }
+        }
+        runCatching {
+            val prefs = context.applicationContext.getSharedPreferences(CLIENT_REGISTRY_PREFS, Context.MODE_PRIVATE)
+            if (prefs.all.size > MAX_CLIENT_REGISTRY_ENTRIES) {
+                prefs.edit().clear().putString(videoId, clientName).apply()
+            } else {
+                prefs.edit().putString(videoId, clientName).apply()
+            }
+        }
+    }
+
+    fun getRememberedPlaybackClient(context: Context = App.instance, videoId: String): String? {
+        if (videoId.isBlank()) return null
+        playbackClientCache[videoId]?.let { return it }
+        return runCatching {
+            val prefs = context.applicationContext.getSharedPreferences(CLIENT_REGISTRY_PREFS, Context.MODE_PRIVATE)
+            prefs.getString(videoId, null)?.also { saved ->
+                playbackClientCache[videoId] = saved
+            }
+        }.getOrNull()
+    }
+
+    fun clearRememberedPlaybackClient(context: Context = App.instance, videoId: String) {
+        if (videoId.isBlank()) return
+        playbackClientCache.remove(videoId)
+        runCatching {
+            context.applicationContext
+                .getSharedPreferences(CLIENT_REGISTRY_PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .remove(videoId)
+                .apply()
+        }
+    }
 
     fun rememberTrackMetadata(metadata: MediaMetadata?) {
         if (metadata == null || metadata.id.isBlank() || metadata.title.isBlank()) return
@@ -147,6 +197,44 @@ object YTPlayerUtils {
     }
 
     suspend fun playerResponseForPlayback(
+        videoId: String,
+        playlistId: String? = null,
+        audioQuality: AudioQuality,
+        connectivityManager: ConnectivityManager?,
+        context: Context = App.instance,
+    ): Result<PlaybackData> {
+        val requestKey = "$videoId|${audioQuality.name}"
+        val existingDeferred = inFlightPlaybackRequests[requestKey]
+        if (existingDeferred != null && !existingDeferred.isCancelled) {
+            return existingDeferred.await()
+        }
+
+        val deferred = CompletableDeferred<Result<PlaybackData>>()
+        val raceWinner = inFlightPlaybackRequests.putIfAbsent(requestKey, deferred)
+        if (raceWinner != null && !raceWinner.isCancelled) {
+            return raceWinner.await()
+        }
+
+        return try {
+            val result = executePlayerResponseForPlayback(
+                videoId = videoId,
+                playlistId = playlistId,
+                audioQuality = audioQuality,
+                connectivityManager = connectivityManager,
+                context = context,
+            )
+            deferred.complete(result)
+            result
+        } catch (t: Throwable) {
+            val failure = Result.failure<PlaybackData>(t)
+            deferred.complete(failure)
+            failure
+        } finally {
+            inFlightPlaybackRequests.remove(requestKey, deferred)
+        }
+    }
+
+    private suspend fun executePlayerResponseForPlayback(
         videoId: String,
         playlistId: String? = null,
         audioQuality: AudioQuality,
@@ -468,7 +556,11 @@ object YTPlayerUtils {
 
             SaavnDiagnostics.clearReportForMedia(videoId)
 
-            val contentLength = probeContentLength(resolved.streamUrl, resolved.durationSeconds, resolved.bitrateBps)
+            val contentLength = if (resolved.durationSeconds > 0 && resolved.bitrateBps > 0) {
+                resolved.durationSeconds.toLong() * (resolved.bitrateBps / 8L)
+            } else {
+                null
+            }
             val itag = when (resolved.tier) {
                 SaavnStreamTier.HIGH_320 -> 141
                 SaavnStreamTier.MEDIUM_160 -> 140

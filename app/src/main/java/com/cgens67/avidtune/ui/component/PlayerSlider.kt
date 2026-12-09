@@ -1,24 +1,48 @@
 package com.cgens67.avidtune.ui.component
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderColors
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.sin
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -191,4 +215,210 @@ fun SponsorBlockOverlay(
             }
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun WavyPlayerSlider(
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    onValueChange: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+    onValueChangeFinished: (() -> Unit)? = null,
+    enabled: Boolean = true,
+    isPlaying: Boolean = true,
+    colors: SliderColors = SliderDefaults.colors(),
+    sponsorSegments: List<Pair<Float, Float>> = emptyList(),
+    sponsorColor: Color = Color(0xFF00E676).copy(alpha = 0.85f),
+    trackThickness: Dp = 6.dp,
+    wavelength: Dp = 38.dp,
+    amplitude: Dp = 3.5.dp,
+    thumbHeight: Dp = 22.dp,
+    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
+) {
+    val safeEnd = valueRange.endInclusive.coerceAtLeast(valueRange.start)
+    val safeRange = valueRange.start..safeEnd
+    val clampedValue = value.coerceIn(safeRange.start, safeRange.endInclusive)
+
+    var phaseRad by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(isPlaying) {
+        if (!isPlaying) return@LaunchedEffect
+        var lastNanos = 0L
+        val twoPi = (2.0 * PI).toFloat()
+        val angularVelocity = twoPi / 1.85f
+        while (true) {
+            withFrameNanos { frameNanos ->
+                if (lastNanos != 0L) {
+                    val dt = ((frameNanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
+                    phaseRad = (phaseRad + dt * angularVelocity) % twoPi
+                }
+                lastNanos = frameNanos
+            }
+        }
+    }
+
+    val animatedAmplitude by animateDpAsState(
+        targetValue = if (isPlaying) amplitude else 0.dp,
+        animationSpec = tween(durationMillis = 260),
+        label = "wavyAmplitude"
+    )
+
+    val isDragged by interactionSource.collectIsDraggedAsState()
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val isInteracting = enabled && (isDragged || isPressed)
+
+    val thumbWidth by animateDpAsState(
+        targetValue = if (isInteracting) 6.dp else 4.dp,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "wavyThumbWidth"
+    )
+    val currentThumbHeight by animateDpAsState(
+        targetValue = if (isInteracting) thumbHeight + 4.dp else thumbHeight,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "wavyThumbHeight"
+    )
+
+    val activeColor = if (enabled) colors.activeTrackColor else colors.disabledActiveTrackColor
+    val inactiveColor = if (enabled) colors.inactiveTrackColor else colors.disabledInactiveTrackColor
+    val thumbColor = if (enabled) colors.thumbColor else colors.disabledThumbColor
+    val wavePath = remember { Path() }
+
+    Slider(
+        value = clampedValue,
+        valueRange = safeRange,
+        onValueChange = onValueChange,
+        onValueChangeFinished = onValueChangeFinished,
+        enabled = enabled,
+        interactionSource = interactionSource,
+        colors = colors,
+        modifier = modifier,
+        thumb = {
+            Box(
+                modifier = Modifier.size(width = thumbWidth, height = currentThumbHeight),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(width = thumbWidth, height = currentThumbHeight)
+                        .background(thumbColor, CircleShape)
+                )
+            }
+        },
+        track = { sliderState ->
+            val fraction = calcFraction(
+                safeRange.start,
+                safeRange.endInclusive,
+                sliderState.value.coerceIn(safeRange.start, safeRange.endInclusive)
+            )
+            val trackCanvasHeight = maxOf(trackThickness + amplitude * 2.5f, 16.dp)
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(trackCanvasHeight)
+            ) {
+                val isRtl = layoutDirection == LayoutDirection.Rtl
+                val strokePx = trackThickness.toPx()
+                val halfStrokePx = strokePx / 2f
+                val maxAmpPx = ((size.height - strokePx) / 2f).coerceAtLeast(0f)
+                val ampPx = animatedAmplitude.toPx().coerceAtMost(maxAmpPx)
+                val waveLenPx = wavelength.toPx().coerceAtLeast(8f)
+                val thumbGapPx = (thumbWidth.toPx() / 2f + 4.dp.toPx())
+
+                val trackMinX = halfStrokePx
+                val trackMaxX = (size.width - halfStrokePx).coerceAtLeast(trackMinX)
+                val spanWidth = (trackMaxX - trackMinX).coerceAtLeast(0f)
+                val activeCenterX = if (isRtl) {
+                    trackMaxX - spanWidth * fraction
+                } else {
+                    trackMinX + spanWidth * fraction
+                }
+
+                // 1. Inactive thick rounded bar (starts cleanly past thumb gap)
+                val inactiveStartX = if (isRtl) trackMinX else (activeCenterX + thumbGapPx)
+                val inactiveEndX = if (isRtl) (activeCenterX - thumbGapPx) else trackMaxX
+                if (inactiveEndX > inactiveStartX) {
+                    drawLine(
+                        color = inactiveColor,
+                        start = Offset(inactiveStartX, center.y),
+                        end = Offset(inactiveEndX, center.y),
+                        strokeWidth = strokePx,
+                        cap = StrokeCap.Round
+                    )
+                }
+
+                // 2. SponsorBlock segments on unplayed track
+                if (sponsorSegments.isNotEmpty() && spanWidth > 0f) {
+                    for ((startFrac, endFrac) in sponsorSegments) {
+                        val clampedStart = startFrac.coerceIn(0f, 1f)
+                        val clampedEnd = endFrac.coerceIn(0f, 1f)
+                        val effectiveStart = maxOf(clampedStart, fraction)
+                        if (clampedEnd > effectiveStart) {
+                            val rawX1 = if (isRtl) trackMaxX - spanWidth * clampedEnd else trackMinX + spanWidth * effectiveStart
+                            val rawX2 = if (isRtl) trackMaxX - spanWidth * effectiveStart else trackMinX + spanWidth * clampedEnd
+                            val segStartX = rawX1.coerceIn(inactiveStartX, inactiveEndX)
+                            val segEndX = rawX2.coerceIn(inactiveStartX, inactiveEndX)
+                            if (segEndX > segStartX) {
+                                drawLine(
+                                    color = sponsorColor,
+                                    start = Offset(segStartX, center.y),
+                                    end = Offset(segEndX, center.y),
+                                    strokeWidth = strokePx,
+                                    cap = StrokeCap.Round
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // 3. Thick rounded active wavy line (from track start to thumb gap)
+                val activeStartX = if (isRtl) trackMaxX else trackMinX
+                val activeStopX = if (isRtl) (activeCenterX + thumbGapPx) else (activeCenterX - thumbGapPx)
+                val activeLen = if (isRtl) (activeStartX - activeStopX) else (activeStopX - activeStartX)
+
+                if (activeLen > 0.5f) {
+                    if (ampPx <= 0.35f) {
+                        drawLine(
+                            color = activeColor,
+                            start = Offset(activeStartX, center.y),
+                            end = Offset(activeStopX, center.y),
+                            strokeWidth = strokePx,
+                            cap = StrokeCap.Round
+                        )
+                    } else {
+                        wavePath.reset()
+                        val twoPi = (2.0 * PI).toFloat()
+                        val stepPx = 2.dp.toPx().coerceIn(2f, 6f)
+                        val taperPx = 8.dp.toPx().coerceAtLeast(1f)
+                        var dist = 0f
+                        val steps = (activeLen / stepPx).toInt().coerceAtLeast(1)
+
+                        for (i in 0..steps) {
+                            dist = if (i == steps) activeLen else (i * stepPx)
+                            val x = if (isRtl) activeStartX - dist else activeStartX + dist
+                            val headTaper = (dist / taperPx).coerceIn(0f, 1f)
+                            val tailTaper = ((activeLen - dist) / taperPx).coerceIn(0f, 1f)
+                            val envelope = minOf(headTaper, tailTaper)
+                            val yOffset = sin(twoPi * dist / waveLenPx - phaseRad) * ampPx * envelope
+                            val y = center.y + yOffset
+                            if (i == 0) {
+                                wavePath.moveTo(x, y)
+                            } else {
+                                wavePath.lineTo(x, y)
+                            }
+                        }
+
+                        drawPath(
+                            path = wavePath,
+                            color = activeColor,
+                            style = Stroke(
+                                width = strokePx,
+                                cap = StrokeCap.Round,
+                                join = StrokeJoin.Round
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    )
 }

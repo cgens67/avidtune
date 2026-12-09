@@ -200,7 +200,7 @@ fun Thumbnail(
                 }
                 BoxWithConstraints(
                     modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
+                    contentAlignment = if (isLandscape) Alignment.Center else Alignment.BottomCenter
                 ) {
                     val size = minOf(maxWidth - (if (isLandscape) 16.dp else PlayerHorizontalPadding) * 2, maxHeight - 16.dp).coerceAtLeast(120.dp)
                     val videoMaxWidth = (maxWidth - if (isLandscape) 32.dp else 24.dp).coerceAtLeast(120.dp)
@@ -230,7 +230,7 @@ fun Thumbnail(
                                 onSwipeLeft = { if (canSkipNext) playerConnection.seekToNext() },
                                 onSwipeRight = { if (canSkipPrevious) playerConnection.seekToPrevious() }
                             ),
-                        contentAlignment = Alignment.Center
+                        contentAlignment = if (isLandscape) Alignment.Center else Alignment.BottomCenter
                     ) {
                         val boxModifier = if (showVideoOverlay) {
                             val clampedHeight = (videoMaxWidth / animatedVideoAspect).coerceAtMost(if (isLandscape) (containerMaxHeight - 16.dp).coerceAtLeast(120.dp) else containerMaxHeight)

@@ -848,11 +848,12 @@ private fun NerdStatsSection(playerConnection: PlayerConnection?) {
 
     val cleanClientName = remember(playbackClient) {
         playbackClient?.let { raw ->
-            if (raw.contains("clientName=")) {
+            val extracted = if (raw.contains("clientName=")) {
                 raw.substringAfter("clientName=").substringBefore(",").substringBefore(")")
             } else {
                 raw
-            }
+            }.trim()
+            YTPlayerUtils.AVAILABLE_CLIENTS[extracted.uppercase()]?.friendlyName ?: extracted
         }
     }
 

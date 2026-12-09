@@ -2013,4 +2013,8 @@
     <string name="client_locked_top_desc">Locked at top</string>
     <string name="refetch_audio_desc">Clear cached audio and reload stream</string>
     <string name="refetching_audio">Refetching audio…</string>
+
+    <!-- Lyrics Prompt Settings -->
+    <string name="show_lyrics_translate_prompt">Lyrics translation prompts</string>
+    <string name="show_lyrics_translate_prompt_desc">Suggest translating lyrics or converting Chinese script automatically</string>
 </resources>

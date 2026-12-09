@@ -95,6 +95,7 @@ import com.cgens67.avidtune.ui.component.SettingsGeneralCategory
 import com.cgens67.avidtune.ui.component.SettingsPage
 import com.cgens67.avidtune.ui.component.SwitchPreference
 import com.cgens67.avidtune.ui.component.TextFieldDialog
+import com.cgens67.avidtune.ui.component.WavyPlayerSlider
 import com.cgens67.avidtune.ui.utils.backToMain
 import com.cgens67.avidtune.utils.makeTimeString
 import com.cgens67.avidtune.utils.rememberEnumPreference
@@ -104,7 +105,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import me.saket.squiggles.SquigglySlider
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -701,11 +701,12 @@ fun EnhancedProgressBar(
             }
 
             SliderStyle.SQUIGGLY -> {
-                SquigglySlider(
+                WavyPlayerSlider(
                     value = position.toFloat(),
                     valueRange = 0f..duration.toFloat().coerceAtLeast(1f),
                     onValueChange = {},
                     enabled = false,
+                    isPlaying = isPlaying,
                     colors = SliderDefaults.colors(
                         activeTrackColor = MaterialTheme.colorScheme.primary,
                         inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -713,10 +714,10 @@ fun EnhancedProgressBar(
                         disabledInactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
                         disabledThumbColor = MaterialTheme.colorScheme.primary
                     ),
-                    squigglesSpec = SquigglySlider.SquigglesSpec(
-                        amplitude = if (isPlaying) 2.dp else 0.dp,
-                        strokeWidth = 3.dp
-                    )
+                    trackThickness = 5.dp,
+                    amplitude = 2.5.dp,
+                    wavelength = 30.dp,
+                    thumbHeight = 18.dp,
                 )
             }
 

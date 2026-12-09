@@ -1983,4 +1983,6 @@
     <string name="convert">转换</string>
     <string name="refetch_audio_desc">清除缓存音频并重新加载音频流</string>
     <string name="refetching_audio">正在重新获取音频…</string>
+    <string name="show_lyrics_translate_prompt">歌词翻译提示</string>
+    <string name="show_lyrics_translate_prompt_desc">自动提示翻译歌词或进行简繁体中文转换</string>
 </resources>

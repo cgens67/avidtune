@@ -4,8 +4,10 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -17,6 +19,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,6 +66,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -89,6 +94,7 @@ import com.cgens67.avidtune.constants.LyricsRomanizeCyrillicByLineKey
 import com.cgens67.avidtune.constants.LyricsRomanizeLanguagesKey
 import com.cgens67.avidtune.constants.LyricsScrollKey
 import com.cgens67.avidtune.constants.LyricsTextPositionKey
+import com.cgens67.avidtune.constants.ShowLyricsTranslatePromptKey
 import com.cgens67.avidtune.lyrics.LyricsRomanizer
 import com.cgens67.avidtune.db.entities.LyricsEntity
 import com.cgens67.avidtune.db.entities.LyricsEntity.Companion.LYRICS_NOT_FOUND
@@ -306,6 +312,7 @@ fun LyricsV2(
     val changeLyrics by rememberPreference(LyricsClickKey, true)
     val scrollLyrics by rememberPreference(LyricsScrollKey, true)
     val animateLyrics by rememberPreference(AnimateLyricsKey, true)
+    val showLyricsTranslatePrompt by rememberPreference(ShowLyricsTranslatePromptKey, true)
     val enableLyricsRomanization by rememberPreference(EnableLyricsRomanizationKey, false)
     val romanizeCyrillicByLine by rememberPreference(LyricsRomanizeCyrillicByLineKey, false)
     val romanizeLanguagesStr by rememberPreference(
@@ -486,14 +493,14 @@ fun LyricsV2(
         }
     }
 
-    LaunchedEffect(lines) {
+    LaunchedEffect(lines, showLyricsTranslatePrompt) {
         translatedLines = null
         showTranslated = false
         showTranslatePrompt = false
         translationPromptText = ""
         isScriptConversionPrompt = false
 
-        if (lines.isNotEmpty() && originalLyrics != LYRICS_NOT_FOUND) {
+        if (showLyricsTranslatePrompt && lines.isNotEmpty() && originalLyrics != LYRICS_NOT_FOUND) {
             val fullText = lines.mapNotNull { it.text }.filter { it.isNotBlank() }.joinToString("\n")
             val textOnly = fullText.take(500)
             if (textOnly.isNotBlank()) {
@@ -831,173 +838,30 @@ fun LyricsV2(
         }
 
         val isDarkBackdrop = textColor.luminance() > 0.5f
-        val overlayContainerColor = if (isDarkBackdrop) {
-            Color(0xFF16161C).copy(alpha = 0.86f)
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f)
-        }
-        val overlayContentColor = if (isDarkBackdrop) {
-            Color.White
-        } else {
-            MaterialTheme.colorScheme.onSurface
-        }
-        val overlaySecondaryColor = if (isDarkBackdrop) {
-            Color.White.copy(alpha = 0.68f)
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        }
-        val overlayBorder = if (isDarkBackdrop) {
-            BorderStroke(
-                width = 1.dp,
-                brush = Brush.linearGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.24f),
-                        Color.White.copy(alpha = 0.08f)
-                    )
-                )
-            )
-        } else {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
-        }
 
-        // Translating Loading Pill Overlay (always visible even when scrolled mid-song)
-        AnimatedVisibility(
+        LyricsTranslatingPillOverlay(
             visible = isTranslating && displayedLines.isNotEmpty(),
-            enter = slideInVertically { -it } + fadeIn(tween(220)) + scaleIn(initialScale = 0.92f),
-            exit = slideOutVertically { -it } + fadeOut(tween(180)) + scaleOut(targetScale = 0.92f),
+            isDarkBackdrop = isDarkBackdrop,
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = 12.dp, start = 16.dp, end = 16.dp)
-        ) {
-            Surface(
-                modifier = Modifier.testTag("lyrics_v2_translating_indicator"),
-                shape = CircleShape,
-                color = overlayContainerColor,
-                border = overlayBorder,
-                shadowElevation = 6.dp
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    LoadingIndicator(
-                        color = if (isDarkBackdrop) Color.White else MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(26.dp)
-                    )
-                    Text(
-                        text = stringResource(R.string.translating),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = overlayContentColor
-                    )
-                }
-            }
-        }
+                .padding(top = 12.dp, start = 16.dp, end = 16.dp),
+            tag = "lyrics_v2_translating_indicator"
+        )
 
-        // Translation / Simplified<->Traditional Chinese Prompt Banner
-        AnimatedVisibility(
-            visible = showTranslatePrompt && !isTranslating && !showTranslated && displayedLines.isNotEmpty(),
-            enter = slideInVertically { -it } + fadeIn(tween(240)),
-            exit = slideOutVertically { -it } + fadeOut(tween(180)),
+        LyricsTranslationPromptOverlay(
+            visible = showLyricsTranslatePrompt && showTranslatePrompt && !isTranslating && !showTranslated && displayedLines.isNotEmpty(),
+            promptText = translationPromptText,
+            isScriptConversionPrompt = isScriptConversionPrompt,
+            isDarkBackdrop = isDarkBackdrop,
+            onDismiss = { showTranslatePrompt = false },
+            onConfirm = { toggleTranslation() },
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(horizontal = 16.dp, vertical = 10.dp)
-        ) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 520.dp)
-                    .testTag("lyrics_v2_translate_prompt"),
-                shape = RoundedCornerShape(22.dp),
-                color = overlayContainerColor,
-                border = overlayBorder,
-                shadowElevation = 8.dp
-            ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .background(
-                                    color = if (isDarkBackdrop) {
-                                        Color.White.copy(alpha = 0.14f)
-                                    } else {
-                                        MaterialTheme.colorScheme.primaryContainer
-                                    },
-                                    shape = RoundedCornerShape(12.dp)
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.translate),
-                                contentDescription = null,
-                                tint = if (isDarkBackdrop) Color.White else MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                        Text(
-                            text = translationPromptText,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                            color = overlayContentColor,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        TextButton(
-                            onClick = { showTranslatePrompt = false },
-                            shape = CircleShape,
-                            contentPadding = PaddingValues(horizontal = 14.dp),
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("lyrics_v2_translate_dismiss")
-                        ) {
-                            Text(
-                                text = stringResource(R.string.dismiss),
-                                color = overlaySecondaryColor,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                        Button(
-                            onClick = { toggleTranslation() },
-                            shape = CircleShape,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (isDarkBackdrop) Color.White else MaterialTheme.colorScheme.primary,
-                                contentColor = if (isDarkBackdrop) Color(0xFF141418) else MaterialTheme.colorScheme.onPrimary
-                            ),
-                            contentPadding = PaddingValues(horizontal = 18.dp),
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("lyrics_v2_translate_confirm")
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.translate),
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = stringResource(
-                                    if (isScriptConversionPrompt) R.string.convert else R.string.Translate
-                                ),
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
-                }
-            }
-        }
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            promptTag = "lyrics_v2_translate_prompt",
+            dismissTag = "lyrics_v2_translate_dismiss",
+            confirmTag = "lyrics_v2_translate_confirm"
+        )
 
         // Auto-scroll Floating Pill
         AnimatedVisibility(
@@ -1070,5 +934,264 @@ fun LyricsV2(
                 shareDialogData = null
             }
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun LyricsTranslatingPillOverlay(
+    visible: Boolean,
+    isDarkBackdrop: Boolean,
+    modifier: Modifier = Modifier,
+    tag: String = "lyrics_translating_indicator"
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(220)) + scaleIn(
+            initialScale = 0.9f,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessMedium
+            )
+        ) + slideInVertically(tween(240)) { -it / 2 },
+        exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.92f) + slideOutVertically(tween(180)) { -it / 2 },
+        modifier = modifier
+    ) {
+        val containerColor = if (isDarkBackdrop) {
+            Color(0xFF181820).copy(alpha = 0.88f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f)
+        }
+        val contentColor = if (isDarkBackdrop) {
+            Color.White
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        }
+        val indicatorColor = if (isDarkBackdrop) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.primary
+        }
+        val borderColor = if (isDarkBackdrop) {
+            Color.White.copy(alpha = 0.16f)
+        } else {
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+        }
+
+        Surface(
+            shape = CircleShape,
+            color = containerColor,
+            border = BorderStroke(1.dp, borderColor),
+            shadowElevation = 12.dp,
+            modifier = Modifier.testTag(tag)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
+            ) {
+                LoadingIndicator(
+                    color = indicatorColor,
+                    modifier = Modifier.size(22.dp)
+                )
+                Text(
+                    text = stringResource(R.string.translating),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = contentColor
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun LyricsTranslationPromptOverlay(
+    visible: Boolean,
+    promptText: String,
+    isScriptConversionPrompt: Boolean,
+    isDarkBackdrop: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+    modifier: Modifier = Modifier,
+    promptTag: String = "lyrics_translate_prompt",
+    dismissTag: String = "lyrics_translate_dismiss",
+    confirmTag: String = "lyrics_translate_confirm"
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(260)) + slideInVertically(
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioLowBouncy,
+                stiffness = Spring.StiffnessMediumLow
+            )
+        ) { -it / 2 },
+        exit = fadeOut(tween(180)) + slideOutVertically(tween(180)) { -it / 2 },
+        modifier = modifier
+    ) {
+        val containerColor = if (isDarkBackdrop) {
+            Color(0xFF181820).copy(alpha = 0.88f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f)
+        }
+        val contentColor = if (isDarkBackdrop) {
+            Color.White
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        }
+        val secondaryContentColor = if (isDarkBackdrop) {
+            Color.White.copy(alpha = 0.78f)
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        }
+        val badgeColor = if (isDarkBackdrop) {
+            Color.White.copy(alpha = 0.14f)
+        } else {
+            MaterialTheme.colorScheme.secondaryContainer
+        }
+        val badgeIconTint = if (isDarkBackdrop) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSecondaryContainer
+        }
+        val borderColor = if (isDarkBackdrop) {
+            Color.White.copy(alpha = 0.16f)
+        } else {
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+        }
+
+        val dismissInteraction = remember { MutableInteractionSource() }
+        val dismissPressed by dismissInteraction.collectIsPressedAsState()
+        val dismissCorner by animateDpAsState(
+            targetValue = if (dismissPressed) 10.dp else 24.dp,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessMedium
+            ),
+            label = "promptDismissCornerMorph"
+        )
+        val dismissScale by animateFloatAsState(
+            targetValue = if (dismissPressed) 0.95f else 1f,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessMedium
+            ),
+            label = "promptDismissScale"
+        )
+
+        val confirmInteraction = remember { MutableInteractionSource() }
+        val confirmPressed by confirmInteraction.collectIsPressedAsState()
+        val confirmCorner by animateDpAsState(
+            targetValue = if (confirmPressed) 10.dp else 24.dp,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessMedium
+            ),
+            label = "promptConfirmCornerMorph"
+        )
+        val confirmScale by animateFloatAsState(
+            targetValue = if (confirmPressed) 0.95f else 1f,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessMedium
+            ),
+            label = "promptConfirmScale"
+        )
+
+        Surface(
+            shape = RoundedCornerShape(26.dp),
+            color = containerColor,
+            border = BorderStroke(1.dp, borderColor),
+            shadowElevation = 14.dp,
+            modifier = Modifier
+                .widthIn(max = 520.dp)
+                .fillMaxWidth()
+                .testTag(promptTag)
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = badgeColor,
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                painter = painterResource(R.drawable.translate),
+                                contentDescription = null,
+                                tint = badgeIconTint,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = promptText,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = contentColor,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(
+                        onClick = onDismiss,
+                        interactionSource = dismissInteraction,
+                        shape = RoundedCornerShape(dismissCorner),
+                        colors = ButtonDefaults.textButtonColors(
+                            contentColor = secondaryContentColor
+                        ),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                        modifier = Modifier
+                            .scale(dismissScale)
+                            .heightIn(min = 48.dp)
+                            .testTag(dismissTag)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.dismiss),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(6.dp))
+
+                    Button(
+                        onClick = onConfirm,
+                        interactionSource = confirmInteraction,
+                        shape = RoundedCornerShape(confirmCorner),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+                        modifier = Modifier
+                            .scale(confirmScale)
+                            .heightIn(min = 48.dp)
+                            .testTag(confirmTag)
+                    ) {
+                        Text(
+                            text = stringResource(
+                                if (isScriptConversionPrompt) R.string.convert else R.string.Translate
+                            ),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+        }
     }
 }

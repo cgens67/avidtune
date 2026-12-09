@@ -1997,4 +1997,6 @@
     <string name="together_room_settings">Raumeinstellungen</string>
     <string name="together_room_settings_desc">Berechtigungen und Raumfunktionen live ändern</string>
     <string name="video_zoom_reset">Zurücksetzen</string>
+    <string name="show_lyrics_translate_prompt">Hinweise zur Liedtext-Übersetzung</string>
+    <string name="show_lyrics_translate_prompt_desc">Automatisch vorschlagen, Liedtexte zu übersetzen oder chinesische Schrift umzuwandeln</string>
 </resources>

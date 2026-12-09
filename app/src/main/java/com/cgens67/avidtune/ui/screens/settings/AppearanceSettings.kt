@@ -114,6 +114,7 @@ import com.cgens67.avidtune.constants.PlayerTextAlignmentKey
 import com.cgens67.avidtune.constants.PlayerVersion
 import com.cgens67.avidtune.constants.PlayerVersionKey
 import com.cgens67.avidtune.constants.PureBlackKey
+import com.cgens67.avidtune.constants.ShowLyricsTranslatePromptKey
 import com.cgens67.avidtune.constants.SliderStyle
 import com.cgens67.avidtune.constants.SliderStyleKey
 import com.cgens67.avidtune.constants.SlimNavBarKey
@@ -130,6 +131,7 @@ import com.cgens67.avidtune.ui.component.SettingsGeneralCategory
 import com.cgens67.avidtune.ui.component.SettingsPage
 import com.cgens67.avidtune.ui.component.SwitchPreference
 import com.cgens67.avidtune.ui.component.ThumbnailCornerRadiusSelectorButton
+import com.cgens67.avidtune.ui.component.WavyPlayerSlider
 import com.cgens67.avidtune.ui.theme.googleSansBold
 import com.cgens67.avidtune.ui.theme.sfProDisplay
 import com.cgens67.avidtune.ui.theme.spaceGroteskBold
@@ -138,7 +140,6 @@ import com.cgens67.avidtune.utils.rememberEnumPreference
 import com.cgens67.avidtune.utils.rememberPreference
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import me.saket.squiggles.SquigglySlider
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import timber.log.Timber
@@ -211,6 +212,10 @@ fun AppearanceSettings(
         defaultValue = LyricsPosition.CENTER
     )
     val (lyricsClick, onLyricsClickChange) = rememberPreference(LyricsClickKey, defaultValue = true)
+    val (showLyricsTranslatePrompt, onShowLyricsTranslatePromptChange) = rememberPreference(
+        ShowLyricsTranslatePromptKey,
+        defaultValue = true
+    )
     val (sliderStyle, onSliderStyleChange) = rememberEnumPreference(
         SliderStyleKey,
         defaultValue = SliderStyle.SQUIGGLY
@@ -337,15 +342,15 @@ fun AppearanceSettings(
                             .padding(16.dp)
                     ) {
                         var sliderValue by remember { mutableFloatStateOf(0.5f) }
-                        SquigglySlider(
+                        WavyPlayerSlider(
                             value = sliderValue,
                             valueRange = 0f..1f,
                             onValueChange = { sliderValue = it },
-                            squigglesSpec = SquigglySlider.SquigglesSpec(
-                                amplitude = 3.dp,
-                                strokeWidth = 2.5.dp,
-                                wavelength = 24.dp
-                            ),
+                            isPlaying = true,
+                            trackThickness = 5.dp,
+                            amplitude = 2.5.dp,
+                            wavelength = 24.dp,
+                            thumbHeight = 16.dp,
                             modifier = Modifier.weight(1f)
                         )
                         Text(
@@ -759,6 +764,15 @@ fun AppearanceSettings(
                         icon = { Icon(painterResource(R.drawable.lyrics), null) },
                         checked = lyricsClick,
                         onCheckedChange = onLyricsClickChange,
+                    )
+                },
+                {
+                    SwitchPreference(
+                        title = { Text(stringResource(R.string.show_lyrics_translate_prompt)) },
+                        description = stringResource(R.string.show_lyrics_translate_prompt_desc),
+                        icon = { Icon(painterResource(R.drawable.translate), null) },
+                        checked = showLyricsTranslatePrompt,
+                        onCheckedChange = onShowLyricsTranslatePromptChange,
                     )
                 }
             )
