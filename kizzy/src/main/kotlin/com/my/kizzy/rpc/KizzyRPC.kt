@@ -23,6 +23,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.isSuccess
 import org.json.JSONObject
 
 /**
@@ -119,16 +120,25 @@ open class KizzyRPC(token: String) {
 
     companion object {
         suspend fun getUserInfo(token: String): Result<UserInfo> = runCatching {
+            val cleanToken = token.trim().removeSurrounding("\"")
+            require(cleanToken.isNotBlank()) { "Discord token is empty" }
             val client = HttpClient()
-            val response = client.get("https://discord.com/api/v9/users/@me") {
-                header("Authorization", token)
-            }.bodyAsText()
-            val json = JSONObject(response)
-            val username = json.getString("username")
-            val name = json.getString("global_name")
-            client.close()
-
-            UserInfo(username, name)
+            try {
+                val httpResponse = client.get("https://discord.com/api/v9/users/@me") {
+                    header("Authorization", cleanToken)
+                }
+                val body = httpResponse.bodyAsText()
+                if (!httpResponse.status.isSuccess()) {
+                    throw IllegalStateException("Discord API returned ${httpResponse.status.value}: $body")
+                }
+                val json = JSONObject(body)
+                val username = json.optString("username", "")
+                val globalName = if (json.isNull("global_name")) "" else json.optString("global_name", "")
+                val displayName = globalName.ifBlank { username }
+                UserInfo(username = username, name = displayName)
+            } finally {
+                client.close()
+            }
         }
     }
 }

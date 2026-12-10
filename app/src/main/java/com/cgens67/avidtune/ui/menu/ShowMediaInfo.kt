@@ -141,9 +141,10 @@ fun ColumnScope.ShowMediaInfo(videoId: String, onClose: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            ElevatedCard(
+            Card(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.elevatedCardColors(MaterialTheme.colorScheme.surfaceContainerHigh)
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
                 Row(
                     modifier = Modifier
@@ -372,9 +373,10 @@ fun ColumnScope.ShowMediaInfo(videoId: String, onClose: () -> Unit) {
                                     onRetry = { retryNonce++ }
                                 )
                             } else {
-                                ElevatedCard(
+                                Card(
                                     modifier = Modifier.fillMaxWidth(),
-                                    colors = CardDefaults.elevatedCardColors(MaterialTheme.colorScheme.surfaceContainerLow)
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                                 ) {
                                     Column(
                                         modifier = Modifier
@@ -479,15 +481,16 @@ fun ColumnScope.ShowMediaInfo(videoId: String, onClose: () -> Unit) {
                                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                                         ) {
                                             row.forEach { (tagKey, label, value) ->
-                                                ElevatedCard(
+                                                Card(
                                                     modifier = Modifier
                                                         .weight(1f)
                                                         .clip(MaterialTheme.shapes.medium)
                                                         .clickable(enabled = value != unk) { copyToClip(value) }
                                                         .testTag("media_info_stat_$tagKey"),
-                                                    colors = CardDefaults.elevatedCardColors(
-                                                        MaterialTheme.colorScheme.surfaceContainerLow
-                                                    )
+                                                    colors = CardDefaults.cardColors(
+                                                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                                                    ),
+                                                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                                                 ) {
                                                     Column(
                                                         modifier = Modifier
@@ -525,9 +528,10 @@ fun ColumnScope.ShowMediaInfo(videoId: String, onClose: () -> Unit) {
 
 @Composable
 private fun CompactInfoGrid(items: List<Pair<String, String>>, onCopy: (String) -> Unit) =
-    ElevatedCard(
+    Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.elevatedCardColors(MaterialTheme.colorScheme.surfaceContainerLow)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
             modifier = Modifier
@@ -570,9 +574,10 @@ private fun CompactInfoGrid(items: List<Pair<String, String>>, onCopy: (String) 
 
 @Composable
 private fun PendingCard(t: String, m: String) =
-    ElevatedCard(
+    Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.elevatedCardColors(MaterialTheme.colorScheme.surfaceContainerLow)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
             modifier = Modifier
@@ -589,9 +594,10 @@ private fun PendingCard(t: String, m: String) =
 
 @Composable
 private fun RetryInfoCard(title: String, message: String, onRetry: () -> Unit) =
-    ElevatedCard(
+    Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.elevatedCardColors(MaterialTheme.colorScheme.surfaceContainerLow)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
             modifier = Modifier

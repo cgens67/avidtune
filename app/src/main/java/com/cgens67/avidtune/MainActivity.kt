@@ -1918,7 +1918,9 @@ val LocalSyncUtils = staticCompositionLocalOf<SyncUtils> { error("No SyncUtils p
 val LocalAudioExportManager = staticCompositionLocalOf<AudioExportManager> { error("No AudioExportManager provided") }
 
 @Composable
-fun NotificationPermissionPreference() {
+fun NotificationPermissionPreference(
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     var permissionGranted by remember { mutableStateOf(false) }
 
@@ -1964,6 +1966,7 @@ fun NotificationPermissionPreference() {
     }
 
     SwitchPreference(
+        modifier = modifier,
         title = { Text(stringResource(R.string.notification)) },
         icon = {
             Icon(

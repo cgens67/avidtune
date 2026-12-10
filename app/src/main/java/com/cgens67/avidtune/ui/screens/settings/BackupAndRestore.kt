@@ -82,6 +82,7 @@ import com.cgens67.avidtune.ui.component.PreferenceEntry
 import com.cgens67.avidtune.ui.component.SettingsGeneralCategory
 import com.cgens67.avidtune.ui.component.SettingsPage
 import com.cgens67.avidtune.ui.component.SwitchPreference
+import com.cgens67.avidtune.ui.component.highlightSetting
 import com.cgens67.avidtune.ui.menu.OnlinePlaylistAdder
 import com.cgens67.avidtune.ui.utils.backToMain
 import com.cgens67.avidtune.viewmodels.BackupRestoreViewModel
@@ -108,6 +109,7 @@ fun BackupAndRestore(
     navController: NavController,
     scrollBehavior: TopAppBarScrollBehavior,
     viewModel: BackupRestoreViewModel = hiltViewModel(),
+    highlightKey: String? = null,
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -202,12 +204,14 @@ fun BackupAndRestore(
         title = stringResource(R.string.backup_restore),
         navController = navController,
         scrollBehavior = scrollBehavior,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        highlightKey = highlightKey,
     ) {
         SettingsGeneralCategory(
             title = stringResource(R.string.backup_restore),
             items = listOf(
                 {SwitchPreference(
+                    modifier = Modifier.highlightSetting("cloud_upload"),
                     title = { Text(stringResource(R.string.cloud_upload_title)) },
                     icon = { Icon(painterResource(R.drawable.cloud_lock), null) },
                     checked = enableCloudUpload,
@@ -228,6 +232,7 @@ fun BackupAndRestore(
                     }
                 )},
                 {PreferenceEntry(
+                    modifier = Modifier.highlightSetting("backup"),
                     title = { Text(stringResource(R.string.backup)) },
                     icon = { Icon(painterResource(R.drawable.backup), null) },
                     description = stringResource(if (enableCloudUpload) R.string.backup_with_cloud else R.string.backup_description),
@@ -242,6 +247,7 @@ fun BackupAndRestore(
                     }
                 )},
                 {PreferenceEntry(
+                    modifier = Modifier.highlightSetting("restore"),
                     title = { Text(stringResource(R.string.restore)) },
                     icon = { Icon(painterResource(R.drawable.restore), null) },
                     description = stringResource(R.string.restore_description),
@@ -266,7 +272,8 @@ fun BackupAndRestore(
             progress = animatedPlayerCacheSize,
             isClearing = isClearing,
             onResetClick = { showVisitorDataResetDialog = true },
-            onInfoClick = { showVisitorDataDialog = true }
+            onInfoClick = { showVisitorDataDialog = true },
+            modifier = Modifier.highlightSetting("visitor_data", cornerRadius = 24.dp),
         )
     }
 
@@ -355,12 +362,14 @@ private fun MinimalVisitorDataCard(
     progress: Float,
     isClearing: Boolean,
     onResetClick: () -> Unit,
-    onInfoClick: () -> Unit
+    onInfoClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 16.dp)
+            .then(modifier),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)

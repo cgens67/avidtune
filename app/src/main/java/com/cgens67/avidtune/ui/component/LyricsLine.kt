@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +47,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.drawText
@@ -66,11 +68,16 @@ import com.cgens67.avidtune.lyrics.WordTimestamp
 import com.cgens67.avidtune.playback.PlayerConnection
 import com.cgens67.avidtune.ui.screens.settings.LyricsPosition
 import com.cgens67.avidtune.utils.rememberPreference
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.sin
+
+val LocalLyricsAppleMusicBlur = compositionLocalOf<Boolean?> { null }
+val LocalLyricsDisableBlur = compositionLocalOf<Boolean?> { null }
+val LocalLyricsTextMeasurer = compositionLocalOf<TextMeasurer?> { null }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -95,8 +102,10 @@ fun LyricsLine(
     sponsorBlockEnabled: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val (appleMusicLyricsBlur) = rememberPreference(AppleMusicLyricsBlurKey, true)
-    val (disableBlur) = rememberPreference(DisableBlurKey, false)
+    val appleMusicLyricsBlur = LocalLyricsAppleMusicBlur.current
+        ?: rememberPreference(AppleMusicLyricsBlurKey, true).value
+    val disableBlur = LocalLyricsDisableBlur.current
+        ?: rememberPreference(DisableBlurKey, false).value
     val playerConnection = LocalPlayerConnection.current ?: return
 
     val blurRadius by animateFloatAsState(
@@ -196,20 +205,23 @@ fun LyricsLine(
 
         val mainText = if (entry.isBackground) entry.text.removePrefix("(").removeSuffix(")") else entry.text
 
-        val lyricStyle = TextStyle(
-            fontSize = if (entry.isBackground) (textSize * 0.7f).sp else textSize.sp,
-            fontWeight = FontWeight.Bold,
-            fontStyle = if (entry.isBackground) FontStyle.Italic else FontStyle.Normal,
-            lineHeight = if (entry.isBackground) (textSize * 0.7f * 1.3f).sp else (textSize * 1.3f).sp,
-            letterSpacing = (-0.5).sp,
-            textAlign = agentTextAlign,
-            fontFamily = MaterialTheme.typography.bodyLarge.fontFamily,
-            platformStyle = PlatformTextStyle(includeFontPadding = false),
-            lineHeightStyle = LineHeightStyle(
-                alignment = LineHeightStyle.Alignment.Center,
-                trim = LineHeightStyle.Trim.Both
+        val bodyFontFamily = MaterialTheme.typography.bodyLarge.fontFamily
+        val lyricStyle = remember(entry.isBackground, textSize, agentTextAlign, bodyFontFamily) {
+            TextStyle(
+                fontSize = if (entry.isBackground) (textSize * 0.7f).sp else textSize.sp,
+                fontWeight = FontWeight.Bold,
+                fontStyle = if (entry.isBackground) FontStyle.Italic else FontStyle.Normal,
+                lineHeight = if (entry.isBackground) (textSize * 0.7f * 1.3f).sp else (textSize * 1.3f).sp,
+                letterSpacing = (-0.5).sp,
+                textAlign = agentTextAlign,
+                fontFamily = bodyFontFamily,
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                lineHeightStyle = LineHeightStyle(
+                    alignment = LineHeightStyle.Alignment.Center,
+                    trim = LineHeightStyle.Trim.Both
+                )
             )
-        )
+        }
 
         val effectiveWords = if (entry.words?.isNotEmpty() == true) {
             entry.words
@@ -369,12 +381,22 @@ private fun WordLevelLyrics(
     sponsorBlockEnabled: Boolean = false
 ) {
     val density = LocalDensity.current
-    val textMeasurer = rememberTextMeasurer()
-    
+    val textMeasurer = LocalLyricsTextMeasurer.current ?: rememberTextMeasurer()
+
     val isPlaying by playerConnection.isPlaying.collectAsState()
     var smoothPosition by remember { mutableLongStateOf(entryTime + lyricsOffset) }
 
-    LaunchedEffect(isTracking, isPlaying, currentSkipSegments, sponsorBlockEnabled) {
+    val (animWindowStart, animWindowEnd) = remember(words) {
+        if (words.isEmpty()) {
+            Long.MAX_VALUE to Long.MIN_VALUE
+        } else {
+            val firstStartMs = words.minOf { (it.startTime * 1000).toLong() }
+            val lastEndMs = words.maxOf { (it.endTime * 1000).toLong() }
+            (firstStartMs - 150L) to (lastEndMs + 950L)
+        }
+    }
+
+    LaunchedEffect(isTracking, isPlaying, currentSkipSegments, sponsorBlockEnabled, animWindowStart, animWindowEnd, lyricsOffset) {
         fun computeSmoothPos(currentVideoPos: Long): Long {
             var sponsorBlockOffset = 0L
             if (sponsorBlockEnabled) {
@@ -389,24 +411,44 @@ private fun WordLevelLyrics(
             return currentVideoPos - sponsorBlockOffset + lyricsOffset
         }
 
+        val initialSmooth = computeSmoothPos(playerConnection.player.currentPosition)
+        smoothPosition = initialSmooth
+
         if (isTracking && isPlaying) {
             var lastPlayerPos = playerConnection.player.currentPosition
             var lastUpdateTime = System.currentTimeMillis()
+            var wasInActiveWindow = initialSmooth in animWindowStart..animWindowEnd
             while (isActive) {
-                withFrameMillis {
-                    val now = System.currentTimeMillis()
-                    val playerPos = playerConnection.player.currentPosition
-                    if (playerPos != lastPlayerPos) {
-                        lastPlayerPos = playerPos
-                        lastUpdateTime = now
+                val nowPos = playerConnection.player.currentPosition
+                val nowTime = System.currentTimeMillis()
+                if (nowPos != lastPlayerPos) {
+                    lastPlayerPos = nowPos
+                    lastUpdateTime = nowTime
+                }
+                val currentVideoPos = lastPlayerPos + (if (playerConnection.player.isPlaying) nowTime - lastUpdateTime else 0L)
+                val predictedSmooth = computeSmoothPos(currentVideoPos)
+                val inActiveWindow = predictedSmooth in animWindowStart..animWindowEnd
+                if (inActiveWindow) {
+                    wasInActiveWindow = true
+                    withFrameMillis {
+                        val fNow = System.currentTimeMillis()
+                        val playerPos = playerConnection.player.currentPosition
+                        if (playerPos != lastPlayerPos) {
+                            lastPlayerPos = playerPos
+                            lastUpdateTime = fNow
+                        }
+                        val elapsed = fNow - lastUpdateTime
+                        val frameVideoPos = lastPlayerPos + (if (playerConnection.player.isPlaying) elapsed else 0L)
+                        smoothPosition = computeSmoothPos(frameVideoPos)
                     }
-                    val elapsed = now - lastUpdateTime
-                    val currentVideoPos = lastPlayerPos + (if (playerConnection.player.isPlaying) elapsed else 0)
-                    smoothPosition = computeSmoothPos(currentVideoPos)
+                } else {
+                    if (wasInActiveWindow || (smoothPosition < animWindowStart && predictedSmooth > animWindowEnd) || (smoothPosition > animWindowEnd && predictedSmooth < animWindowStart)) {
+                        smoothPosition = predictedSmooth
+                    }
+                    wasInActiveWindow = false
+                    delay(120L)
                 }
             }
-        } else {
-            smoothPosition = computeSmoothPos(playerConnection.player.currentPosition)
         }
     }
 
@@ -573,6 +615,8 @@ private fun WordLevelLyrics(
         val wordIsSung = remember(wordCount) { BooleanArray(wordCount) }
         val wordSungFactors = remember(wordCount) { FloatArray(wordCount) }
         
+        val transparentAccent = remember(expressiveAccent) { expressiveAccent.copy(alpha = 0f) }
+
         val lineCurrentPushes = remember(lineCount) { FloatArray(lineCount) }
         val lineTotalPushes = remember(lineCount) { FloatArray(lineCount) }
 
@@ -806,11 +850,16 @@ private fun WordLevelLyrics(
                             if (sWL > 0f) {
                                 clipRect(left = 0f, top = 0f, right = sWL, bottom = charBounds.height) { drawText(letterLayouts[i], color = expressiveAccent) }
                             }
-                            for (j in 0 until 12) {
-                                val start = sWL + (j * eW / 12f)
-                                val end = (sWL + ((j + 1) * eW / 12f) + 0.5f).coerceAtMost(fXL)
-                                if (end > start) {
-                                    clipRect(left = start, top = 0f, right = end, bottom = charBounds.height) { drawText(letterLayouts[i], color = expressiveAccent.copy(alpha = 1f - (j + 0.5f) / 12f)) }
+                            if (fXL > sWL) {
+                                clipRect(left = sWL, top = 0f, right = fXL, bottom = charBounds.height) {
+                                    drawText(
+                                        letterLayouts[i],
+                                        brush = Brush.horizontalGradient(
+                                            colors = listOf(expressiveAccent, transparentAccent),
+                                            startX = sWL,
+                                            endX = fXL
+                                        )
+                                    )
                                 }
                             }
                         }

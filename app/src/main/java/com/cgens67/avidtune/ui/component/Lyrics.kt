@@ -141,6 +141,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
@@ -164,6 +165,7 @@ import com.cgens67.avidtune.LocalDatabase
 import com.cgens67.avidtune.LocalPlayerConnection
 import com.cgens67.avidtune.R
 import com.cgens67.avidtune.constants.AnimateLyricsKey
+import com.cgens67.avidtune.constants.AppleMusicLyricsBlurKey
 import com.cgens67.avidtune.constants.DarkModeKey
 import com.cgens67.avidtune.constants.DisableBlurKey
 import com.cgens67.avidtune.constants.EnableLyricsRomanizationKey
@@ -185,6 +187,7 @@ import com.cgens67.avidtune.lyrics.LyricsEntry
 import com.cgens67.avidtune.lyrics.LyricsResult
 import com.cgens67.avidtune.lyrics.LyricsUtils.findCurrentLineIndex
 import com.cgens67.avidtune.lyrics.LyricsUtils.parseLyrics
+import com.cgens67.avidtune.models.MediaMetadata
 import com.cgens67.avidtune.playback.PlayerConnection
 import com.cgens67.avidtune.ui.menu.LyricsMenu
 import com.cgens67.avidtune.ui.screens.settings.DarkMode
@@ -195,6 +198,7 @@ import com.cgens67.avidtune.utils.TranslationHelper
 import com.cgens67.avidtune.utils.makeTimeString
 import com.cgens67.avidtune.utils.rememberEnumPreference
 import com.cgens67.avidtune.utils.rememberPreference
+import androidx.compose.runtime.CompositionLocalProvider
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -246,6 +250,8 @@ fun Lyrics(
     val scrollLyrics by rememberPreference(LyricsScrollKey, true)
     val animateLyrics by rememberPreference(AnimateLyricsKey, true)
     val disableBlur by rememberPreference(DisableBlurKey, false)
+    val appleMusicLyricsBlur by rememberPreference(AppleMusicLyricsBlurKey, true)
+    val sharedTextMeasurer = rememberTextMeasurer(cacheSize = 256)
     val swipeThumbnail by rememberPreference(SwipeThumbnailKey, true)
 
     val currentMetadata = mediaMetadata ?: playerConnection.mediaMetadata.collectAsState().value
@@ -261,7 +267,6 @@ fun Lyrics(
     var initialScrollDone by remember(currentSongId) { mutableStateOf(false) }
     var shouldScrollToFirstLine by remember(currentSongId) { mutableStateOf(true) }
     var isAppMinimized by rememberSaveable { mutableStateOf(false) }
-    var sliderPosition by remember { mutableStateOf<Long?>(null) }
     var cornerRadius by remember { mutableFloatStateOf(16f) }
 
     var isAutoScrollEnabled by rememberSaveable { mutableStateOf(true) }
@@ -492,9 +497,6 @@ fun Lyrics(
     val useDarkTheme = remember(darkTheme, isSystemInDarkTheme) {
         if (darkTheme == DarkMode.AUTO) isSystemInDarkTheme else darkTheme == DarkMode.ON
     }
-
-    var position by rememberSaveable(playbackState) { mutableLongStateOf(playerConnection.player.currentPosition) }
-    var duration by rememberSaveable(playbackState) { mutableLongStateOf(playerConnection.player.duration) }
 
     val expressiveAccent = when (playerBackground) {
         PlayerBackgroundStyle.DEFAULT -> MaterialTheme.colorScheme.primary
@@ -764,20 +766,6 @@ fun Lyrics(
     LaunchedEffect(Unit) {
         if (isFullscreen) {
             cornerRadius = 16f
-        }
-    }
-
-    LaunchedEffect(playbackState, isPlaying, isAppMinimized) {
-        if (isFullscreen && playbackState == Player.STATE_READY) {
-            position = playerConnection.player.currentPosition
-            duration = playerConnection.player.duration
-            if (isPlaying && !isAppMinimized) {
-                while (isActive) {
-                    delay(150)
-                    position = playerConnection.player.currentPosition
-                    duration = playerConnection.player.duration
-                }
-            }
         }
     }
 
@@ -1197,162 +1185,187 @@ fun Lyrics(
                         label = "lyricsV1ContentAlpha"
                     )
 
-                    LazyColumn(
-                        state = lazyListState,
-                        contentPadding = PaddingValues(
-                            top = animatedTopPadding,
-                            bottom = if (isFullscreen) 180.dp else 0.dp,
-                            start = 8.dp,
-                            end = 8.dp
-                        ),
-                        modifier = Modifier
-                            .alpha(lyricsContentAlpha)
-                            .fadingEdge(vertical = 32.dp)
-                            .nestedScroll(nestedScrollConnection)
-                    ) {
-                        val displayedCurrentMainLineIndex =
-                            if (isSeeking || isSelectionModeActive)
-                                deferredCurrentMainLineIndex
-                            else
-                                currentMainLineIndex
-
-                        if (isLoadingLyrics) {
-                            item {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = 64.dp),
-                                    contentAlignment = when (lyricsTextPosition) {
-                                        LyricsPosition.LEFT -> Alignment.CenterStart
-                                        LyricsPosition.CENTER -> Alignment.Center
-                                        LyricsPosition.RIGHT -> Alignment.CenterEnd
-                                    }
-                                ) {
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(16.dp)
-                                    ) {
-                                        androidx.compose.material3.LoadingIndicator(
-                                            color = expressiveAccent
-                                        )
-                                        Text(
-                                            text = stringResource(R.string.loading_lyrics),
-                                            style = MaterialTheme.typography.titleMedium,
-                                            color = expressiveAccent.copy(alpha = 0.7f)
-                                        )
-                                    }
-                                }
+                    val associatedMainIndices = remember(displayedLines) {
+                        var lastMain = -1
+                        IntArray(displayedLines.size) { idx ->
+                            val line = displayedLines[idx]
+                            if (!line.isBackground) {
+                                lastMain = idx
+                                idx
+                            } else {
+                                lastMain
                             }
                         }
-                        else {
+                    }
 
-                            itemsIndexed(
-                                items = displayedLines,
-                                key = { index, item -> "$index-${item.time}" }
-                            ) { index, item ->
-                                val isSelected = selectedIndices.contains(index)
-                                
-                                val isAssociatedBg = item.isBackground &&
-                                        displayedCurrentMainLineIndex >= 0 &&
-                                        index > displayedCurrentMainLineIndex &&
-                                        displayedLines.subList(displayedCurrentMainLineIndex + 1, index + 1).all { it.isBackground }
+                    val gapEndByIndex = remember(displayedLines) {
+                        LongArray(displayedLines.size) { idx ->
+                            val line = displayedLines[idx]
+                            line.words?.maxOfOrNull { (it.endTime * 1000).toLong() } ?: (line.time + 3000L)
+                        }
+                    }
 
-                                val isActiveLine = (index == displayedCurrentMainLineIndex || isAssociatedBg) && isSynced
-                                val distance = if (isActiveLine) 0 else kotlin.math.abs(index - displayedCurrentMainLineIndex)
+                    CompositionLocalProvider(
+                        LocalLyricsAppleMusicBlur provides appleMusicLyricsBlur,
+                        LocalLyricsDisableBlur provides disableBlur,
+                        LocalLyricsTextMeasurer provides sharedTextMeasurer
+                    ) {
+                        LazyColumn(
+                            state = lazyListState,
+                            contentPadding = PaddingValues(
+                                top = animatedTopPadding,
+                                bottom = if (isFullscreen) 180.dp else 0.dp,
+                                start = 8.dp,
+                                end = 8.dp
+                            ),
+                            modifier = Modifier
+                                .alpha(lyricsContentAlpha)
+                                .fadingEdge(vertical = 32.dp)
+                                .nestedScroll(nestedScrollConnection)
+                        ) {
+                            val displayedCurrentMainLineIndex =
+                                if (isSeeking || isSelectionModeActive)
+                                    deferredCurrentMainLineIndex
+                                else
+                                    currentMainLineIndex
 
-                                val romText = if (showRomanized) romanizedLines?.getOrNull(index) else null
-
-                                LyricsLine(
-                                    entry = item,
-                                    romanizedText = romText,
-                                    isSynced = isSynced,
-                                    isActive = isActiveLine,
-                                    distanceFromCurrent = distance,
-                                    lyricsTextPosition = lyricsTextPosition,
-                                    textColor = expressiveAccent,
-                                    textSize = 25f,
-                                    lineSpacing = 4f,
-                                    onClick = {
-                                        if (isSelectionModeActive) {
-                                            if (isSelected) {
-                                                selectedIndices.remove(index)
-                                                if (selectedIndices.isEmpty()) {
-                                                    isSelectionModeActive = false
-                                                }
-                                            } else {
-                                                if (selectedIndices.size < maxSelectionLimit) {
-                                                    selectedIndices.add(index)
-                                                } else {
-                                                    showMaxSelectionToast = true
-                                                }
-                                            }
-                                        } else if (isSynced && changeLyrics) {
-                                            var targetVideoTime = item.time - lyricsOffsetMs
-                                            if (sponsorBlockEnabled) {
-                                                for (segment in currentSkipSegments) {
-                                                    if (targetVideoTime >= segment.first) {
-                                                        targetVideoTime += (segment.second - segment.first)
-                                                    }
-                                                }
-                                            }
-                                            playerConnection.player.seekTo(targetVideoTime)
-                                            scope.launch {
-                                                performSmoothPageScroll(index, 1500)
-                                            }
-                                            lastPreviewTime = 0L
-                                        }
-                                    },
-                                    onLongClick = {
-                                        if (!isSelectionModeActive) {
-                                            isSelectionModeActive = true
-                                            selectedIndices.add(index)
-                                        } else if (!isSelected && selectedIndices.size < maxSelectionLimit) {
-                                            selectedIndices.add(index)
-                                        } else if (!isSelected) {
-                                            showMaxSelectionToast = true
-                                        }
-                                    },
-                                    isSelected = isSelected,
-                                    isSelectionModeActive = isSelectionModeActive,
-                                    isAutoScrollActive = isAutoScrollEnabled,
-                                    animateLyrics = animateLyrics,
-                                    lyricsOffset = lyricsOffsetMs,
-                                    currentSkipSegments = currentSkipSegments,
-                                    sponsorBlockEnabled = sponsorBlockEnabled,
-                                    modifier = Modifier
-                                )
-
-                                val nextItem = displayedLines.getOrNull(index + 1)
-                                if (isSynced && nextItem != null && !item.isBackground && !nextItem.isBackground) {
-                                    val itemEnd = item.words?.maxOfOrNull { (it.endTime * 1000).toLong() } ?: (item.time + 3000L)
-                                    val gapDuration = nextItem.time - itemEnd
-
-                                    if (gapDuration > 10000L) {
-                                        GapIndicator(
-                                            gapStart = itemEnd,
-                                            gapEnd = nextItem.time,
-                                            playerConnection = playerConnection,
-                                            lyricsOffset = lyricsOffsetMs,
-                                            color = expressiveAccent,
-                                            isPlaying = isPlaying && !isAppMinimized,
-                                            currentSkipSegments = currentSkipSegments,
-                                            sponsorBlockEnabled = sponsorBlockEnabled
-                                        )
-                                    }
-                                }
-                            }
-                            
-                            if (originalLyrics != LYRICS_NOT_FOUND && !lyricsProviderName.isNullOrBlank()) {
-                                item(key = "provider_credit") {
-                                    Text(
-                                        text = stringResource(R.string.lyrics_provided_by, lyricsProviderName ?: ""),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = textColor.copy(alpha = 0.5f),
-                                        textAlign = TextAlign.Center,
+                            if (isLoadingLyrics) {
+                                item(key = "loading_lyrics") {
+                                    Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(top = 24.dp, bottom = 16.dp)
+                                            .padding(top = 64.dp),
+                                        contentAlignment = when (lyricsTextPosition) {
+                                            LyricsPosition.LEFT -> Alignment.CenterStart
+                                            LyricsPosition.CENTER -> Alignment.Center
+                                            LyricsPosition.RIGHT -> Alignment.CenterEnd
+                                        }
+                                    ) {
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                                        ) {
+                                            androidx.compose.material3.LoadingIndicator(
+                                                color = expressiveAccent
+                                            )
+                                            Text(
+                                                text = stringResource(R.string.loading_lyrics),
+                                                style = MaterialTheme.typography.titleMedium,
+                                                color = expressiveAccent.copy(alpha = 0.7f)
+                                            )
+                                        }
+                                    }
+                                }
+                            } else {
+                                itemsIndexed(
+                                    items = displayedLines,
+                                    key = { index, item -> "$index-${item.time}" },
+                                    contentType = { _, _ -> "lyric_line" }
+                                ) { index, item ->
+                                    val isSelected = selectedIndices.contains(index)
+
+                                    val isAssociatedBg = item.isBackground &&
+                                        displayedCurrentMainLineIndex >= 0 &&
+                                        index > displayedCurrentMainLineIndex &&
+                                        associatedMainIndices[index] == displayedCurrentMainLineIndex
+
+                                    val isActiveLine = (index == displayedCurrentMainLineIndex || isAssociatedBg) && isSynced
+                                    val distance = if (isActiveLine) 0 else kotlin.math.abs(index - displayedCurrentMainLineIndex)
+
+                                    val romText = if (showRomanized) romanizedLines?.getOrNull(index) else null
+
+                                    LyricsLine(
+                                        entry = item,
+                                        romanizedText = romText,
+                                        isSynced = isSynced,
+                                        isActive = isActiveLine,
+                                        distanceFromCurrent = distance,
+                                        lyricsTextPosition = lyricsTextPosition,
+                                        textColor = expressiveAccent,
+                                        textSize = 25f,
+                                        lineSpacing = 4f,
+                                        onClick = {
+                                            if (isSelectionModeActive) {
+                                                if (isSelected) {
+                                                    selectedIndices.remove(index)
+                                                    if (selectedIndices.isEmpty()) {
+                                                        isSelectionModeActive = false
+                                                    }
+                                                } else {
+                                                    if (selectedIndices.size < maxSelectionLimit) {
+                                                        selectedIndices.add(index)
+                                                    } else {
+                                                        showMaxSelectionToast = true
+                                                    }
+                                                }
+                                            } else if (isSynced && changeLyrics) {
+                                                var targetVideoTime = item.time - lyricsOffsetMs
+                                                if (sponsorBlockEnabled) {
+                                                    for (segment in currentSkipSegments) {
+                                                        if (targetVideoTime >= segment.first) {
+                                                            targetVideoTime += (segment.second - segment.first)
+                                                        }
+                                                    }
+                                                }
+                                                playerConnection.player.seekTo(targetVideoTime)
+                                                scope.launch {
+                                                    performSmoothPageScroll(index, 1500)
+                                                }
+                                                lastPreviewTime = 0L
+                                            }
+                                        },
+                                        onLongClick = {
+                                            if (!isSelectionModeActive) {
+                                                isSelectionModeActive = true
+                                                selectedIndices.add(index)
+                                            } else if (!isSelected && selectedIndices.size < maxSelectionLimit) {
+                                                selectedIndices.add(index)
+                                            } else if (!isSelected) {
+                                                showMaxSelectionToast = true
+                                            }
+                                        },
+                                        isSelected = isSelected,
+                                        isSelectionModeActive = isSelectionModeActive,
+                                        isAutoScrollActive = isAutoScrollEnabled,
+                                        animateLyrics = animateLyrics,
+                                        lyricsOffset = lyricsOffsetMs,
+                                        currentSkipSegments = currentSkipSegments,
+                                        sponsorBlockEnabled = sponsorBlockEnabled,
+                                        modifier = Modifier
                                     )
+
+                                    val nextItem = displayedLines.getOrNull(index + 1)
+                                    if (isSynced && nextItem != null && !item.isBackground && !nextItem.isBackground) {
+                                        val itemEnd = gapEndByIndex[index]
+                                        val gapDuration = nextItem.time - itemEnd
+
+                                        if (gapDuration > 10000L) {
+                                            GapIndicator(
+                                                gapStart = itemEnd,
+                                                gapEnd = nextItem.time,
+                                                playerConnection = playerConnection,
+                                                lyricsOffset = lyricsOffsetMs,
+                                                color = expressiveAccent,
+                                                isPlaying = isPlaying && !isAppMinimized,
+                                                currentSkipSegments = currentSkipSegments,
+                                                sponsorBlockEnabled = sponsorBlockEnabled
+                                            )
+                                        }
+                                    }
+                                }
+
+                                if (originalLyrics != LYRICS_NOT_FOUND && !lyricsProviderName.isNullOrBlank()) {
+                                    item(key = "provider_credit") {
+                                        Text(
+                                            text = stringResource(R.string.lyrics_provided_by, lyricsProviderName ?: ""),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = textColor.copy(alpha = 0.5f),
+                                            textAlign = TextAlign.Center,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(top = 24.dp, bottom = 16.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1427,453 +1440,30 @@ fun Lyrics(
                     )
                 }
             }
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .padding(bottom = 16.dp)
-            ) {
-
-                val coroutineScope = rememberCoroutineScope()
-                val offsetXAnimatable = remember { Animatable(0f) }
-                var dragStartTime by remember { mutableLongStateOf(0L) }
-                var totalDragDistance by remember { mutableFloatStateOf(0f) }
-                val layoutDirection = LocalLayoutDirection.current
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .pointerInput(swipeThumbnail) {
-                                if (!swipeThumbnail) return@pointerInput
-                                detectHorizontalDragGestures(
-                                    onDragStart = {
-                                        dragStartTime = System.currentTimeMillis()
-                                        totalDragDistance = 0f
-                                    },
-                                    onDragCancel = {
-                                        coroutineScope.launch {
-                                            offsetXAnimatable.animateTo(
-                                                targetValue = 0f,
-                                                animationSpec = spring(
-                                                    dampingRatio = Spring.DampingRatioNoBouncy,
-                                                    stiffness = Spring.StiffnessLow
-                                                )
-                                            )
-                                        }
-                                    },
-                                    onHorizontalDrag = { _, dragAmount ->
-                                        val adjustedDragAmount = if (layoutDirection == LayoutDirection.Rtl)
-                                            -dragAmount else dragAmount
-                                        val allowLeft = adjustedDragAmount < 0 && canSkipNext
-                                        val allowRight = adjustedDragAmount > 0 && canSkipPrevious
-
-                                        if (allowLeft || allowRight) {
-                                            totalDragDistance += adjustedDragAmount.absoluteValue
-                                            coroutineScope.launch {
-                                                offsetXAnimatable.snapTo(offsetXAnimatable.value + adjustedDragAmount)
-                                            }
-                                        }
-                                    },
-                                    onDragEnd = {
-                                        val dragDuration = System.currentTimeMillis() - dragStartTime
-                                        val velocity = if (dragDuration > 0)
-                                            totalDragDistance / dragDuration else 0f
-                                        val currentOffset = offsetXAnimatable.value
-
-                                        val minDistanceThreshold = 50f
-                                        val velocityThreshold = (0.73f * -8.25f) + 8.5f
-                                        val autoSwipeThreshold = (600 / (1f + exp(-(-11.44748 * 0.73f + 9.04945)))).roundToInt()
-
-                                        val shouldChangeSong = (
-                                                currentOffset.absoluteValue > minDistanceThreshold &&
-                                                        velocity > velocityThreshold
-                                                ) || (currentOffset.absoluteValue > autoSwipeThreshold)
-
-                                        if (shouldChangeSong) {
-                                            val isRightSwipe = currentOffset > 0
-                                            if (isRightSwipe && canSkipPrevious) {
-                                                playerConnection.seekToPrevious()
-                                            } else if (!isRightSwipe && canSkipNext) {
-                                                playerConnection.seekToNext()
-                                            }
-                                        }
-
-                                        coroutineScope.launch {
-                                            offsetXAnimatable.animateTo(
-                                                targetValue = 0f,
-                                                animationSpec = spring(
-                                                    dampingRatio = Spring.DampingRatioNoBouncy,
-                                                    stiffness = Spring.StiffnessLow
-                                                )
-                                            )
-                                        }
-                                    }
-                                )
-                            }
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .offset { IntOffset(offsetXAnimatable.value.roundToInt(), 0) }
-                                .fillMaxWidth()
-                        ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .size(56.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable {
-                                        if (playbackState == androidx.media3.common.Player.STATE_ENDED) {
-                                            playerConnection.player.seekTo(0, 0)
-                                            playerConnection.player.playWhenReady = true
-                                        } else {
-                                            if (isPlaying) playerConnection.player.pause() else playerConnection.player.play()
-                                        }
-                                    }
-                            ) {
-                                currentMetadata?.let { metadata ->
-                                    AsyncImage(
-                                        model = metadata.thumbnailUrl,
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize()
-                                    )
-                                }
-
-                                val overlayAlphaState by androidx.compose.animation.core.animateFloatAsState(
-                                    targetValue = if (isPlaying) 0.4f else 0.4f,
-                                    label = "overlay_alpha",
-                                    animationSpec = if (animateLyrics) spring() else snap()
-                                )
-
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(Color.Black.copy(alpha = overlayAlphaState))
-                                )
-
-                                androidx.compose.animation.AnimatedVisibility(
-                                    visible = playbackState == androidx.media3.common.Player.STATE_ENDED || !isPlaying || isPlaying,
-                                    enter = fadeIn(),
-                                    exit = fadeOut()
-                                ) {
-                                    Icon(
-                                        painter = painterResource(
-                                            if (playbackState == androidx.media3.common.Player.STATE_ENDED) {
-                                                R.drawable.replay
-                                            } else if (isPlaying) {
-                                                R.drawable.pause
-                                            } else {
-                                                R.drawable.play
-                                            }
-                                        ),
-                                        contentDescription = null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.width(12.dp))
-
-                            Column(
-                                verticalArrangement = Arrangement.Center,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                currentMetadata?.let { metadata ->
-                                    Text(
-                                        text = metadata.title,
-                                        style = MaterialTheme.typography.titleMedium.copy(
-                                            fontSize = 16.sp,
-                                            fontWeight = FontWeight.SemiBold
-                                        ),
-                                        color = textBackgroundColor,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-
-                                    Spacer(modifier = Modifier.height(6.dp))
-
-                                    Text(
-                                        text = if (metadata.artists.isNotEmpty()) {
-                                            metadata.artists.joinToString(", ") { it.name }
-                                        } else {
-                                            stringResource(R.string.unknown)
-                                        },
-                                        style = MaterialTheme.typography.bodyMedium.copy(
-                                            fontSize = 14.sp
-                                        ),
-                                        color = textBackgroundColor.copy(alpha = 0.7f),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
-
-                        if (offsetXAnimatable.value.absoluteValue > 20f) {
-                            if (offsetXAnimatable.value > 0 && canSkipPrevious) {
-                                Box(
-                                    modifier = Modifier
-                                        .align(Alignment.CenterStart)
-                                        .padding(start = 8.dp)
-                                        .alpha((offsetXAnimatable.value.absoluteValue / 100f).coerceIn(0.2f, 0.6f))
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.skip_previous),
-                                        contentDescription = null,
-                                        tint = textBackgroundColor,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                            }
-
-                            if (offsetXAnimatable.value < 0 && canSkipNext) {
-                                Box(
-                                    modifier = Modifier
-                                        .align(Alignment.CenterEnd)
-                                        .padding(end = 8.dp)
-                                        .alpha((offsetXAnimatable.value.absoluteValue / 100f).coerceIn(0.2f, 0.6f))
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.skip_next),
-                                        contentDescription = null,
-                                        tint = textBackgroundColor,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clickable {
-                                    playerConnection.toggleLike()
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                painter = painterResource(
-                                    if (currentSong?.song?.liked == true)
-                                        R.drawable.favorite
-                                    else R.drawable.favorite_border
-                                ),
-                                contentDescription = if (currentSong?.song?.liked == true) stringResource(R.string.remove_from_library) else stringResource(R.string.add_to_library),
-                                tint = if (currentSong?.song?.liked == true)
-                                    MaterialTheme.colorScheme.error
-                                else
-                                    textBackgroundColor.copy(alpha = 0.8f),
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clickable {
-                                    currentMetadata?.let { metadata ->
-                                        menuState.show {
-                                            LyricsMenu(
-                                                lyricsEntity = activeLyricsEntity,
-                                                mediaMetadata = metadata,
-                                                onDismiss = menuState::dismiss,
-                                                isTranslated = showTranslated,
-                                                onTranslateClick = { toggleTranslation() },
-                                                isRomanized = showRomanized,
-                                                onRomanizeClick = { toggleRomanization() },
-                                                navController = navController
-                                            )
-                                        }
-                                    }
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.more_horiz),
-                                contentDescription = stringResource(R.string.more_options),
-                                tint = textBackgroundColor,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                val sponsorFractions = remember(currentSkipSegments, duration, sponsorBlockEnabled) {
-                    if (!sponsorBlockEnabled || duration <= 0L) emptyList()
-                    else currentSkipSegments.map { (startMs, endMs) ->
-                        (startMs.toFloat() / duration).coerceIn(0f, 1f) to (endMs.toFloat() / duration).coerceIn(0f, 1f)
-                    }
-                }
-
-                val currentProgressFrac = if (duration > 0) ((sliderPosition ?: position).toFloat() / duration).coerceIn(0f, 1f) else 0f
-
-                when (sliderStyle) {
-                    SliderStyle.DEFAULT -> {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Slider(
-                                value = (sliderPosition ?: position).toFloat(),
-                                valueRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat()),
-                                onValueChange = { sliderPosition = it.toLong() },
-                                onValueChangeFinished = {
-                                    sliderPosition?.let {
-                                        playerConnection.player.seekTo(it)
-                                        position = it
-                                    }
-                                    sliderPosition = null
-                                },
-                                colors = androidx.compose.material3.SliderDefaults.colors(
-                                    activeTrackColor = textBackgroundColor,
-                                    inactiveTrackColor = textBackgroundColor.copy(alpha = 0.3f),
-                                    thumbColor = textBackgroundColor
-                                ),
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            SponsorBlockOverlay(
-                                sponsorSegments = sponsorFractions,
-                                activeProgress = currentProgressFrac,
-                                trackHeight = 4.dp,
-                                thumbOffset = 10.dp
-                            )
-                        }
-                    }
-
-                    SliderStyle.SQUIGGLY -> {
-                        WavyPlayerSlider(
-                            value = (sliderPosition ?: position).toFloat(),
-                            valueRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat()),
-                            onValueChange = { sliderPosition = it.toLong() },
-                            onValueChangeFinished = {
-                                sliderPosition?.let {
-                                    playerConnection.player.seekTo(it)
-                                    position = it
-                                }
-                                sliderPosition = null
-                            },
-                            isPlaying = isPlaying && animateLyrics,
-                            colors = androidx.compose.material3.SliderDefaults.colors(
-                                activeTrackColor = textBackgroundColor,
-                                inactiveTrackColor = textBackgroundColor.copy(alpha = 0.3f),
-                                thumbColor = textBackgroundColor
-                            ),
-                            sponsorSegments = sponsorFractions,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-
-                    SliderStyle.SLIM -> {
-                        Slider(
-                            value = (sliderPosition ?: position).toFloat(),
-                            valueRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat()),
-                            onValueChange = { sliderPosition = it.toLong() },
-                            onValueChangeFinished = {
-                                sliderPosition?.let {
-                                    playerConnection.player.seekTo(it)
-                                    position = it
-                                }
-                                sliderPosition = null
-                            },
-                            thumb = { Spacer(modifier = Modifier.size(0.dp)) },
-                            track = { sliderState ->
-                                PlayerSliderTrack(
-                                    sliderState = sliderState,
-                                    trackHeight = 3.dp,
-                                    colors = androidx.compose.material3.SliderDefaults.colors(
-                                        activeTrackColor = textBackgroundColor,
-                                        inactiveTrackColor = textBackgroundColor.copy(alpha = 0.3f),
-                                        thumbColor = textBackgroundColor
-                                    ),
-                                    sponsorSegments = sponsorFractions
-                                )
-                            },
-                            colors = androidx.compose.material3.SliderDefaults.colors(
-                                activeTrackColor = textBackgroundColor,
-                                inactiveTrackColor = textBackgroundColor.copy(alpha = 0.3f),
-                                thumbColor = textBackgroundColor
-                            )
-                        )
-                    }
-
-                    SliderStyle.EXPANDING -> {
-                        val trackInteractionSource = remember { MutableInteractionSource() }
-                        val isTrackDragged by trackInteractionSource.collectIsDraggedAsState()
-                        val isTrackPressed by trackInteractionSource.collectIsPressedAsState()
-                        val isTrackActive = isTrackDragged || isTrackPressed
-
-                        val trackHeight by animateDpAsState(
-                            targetValue = if (isTrackActive) 12.dp else 6.dp,
-                            animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
-                            label = "trackScale"
-                        )
-
-                        Slider(
-                            value = (sliderPosition ?: position).toFloat(),
-                            valueRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat()),
-                            onValueChange = { sliderPosition = it.toLong() },
-                            onValueChangeFinished = {
-                                sliderPosition?.let { pos ->
-                                    playerConnection.player.seekTo(pos)
-                                    position = pos
-                                }
-                                sliderPosition = null
-                            },
-                            interactionSource = trackInteractionSource,
-                            thumb = { Spacer(modifier = Modifier.size(0.dp)) },
-                            track = { sliderState ->
-                                PlayerSliderTrack(
-                                    sliderState = sliderState,
-                                    trackHeight = trackHeight,
-                                    colors = androidx.compose.material3.SliderDefaults.colors(
-                                        activeTrackColor = textBackgroundColor,
-                                        inactiveTrackColor = textBackgroundColor.copy(alpha = 0.3f),
-                                        thumbColor = textBackgroundColor
-                                    ),
-                                    sponsorSegments = sponsorFractions
-                                )
-                            }
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                Row(
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = makeTimeString(sliderPosition ?: position),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = textBackgroundColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-
-                    Text(
-                        text = if (duration != C.TIME_UNSET) makeTimeString(duration) else "",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = textBackgroundColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
+            LyricsFullscreenFooter(
+                playerConnection = playerConnection,
+                playbackState = playbackState,
+                isPlaying = isPlaying,
+                isFullscreen = isFullscreen,
+                isAppMinimized = isAppMinimized,
+                animateLyrics = animateLyrics,
+                swipeThumbnail = swipeThumbnail,
+                canSkipPrevious = canSkipPrevious,
+                canSkipNext = canSkipNext,
+                currentMetadata = currentMetadata,
+                currentSongLiked = currentSong?.song?.liked == true,
+                activeLyricsEntity = activeLyricsEntity,
+                textBackgroundColor = textBackgroundColor,
+                sliderStyle = sliderStyle,
+                currentSkipSegments = currentSkipSegments,
+                sponsorBlockEnabled = sponsorBlockEnabled,
+                showTranslated = showTranslated,
+                onToggleTranslation = { toggleTranslation() },
+                showRomanized = showRomanized,
+                onToggleRomanization = { toggleRomanization() },
+                menuState = menuState,
+                navController = navController,
+            )
         }
 
         AnimatedVisibility(
@@ -1977,7 +1567,7 @@ fun GapIndicator(
 ) {
     var smoothPosition by remember { mutableLongStateOf(gapStart) }
 
-    LaunchedEffect(isPlaying, currentSkipSegments, sponsorBlockEnabled) {
+    LaunchedEffect(isPlaying, currentSkipSegments, sponsorBlockEnabled, gapStart, gapEnd, lyricsOffset) {
         fun computeSmoothPos(currentVideoPos: Long): Long {
             var sponsorBlockOffset = 0L
             if (sponsorBlockEnabled) {
@@ -1992,24 +1582,46 @@ fun GapIndicator(
             return currentVideoPos - sponsorBlockOffset + lyricsOffset
         }
 
+        val initialPos = computeSmoothPos(playerConnection.player.currentPosition)
+        smoothPosition = initialPos
+
         if (isPlaying) {
             var lastPlayerPos = playerConnection.player.currentPosition
             var lastUpdateTime = System.currentTimeMillis()
+            val windowStart = gapStart - 1500L
+            val windowEnd = gapEnd + 1500L
+            var wasInWindow = initialPos in windowStart..windowEnd
+
             while (isActive) {
-                withFrameMillis {
-                    val now = System.currentTimeMillis()
-                    val playerPos = playerConnection.player.currentPosition
-                    if (playerPos != lastPlayerPos) {
-                        lastPlayerPos = playerPos
-                        lastUpdateTime = now
+                val now = System.currentTimeMillis()
+                val playerPos = playerConnection.player.currentPosition
+                if (playerPos != lastPlayerPos) {
+                    lastPlayerPos = playerPos
+                    lastUpdateTime = now
+                }
+                val elapsed = now - lastUpdateTime
+                val predictedPos = computeSmoothPos(lastPlayerPos + (if (playerConnection.player.isPlaying) elapsed else 0L))
+                if (predictedPos in windowStart..windowEnd) {
+                    wasInWindow = true
+                    withFrameMillis {
+                        val fNow = System.currentTimeMillis()
+                        val fPlayerPos = playerConnection.player.currentPosition
+                        if (fPlayerPos != lastPlayerPos) {
+                            lastPlayerPos = fPlayerPos
+                            lastUpdateTime = fNow
+                        }
+                        val fElapsed = fNow - lastUpdateTime
+                        val currentVideoPos = lastPlayerPos + (if (playerConnection.player.isPlaying) fElapsed else 0L)
+                        smoothPosition = computeSmoothPos(currentVideoPos)
                     }
-                    val elapsed = now - lastUpdateTime
-                    val currentVideoPos = lastPlayerPos + (if (playerConnection.player.isPlaying) elapsed else 0)
-                    smoothPosition = computeSmoothPos(currentVideoPos)
+                } else {
+                    if (wasInWindow) {
+                        smoothPosition = predictedPos
+                        wasInWindow = false
+                    }
+                    delay(200L)
                 }
             }
-        } else {
-            smoothPosition = computeSmoothPos(playerConnection.player.currentPosition)
         }
     }
 
@@ -2199,6 +1811,487 @@ fun LyricsSelectionActionDock(
                     )
                 }
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun LyricsFullscreenFooter(
+    playerConnection: PlayerConnection,
+    playbackState: Int,
+    isPlaying: Boolean,
+    isFullscreen: Boolean,
+    isAppMinimized: Boolean,
+    animateLyrics: Boolean,
+    swipeThumbnail: Boolean,
+    canSkipPrevious: Boolean,
+    canSkipNext: Boolean,
+    currentMetadata: MediaMetadata?,
+    currentSongLiked: Boolean,
+    activeLyricsEntity: LyricsEntity?,
+    textBackgroundColor: Color,
+    sliderStyle: SliderStyle,
+    currentSkipSegments: List<Pair<Long, Long>>,
+    sponsorBlockEnabled: Boolean,
+    showTranslated: Boolean,
+    onToggleTranslation: () -> Unit,
+    showRomanized: Boolean,
+    onToggleRomanization: () -> Unit,
+    menuState: MenuState,
+    navController: NavController?,
+) {
+    var position by rememberSaveable(playbackState) { mutableLongStateOf(playerConnection.player.currentPosition) }
+    var duration by rememberSaveable(playbackState) { mutableLongStateOf(playerConnection.player.duration) }
+    var sliderPosition by remember { mutableStateOf<Long?>(null) }
+
+    LaunchedEffect(playbackState, isPlaying, isAppMinimized, isFullscreen) {
+        if (isFullscreen && playbackState == Player.STATE_READY) {
+            position = playerConnection.player.currentPosition
+            duration = playerConnection.player.duration
+            if (isPlaying && !isAppMinimized) {
+                while (isActive) {
+                    delay(150)
+                    position = playerConnection.player.currentPosition
+                    duration = playerConnection.player.duration
+                }
+            }
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .padding(bottom = 16.dp)
+    ) {
+        val coroutineScope = rememberCoroutineScope()
+        val offsetXAnimatable = remember { Animatable(0f) }
+        var dragStartTime by remember { mutableLongStateOf(0L) }
+        var totalDragDistance by remember { mutableFloatStateOf(0f) }
+        val layoutDirection = LocalLayoutDirection.current
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .pointerInput(swipeThumbnail) {
+                        if (!swipeThumbnail) return@pointerInput
+                        detectHorizontalDragGestures(
+                            onDragStart = {
+                                dragStartTime = System.currentTimeMillis()
+                                totalDragDistance = 0f
+                            },
+                            onDragCancel = {
+                                coroutineScope.launch {
+                                    offsetXAnimatable.animateTo(
+                                        targetValue = 0f,
+                                        animationSpec = spring(
+                                            dampingRatio = Spring.DampingRatioNoBouncy,
+                                            stiffness = Spring.StiffnessLow
+                                        )
+                                    )
+                                }
+                            },
+                            onHorizontalDrag = { _, dragAmount ->
+                                val adjustedDragAmount = if (layoutDirection == LayoutDirection.Rtl)
+                                    -dragAmount else dragAmount
+                                val allowLeft = adjustedDragAmount < 0 && canSkipNext
+                                val allowRight = adjustedDragAmount > 0 && canSkipPrevious
+
+                                if (allowLeft || allowRight) {
+                                    totalDragDistance += adjustedDragAmount.absoluteValue
+                                    coroutineScope.launch {
+                                        offsetXAnimatable.snapTo(offsetXAnimatable.value + adjustedDragAmount)
+                                    }
+                                }
+                            },
+                            onDragEnd = {
+                                val dragDuration = System.currentTimeMillis() - dragStartTime
+                                val velocity = if (dragDuration > 0)
+                                    totalDragDistance / dragDuration else 0f
+                                val currentOffset = offsetXAnimatable.value
+
+                                val minDistanceThreshold = 50f
+                                val velocityThreshold = (0.73f * -8.25f) + 8.5f
+                                val autoSwipeThreshold = (600 / (1f + exp(-(-11.44748 * 0.73f + 9.04945)))).roundToInt()
+
+                                val shouldChangeSong = (
+                                    currentOffset.absoluteValue > minDistanceThreshold &&
+                                        velocity > velocityThreshold
+                                    ) || (currentOffset.absoluteValue > autoSwipeThreshold)
+
+                                if (shouldChangeSong) {
+                                    val isRightSwipe = currentOffset > 0
+                                    if (isRightSwipe && canSkipPrevious) {
+                                        playerConnection.seekToPrevious()
+                                    } else if (!isRightSwipe && canSkipNext) {
+                                        playerConnection.seekToNext()
+                                    }
+                                }
+
+                                coroutineScope.launch {
+                                    offsetXAnimatable.animateTo(
+                                        targetValue = 0f,
+                                        animationSpec = spring(
+                                            dampingRatio = Spring.DampingRatioNoBouncy,
+                                            stiffness = Spring.StiffnessLow
+                                        )
+                                    )
+                                }
+                            }
+                        )
+                    }
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .offset { IntOffset(offsetXAnimatable.value.roundToInt(), 0) }
+                        .fillMaxWidth()
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(56.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable {
+                                if (playbackState == androidx.media3.common.Player.STATE_ENDED) {
+                                    playerConnection.player.seekTo(0, 0)
+                                    playerConnection.player.playWhenReady = true
+                                } else {
+                                    if (isPlaying) playerConnection.player.pause() else playerConnection.player.play()
+                                }
+                            }
+                    ) {
+                        currentMetadata?.let { metadata ->
+                            AsyncImage(
+                                model = metadata.thumbnailUrl,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+
+                        val overlayAlphaState by androidx.compose.animation.core.animateFloatAsState(
+                            targetValue = if (isPlaying) 0.4f else 0.4f,
+                            label = "overlay_alpha",
+                            animationSpec = if (animateLyrics) spring() else snap()
+                        )
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color.Black.copy(alpha = overlayAlphaState))
+                        )
+
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = playbackState == androidx.media3.common.Player.STATE_ENDED || !isPlaying || isPlaying,
+                            enter = fadeIn(),
+                            exit = fadeOut()
+                        ) {
+                            Icon(
+                                painter = painterResource(
+                                    if (playbackState == androidx.media3.common.Player.STATE_ENDED) {
+                                        R.drawable.replay
+                                    } else if (isPlaying) {
+                                        R.drawable.pause
+                                    } else {
+                                        R.drawable.play
+                                    }
+                                ),
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.width(12.dp))
+
+                    Column(
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        currentMetadata?.let { metadata ->
+                            Text(
+                                text = metadata.title,
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                color = textBackgroundColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+
+                            Spacer(modifier = Modifier.height(6.dp))
+
+                            Text(
+                                text = if (metadata.artists.isNotEmpty()) {
+                                    metadata.artists.joinToString(", ") { it.name }
+                                } else {
+                                    stringResource(R.string.unknown)
+                                },
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontSize = 14.sp
+                                ),
+                                color = textBackgroundColor.copy(alpha = 0.7f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+
+                if (offsetXAnimatable.value.absoluteValue > 20f) {
+                    if (offsetXAnimatable.value > 0 && canSkipPrevious) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.CenterStart)
+                                .padding(start = 8.dp)
+                                .alpha((offsetXAnimatable.value.absoluteValue / 100f).coerceIn(0.2f, 0.6f))
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.skip_previous),
+                                contentDescription = null,
+                                tint = textBackgroundColor,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+
+                    if (offsetXAnimatable.value < 0 && canSkipNext) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .padding(end = 8.dp)
+                                .alpha((offsetXAnimatable.value.absoluteValue / 100f).coerceIn(0.2f, 0.6f))
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.skip_next),
+                                contentDescription = null,
+                                tint = textBackgroundColor,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clickable {
+                            playerConnection.toggleLike()
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(
+                            if (currentSongLiked)
+                                R.drawable.favorite
+                            else R.drawable.favorite_border
+                        ),
+                        contentDescription = if (currentSongLiked) stringResource(R.string.remove_from_library) else stringResource(R.string.add_to_library),
+                        tint = if (currentSongLiked)
+                            MaterialTheme.colorScheme.error
+                        else
+                            textBackgroundColor.copy(alpha = 0.8f),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clickable {
+                            currentMetadata?.let { metadata ->
+                                menuState.show {
+                                    LyricsMenu(
+                                        lyricsEntity = activeLyricsEntity,
+                                        mediaMetadata = metadata,
+                                        onDismiss = menuState::dismiss,
+                                        isTranslated = showTranslated,
+                                        onTranslateClick = onToggleTranslation,
+                                        isRomanized = showRomanized,
+                                        onRomanizeClick = onToggleRomanization,
+                                        navController = navController
+                                    )
+                                }
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.more_horiz),
+                        contentDescription = stringResource(R.string.more_options),
+                        tint = textBackgroundColor,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        val sponsorFractions = remember(currentSkipSegments, duration, sponsorBlockEnabled) {
+            if (!sponsorBlockEnabled || duration <= 0L) emptyList()
+            else currentSkipSegments.map { (startMs, endMs) ->
+                (startMs.toFloat() / duration).coerceIn(0f, 1f) to (endMs.toFloat() / duration).coerceIn(0f, 1f)
+            }
+        }
+
+        val currentProgressFrac = if (duration > 0) ((sliderPosition ?: position).toFloat() / duration).coerceIn(0f, 1f) else 0f
+
+        when (sliderStyle) {
+            SliderStyle.DEFAULT -> {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Slider(
+                        value = (sliderPosition ?: position).toFloat(),
+                        valueRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat()),
+                        onValueChange = { sliderPosition = it.toLong() },
+                        onValueChangeFinished = {
+                            sliderPosition?.let {
+                                playerConnection.player.seekTo(it)
+                                position = it
+                            }
+                            sliderPosition = null
+                        },
+                        colors = SliderDefaults.colors(
+                            activeTrackColor = textBackgroundColor,
+                            inactiveTrackColor = textBackgroundColor.copy(alpha = 0.3f),
+                            thumbColor = textBackgroundColor
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    SponsorBlockOverlay(
+                        sponsorSegments = sponsorFractions,
+                        activeProgress = currentProgressFrac,
+                        trackHeight = 4.dp,
+                        thumbOffset = 10.dp
+                    )
+                }
+            }
+
+            SliderStyle.SQUIGGLY -> {
+                WavyPlayerSlider(
+                    value = (sliderPosition ?: position).toFloat(),
+                    valueRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat()),
+                    onValueChange = { sliderPosition = it.toLong() },
+                    onValueChangeFinished = {
+                        sliderPosition?.let {
+                            playerConnection.player.seekTo(it)
+                            position = it
+                        }
+                        sliderPosition = null
+                    },
+                    isPlaying = isPlaying && animateLyrics,
+                    colors = SliderDefaults.colors(
+                        activeTrackColor = textBackgroundColor,
+                        inactiveTrackColor = textBackgroundColor.copy(alpha = 0.3f),
+                        thumbColor = textBackgroundColor
+                    ),
+                    sponsorSegments = sponsorFractions,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            SliderStyle.SLIM -> {
+                SlimPlayerSlider(
+                    value = (sliderPosition ?: position).toFloat(),
+                    valueRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat()),
+                    onValueChange = { sliderPosition = it.toLong() },
+                    onValueChangeFinished = {
+                        sliderPosition?.let {
+                            playerConnection.player.seekTo(it)
+                            position = it
+                        }
+                        sliderPosition = null
+                    },
+                    colors = SliderDefaults.colors(
+                        activeTrackColor = textBackgroundColor,
+                        inactiveTrackColor = textBackgroundColor.copy(alpha = 0.3f),
+                        thumbColor = textBackgroundColor
+                    ),
+                    sponsorSegments = sponsorFractions,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            SliderStyle.EXPANDING -> {
+                val trackInteractionSource = remember { MutableInteractionSource() }
+                val isTrackDragged by trackInteractionSource.collectIsDraggedAsState()
+                val isTrackPressed by trackInteractionSource.collectIsPressedAsState()
+                val isTrackActive = isTrackDragged || isTrackPressed
+
+                val trackHeight by animateDpAsState(
+                    targetValue = if (isTrackActive) 12.dp else 6.dp,
+                    animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+                    label = "trackScale"
+                )
+
+                Slider(
+                    value = (sliderPosition ?: position).toFloat(),
+                    valueRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat()),
+                    onValueChange = { sliderPosition = it.toLong() },
+                    onValueChangeFinished = {
+                        sliderPosition?.let { pos ->
+                            playerConnection.player.seekTo(pos)
+                            position = pos
+                        }
+                        sliderPosition = null
+                    },
+                    interactionSource = trackInteractionSource,
+                    thumb = { Spacer(modifier = Modifier.size(0.dp)) },
+                    track = { sliderState ->
+                        PlayerSliderTrack(
+                            sliderState = sliderState,
+                            trackHeight = trackHeight,
+                            colors = SliderDefaults.colors(
+                                activeTrackColor = textBackgroundColor,
+                                inactiveTrackColor = textBackgroundColor.copy(alpha = 0.3f),
+                                thumbColor = textBackgroundColor
+                            ),
+                            sponsorSegments = sponsorFractions
+                        )
+                    }
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        Row(
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = makeTimeString(sliderPosition ?: position),
+                style = MaterialTheme.typography.labelMedium,
+                color = textBackgroundColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            Text(
+                text = if (duration != C.TIME_UNSET) makeTimeString(duration) else "",
+                style = MaterialTheme.typography.labelMedium,
+                color = textBackgroundColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

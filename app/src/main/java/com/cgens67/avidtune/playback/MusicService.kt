@@ -584,7 +584,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                     discordRpc?.closeRPC()
                 }
                 discordRpc = null
-                if (key != null && enabled) {
+                if (!key.isNullOrBlank() && enabled) {
                     discordRpc = DiscordRPC(this, key)
                     if (player.playbackState == Player.STATE_READY && player.playWhenReady) {
                         currentSong.value?.let {

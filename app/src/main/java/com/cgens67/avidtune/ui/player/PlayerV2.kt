@@ -504,7 +504,7 @@ fun PlayerV2Slider(
             )
         }
         SliderStyle.SLIM -> {
-            Slider(
+            SlimPlayerSlider(
                 value = displayValue,
                 valueRange = 0f..maxRange,
                 onValueChange = { value ->
@@ -523,19 +523,12 @@ fun PlayerV2Slider(
                     }
                 },
                 enabled = !isListenTogetherGuest && maxRange > 0f,
-                thumb = { Spacer(modifier = Modifier.size(0.dp)) },
-                track = { sliderState ->
-                    PlayerSliderTrack(
-                        sliderState = sliderState,
-                        colors = PlayerSliderColors.getSliderColors(
-                            activeColor = adaptivePrimary,
-                            playerBackground = playerBackground,
-                            useDarkTheme = useDarkTheme
-                        ),
-                        trackHeight = 3.dp,
-                        sponsorSegments = sponsorFractions
-                    )
-                },
+                colors = PlayerSliderColors.getSliderColors(
+                    activeColor = adaptivePrimary,
+                    playerBackground = playerBackground,
+                    useDarkTheme = useDarkTheme
+                ),
+                sponsorSegments = sponsorFractions,
                 modifier = modifier.fillMaxWidth()
             )
         }

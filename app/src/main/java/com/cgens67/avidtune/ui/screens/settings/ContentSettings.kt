@@ -122,6 +122,7 @@ import com.cgens67.avidtune.ui.component.SettingsGeneralCategory
 import com.cgens67.avidtune.ui.component.SettingsPage
 import com.cgens67.avidtune.ui.component.SliderPreference
 import com.cgens67.avidtune.ui.component.SwitchPreference
+import com.cgens67.avidtune.ui.component.highlightSetting
 import com.cgens67.avidtune.utils.AvidDescriptionProvider
 import com.cgens67.avidtune.utils.rememberEnumPreference
 import com.cgens67.avidtune.utils.rememberPreference
@@ -136,6 +137,7 @@ import kotlin.math.roundToInt
 fun ContentSettings(
     navController: NavController,
     scrollBehavior: TopAppBarScrollBehavior,
+    highlightKey: String? = null,
 ) {
     val (contentLanguage, onContentLanguageChange) = rememberPreference(
         key = ContentLanguageKey,
@@ -364,7 +366,8 @@ fun ContentSettings(
     SettingsPage(
         title = stringResource(R.string.content),
         navController = navController,
-        scrollBehavior = scrollBehavior
+        scrollBehavior = scrollBehavior,
+        highlightKey = highlightKey
     ) {
         // General settings
         SettingsGeneralCategory(
@@ -372,6 +375,7 @@ fun ContentSettings(
             items = listOf(
                 {
                     ListPreference(
+                        modifier = Modifier.highlightSetting("content_language"),
                         title = { Text(stringResource(R.string.content_language)) },
                         icon = { Icon(painterResource(R.drawable.language), null) },
                         selectedValue = contentLanguage,
@@ -384,6 +388,7 @@ fun ContentSettings(
                 },
                 {
                     ListPreference(
+                        modifier = Modifier.highlightSetting("content_country"),
                         title = { Text(stringResource(R.string.content_country)) },
                         icon = { Icon(painterResource(R.drawable.location_on), null) },
                         selectedValue = contentCountry,
@@ -398,6 +403,7 @@ fun ContentSettings(
                 // Share link format preference
                 {
                     ListPreference(
+                        modifier = Modifier.highlightSetting("share_song_as"),
                         title = { Text(stringResource(R.string.share_song_as)) },
                         icon = { Icon(painterResource(R.drawable.share), null) },
                         selectedValue = shareFormat,
@@ -420,6 +426,7 @@ fun ContentSettings(
                 // Hide explicit content
                 {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting("hide_explicit"),
                         title = { Text(stringResource(R.string.hide_explicit)) },
                         icon = { Icon(painterResource(R.drawable.explicit), null) },
                         checked = hideExplicit,
@@ -430,6 +437,7 @@ fun ContentSettings(
                 // Hide music videos
                 {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting("hide_music_videos"),
                         title = { Text(stringResource(R.string.hide_music_videos)) },
                         icon = { Icon(painterResource(R.drawable.play), null) },
                         checked = hideMusicVideos,
@@ -437,7 +445,7 @@ fun ContentSettings(
                     )
                 },
 
-                { NotificationPermissionPreference() },
+                { NotificationPermissionPreference(modifier = Modifier.highlightSetting("notification_permission")) },
             )
         )
         
@@ -447,6 +455,9 @@ fun ContentSettings(
             items = listOf(
                 {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting(
+                            *(if (aiContentFilterEnabled) arrayOf("ai_filter") else arrayOf("ai_filter", "ai_filter_moderate"))
+                        ),
                         title = { Text(stringResource(R.string.enable_ai_content_filter)) },
                         description = stringResource(R.string.ai_content_filter_desc),
                         icon = { Icon(painterResource(R.drawable.security), null) },
@@ -463,6 +474,7 @@ fun ContentSettings(
                                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
                             )
                             SwitchPreference(
+                                modifier = Modifier.highlightSetting("ai_filter_moderate"),
                                 title = { Text(stringResource(R.string.include_moderate_confidence)) },
                                 description = stringResource(R.string.include_moderate_confidence_desc),
                                 icon = { Icon(painterResource(R.drawable.info), null) },
@@ -481,6 +493,9 @@ fun ContentSettings(
             items = listOf(
                 {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting(
+                            *(if (enableDescriptions) arrayOf("descriptions") else arrayOf("descriptions", "description_avid", "description_apple", "description_wikipedia", "description_ytm", "description_priority"))
+                        ),
                         title = { Text(stringResource(R.string.descriptions_title)) },
                         description = stringResource(R.string.descriptions_desc),
                         icon = { Icon(painterResource(R.drawable.info), null) },
@@ -497,6 +512,7 @@ fun ContentSettings(
                                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
                             )
                             SwitchPreference(
+                                modifier = Modifier.highlightSetting("description_avid"),
                                 title = { Text(stringResource(R.string.provider_avid_descriptions)) },
                                 description = stringResource(R.string.avid_descriptions_desc),
                                 icon = { Icon(painterResource(R.drawable.info), null) },
@@ -509,6 +525,7 @@ fun ContentSettings(
                                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
                             )
                             SwitchPreference(
+                                modifier = Modifier.highlightSetting("description_apple"),
                                 title = { Text(stringResource(R.string.provider_apple_music)) },
                                 description = stringResource(R.string.apple_music_desc),
                                 icon = { Icon(painterResource(R.drawable.info), null) },
@@ -521,6 +538,7 @@ fun ContentSettings(
                                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
                             )
                             SwitchPreference(
+                                modifier = Modifier.highlightSetting("description_wikipedia"),
                                 title = { Text(stringResource(R.string.provider_wikipedia)) },
                                 description = stringResource(R.string.wikipedia_desc),
                                 icon = { Icon(painterResource(R.drawable.language), null) },
@@ -533,6 +551,7 @@ fun ContentSettings(
                                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
                             )
                             SwitchPreference(
+                                modifier = Modifier.highlightSetting("description_ytm"),
                                 title = { Text(stringResource(R.string.provider_youtube_music)) },
                                 description = stringResource(R.string.ytm_desc),
                                 icon = { Icon(painterResource(R.drawable.play), null) },
@@ -545,6 +564,7 @@ fun ContentSettings(
                                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
                             )
                             PreferenceEntry(
+                                modifier = Modifier.highlightSetting("description_priority"),
                                 title = { Text(stringResource(R.string.description_provider_priority)) },
                                 description = stringResource(R.string.description_provider_priority_desc),
                                 icon = { Icon(painterResource(R.drawable.list), null) },
@@ -562,6 +582,9 @@ fun ContentSettings(
             items = listOf(
                 {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting(
+                            *(if (proxyEnabled) arrayOf("enable_proxy") else arrayOf("enable_proxy", "proxy_type", "proxy_url"))
+                        ),
                         title = { Text(stringResource(R.string.enable_proxy)) },
                         icon = { Icon(painterResource(R.drawable.wifi_proxy), null) },
                         checked = proxyEnabled,
@@ -572,6 +595,7 @@ fun ContentSettings(
                     if (proxyEnabled) {
                         Column {
                             ListPreference(
+                                modifier = Modifier.highlightSetting("proxy_type"),
                                 title = { Text(stringResource(R.string.proxy_type)) },
                                 selectedValue = proxyType,
                                 values = listOf(Proxy.Type.HTTP, Proxy.Type.SOCKS),
@@ -579,6 +603,7 @@ fun ContentSettings(
                                 onValueSelected = onProxyTypeChange,
                             )
                             EditTextPreference(
+                                modifier = Modifier.highlightSetting("proxy_url"),
                                 title = { Text(stringResource(R.string.proxy_url)) },
                                 value = proxyUrl,
                                 onValueChange = onProxyUrlChange,
@@ -595,6 +620,7 @@ fun ContentSettings(
             items = listOf(
                 {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting("lyrics_avid"),
                         title = { Text(stringResource(R.string.enable_avid_lyrics)) },
                         description = stringResource(R.string.enable_avid_lyrics_desc),
                         icon = { Icon(painterResource(R.drawable.lyrics), null) },
@@ -604,6 +630,7 @@ fun ContentSettings(
                 },
                 {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting("lyrics_plus"),
                         title = { Text(stringResource(R.string.enable_lyrics_plus)) },
                         description = stringResource(R.string.enable_lyrics_plus_desc),
                         icon = { Icon(painterResource(R.drawable.lyrics), null) },
@@ -613,6 +640,7 @@ fun ContentSettings(
                 },
                 {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting("lyrics_better"),
                         title = { Text(stringResource(R.string.enable_better_lyrics)) },
                         description = stringResource(R.string.enable_better_lyrics_desc),
                         icon = { Icon(painterResource(R.drawable.lyrics), null) },
@@ -622,6 +650,7 @@ fun ContentSettings(
                 },
                 {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting("lyrics_simpmusic"),
                         title = { Text(stringResource(R.string.enable_simpmusic)) },
                         description = stringResource(R.string.enable_simpmusic_desc),
                         icon = { Icon(painterResource(R.drawable.lyrics), null) },
@@ -631,6 +660,7 @@ fun ContentSettings(
                 },
                 {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting("lyrics_paxsenix"),
                         title = { Text(stringResource(R.string.enable_paxsenix)) },
                         description = stringResource(R.string.enable_paxsenix_desc),
                         icon = { Icon(painterResource(R.drawable.lyrics), null) },
@@ -640,6 +670,7 @@ fun ContentSettings(
                 },
                 {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting("lyrics_binilyrics"),
                         title = { Text(stringResource(R.string.enable_binilyrics)) },
                         description = stringResource(R.string.enable_binilyrics_desc),
                         icon = { Icon(painterResource(R.drawable.lyrics), null) },
@@ -649,6 +680,7 @@ fun ContentSettings(
                 },
                 {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting("lyrics_lrcred"),
                         title = { Text(stringResource(R.string.enable_lrc_red)) },
                         description = stringResource(R.string.enable_lrc_red_desc),
                         icon = { Icon(painterResource(R.drawable.lyrics), null) },
@@ -658,6 +690,7 @@ fun ContentSettings(
                 },
                 {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting("lyrics_musixmatch"),
                         title = { Text(stringResource(R.string.enable_musixmatch)) },
                         description = stringResource(R.string.enable_musixmatch_desc),
                         icon = { Icon(painterResource(R.drawable.lyrics), null) },
@@ -667,6 +700,7 @@ fun ContentSettings(
                 },
                 {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting("lyrics_lrclib"),
                         title = { Text(stringResource(R.string.enable_lrclib)) },
                         description = stringResource(R.string.enable_lrclib_desc),
                         icon = { Icon(painterResource(R.drawable.lyrics), null) },
@@ -676,6 +710,7 @@ fun ContentSettings(
                 },
                 {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting("lyrics_kugou"),
                         title = { Text(stringResource(R.string.enable_kugou)) },
                         description = stringResource(R.string.enable_kugou_desc),
                         icon = { Icon(painterResource(R.drawable.lyrics), null) },
@@ -685,6 +720,7 @@ fun ContentSettings(
                 },
                 {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting("lyrics_netease"),
                         title = { Text(stringResource(R.string.enable_netease)) },
                         description = stringResource(R.string.enable_netease_desc),
                         icon = { Icon(painterResource(R.drawable.lyrics), null) },
@@ -694,6 +730,7 @@ fun ContentSettings(
                 },
                 {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting("lyrics_unison"),
                         title = { Text(stringResource(R.string.enable_unison)) },
                         description = stringResource(R.string.enable_unison_desc),
                         icon = { Icon(painterResource(R.drawable.lyrics), null) },
@@ -703,6 +740,7 @@ fun ContentSettings(
                 },
                 {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting("lyrics_genius"),
                         title = { Text(stringResource(R.string.enable_genius)) },
                         description = stringResource(R.string.enable_genius_desc),
                         icon = { Icon(painterResource(R.drawable.lyrics), null) },
@@ -712,6 +750,7 @@ fun ContentSettings(
                 },
                 {
                     PreferenceEntry(
+                        modifier = Modifier.highlightSetting("lyrics_priority"),
                         title = { Text(stringResource(R.string.lyrics_provider_priority)) },
                         description = stringResource(R.string.lyrics_provider_priority_desc),
                         icon = { Icon(painterResource(R.drawable.list), null) },
@@ -720,6 +759,7 @@ fun ContentSettings(
                 },
                 {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting("romanization_enable"),
                         title = { Text(stringResource(R.string.romanization_enable)) },
                         description = stringResource(R.string.romanization_enable_desc),
                         icon = { Icon(painterResource(R.drawable.translate), null) },
@@ -729,6 +769,7 @@ fun ContentSettings(
                 },
                 {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting("romanization_cyrillic"),
                         title = { Text(stringResource(R.string.romanization_cyrillic_per_line)) },
                         description = stringResource(R.string.romanization_cyrillic_per_line_desc),
                         icon = { Icon(painterResource(R.drawable.translate), null) },
@@ -740,6 +781,7 @@ fun ContentSettings(
                     val enabledCount = parsedRomanizeLanguages.count { it.value }
                     val totalCount = parsedRomanizeLanguages.size
                     PreferenceEntry(
+                        modifier = Modifier.highlightSetting("romanization_languages"),
                         title = { Text(stringResource(R.string.romanization_languages)) },
                         description = "${stringResource(R.string.romanization_languages_desc)} ($enabledCount/$totalCount)",
                         icon = { Icon(painterResource(R.drawable.language), null) },
@@ -755,6 +797,7 @@ fun ContentSettings(
             items = listOf(
                 {
                     EditTextPreference(
+                        modifier = Modifier.highlightSetting("top_length"),
                         title = { Text(stringResource(R.string.top_length)) },
                         icon = { Icon(painterResource(R.drawable.trending_up), null) },
                         value = lengthTop,
@@ -764,6 +807,7 @@ fun ContentSettings(
                 },
                 {
                     ListPreference(
+                        modifier = Modifier.highlightSetting("quick_picks"),
                         title = { Text(stringResource(R.string.set_quick_picks)) },
                         icon = { Icon(painterResource(R.drawable.home_outlined), null) },
                         selectedValue = quickPicks,
@@ -779,6 +823,7 @@ fun ContentSettings(
                 },
                 {
                     SliderPreference(
+                        modifier = Modifier.highlightSetting("history_duration"),
                         title = { Text(stringResource(R.string.history_duration)) },
                         icon = { Icon(painterResource(R.drawable.history), null) },
                         value = historyDuration,

@@ -249,7 +249,7 @@ fun Thumbnail(
                         } else {
                             Box(
                                 modifier = boxModifier
-                                    .clip(RoundedCornerShape(thumbnailCornerRadius.dp * 2))
+                                    .clip(RoundedCornerShape(thumbnailCornerRadius.dp))
                                     .background(
                                         if (showVideoOverlay) Color.Black
                                         else MaterialTheme.colorScheme.surfaceVariant

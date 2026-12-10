@@ -422,3 +422,174 @@ fun WavyPlayerSlider(
         }
     )
 }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SlimPlayerSlider(
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    onValueChange: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+    onValueChangeFinished: (() -> Unit)? = null,
+    enabled: Boolean = true,
+    colors: SliderColors = SliderDefaults.colors(),
+    sponsorSegments: List<Pair<Float, Float>> = emptyList(),
+    sponsorColor: Color = Color(0xFF00E676).copy(alpha = 0.85f),
+    trackThickness: Dp = 3.5.dp,
+    activeTrackThickness: Dp = 5.dp,
+    thumbHeight: Dp = 18.dp,
+    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
+) {
+    val safeEnd = valueRange.endInclusive.coerceAtLeast(valueRange.start)
+    val safeRange = valueRange.start..safeEnd
+    val clampedValue = value.coerceIn(safeRange.start, safeRange.endInclusive)
+
+    val isDragged by interactionSource.collectIsDraggedAsState()
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val isInteracting = enabled && (isDragged || isPressed)
+
+    val animatedTrackThickness by animateDpAsState(
+        targetValue = if (isInteracting) activeTrackThickness else trackThickness,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioLowBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "slimTrackThickness"
+    )
+    val animatedThumbWidth by animateDpAsState(
+        targetValue = if (isInteracting) 5.dp else 3.dp,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "slimThumbWidth"
+    )
+    val animatedThumbHeight by animateDpAsState(
+        targetValue = if (isInteracting) thumbHeight + 5.dp else thumbHeight,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "slimThumbHeight"
+    )
+
+    val activeColor = if (enabled) colors.activeTrackColor else colors.disabledActiveTrackColor
+    val inactiveColor = if (enabled) colors.inactiveTrackColor else colors.disabledInactiveTrackColor
+    val thumbColor = if (enabled) colors.thumbColor else colors.disabledThumbColor
+
+    Slider(
+        value = clampedValue,
+        valueRange = safeRange,
+        onValueChange = onValueChange,
+        onValueChangeFinished = onValueChangeFinished,
+        enabled = enabled,
+        interactionSource = interactionSource,
+        colors = colors,
+        modifier = modifier,
+        thumb = {
+            Box(
+                modifier = Modifier.size(width = animatedThumbWidth, height = animatedThumbHeight),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(width = animatedThumbWidth, height = animatedThumbHeight)
+                        .background(thumbColor, CircleShape)
+                )
+            }
+        },
+        track = { sliderState ->
+            val fraction = calcFraction(
+                safeRange.start,
+                safeRange.endInclusive,
+                sliderState.value.coerceIn(safeRange.start, safeRange.endInclusive)
+            )
+            val canvasHeight = maxOf(activeTrackThickness + 8.dp, 14.dp)
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(canvasHeight)
+            ) {
+                val isRtl = layoutDirection == LayoutDirection.Rtl
+                val strokePx = animatedTrackThickness.toPx()
+                val halfStrokePx = strokePx / 2f
+                val thumbGapPx = animatedThumbWidth.toPx() / 2f + 4.dp.toPx()
+
+                val trackMinX = halfStrokePx
+                val trackMaxX = (size.width - halfStrokePx).coerceAtLeast(trackMinX)
+                val spanWidth = (trackMaxX - trackMinX).coerceAtLeast(0f)
+                val activeCenterX = if (isRtl) {
+                    trackMaxX - spanWidth * fraction
+                } else {
+                    trackMinX + spanWidth * fraction
+                }
+
+                // 1. Inactive slim capsule track (cleanly separated from handle by M3 Expressive gap)
+                val inactiveStartX = if (isRtl) trackMinX else (activeCenterX + thumbGapPx)
+                val inactiveEndX = if (isRtl) (activeCenterX - thumbGapPx) else trackMaxX
+                if (inactiveEndX > inactiveStartX) {
+                    drawLine(
+                        color = inactiveColor,
+                        start = Offset(inactiveStartX, center.y),
+                        end = Offset(inactiveEndX, center.y),
+                        strokeWidth = strokePx,
+                        cap = StrokeCap.Round
+                    )
+                }
+
+                // 2. SponsorBlock segments on unplayed track
+                if (sponsorSegments.isNotEmpty() && spanWidth > 0f && inactiveEndX > inactiveStartX) {
+                    for ((startFrac, endFrac) in sponsorSegments) {
+                        val clampedStart = startFrac.coerceIn(0f, 1f)
+                        val clampedEnd = endFrac.coerceIn(0f, 1f)
+                        val effectiveStart = maxOf(clampedStart, fraction)
+                        if (clampedEnd > effectiveStart) {
+                            val rawX1 = if (isRtl) trackMaxX - spanWidth * clampedEnd else trackMinX + spanWidth * effectiveStart
+                            val rawX2 = if (isRtl) trackMaxX - spanWidth * effectiveStart else trackMinX + spanWidth * clampedEnd
+                            val segStartX = rawX1.coerceIn(inactiveStartX, inactiveEndX)
+                            val segEndX = rawX2.coerceIn(inactiveStartX, inactiveEndX)
+                            if (segEndX > segStartX) {
+                                drawLine(
+                                    color = sponsorColor,
+                                    start = Offset(segStartX, center.y),
+                                    end = Offset(segEndX, center.y),
+                                    strokeWidth = strokePx,
+                                    cap = StrokeCap.Round
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // 3. Active slim capsule track
+                val activeStartX = if (isRtl) trackMaxX else trackMinX
+                val activeStopX = if (isRtl) (activeCenterX + thumbGapPx) else (activeCenterX - thumbGapPx)
+                val activeLen = if (isRtl) (activeStartX - activeStopX) else (activeStopX - activeStartX)
+                if (activeLen > 0.5f) {
+                    drawLine(
+                        color = activeColor,
+                        start = Offset(activeStartX, center.y),
+                        end = Offset(activeStopX, center.y),
+                        strokeWidth = strokePx,
+                        cap = StrokeCap.Round
+                    )
+                }
+
+                // 4. M3 Expressive trailing end-stop dot on inactive track
+                val endDotOffset = if (isRtl) trackMinX else trackMaxX
+                val hasSpaceForStopDot = if (isRtl) {
+                    activeCenterX - thumbGapPx > endDotOffset + strokePx
+                } else {
+                    activeCenterX + thumbGapPx < endDotOffset - strokePx
+                }
+                if (hasSpaceForStopDot) {
+                    drawCircle(
+                        color = activeColor.copy(alpha = 0.7f),
+                        radius = (strokePx * 0.42f).coerceIn(1.2.dp.toPx(), 2.dp.toPx()),
+                        center = Offset(endDotOffset, center.y)
+                    )
+                }
+            }
+        }
+    )
+}

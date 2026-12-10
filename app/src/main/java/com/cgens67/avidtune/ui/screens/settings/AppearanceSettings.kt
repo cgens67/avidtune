@@ -129,9 +129,11 @@ import com.cgens67.avidtune.ui.component.PlayerSliderTrack
 import com.cgens67.avidtune.ui.component.PreferenceEntry
 import com.cgens67.avidtune.ui.component.SettingsGeneralCategory
 import com.cgens67.avidtune.ui.component.SettingsPage
+import com.cgens67.avidtune.ui.component.SlimPlayerSlider
 import com.cgens67.avidtune.ui.component.SwitchPreference
 import com.cgens67.avidtune.ui.component.ThumbnailCornerRadiusSelectorButton
 import com.cgens67.avidtune.ui.component.WavyPlayerSlider
+import com.cgens67.avidtune.ui.component.highlightSetting
 import com.cgens67.avidtune.ui.theme.googleSansBold
 import com.cgens67.avidtune.ui.theme.sfProDisplay
 import com.cgens67.avidtune.ui.theme.spaceGroteskBold
@@ -148,6 +150,7 @@ import timber.log.Timber
 fun AppearanceSettings(
     navController: NavController,
     scrollBehavior: TopAppBarScrollBehavior,
+    highlightKey: String? = null,
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -382,23 +385,12 @@ fun AppearanceSettings(
                             .padding(16.dp)
                     ) {
                         var sliderValue by remember { mutableFloatStateOf(0.5f) }
-                        Slider(
+                        SlimPlayerSlider(
                             value = sliderValue,
                             valueRange = 0f..1f,
                             onValueChange = { sliderValue = it },
-                            thumb = { Spacer(modifier = Modifier.size(0.dp)) },
-                            track = { sliderState ->
-                                PlayerSliderTrack(
-                                    sliderState = sliderState,
-                                    trackHeight = 3.dp,
-                                    colors = SliderDefaults.colors()
-                                )
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .pointerInput(Unit) {
-                                    detectTapGestures(onPress = {})
-                                }
+                            thumbHeight = 16.dp,
+                            modifier = Modifier.weight(1f)
                         )
                         Text(
                             text = stringResource(R.string.slim),
@@ -496,13 +488,17 @@ fun AppearanceSettings(
     SettingsPage(
         title = stringResource(R.string.appearance),
         navController = navController,
-        scrollBehavior = scrollBehavior
+        scrollBehavior = scrollBehavior,
+        highlightKey = highlightKey
     ) {
         SettingsGeneralCategory(
             title = stringResource(R.string.theme),
             items = listOf(
                 {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting(
+                            *(if (!dynamicTheme) arrayOf("dynamic_theme") else arrayOf("dynamic_theme", "color_palette"))
+                        ),
                         title = { Text(stringResource(R.string.enable_dynamic_theme)) },
                         icon = { Icon(painterResource(R.drawable.palette), null) },
                         checked = dynamicTheme,
@@ -512,6 +508,7 @@ fun AppearanceSettings(
                 {
                     AnimatedVisibility(visible = !dynamicTheme) {
                         PreferenceEntry(
+                            modifier = Modifier.highlightSetting("color_palette"),
                             title = { Text(stringResource(R.string.color_palette)) },
                             description = stringResource(R.string.choose_custom_color_theme),
                             icon = { Icon(painterResource(R.drawable.palette), null) },
@@ -521,6 +518,9 @@ fun AppearanceSettings(
                 },
                 {
                     EnumListPreference(
+                        modifier = Modifier.highlightSetting(
+                            *(if (useDarkTheme) arrayOf("dark_theme") else arrayOf("dark_theme", "pure_black"))
+                        ),
                         title = { Text(stringResource(R.string.dark_theme)) },
                         icon = { Icon(painterResource(R.drawable.dark_mode), null) },
                         selectedValue = darkMode,
@@ -537,6 +537,7 @@ fun AppearanceSettings(
                 {
                     AnimatedVisibility(useDarkTheme) {
                         SwitchPreference(
+                            modifier = Modifier.highlightSetting("pure_black"),
                             title = { Text(stringResource(R.string.pure_black)) },
                             icon = { Icon(painterResource(R.drawable.contrast), null) },
                             checked = pureBlack && useDarkTheme,
@@ -551,6 +552,7 @@ fun AppearanceSettings(
                 },
                 {
                     AppFontSelectorButton(
+                        modifier = Modifier.highlightSetting("app_font"),
                         currentFont = appFont,
                         onFontSelected = { newFont ->
                             onAppFontChange(newFont)
@@ -563,6 +565,7 @@ fun AppearanceSettings(
                 },
                 {
                     EnumListPreference(
+                        modifier = Modifier.highlightSetting("app_text_size"),
                         title = { Text(stringResource(R.string.app_text_size)) },
                         icon = { Icon(painterResource(R.drawable.format_align_left), null) },
                         selectedValue = appTextSize,
@@ -591,7 +594,7 @@ fun AppearanceSettings(
         SettingsGeneralCategory(
             title = stringResource(R.string.app_language),
             items = listOf(
-                { LanguagePreference() }
+                { LanguagePreference(modifier = Modifier.highlightSetting("app_language")) }
             )
         )
 
@@ -616,6 +619,9 @@ fun AppearanceSettings(
             items = listOf(
                 {
                     EnumListPreference(
+                        modifier = Modifier.highlightSetting(
+                            *(if (playerVersion != PlayerVersion.V3) arrayOf("player_design") else arrayOf("player_design", "player_buttons_style", "player_slider_style"))
+                        ),
                         title = { Text(stringResource(R.string.player_design)) },
                         icon = { Icon(painterResource(R.drawable.play), null) },
                         selectedValue = playerVersion,
@@ -631,6 +637,7 @@ fun AppearanceSettings(
                 },
                 {
                     EnumListPreference(
+                        modifier = Modifier.highlightSetting("player_background_style"),
                         title = { Text(stringResource(R.string.player_background_style)) },
                         icon = { Icon(painterResource(R.drawable.gradient), null) },
                         selectedValue = safeSelectedValue,
@@ -650,6 +657,7 @@ fun AppearanceSettings(
                 },
                 {
                     EnumListPreference(
+                        modifier = Modifier.highlightSetting("mini_player_style"),
                         title = { Text(stringResource(R.string.mini_player_style)) },
                         icon = { Icon(painterResource(R.drawable.play), null) },
                         selectedValue = miniPlayerStyle,
@@ -668,6 +676,7 @@ fun AppearanceSettings(
                 },
                 {
                     ThumbnailCornerRadiusSelectorButton(
+                        modifier = Modifier.highlightSetting("shape_and_corners", cornerRadius = 20.dp),
                         onRadiusSelected = { selectedRadius ->
                             Timber.tag("Thumbnail").d("Selected radius: $selectedRadius")
                         }
@@ -677,6 +686,7 @@ fun AppearanceSettings(
                     AnimatedVisibility(visible = playerVersion != PlayerVersion.V3) {
                         Column {
                             EnumListPreference(
+                                modifier = Modifier.highlightSetting("player_buttons_style"),
                                 title = { Text(stringResource(R.string.player_buttons_style)) },
                                 icon = { Icon(painterResource(R.drawable.palette), null) },
                                 selectedValue = playerButtonsStyle,
@@ -695,6 +705,7 @@ fun AppearanceSettings(
                                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
                             )
                             PreferenceEntry(
+                                modifier = Modifier.highlightSetting("player_slider_style"),
                                 title = { Text(stringResource(R.string.player_slider_style)) },
                                 description =
                                     when (sliderStyle) {
@@ -713,6 +724,7 @@ fun AppearanceSettings(
                 },
                 {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting("enable_swipe_thumbnail"),
                         title = { Text(stringResource(R.string.enable_swipe_thumbnail)) },
                         icon = { Icon(painterResource(R.drawable.swipe), null) },
                         checked = swipeThumbnail,
@@ -721,6 +733,7 @@ fun AppearanceSettings(
                 },
                 {
                     EnumListPreference(
+                        modifier = Modifier.highlightSetting("player_text_alignment"),
                         title = { Text(stringResource(R.string.player_text_alignment)) },
                         icon = {
                             Icon(
@@ -745,6 +758,7 @@ fun AppearanceSettings(
                 },
                 {
                     EnumListPreference(
+                        modifier = Modifier.highlightSetting("lyrics_text_position"),
                         title = { Text(stringResource(R.string.lyrics_text_position)) },
                         icon = { Icon(painterResource(R.drawable.lyrics), null) },
                         selectedValue = lyricsPosition,
@@ -760,6 +774,7 @@ fun AppearanceSettings(
                 },
                 {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting("lyrics_click_change"),
                         title = { Text(stringResource(R.string.lyrics_click_change)) },
                         icon = { Icon(painterResource(R.drawable.lyrics), null) },
                         checked = lyricsClick,
@@ -768,6 +783,7 @@ fun AppearanceSettings(
                 },
                 {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting("show_lyrics_translate_prompt"),
                         title = { Text(stringResource(R.string.show_lyrics_translate_prompt)) },
                         description = stringResource(R.string.show_lyrics_translate_prompt_desc),
                         icon = { Icon(painterResource(R.drawable.translate), null) },
@@ -783,6 +799,9 @@ fun AppearanceSettings(
             items = listOf(
                 {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting(
+                            *(if (enableArtistCanvas) arrayOf("artist_canvas") else arrayOf("artist_canvas", "avidcanvas", "apple_music_canvas", "artist_canvas_priority"))
+                        ),
                         title = { Text(stringResource(R.string.turn_on_artist_canvas)) },
                         description = stringResource(R.string.turn_on_artist_canvas_desc),
                         icon = { Icon(painterResource(R.drawable.artist), null) },
@@ -799,6 +818,7 @@ fun AppearanceSettings(
                                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
                             )
                             SwitchPreference(
+                                modifier = Modifier.highlightSetting("avidcanvas"),
                                 title = { Text(stringResource(R.string.enable_avidcanvas_artist_canvas)) },
                                 icon = { Icon(painterResource(R.drawable.artist), null) },
                                 checked = enableAvidCanvas,
@@ -813,6 +833,7 @@ fun AppearanceSettings(
                                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
                             )
                             SwitchPreference(
+                                modifier = Modifier.highlightSetting("apple_music_canvas"),
                                 title = { Text(stringResource(R.string.enable_apple_music_artist_canvas)) },
                                 icon = { Icon(painterResource(R.drawable.artist), null) },
                                 checked = enableAppleMusicCanvas,
@@ -827,6 +848,7 @@ fun AppearanceSettings(
                                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
                             )
                             PreferenceEntry(
+                                modifier = Modifier.highlightSetting("artist_canvas_priority"),
                                 title = { Text(stringResource(R.string.artist_canvas_provider_priority)) },
                                 description = stringResource(R.string.artist_canvas_provider_priority_desc),
                                 icon = { Icon(painterResource(R.drawable.list), null) },
@@ -837,6 +859,7 @@ fun AppearanceSettings(
                 },
                 {
                     EnumListPreference(
+                        modifier = Modifier.highlightSetting("default_open_tab"),
                         title = { Text(stringResource(R.string.default_open_tab)) },
                         icon = { Icon(painterResource(R.drawable.nav_bar), null) },
                         selectedValue = defaultOpenTab,
@@ -852,6 +875,7 @@ fun AppearanceSettings(
                 },
                 {
                     ListPreference(
+                        modifier = Modifier.highlightSetting("default_lib_chips"),
                         title = { Text(stringResource(R.string.default_lib_chips)) },
                         icon = { Icon(painterResource(R.drawable.tab), null) },
                         selectedValue = defaultChip,
@@ -874,6 +898,7 @@ fun AppearanceSettings(
                 },
                 {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting("slim_navbar"),
                         title = { Text(stringResource(R.string.slim_navbar)) },
                         icon = { Icon(painterResource(R.drawable.nav_bar), null) },
                         checked = slimNav,
@@ -882,6 +907,7 @@ fun AppearanceSettings(
                 },
                 {
                     EnumListPreference(
+                        modifier = Modifier.highlightSetting("grid_cell_size"),
                         title = { Text(stringResource(R.string.grid_cell_size)) },
                         icon = { Icon(painterResource(R.drawable.grid_view), null) },
                         selectedValue = gridItemSize,
@@ -897,7 +923,11 @@ fun AppearanceSettings(
             )
         )
 
-        AvatarSelector(modifier = Modifier.padding(vertical = 8.dp))
+        AvatarSelector(
+            modifier = Modifier
+                .padding(vertical = 8.dp)
+                .highlightSetting("avatar_selection", cornerRadius = 16.dp)
+        )
     }
 }
 

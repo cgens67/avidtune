@@ -36,6 +36,7 @@ import com.cgens67.avidtune.ui.component.PreferenceEntry
 import com.cgens67.avidtune.ui.component.SettingsGeneralCategory
 import com.cgens67.avidtune.ui.component.SettingsPage
 import com.cgens67.avidtune.ui.component.SwitchPreference
+import com.cgens67.avidtune.ui.component.highlightSetting
 import com.cgens67.avidtune.utils.rememberEnumPreference
 import com.cgens67.avidtune.utils.rememberPreference
 
@@ -44,6 +45,7 @@ import com.cgens67.avidtune.utils.rememberPreference
 fun PerformanceSettings(
     navController: NavController,
     scrollBehavior: TopAppBarScrollBehavior,
+    highlightKey: String? = null,
 ) {
     val (minimalPlayerDesign, onMinimalPlayerDesignChange) = rememberPreference(
         key = MinimalPlayerDesignKey,
@@ -110,13 +112,15 @@ fun PerformanceSettings(
     SettingsPage(
         title = stringResource(R.string.performance),
         navController = navController,
-        scrollBehavior = scrollBehavior
+        scrollBehavior = scrollBehavior,
+        highlightKey = highlightKey
     ) {
         SettingsGeneralCategory(
             title = stringResource(R.string.player),
             items = listOf(
                 {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting("minimal_player_design"),
                         title = { Text(stringResource(R.string.minimal_player_design)) },
                         icon = { Icon(painterResource(R.drawable.play), null) },
                         checked = minimalPlayerDesign,
@@ -133,6 +137,7 @@ fun PerformanceSettings(
                     }
 
                     PreferenceEntry(
+                        modifier = Modifier.highlightSetting("cover_resolution"),
                         title = { Text(stringResource(R.string.cover_resolution)) },
                         description = "${stringResource(R.string.cover_resolution_desc)}\n$currentResText",
                         icon = { Icon(painterResource(R.drawable.image), null) },
@@ -147,6 +152,7 @@ fun PerformanceSettings(
             items = listOf(
                 {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting("disable_blur_effects"),
                         title = { Text(stringResource(R.string.disable_blur_effects)) },
                         icon = { Icon(painterResource(R.drawable.image), null) },
                         description = stringResource(R.string.disable_blur_effects_desc),
@@ -156,6 +162,7 @@ fun PerformanceSettings(
                 },
                 {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting("animate_lyrics"),
                         title = { Text(stringResource(R.string.animate_lyrics)) },
                         icon = { Icon(painterResource(R.drawable.lyrics), null) },
                         description = stringResource(R.string.animate_lyrics_desc),
@@ -171,6 +178,7 @@ fun PerformanceSettings(
             items = listOf(
                 {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting("auto_load_more"),
                         title = { Text(stringResource(R.string.auto_load_more)) },
                         description = stringResource(R.string.auto_load_more_desc),
                         icon = { Icon(painterResource(R.drawable.playlist_add), null) },
@@ -180,6 +188,7 @@ fun PerformanceSettings(
                 },
                 {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting("enable_similar_content"),
                         title = { Text(stringResource(R.string.enable_similar_content)) },
                         description = stringResource(R.string.similar_content_desc),
                         icon = { Icon(painterResource(R.drawable.similar), null) },

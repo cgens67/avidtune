@@ -53,12 +53,14 @@ import com.cgens67.avidtune.ui.component.PreferenceEntry
 import com.cgens67.avidtune.ui.component.SettingsGeneralCategory
 import com.cgens67.avidtune.ui.component.SettingsPage
 import com.cgens67.avidtune.ui.component.SwitchPreference
+import com.cgens67.avidtune.ui.component.highlightSetting
 import com.cgens67.avidtune.utils.rememberPreference
 
 @Composable
 fun MultiDeviceSettings(
     navController: NavController,
     scrollBehavior: TopAppBarScrollBehavior,
+    highlightKey: String? = null,
 ) {
     val playerConnection = LocalPlayerConnection.current
     val ecosystemStatus by playerConnection?.service?.multiDeviceController?.ecosystemStatus
@@ -91,6 +93,7 @@ fun MultiDeviceSettings(
         title = stringResource(R.string.connected_devices),
         navController = navController,
         scrollBehavior = scrollBehavior,
+        highlightKey = highlightKey,
     ) {
         Card(
             shape = RoundedCornerShape(24.dp),
@@ -195,6 +198,7 @@ fun MultiDeviceSettings(
             items = listOf(
                 {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting("enable_cast"),
                         title = { Text(stringResource(R.string.enable_cast_support)) },
                         description = stringResource(R.string.enable_cast_support_desc),
                         icon = { Icon(Icons.Rounded.Cast, null) },
@@ -225,6 +229,7 @@ fun MultiDeviceSettings(
             items = listOf(
                 {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting("auto_resume_car"),
                         title = { Text(stringResource(R.string.auto_resume_car_connect)) },
                         description = stringResource(R.string.auto_resume_car_connect_desc),
                         icon = { Icon(Icons.Rounded.DirectionsCar, null) },
@@ -248,6 +253,7 @@ fun MultiDeviceSettings(
             items = listOf(
                 {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting("show_watch_actions"),
                         title = { Text(stringResource(R.string.show_watch_quick_actions)) },
                         description = stringResource(R.string.show_watch_quick_actions_desc),
                         icon = { Icon(Icons.Rounded.Watch, null) },

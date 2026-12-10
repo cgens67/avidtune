@@ -112,6 +112,7 @@ import com.cgens67.avidtune.ui.component.PreferenceEntry
 import com.cgens67.avidtune.ui.component.SettingsGeneralCategory
 import com.cgens67.avidtune.ui.component.SettingsPage
 import com.cgens67.avidtune.ui.component.SwitchPreference
+import com.cgens67.avidtune.ui.component.highlightSetting
 import com.cgens67.avidtune.utils.YTPlayerUtils
 import com.cgens67.avidtune.utils.rememberEnumPreference
 import com.cgens67.avidtune.utils.rememberPreference
@@ -128,6 +129,7 @@ import kotlin.math.roundToInt
 fun PlayerSettings(
     navController: NavController,
     scrollBehavior: TopAppBarScrollBehavior,
+    highlightKey: String? = null,
 ) {
     val (audioQuality, onAudioQualityChange) = rememberEnumPreference(
         AudioQualityKey,
@@ -365,13 +367,15 @@ fun PlayerSettings(
     SettingsPage(
         title = stringResource(R.string.player_and_audio),
         navController = navController,
-        scrollBehavior = scrollBehavior
+        scrollBehavior = scrollBehavior,
+        highlightKey = highlightKey
     ) {
         SettingsGeneralCategory(
             title = stringResource(R.string.player),
             items = listOf(
                 {
                     EnumListPreference(
+                        modifier = Modifier.highlightSetting("audio_quality"),
                         title = { Text(stringResource(R.string.audio_quality)) },
                         icon = { Icon(painterResource(R.drawable.graphic_eq), null) },
                         selectedValue = audioQuality,
@@ -403,7 +407,11 @@ fun PlayerSettings(
                                     onClientOrderChange(movedToBottom.joinToString(","))
                                 }
                             },
-                            modifier = Modifier.testTag("jiosaavn_enable_switch")
+                            modifier = Modifier
+                                .highlightSetting(
+                                    *(if (enableSaavnStreaming) arrayOf("enable_jiosaavn") else arrayOf("enable_jiosaavn", "jiosaavn_quality"))
+                                )
+                                .testTag("jiosaavn_enable_switch")
                         )
                         AnimatedVisibility(
                             visible = enableSaavnStreaming,
@@ -417,6 +425,7 @@ fun PlayerSettings(
                                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
                                 )
                                 EnumListPreference(
+                                    modifier = Modifier.highlightSetting("jiosaavn_quality"),
                                     title = { Text(stringResource(R.string.jiosaavn_audio_quality)) },
                                     icon = { Icon(painterResource(R.drawable.tune), null) },
                                     selectedValue = saavnAudioQuality,
@@ -435,6 +444,7 @@ fun PlayerSettings(
                 },
                 {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting("show_music_videos"),
                         title = { Text(stringResource(R.string.show_music_videos)) },
                         description = stringResource(R.string.show_music_videos_desc),
                         icon = { Icon(painterResource(R.drawable.play), null) },
@@ -444,6 +454,7 @@ fun PlayerSettings(
                 },
                 {
                     PreferenceEntry(
+                        modifier = Modifier.highlightSetting("playback_fallback_priority"),
                         title = { Text(stringResource(R.string.playback_fallback_priority)) },
                         description = stringResource(R.string.playback_fallback_priority_desc),
                         icon = { Icon(painterResource(R.drawable.list), null) },
@@ -452,6 +463,7 @@ fun PlayerSettings(
                 },
                 {
                     ListPreference(
+                        modifier = Modifier.highlightSetting("double_tap_to_seek"),
                         title = { Text(stringResource(R.string.double_tap_to_seek)) },
                         icon = { Icon(painterResource(R.drawable.fast_forward), null) },
                         selectedValue = seekIncrement,
@@ -462,6 +474,7 @@ fun PlayerSettings(
                 },
                 {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting("skip_silence"),
                         title = { Text(stringResource(R.string.skip_silence)) },
                         icon = { Icon(painterResource(R.drawable.fast_forward), null) },
                         checked = skipSilence,
@@ -470,6 +483,7 @@ fun PlayerSettings(
                 },
                 {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting("enable_sponsorblock"),
                         title = { Text(stringResource(R.string.enable_sponsorblock)) },
                         description = stringResource(R.string.enable_sponsorblock_desc),
                         icon = { Icon(painterResource(R.drawable.skip_next), null) },
@@ -479,6 +493,7 @@ fun PlayerSettings(
                 },
                 {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting("premium_audio_fading"),
                         title = { Text(stringResource(R.string.premium_audio_fading)) },
                         description = stringResource(R.string.premium_audio_fading_desc),
                         icon = { Icon(painterResource(R.drawable.graphic_eq), null) },
@@ -488,6 +503,7 @@ fun PlayerSettings(
                 },
                 {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting("audio_normalization"),
                         title = { Text(stringResource(R.string.audio_normalization)) },
                         icon = { Icon(painterResource(R.drawable.volume_up), null) },
                         checked = audioNormalization,
@@ -502,6 +518,7 @@ fun PlayerSettings(
             items = listOf(
                 {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting("persistent_queue"),
                         title = { Text(stringResource(R.string.persistent_queue)) },
                         description = stringResource(R.string.persistent_queue_desc),
                         icon = { Icon(painterResource(R.drawable.queue_music), null) },
@@ -511,6 +528,7 @@ fun PlayerSettings(
                 },
                 {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting("auto_skip_next_on_error"),
                         title = { Text(stringResource(R.string.auto_skip_next_on_error)) },
                         description = stringResource(R.string.auto_skip_next_on_error_desc),
                         icon = { Icon(painterResource(R.drawable.skip_next), null) },
@@ -526,6 +544,7 @@ fun PlayerSettings(
             items = listOf(
                 {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting("stop_music_on_task_clear"),
                         title = { Text(stringResource(R.string.stop_music_on_task_clear)) },
                         icon = { Icon(painterResource(R.drawable.clear_all), null) },
                         checked = stopMusicOnTaskClear,
@@ -534,6 +553,7 @@ fun PlayerSettings(
                 },
                 {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting("show_nerd_stats"),
                         title = { Text(stringResource(R.string.show_nerd_stats)) },
                         description = stringResource(R.string.show_nerd_stats_desc),
                         icon = { Icon(painterResource(R.drawable.info), null) },

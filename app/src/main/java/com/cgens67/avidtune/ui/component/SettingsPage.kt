@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,35 +30,46 @@ import com.cgens67.avidtune.ui.utils.backToMain
 
 @ExperimentalMaterial3Api
 @Composable
-fun SettingsPage(title: String, navController: NavController, scrollBehavior: TopAppBarScrollBehavior, modifier: Modifier = Modifier, horizontalAlignment: Alignment.Horizontal = Alignment.Start, verticalArrangement: Arrangement.Vertical = Arrangement.Top, items: @Composable () -> Unit) {
-    Column(
-        modifier = modifier
-            .windowInsetsPadding(
-                LocalPlayerAwareWindowInsets.current.only(
-                    WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
+fun SettingsPage(
+    title: String,
+    navController: NavController,
+    scrollBehavior: TopAppBarScrollBehavior,
+    modifier: Modifier = Modifier,
+    horizontalAlignment: Alignment.Horizontal = Alignment.Start,
+    verticalArrangement: Arrangement.Vertical = Arrangement.Top,
+    highlightKey: String? = null,
+    items: @Composable () -> Unit,
+) {
+    CompositionLocalProvider(LocalHighlightedSettingKey provides highlightKey) {
+        Column(
+            modifier = modifier
+                .windowInsetsPadding(
+                    LocalPlayerAwareWindowInsets.current.only(
+                        WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
+                    )
+                )
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = verticalArrangement,
+            horizontalAlignment = horizontalAlignment
+        ){
+            Spacer(
+                Modifier.windowInsetsPadding(
+                    LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Top)
                 )
             )
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = verticalArrangement,
-        horizontalAlignment = horizontalAlignment
-    ){
-        Spacer(
-            Modifier.windowInsetsPadding(
-                LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Top)
+
+            items()
+
+            Spacer(
+                Modifier.height(16.dp)
             )
-        )
-
-        items()
-
-        Spacer(
-            Modifier.height(16.dp)
+        }
+        SettingsTopAppBar(
+            title,
+            navController,
+            scrollBehavior
         )
     }
-    SettingsTopAppBar(
-        title,
-        navController,
-        scrollBehavior
-    )
 }
 
 @ExperimentalMaterial3Api

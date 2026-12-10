@@ -48,6 +48,7 @@ import com.cgens67.avidtune.ui.component.PreferenceEntry
 import com.cgens67.avidtune.ui.component.SettingsGeneralCategory
 import com.cgens67.avidtune.ui.component.SettingsPage
 import com.cgens67.avidtune.ui.component.SwitchPreference
+import com.cgens67.avidtune.ui.component.highlightSetting
 import com.cgens67.avidtune.ui.utils.backToMain
 import com.cgens67.avidtune.utils.rememberPreference
 
@@ -56,6 +57,7 @@ import com.cgens67.avidtune.utils.rememberPreference
 fun PrivacySettings(
     navController: NavController,
     scrollBehavior: TopAppBarScrollBehavior,
+    highlightKey: String? = null,
 ) {
     val database = LocalDatabase.current
     val (pauseListenHistory, onPauseListenHistoryChange) = rememberPreference(
@@ -78,11 +80,13 @@ fun PrivacySettings(
         title = stringResource(R.string.privacy),
         navController = navController,
         scrollBehavior = scrollBehavior,
+        highlightKey = highlightKey,
     ) {
         SettingsGeneralCategory(
             title = stringResource(R.string.listen_history),
             items = listOf(
                 {SwitchPreference(
+                    modifier = Modifier.highlightSetting("pause_listen_history"),
                     title = { Text(stringResource(R.string.pause_listen_history)) },
                     icon = { Icon(painterResource(R.drawable.history), null) },
                     checked = pauseListenHistory,
@@ -90,6 +94,7 @@ fun PrivacySettings(
                 )},
 
                 {PreferenceEntry(
+                    modifier = Modifier.highlightSetting("clear_listen_history"),
                     title = { Text(stringResource(R.string.clear_listen_history)) },
                     icon = { Icon(painterResource(R.drawable.delete_history), null) },
                     onClick = { showClearListenHistoryDialog = true }
@@ -100,6 +105,7 @@ fun PrivacySettings(
             title = stringResource(R.string.search_history),
             items = listOf(
                 {SwitchPreference(
+                    modifier = Modifier.highlightSetting("pause_search_history"),
                     title = { Text(stringResource(R.string.pause_search_history)) },
                     icon = { Icon(painterResource(R.drawable.search_off), null) },
                     checked = pauseSearchHistory,
@@ -107,6 +113,7 @@ fun PrivacySettings(
                 )},
 
                 {PreferenceEntry(
+                    modifier = Modifier.highlightSetting("clear_search_history"),
                     title = { Text(stringResource(R.string.clear_search_history)) },
                     icon = { Icon(painterResource(R.drawable.clear_all), null) },
                     onClick = { showClearSearchHistoryDialog = true }
@@ -118,6 +125,7 @@ fun PrivacySettings(
             title = stringResource(R.string.misc),
             items = listOf(
                 {SwitchPreference(
+                    modifier = Modifier.highlightSetting("disable_screenshot"),
                     title = { Text(stringResource(R.string.disable_screenshot)) },
                     description = stringResource(R.string.disable_screenshot_desc),
                     icon = { Icon(painterResource(R.drawable.screenshot), null) },

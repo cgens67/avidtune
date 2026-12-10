@@ -244,9 +244,14 @@ open class DiscordWebSocket(
     }
 
     suspend fun sendActivity(presence: Presence) {
-        // TODO : Figure out a better way to wait for socket to be connected to account
-        while (!isSocketConnectedToAccount()) {
-            delay(10.milliseconds)
+        var waitedMs = 0L
+        while (!isSocketConnectedToAccount() && isActive && waitedMs < 10_000L) {
+            delay(50.milliseconds)
+            waitedMs += 50L
+        }
+        if (!isSocketConnectedToAccount()) {
+            Logger.getLogger("Kizzy").log(INFO, "Gateway: Socket not ready after ${waitedMs}ms, skipping presence update")
+            return
         }
         Logger.getLogger("Kizzy").log(INFO, "Gateway: Sending $PRESENCE_UPDATE")
         send(

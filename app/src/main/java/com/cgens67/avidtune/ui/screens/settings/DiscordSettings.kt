@@ -93,9 +93,11 @@ import com.cgens67.avidtune.ui.component.PreferenceEntry
 import com.cgens67.avidtune.ui.component.PreferenceGroupTitle
 import com.cgens67.avidtune.ui.component.SettingsGeneralCategory
 import com.cgens67.avidtune.ui.component.SettingsPage
+import com.cgens67.avidtune.ui.component.SlimPlayerSlider
 import com.cgens67.avidtune.ui.component.SwitchPreference
 import com.cgens67.avidtune.ui.component.TextFieldDialog
 import com.cgens67.avidtune.ui.component.WavyPlayerSlider
+import com.cgens67.avidtune.ui.component.highlightSetting
 import com.cgens67.avidtune.ui.utils.backToMain
 import com.cgens67.avidtune.utils.makeTimeString
 import com.cgens67.avidtune.utils.rememberEnumPreference
@@ -103,28 +105,28 @@ import com.cgens67.avidtune.utils.rememberPreference
 import com.my.kizzy.rpc.KizzyRPC
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DiscordSettings(
     navController: NavController,
     scrollBehavior: TopAppBarScrollBehavior,
+    highlightKey: String? = null,
 ) {
-    val playerConnection = LocalPlayerConnection.current ?: return
-    val song by playerConnection.currentSong.collectAsState(null)
-    val isPlaying by playerConnection.isPlaying.collectAsState()
+    val playerConnection = LocalPlayerConnection.current
+    val song by (playerConnection?.currentSong ?: flowOf(null)).collectAsState(null)
+    val isPlaying by (playerConnection?.isPlaying ?: flowOf(false)).collectAsState(false)
 
-    val playbackState by playerConnection.playbackState.collectAsState()
+    val playbackState by (playerConnection?.playbackState ?: flowOf(0)).collectAsState(0)
     var position by rememberSaveable(playbackState) {
-        mutableLongStateOf(playerConnection.player.currentPosition)
+        mutableLongStateOf(playerConnection?.player?.currentPosition ?: 0L)
     }
     var duration by rememberSaveable(playbackState) {
-        mutableLongStateOf(playerConnection.player.duration)
+        mutableLongStateOf(playerConnection?.player?.duration ?: 0L)
     }
-
-    val coroutineScope = rememberCoroutineScope()
 
     var discordToken by rememberPreference(DiscordTokenKey, "")
     var discordUsername by rememberPreference(DiscordUsernameKey, "")
@@ -134,22 +136,24 @@ fun DiscordSettings(
     val sliderStyle by rememberEnumPreference(SliderStyleKey, SliderStyle.DEFAULT)
 
     LaunchedEffect(discordToken) {
-        val token = discordToken
+        val token = discordToken.trim().removeSurrounding("\"")
         if (token.isEmpty()) return@LaunchedEffect
-        coroutineScope.launch(Dispatchers.IO) {
-            KizzyRPC.getUserInfo(token).onSuccess {
-                discordUsername = it.username
-                discordName = it.name
-            }
+        val result = withContext(Dispatchers.IO) {
+            KizzyRPC.getUserInfo(token)
+        }
+        result.onSuccess {
+            discordUsername = it.username
+            discordName = it.name
         }
     }
 
-    LaunchedEffect(playbackState) {
+    LaunchedEffect(playbackState, playerConnection) {
+        val connection = playerConnection ?: return@LaunchedEffect
         if (playbackState == STATE_READY) {
             while (isActive) {
                 delay(100)
-                position = playerConnection.player.currentPosition
-                duration = playerConnection.player.duration
+                position = connection.player.currentPosition
+                duration = connection.player.duration
             }
         }
     }
@@ -164,7 +168,7 @@ fun DiscordSettings(
         defaultValue = false
     )
 
-    val isLoggedIn = remember(discordToken) { discordToken != "" }
+    val isLoggedIn = remember(discordToken) { discordToken.isNotBlank() }
     var showTokenDialog by rememberSaveable { mutableStateOf(false) }
 
     if (showTokenDialog) {
@@ -186,7 +190,8 @@ fun DiscordSettings(
     SettingsPage(
         title = stringResource(R.string.discord_integration),
         navController = navController,
-        scrollBehavior = scrollBehavior
+        scrollBehavior = scrollBehavior,
+        highlightKey = highlightKey
     ) {
         AnimatedVisibility(
             visible = !infoDismissed,
@@ -245,7 +250,10 @@ fun DiscordSettings(
                 add {
                     PreferenceEntry(
                         title = {
-                            Text(if (isLoggedIn) discordName else stringResource(R.string.not_logged_in))
+                            val displayName = discordName.ifBlank {
+                                discordUsername.ifBlank { stringResource(R.string.discord) }
+                            }
+                            Text(if (isLoggedIn) displayName else stringResource(R.string.not_logged_in))
                         },
                         description = if (isLoggedIn && discordUsername.isNotEmpty()) "@$discordUsername" else null,
                         icon = { Icon(painterResource(R.drawable.discord), null) },
@@ -291,6 +299,7 @@ fun DiscordSettings(
             items = buildList {
                 add {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting("discord_rpc"),
                         title = { Text(stringResource(R.string.enable_discord_rpc)) },
                         icon = { Icon(painterResource(R.drawable.discord), null) },
                         checked = discordRPC,
@@ -300,6 +309,7 @@ fun DiscordSettings(
                 }
                 add {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting("discord_details"),
                         title = { Text(stringResource(R.string.discord_use_details)) },
                         description = stringResource(R.string.discord_use_details_description),
                         icon = { Icon(painterResource(R.drawable.info), null) },
@@ -722,14 +732,18 @@ fun EnhancedProgressBar(
             }
 
             SliderStyle.SLIM -> {
-                LinearProgressIndicator(
-                    progress = { (position.toFloat() / duration.toFloat().coerceAtLeast(1f)) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(2.dp)),
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant
+                SlimPlayerSlider(
+                    value = position.toFloat(),
+                    valueRange = 0f..duration.toFloat().coerceAtLeast(1f),
+                    onValueChange = {},
+                    enabled = false,
+                    colors = SliderDefaults.colors(
+                        activeTrackColor = MaterialTheme.colorScheme.primary,
+                        inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                        disabledActiveTrackColor = MaterialTheme.colorScheme.primary,
+                        disabledInactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                        disabledThumbColor = MaterialTheme.colorScheme.primary
+                    )
                 )
             }
 

@@ -49,6 +49,7 @@ import com.cgens67.avidtune.ui.component.SettingsGeneralCategory
 import com.cgens67.avidtune.ui.component.SettingsPage
 import com.cgens67.avidtune.ui.component.SwitchPreference
 import com.cgens67.avidtune.ui.component.TextFieldDialog
+import com.cgens67.avidtune.ui.component.highlightSetting
 import com.cgens67.avidtune.ui.utils.backToMain
 import com.cgens67.avidtune.utils.rememberPreference
 
@@ -57,6 +58,7 @@ import com.cgens67.avidtune.utils.rememberPreference
 fun AccountSettings(
     navController: NavController,
     scrollBehavior: TopAppBarScrollBehavior,
+    highlightKey: String? = null,
 ) {
     val context = LocalContext.current
 
@@ -111,12 +113,16 @@ fun AccountSettings(
     SettingsPage(
         title = stringResource(R.string.account),
         navController = navController,
-        scrollBehavior = scrollBehavior
+        scrollBehavior = scrollBehavior,
+        highlightKey = highlightKey
     ) {
         SettingsGeneralCategory(
             title = stringResource(R.string.google),
             items = listOf(
                 {PreferenceEntry(
+                    modifier = Modifier.highlightSetting(
+                        *(if (isLoggedIn) arrayOf("google_login") else arrayOf("google_login", "use_login_for_browse", "ytm_sync"))
+                    ),
                     title = {
                         Text(
                             if (isLoggedIn) {
@@ -221,6 +227,7 @@ fun AccountSettings(
                 }},
 
                 {PreferenceEntry(
+                    modifier = Modifier.highlightSetting("advanced_login"),
                     title = {
                         if (!isLoggedIn) {
                             Text(stringResource(R.string.advanced_login))
@@ -248,6 +255,7 @@ fun AccountSettings(
 
                 {if (isLoggedIn) {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting("use_login_for_browse"),
                         title = { Text(stringResource(R.string.use_login_for_browse)) },
                         description = stringResource(R.string.use_login_for_browse_desc),
                         icon = { Icon(painterResource(R.drawable.person), null) },
@@ -261,6 +269,7 @@ fun AccountSettings(
 
                 {if (isLoggedIn) {
                     SwitchPreference(
+                        modifier = Modifier.highlightSetting("ytm_sync"),
                         title = { Text(stringResource(R.string.ytm_sync)) },
                         icon = { Icon(painterResource(R.drawable.cached), null) },
                         checked = ytmSync,
@@ -276,6 +285,7 @@ fun AccountSettings(
             title = stringResource(R.string.discord),
             items = listOf(
                 {PreferenceEntry(
+                    modifier = Modifier.highlightSetting("discord_integration"),
                     title = { Text(stringResource(R.string.discord_integration)) },
                     icon = { Icon(painterResource(R.drawable.discord), null) },
                     onClick = { navController.navigate("settings/discord") }

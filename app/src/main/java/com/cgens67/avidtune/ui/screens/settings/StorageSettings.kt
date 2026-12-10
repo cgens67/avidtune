@@ -65,6 +65,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -113,6 +114,8 @@ import com.cgens67.avidtune.db.entities.Song
 import com.cgens67.avidtune.extensions.tryOrNull
 import com.cgens67.avidtune.ui.component.IconButton as AppIconButton
 import com.cgens67.avidtune.ui.component.ListPreference
+import com.cgens67.avidtune.ui.component.LocalHighlightedSettingKey
+import com.cgens67.avidtune.ui.component.highlightSetting
 import com.cgens67.avidtune.ui.utils.backToMain
 import com.cgens67.avidtune.utils.rememberPreference
 import com.cgens67.avidtune.viewmodels.HistoryViewModel
@@ -129,6 +132,7 @@ fun StorageSettings(
     navController: NavController,
     scrollBehavior: TopAppBarScrollBehavior,
     viewModel: HistoryViewModel = hiltViewModel(),
+    highlightKey: String? = null,
 ) {
     val context = LocalContext.current
     val downloadUtil = LocalDownloadUtil.current
@@ -201,8 +205,9 @@ fun StorageSettings(
 
     val totalUsedBytes = downloadCacheSize + playerCacheSize + imageCacheSize + apkCacheSize
 
-    Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+    CompositionLocalProvider(LocalHighlightedSettingKey provides highlightKey) {
+        Scaffold(
+            modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
                 title = {
@@ -270,6 +275,7 @@ fun StorageSettings(
             )
 
             ExpressiveStorageCategoryCard(
+                modifier = Modifier.highlightSetting("downloaded_songs", cornerRadius = 28.dp),
                 title = stringResource(R.string.downloaded_songs),
                 icon = R.drawable.download,
                 usedSize = downloadCacheSize,
@@ -290,6 +296,7 @@ fun StorageSettings(
             )
 
             ExpressiveStorageCategoryCard(
+                modifier = Modifier.highlightSetting("song_cache", cornerRadius = 28.dp),
                 title = stringResource(R.string.song_cache),
                 icon = R.drawable.music_note,
                 usedSize = playerCacheSize,
@@ -310,6 +317,7 @@ fun StorageSettings(
                 },
                 limitSelectionContent = {
                     ListPreference(
+                        modifier = Modifier.highlightSetting("max_cache_size"),
                         title = { Text(stringResource(R.string.max_cache_size)) },
                         selectedValue = maxSongCacheSize,
                         values = listOf(-1, 128, 256, 512, 1024, 2048, 4096, 8192),
@@ -323,6 +331,7 @@ fun StorageSettings(
             )
 
             ExpressiveStorageCategoryCard(
+                modifier = Modifier.highlightSetting("image_cache", cornerRadius = 28.dp),
                 title = stringResource(R.string.image_cache),
                 icon = R.drawable.image,
                 usedSize = imageCacheSize,
@@ -353,6 +362,7 @@ fun StorageSettings(
             )
 
             ExpressiveStorageCategoryCard(
+                modifier = Modifier.highlightSetting("update_files", cornerRadius = 28.dp),
                 title = stringResource(R.string.update_files),
                 icon = R.drawable.update,
                 usedSize = apkCacheSize,
@@ -370,6 +380,7 @@ fun StorageSettings(
                     }
                 },
             )
+        }
         }
     }
 

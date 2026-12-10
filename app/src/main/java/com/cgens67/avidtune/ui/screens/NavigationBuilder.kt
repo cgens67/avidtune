@@ -275,41 +275,171 @@ fun NavGraphBuilder.navigationBuilder(
         val latestVersion by mutableLongStateOf(BuildConfig.VERSION_CODE.toLong())
         SettingsScreen(latestVersion, navController, scrollBehavior)
     }
-    composable("settings/appearance") {
-        AppearanceSettings(navController, scrollBehavior)
+    composable(
+        route = "settings/appearance?highlight={highlight}",
+        arguments = listOf(
+            navArgument("highlight") {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            }
+        )
+    ) { backStackEntry ->
+        AppearanceSettings(
+            navController = navController,
+            scrollBehavior = scrollBehavior,
+            highlightKey = backStackEntry.arguments?.getString("highlight"),
+        )
     }
     composable("settings/appearance/palette") {
         PalettePickerScreen(navController)
     }
-    composable("settings/account") {
-        AccountSettings(navController, scrollBehavior)
+    composable(
+        route = "settings/account?highlight={highlight}",
+        arguments = listOf(
+            navArgument("highlight") {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            }
+        )
+    ) { backStackEntry ->
+        AccountSettings(
+            navController = navController,
+            scrollBehavior = scrollBehavior,
+            highlightKey = backStackEntry.arguments?.getString("highlight"),
+        )
     }
-    composable("settings/content") {
-        ContentSettings(navController, scrollBehavior)
+    composable(
+        route = "settings/content?highlight={highlight}",
+        arguments = listOf(
+            navArgument("highlight") {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            }
+        )
+    ) { backStackEntry ->
+        ContentSettings(
+            navController = navController,
+            scrollBehavior = scrollBehavior,
+            highlightKey = backStackEntry.arguments?.getString("highlight"),
+        )
     }
-    composable("settings/performance") {
-        PerformanceSettings(navController, scrollBehavior)
+    composable(
+        route = "settings/performance?highlight={highlight}",
+        arguments = listOf(
+            navArgument("highlight") {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            }
+        )
+    ) { backStackEntry ->
+        PerformanceSettings(
+            navController = navController,
+            scrollBehavior = scrollBehavior,
+            highlightKey = backStackEntry.arguments?.getString("highlight"),
+        )
     }
-    composable("settings/player") {
-        PlayerSettings(navController, scrollBehavior)
+    composable(
+        route = "settings/player?highlight={highlight}",
+        arguments = listOf(
+            navArgument("highlight") {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            }
+        )
+    ) { backStackEntry ->
+        PlayerSettings(
+            navController = navController,
+            scrollBehavior = scrollBehavior,
+            highlightKey = backStackEntry.arguments?.getString("highlight"),
+        )
     }
-    composable("settings/storage") {
-        StorageSettings(navController, scrollBehavior)
+    composable(
+        route = "settings/storage?highlight={highlight}",
+        arguments = listOf(
+            navArgument("highlight") {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            }
+        )
+    ) { backStackEntry ->
+        StorageSettings(
+            navController = navController,
+            scrollBehavior = scrollBehavior,
+            highlightKey = backStackEntry.arguments?.getString("highlight"),
+        )
     }
     composable("ongoing_downloads") {
         OngoingDownloadsScreen(navController, scrollBehavior)
     }
-    composable("settings/privacy") {
-        PrivacySettings(navController, scrollBehavior)
+    composable(
+        route = "settings/privacy?highlight={highlight}",
+        arguments = listOf(
+            navArgument("highlight") {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            }
+        )
+    ) { backStackEntry ->
+        PrivacySettings(
+            navController = navController,
+            scrollBehavior = scrollBehavior,
+            highlightKey = backStackEntry.arguments?.getString("highlight"),
+        )
     }
-    composable("settings/multi_device") {
-        MultiDeviceSettings(navController, scrollBehavior)
+    composable(
+        route = "settings/multi_device?highlight={highlight}",
+        arguments = listOf(
+            navArgument("highlight") {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            }
+        )
+    ) { backStackEntry ->
+        MultiDeviceSettings(
+            navController = navController,
+            scrollBehavior = scrollBehavior,
+            highlightKey = backStackEntry.arguments?.getString("highlight"),
+        )
     }
-    composable("settings/backup_restore") {
-        BackupAndRestore(navController, scrollBehavior)
+    composable(
+        route = "settings/backup_restore?highlight={highlight}",
+        arguments = listOf(
+            navArgument("highlight") {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            }
+        )
+    ) { backStackEntry ->
+        BackupAndRestore(
+            navController = navController,
+            scrollBehavior = scrollBehavior,
+            highlightKey = backStackEntry.arguments?.getString("highlight"),
+        )
     }
-    composable("settings/discord") {
-        DiscordSettings(navController, scrollBehavior)
+    composable(
+        route = "settings/discord?highlight={highlight}",
+        arguments = listOf(
+            navArgument("highlight") {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            }
+        )
+    ) { backStackEntry ->
+        DiscordSettings(
+            navController = navController,
+            scrollBehavior = scrollBehavior,
+            highlightKey = backStackEntry.arguments?.getString("highlight"),
+        )
     }
     composable("settings/discord/login") {
         DiscordLoginScreen(navController)

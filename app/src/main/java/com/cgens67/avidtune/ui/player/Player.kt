@@ -175,6 +175,7 @@ import com.cgens67.avidtune.ui.component.BottomSheet
 import com.cgens67.avidtune.ui.component.BottomSheetState
 import com.cgens67.avidtune.ui.component.LocalMenuState
 import com.cgens67.avidtune.ui.component.PlayerSliderTrack
+import com.cgens67.avidtune.ui.component.SlimPlayerSlider
 import com.cgens67.avidtune.ui.component.SponsorBlockOverlay
 import com.cgens67.avidtune.ui.component.WavyPlayerSlider
 import com.cgens67.avidtune.ui.component.rememberBottomSheetState
@@ -1627,25 +1628,20 @@ fun PlayerSliderV4(
             )
         }
         SliderStyle.SLIM -> {
-            Slider(
+            SlimPlayerSlider(
                 value = (sliderPosition ?: position).toFloat(),
                 valueRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat()),
                 onValueChange = { onValueChange(it.toLong()) },
                 onValueChangeFinished = onValueChangeFinished,
-                thumb = { Spacer(modifier = Modifier.size(0.dp)) },
-                track = { sliderState ->
-                    PlayerSliderTrack(
-                        sliderState = sliderState,
-                        colors = SliderDefaults.colors(
-                            activeTrackColor = textBackgroundColor,
-                            inactiveTrackColor = textBackgroundColor.copy(alpha = 0.3f),
-                            thumbColor = textBackgroundColor
-                        ),
-                        trackHeight = 3.dp,
-                        sponsorSegments = sponsorFractions
-                    )
-                },
-                modifier = Modifier.padding(horizontal = PlayerHorizontalPadding)
+                colors = SliderDefaults.colors(
+                    activeTrackColor = textBackgroundColor,
+                    inactiveTrackColor = textBackgroundColor.copy(alpha = 0.3f),
+                    thumbColor = textBackgroundColor
+                ),
+                sponsorSegments = sponsorFractions,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = PlayerHorizontalPadding)
             )
         }
     }
@@ -1886,13 +1882,13 @@ fun PlayerTopActionsV4(
         val shareInteraction = remember { MutableInteractionSource() }
         val sharePressed by shareInteraction.collectIsPressedAsState()
         val shareCorner by animateDpAsState(
-            targetValue = if (sharePressed) 8.dp else 18.dp,
-            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+            targetValue = if (sharePressed) 9.dp else 13.dp,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow),
             label = "shareCorner"
         )
         val shareScale by animateFloatAsState(
-            targetValue = if (sharePressed) 0.90f else 1f,
-            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+            targetValue = if (sharePressed) 0.94f else 1f,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMedium),
             label = "shareScale"
         )
         Surface(
@@ -1918,13 +1914,13 @@ fun PlayerTopActionsV4(
         val likeInteraction = remember { MutableInteractionSource() }
         val likePressed by likeInteraction.collectIsPressedAsState()
         val likeCorner by animateDpAsState(
-            targetValue = if (likePressed) 8.dp else 18.dp,
-            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+            targetValue = if (likePressed) 9.dp else 13.dp,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow),
             label = "likeCorner"
         )
         val likeScale by animateFloatAsState(
-            targetValue = if (likePressed) 0.88f else 1f,
-            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+            targetValue = if (likePressed) 0.94f else 1f,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMedium),
             label = "likeScale"
         )
         Surface(
@@ -1957,13 +1953,13 @@ fun PlayerTopActionsV4(
         val moreInteraction = remember { MutableInteractionSource() }
         val morePressed by moreInteraction.collectIsPressedAsState()
         val moreCorner by animateDpAsState(
-            targetValue = if (morePressed) 8.dp else 18.dp,
-            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+            targetValue = if (morePressed) 9.dp else 13.dp,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow),
             label = "moreCorner"
         )
         val moreScale by animateFloatAsState(
-            targetValue = if (morePressed) 0.90f else 1f,
-            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+            targetValue = if (morePressed) 0.94f else 1f,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMedium),
             label = "moreScale"
         )
         Surface(
@@ -2029,17 +2025,21 @@ fun PlayerPlaybackControlsV4(
         val largeRadius = baseLargeRadius * scale
         val smallRadius = baseSmallRadius * scale
 
-        // Play/Pause Morphing Animation (Circle -> Squircle)
+        // Play/Pause Morphing Animation (Circle paused -> Squircle playing, subtle press squish)
         val playInteraction = remember { MutableInteractionSource() }
         val isPlayPressed by playInteraction.collectIsPressedAsState()
         val playCorner by animateDpAsState(
-            targetValue = if (isPlayPressed) 16.dp else 44.dp,
-            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+            targetValue = when {
+                isPlayPressed -> 24.dp
+                isPlaying -> 28.dp
+                else -> 44.dp
+            },
+            animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow),
             label = "playCornerMorph"
         )
         val playScale by animateFloatAsState(
-            targetValue = if (isPlayPressed) 0.91f else 1f,
-            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+            targetValue = if (isPlayPressed) 0.94f else 1f,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMedium),
             label = "playScale"
         )
 
@@ -2047,13 +2047,13 @@ fun PlayerPlaybackControlsV4(
         val prevInteraction = remember { MutableInteractionSource() }
         val isPrevPressed by prevInteraction.collectIsPressedAsState()
         val prevCorner by animateDpAsState(
-            targetValue = if (isPrevPressed) 8.dp else large / 2,
-            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+            targetValue = if (isPrevPressed) 12.dp * scale else largeRadius,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow),
             label = "prevCorner"
         )
         val prevScale by animateFloatAsState(
-            targetValue = if (isPrevPressed) 0.89f else 1f,
-            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+            targetValue = if (isPrevPressed) 0.94f else 1f,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMedium),
             label = "prevScale"
         )
 
@@ -2061,13 +2061,13 @@ fun PlayerPlaybackControlsV4(
         val nextInteraction = remember { MutableInteractionSource() }
         val isNextPressed by nextInteraction.collectIsPressedAsState()
         val nextCorner by animateDpAsState(
-            targetValue = if (isNextPressed) 8.dp else large / 2,
-            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+            targetValue = if (isNextPressed) 12.dp * scale else largeRadius,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow),
             label = "nextCorner"
         )
         val nextScale by animateFloatAsState(
-            targetValue = if (isNextPressed) 0.89f else 1f,
-            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+            targetValue = if (isNextPressed) 0.94f else 1f,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMedium),
             label = "nextScale"
         )
 
@@ -2075,13 +2075,17 @@ fun PlayerPlaybackControlsV4(
         val shuffleInteraction = remember { MutableInteractionSource() }
         val isShufflePressed by shuffleInteraction.collectIsPressedAsState()
         val shuffleCorner by animateDpAsState(
-            targetValue = if (isShufflePressed) 6.dp else if (shuffleModeEnabled) smallRadius else small / 2,
-            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+            targetValue = when {
+                isShufflePressed -> 10.dp * scale
+                shuffleModeEnabled -> 18.dp * scale
+                else -> 14.dp * scale
+            },
+            animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow),
             label = "shuffleCorner"
         )
         val shuffleScale by animateFloatAsState(
-            targetValue = if (isShufflePressed) 0.88f else 1f,
-            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+            targetValue = if (isShufflePressed) 0.94f else 1f,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMedium),
             label = "shuffleScale"
         )
 
@@ -2089,13 +2093,17 @@ fun PlayerPlaybackControlsV4(
         val repeatInteraction = remember { MutableInteractionSource() }
         val isRepeatPressed by repeatInteraction.collectIsPressedAsState()
         val repeatCorner by animateDpAsState(
-            targetValue = if (isRepeatPressed) 6.dp else if (repeatMode != Player.REPEAT_MODE_OFF) smallRadius else small / 2,
-            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+            targetValue = when {
+                isRepeatPressed -> 10.dp * scale
+                repeatMode != Player.REPEAT_MODE_OFF -> 18.dp * scale
+                else -> 14.dp * scale
+            },
+            animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow),
             label = "repeatCorner"
         )
         val repeatScale by animateFloatAsState(
-            targetValue = if (isRepeatPressed) 0.88f else 1f,
-            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+            targetValue = if (isRepeatPressed) 0.94f else 1f,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMedium),
             label = "repeatScale"
         )
 
@@ -2701,7 +2709,7 @@ private fun PlayerV1Artwork(
                     } else {
                         Box(
                             modifier = boxModifier
-                                .clip(RoundedCornerShape(thumbnailCornerRadius.dp * 2))
+                                .clip(RoundedCornerShape(thumbnailCornerRadius.dp))
                                 .background(
                                     if (showVideoOverlay) Color.Black
                                     else MaterialTheme.colorScheme.surfaceVariant
