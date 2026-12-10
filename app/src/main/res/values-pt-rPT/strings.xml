@@ -1766,4 +1766,9 @@
     <string name="refetching_audio">A obter o áudio novamente…</string>
     <string name="show_lyrics_translate_prompt">Pedidos de tradução de letras</string>
     <string name="show_lyrics_translate_prompt_desc">Sugerir automaticamente a tradução das letras ou a conversão da escrita chinesa</string>
+    <string name="alarm_specific_date">Data específica</string>
+    <string name="alarm_specific_date_desc">Tocar uma vez numa data específica do calendário</string>
+    <string name="alarm_specific_date_active">Agendado para esta data (repetições desativadas)</string>
+    <string name="alarm_set_date">Definir data</string>
+    <string name="alarm_clear_date">Limpar data</string>
 </resources>

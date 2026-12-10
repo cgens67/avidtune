@@ -21,6 +21,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 import java.util.UUID
 
 @Serializable
@@ -39,6 +40,7 @@ data class AlarmState(
     val snoozeMinutes: Int = 10,
     val fadeInSeconds: Int = 15,
     val volumePercent: Int = 100,
+    val dateMillis: Long? = null,
 )
 
 object AlarmManagerHelper {
@@ -104,8 +106,11 @@ object AlarmManagerHelper {
             alarmManager.cancel(mainIntent)
 
             if (alarm.isEnabled) {
-                val triggerTime = getNextAlarmTime(alarm.hour, alarm.minute, alarm.days)
-                scheduleExactOrFallback(context, alarmManager, triggerTime, mainIntent)
+                val nowMs = System.currentTimeMillis()
+                val triggerTime = getNextAlarmTime(alarm.hour, alarm.minute, alarm.days, fromTimeMs = nowMs, dateMillis = alarm.dateMillis)
+                if (alarm.dateMillis == null || triggerTime > nowMs - 60_000L) {
+                    scheduleExactOrFallback(context, alarmManager, triggerTime, mainIntent)
+                }
             } else {
                 alarmManager.cancel(createAlarmPendingIntent(context, alarm.id, isSnooze = true))
                 clearSnoozedUntil(context, alarm.id)
@@ -116,7 +121,7 @@ object AlarmManagerHelper {
     @SuppressLint("ScheduleExactAlarm")
     fun rescheduleNextOccurrence(context: Context, alarmId: String) {
         val alarm = getAlarm(context, alarmId) ?: return
-        if (!alarm.isEnabled || alarm.days.isEmpty()) return
+        if (!alarm.isEnabled || alarm.days.isEmpty() || alarm.dateMillis != null) return
 
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val mainIntent = createAlarmPendingIntent(context, alarm.id, isSnooze = false)
@@ -126,6 +131,7 @@ object AlarmManagerHelper {
             minute = alarm.minute,
             days = alarm.days,
             fromTimeMs = System.currentTimeMillis() + 65_000L,
+            dateMillis = alarm.dateMillis,
         )
         scheduleExactOrFallback(context, alarmManager, triggerTime, mainIntent)
     }
@@ -133,7 +139,7 @@ object AlarmManagerHelper {
     fun markOneTimeAlarmDisabled(context: Context, alarmId: String) {
         val alarms = getAlarms(context).toMutableList()
         val index = alarms.indexOfFirst { it.id == alarmId }
-        if (index != -1 && alarms[index].days.isEmpty()) {
+        if (index != -1 && (alarms[index].days.isEmpty() || alarms[index].dateMillis != null)) {
             alarms[index] = alarms[index].copy(isEnabled = false)
             saveAlarms(context, alarms)
         } else {
@@ -251,7 +257,23 @@ object AlarmManagerHelper {
         minute: Int,
         days: Set<Int>,
         fromTimeMs: Long = System.currentTimeMillis(),
+        dateMillis: Long? = null,
     ): Long {
+        if (dateMillis != null) {
+            val dateCal = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = dateMillis }
+            val specificTarget = Calendar.getInstance().apply {
+                timeInMillis = fromTimeMs
+                set(Calendar.YEAR, dateCal.get(Calendar.YEAR))
+                set(Calendar.MONTH, dateCal.get(Calendar.MONTH))
+                set(Calendar.DAY_OF_MONTH, dateCal.get(Calendar.DAY_OF_MONTH))
+                set(Calendar.HOUR_OF_DAY, hour)
+                set(Calendar.MINUTE, minute)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
+            return specificTarget.timeInMillis
+        }
+
         val now = Calendar.getInstance().apply { timeInMillis = fromTimeMs }
         val target = Calendar.getInstance().apply {
             timeInMillis = fromTimeMs

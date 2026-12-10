@@ -1764,4 +1764,9 @@
     <string name="video_zoom_reset">재설정</string>
     <string name="show_lyrics_translate_prompt">가사 번역 안내</string>
     <string name="show_lyrics_translate_prompt_desc">가사 번역 또는 중국어 번체·간체 변환을 자동으로 제안</string>
+    <string name="alarm_specific_date">특정 날짜</string>
+    <string name="alarm_specific_date_desc">지정한 달력 날짜에 한 번만 울립니다</string>
+    <string name="alarm_specific_date_active">이 날짜로 예약됨(반복 비활성화)</string>
+    <string name="alarm_set_date">날짜 설정</string>
+    <string name="alarm_clear_date">날짜 지우기</string>
 </resources>

@@ -1915,4 +1915,9 @@
     <string name="refetching_audio">正在重新取得音訊…</string>
     <string name="show_lyrics_translate_prompt">歌詞翻譯提示</string>
     <string name="show_lyrics_translate_prompt_desc">自動提示翻譯歌詞或進行簡繁體中文轉換</string>
+    <string name="alarm_specific_date">特定日期</string>
+    <string name="alarm_specific_date_desc">在特定的日曆日期響鈴一次</string>
+    <string name="alarm_specific_date_active">已安排於此日期響鈴（已停用重複）</string>
+    <string name="alarm_set_date">設定日期</string>
+    <string name="alarm_clear_date">清除日期</string>
 </resources>

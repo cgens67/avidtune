@@ -1764,4 +1764,9 @@
     <string name="video_zoom_reset">リセット</string>
     <string name="show_lyrics_translate_prompt">歌詞の翻訳プロンプト</string>
     <string name="show_lyrics_translate_prompt_desc">歌詞の翻訳や中国語表記の変換を自動で提案します</string>
+    <string name="alarm_specific_date">特定の日付</string>
+    <string name="alarm_specific_date_desc">指定したカレンダーの日付に1回だけ鳴らす</string>
+    <string name="alarm_specific_date_active">この日付に予約済み（繰り返し無効）</string>
+    <string name="alarm_set_date">日付を設定</string>
+    <string name="alarm_clear_date">日付をクリア</string>
 </resources>

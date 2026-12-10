@@ -1831,4 +1831,9 @@
     <string name="video_zoom_reset">Restablecer</string>
     <string name="show_lyrics_translate_prompt">Avisos de traducción de letras</string>
     <string name="show_lyrics_translate_prompt_desc">Sugerir automáticamente traducir las letras o convertir la escritura china</string>
+    <string name="alarm_specific_date">Fecha específica</string>
+    <string name="alarm_specific_date_desc">Sonar una vez en una fecha específica del calendario</string>
+    <string name="alarm_specific_date_active">Programada para esta fecha (repeticiones desactivadas)</string>
+    <string name="alarm_set_date">Establecer fecha</string>
+    <string name="alarm_clear_date">Borrar fecha</string>
 </resources>

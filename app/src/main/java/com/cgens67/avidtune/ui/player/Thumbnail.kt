@@ -56,6 +56,10 @@ import com.cgens67.avidtune.utils.rememberPreference
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 
+@Deprecated(
+    message = "Thumbnail is deprecated in favor of modular Player artwork implementations like ArtworkWithGestureBox.",
+    level = DeprecationLevel.WARNING
+)
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun Thumbnail(
@@ -200,9 +204,9 @@ fun Thumbnail(
                 }
                 BoxWithConstraints(
                     modifier = Modifier.fillMaxSize(),
-                    contentAlignment = if (isLandscape) Alignment.Center else Alignment.BottomCenter
+                    contentAlignment = Alignment.Center
                 ) {
-                    val size = minOf(maxWidth - (if (isLandscape) 16.dp else PlayerHorizontalPadding) * 2, maxHeight - 16.dp).coerceAtLeast(120.dp)
+                    val size = minOf(maxWidth - (if (isLandscape) 16.dp else PlayerHorizontalPadding) * 2, maxHeight - 8.dp).coerceAtLeast(120.dp)
                     val videoMaxWidth = (maxWidth - if (isLandscape) 32.dp else 24.dp).coerceAtLeast(120.dp)
                     val containerMaxHeight = maxHeight
 
@@ -230,7 +234,7 @@ fun Thumbnail(
                                 onSwipeLeft = { if (canSkipNext) playerConnection.seekToNext() },
                                 onSwipeRight = { if (canSkipPrevious) playerConnection.seekToPrevious() }
                             ),
-                        contentAlignment = if (isLandscape) Alignment.Center else Alignment.BottomCenter
+                        contentAlignment = Alignment.Center
                     ) {
                         val boxModifier = if (showVideoOverlay) {
                             val clampedHeight = (videoMaxWidth / animatedVideoAspect).coerceAtMost(if (isLandscape) (containerMaxHeight - 16.dp).coerceAtLeast(120.dp) else containerMaxHeight)

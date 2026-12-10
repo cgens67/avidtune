@@ -712,10 +712,87 @@ class SuggestionsViewModel @Inject constructor(
         }
     }
 
+    private val ARTIST_ALIASES = mapOf(
+        "周杰伦" to listOf("jay chou", "chou jay", "周杰倫"),
+        "周杰倫" to listOf("jay chou", "chou jay", "周杰伦"),
+        "jay chou" to listOf("周杰伦", "周杰倫"),
+        "陈奕迅" to listOf("eason chan", "陳奕迅"),
+        "陳奕迅" to listOf("eason chan", "陈奕迅"),
+        "eason chan" to listOf("陈奕迅", "陳奕迅"),
+        "林俊杰" to listOf("jj lin", "林俊傑"),
+        "林俊傑" to listOf("jj lin", "林俊杰"),
+        "jj lin" to listOf("林俊杰", "林俊傑"),
+        "邓紫棋" to listOf("g.e.m.", "gem", "鄧紫棋", "gloria tang"),
+        "鄧紫棋" to listOf("g.e.m.", "gem", "邓紫棋", "gloria tang"),
+        "g.e.m." to listOf("邓紫棋", "鄧紫棋"),
+        "王菲" to listOf("faye wong"),
+        "faye wong" to listOf("王菲"),
+        "张学友" to listOf("jacky cheung", "張學友"),
+        "張學友" to listOf("jacky cheung", "张学友"),
+        "jacky cheung" to listOf("张学友", "張學友"),
+        "刘德华" to listOf("andy lau", "劉德華"),
+        "劉德華" to listOf("andy lau", "刘德华"),
+        "andy lau" to listOf("刘德华", "劉德華"),
+        "陶喆" to listOf("david tao"),
+        "david tao" to listOf("陶喆"),
+        "薛之谦" to listOf("joker xue", "薛之謙"),
+        "薛之謙" to listOf("joker xue", "薛之谦"),
+        "joker xue" to listOf("薛之谦", "薛之謙"),
+        "李荣浩" to listOf("ronghao li", "李榮浩"),
+        "李榮浩" to listOf("ronghao li", "李荣浩"),
+        "ronghao li" to listOf("李荣浩", "李榮浩"),
+        "蔡依林" to listOf("jolin tsai"),
+        "jolin tsai" to listOf("蔡依林"),
+        "五月天" to listOf("mayday"),
+        "mayday" to listOf("五月天"),
+        "华晨宇" to listOf("hua chenyu", "華晨宇"),
+        "華晨宇" to listOf("hua chenyu", "华晨宇"),
+        "hua chenyu" to listOf("华晨宇", "華晨宇"),
+        "孙燕姿" to listOf("stefanie sun", "孫燕姿"),
+        "孫燕姿" to listOf("stefanie sun", "孙燕姿"),
+        "stefanie sun" to listOf("孙燕姿", "孫燕姿"),
+        "梁静茹" to listOf("fish leong", "梁靜茹"),
+        "梁靜茹" to listOf("fish leong", "梁静茹"),
+        "fish leong" to listOf("梁静茹", "梁靜茹"),
+        "莫文蔚" to listOf("karen mok"),
+        "karen mok" to listOf("莫文蔚"),
+        "王力宏" to listOf("wang leehom", "leehom wang"),
+        "告五人" to listOf("accusefive"),
+        "accusefive" to listOf("告五人")
+    )
+
+    private fun normalizeText(text: String): String =
+        text.trim().lowercase()
+            .replace(Regex("""[\s\-_'"`]+"""), "")
+            .replace(Regex("""\(.*?\)|\[.*?\]|【.*?】|（.*?）"""), "")
+            .trim()
+
     private fun artistMatches(ytArtistName: String, appleMusicArtist: String): Boolean {
         val ytNorm = ytArtistName.trim().lowercase()
         val apNorm = appleMusicArtist.trim().lowercase()
-        return apNorm.contains(ytNorm) || ytNorm.contains(apNorm)
+        if (apNorm.contains(ytNorm) || ytNorm.contains(apNorm)) return true
+
+        val ytClean = normalizeText(ytArtistName)
+        val apClean = normalizeText(appleMusicArtist)
+        if (apClean.isNotEmpty() && ytClean.isNotEmpty() && (apClean.contains(ytClean) || ytClean.contains(apClean))) {
+            return true
+        }
+
+        val aliases = ARTIST_ALIASES[apNorm] ?: ARTIST_ALIASES[appleMusicArtist.trim()]
+        if (aliases != null && aliases.any { alias ->
+            ytNorm.contains(alias.lowercase()) || alias.lowercase().contains(ytNorm)
+        }) {
+            return true
+        }
+
+        val ytAliases = ARTIST_ALIASES[ytNorm] ?: ARTIST_ALIASES[ytArtistName.trim()]
+        if (ytAliases != null && ytAliases.any { alias ->
+            apNorm.contains(alias.lowercase()) || alias.lowercase().contains(apNorm)
+        }) {
+            return true
+        }
+
+        return false
     }
 
     private fun playFromSearch(
@@ -725,22 +802,71 @@ class SuggestionsViewModel @Inject constructor(
         playerConnection: PlayerConnection?
     ) {
         viewModelScope.launch(Dispatchers.IO) {
-            YouTube.search("$title $artist", filter).onSuccess { res ->
-                val songs = res.items.filterIsInstance<SongItem>()
-                val bestMatch = songs.firstOrNull { s ->
-                    s.title.equals(title, true) && s.artists.any { artistMatches(it.name, artist) }
-                } ?: songs.firstOrNull { s ->
-                    s.title.contains(title, true) && s.artists.any { artistMatches(it.name, artist) }
-                } ?: songs.firstOrNull { s ->
-                    s.artists.any { artistMatches(it.name, artist) }
-                }
+            val query = "$title $artist".trim()
+            val cleanTitle = normalizeText(title)
 
-                withContext(Dispatchers.Main) {
-                    if (bestMatch != null) {
-                        playerConnection?.playQueue(YouTubeQueue(WatchEndpoint(videoId = bestMatch.id)))
-                    } else {
-                        Toast.makeText(context, context.getString(R.string.track_not_available_ytm, title), Toast.LENGTH_SHORT).show()
+            suspend fun findMatchIn(searchQuery: String): SongItem? {
+                val res = YouTube.search(searchQuery, filter).getOrNull() ?: return null
+                val songs = res.items.filterIsInstance<SongItem>()
+                if (songs.isEmpty()) return null
+
+                // 1. Exact title + Artist match
+                songs.firstOrNull { s ->
+                    s.title.equals(title, ignoreCase = true) && s.artists.any { artistMatches(it.name, artist) }
+                }?.let { return it }
+
+                // 2. Normalized title + Artist match
+                songs.firstOrNull { s ->
+                    normalizeText(s.title) == cleanTitle && s.artists.any { artistMatches(it.name, artist) }
+                }?.let { return it }
+
+                // 3. For artist queries where YTM ranked the results: exact title in top results
+                songs.take(3).firstOrNull { s ->
+                    s.title.trim().equals(title.trim(), ignoreCase = true)
+                }?.let { return it }
+
+                // 4. Normalized title match in top 3 results
+                songs.take(3).firstOrNull { s ->
+                    val sClean = normalizeText(s.title)
+                    sClean.isNotEmpty() && sClean == cleanTitle
+                }?.let { return it }
+
+                // 5. Title substring + Artist match
+                songs.firstOrNull { s ->
+                    (s.title.contains(title, ignoreCase = true) || title.contains(s.title, ignoreCase = true)) &&
+                        s.artists.any { artistMatches(it.name, artist) }
+                }?.let { return it }
+
+                // 6. Any artist match
+                songs.firstOrNull { s ->
+                    s.artists.any { artistMatches(it.name, artist) }
+                }?.let { return it }
+
+                return null
+            }
+
+            var bestMatch = findMatchIn(query)
+
+            // Fallback: If query with artist failed, attempt search by title only or alias
+            if (bestMatch == null) {
+                val aliases = ARTIST_ALIASES[artist.trim().lowercase()] ?: ARTIST_ALIASES[artist.trim()]
+                if (!aliases.isNullOrEmpty()) {
+                    for (alias in aliases) {
+                        bestMatch = findMatchIn("$title $alias")
+                        if (bestMatch != null) break
                     }
+                }
+            }
+
+            if (bestMatch == null) {
+                bestMatch = findMatchIn(title)
+            }
+
+            withContext(Dispatchers.Main) {
+                if (bestMatch != null) {
+                    playerConnection?.playQueue(YouTubeQueue(WatchEndpoint(videoId = bestMatch.id)))
+                } else {
+                    Toast.makeText(context, context.getString(R.string.track_not_available_ytm, title), Toast.LENGTH_SHORT).show()
                 }
             }
         }

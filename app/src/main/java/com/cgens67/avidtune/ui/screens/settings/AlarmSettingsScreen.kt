@@ -104,6 +104,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 import kotlin.math.roundToInt
 
 @Composable
@@ -182,7 +183,7 @@ fun AlarmSettingsScreen(
                 } else {
                     val nextPair = activeAlarms.map { alarm ->
                         val triggerMs = AlarmManagerHelper.getSnoozedUntil(context, alarm.id)
-                            ?: AlarmManagerHelper.getNextAlarmTime(alarm.hour, alarm.minute, alarm.days)
+                            ?: AlarmManagerHelper.getNextAlarmTime(alarm.hour, alarm.minute, alarm.days, dateMillis = alarm.dateMillis)
                         alarm to triggerMs
                     }.minByOrNull { it.second }
 
@@ -480,7 +481,13 @@ private fun hasNotificationPermission(context: Context): Boolean {
 }
 
 @Composable
-private fun formatAlarmDaysText(days: Set<Int>): String {
+private fun formatAlarmDaysText(days: Set<Int>, dateMillis: Long? = null): String {
+    if (dateMillis != null) {
+        val format = SimpleDateFormat("d MMM yyyy", Locale.getDefault()).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
+        return format.format(Date(dateMillis))
+    }
     val onceText = stringResource(R.string.alarm_repeat_once)
     val everydayText = stringResource(R.string.alarm_repeat_everyday)
     return remember(days, onceText, everydayText) {
@@ -521,7 +528,7 @@ fun DeleteAlarmDialog(
     val amPmPart = remember(alarm.hour, alarm.minute, is24Hour) {
         if (is24Hour) null else SimpleDateFormat("a", Locale.getDefault()).format(cal.time)
     }
-    val daysText = formatAlarmDaysText(alarm.days)
+    val daysText = formatAlarmDaysText(alarm.days, alarm.dateMillis)
     val songText = if (alarm.songId.isBlank()) {
         stringResource(R.string.alarm_default_tone)
     } else {
@@ -1212,7 +1219,7 @@ fun AlarmCard(
     val timeFormat = if (is24Hour) SimpleDateFormat("HH:mm", Locale.getDefault()) else SimpleDateFormat("h:mm", Locale.getDefault())
     val amPmFormat = SimpleDateFormat("a", Locale.getDefault())
 
-    val daysText = formatAlarmDaysText(alarm.days)
+    val daysText = formatAlarmDaysText(alarm.days, alarm.dateMillis)
 
     val displaySongTitle = if (alarm.songId.isBlank()) {
         stringResource(R.string.alarm_default_tone)
@@ -1465,8 +1472,49 @@ fun EditAlarmScreen(
 
     var showTimePicker by remember { mutableStateOf(false) }
     var isTimeInput by remember { mutableStateOf(false) }
+    var showDatePicker by remember { mutableStateOf(false) }
     var showSearchSheet by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+
+    val todayUtcMillis = remember {
+        val localNow = Calendar.getInstance()
+        Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+            clear()
+            set(
+                localNow.get(Calendar.YEAR),
+                localNow.get(Calendar.MONTH),
+                localNow.get(Calendar.DAY_OF_MONTH)
+            )
+        }.timeInMillis
+    }
+    val datePickerState = rememberDatePickerState(
+        initialSelectedDateMillis = currentAlarm.dateMillis ?: todayUtcMillis
+    )
+
+    if (showDatePicker) {
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDatePicker = false
+                        datePickerState.selectedDateMillis?.let { pickedMillis ->
+                            currentAlarm = currentAlarm.copy(dateMillis = pickedMillis, days = emptySet())
+                        }
+                    }
+                ) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
 
     val timePickerState = rememberTimePickerState(
         initialHour = currentAlarm.hour,
@@ -1637,8 +1685,13 @@ fun EditAlarmScreen(
                                 } else {
                                     currentAlarm.days + dayValue
                                 }
-                                currentAlarm = currentAlarm.copy(days = newDays)
+                                currentAlarm = currentAlarm.copy(days = newDays, dateMillis = null)
                             }
+                        )
+                        AlarmDateSelectorSection(
+                            dateMillis = currentAlarm.dateMillis,
+                            onPickDate = { showDatePicker = true },
+                            onClearDate = { currentAlarm = currentAlarm.copy(dateMillis = null) }
                         )
                     }
 
@@ -1727,8 +1780,13 @@ fun EditAlarmScreen(
                             } else {
                                 currentAlarm.days + dayValue
                             }
-                            currentAlarm = currentAlarm.copy(days = newDays)
+                            currentAlarm = currentAlarm.copy(days = newDays, dateMillis = null)
                         }
+                    )
+                    AlarmDateSelectorSection(
+                        dateMillis = currentAlarm.dateMillis,
+                        onPickDate = { showDatePicker = true },
+                        onClearDate = { currentAlarm = currentAlarm.copy(dateMillis = null) }
                     )
                 }
 
@@ -1865,6 +1923,93 @@ private fun AlarmRepeatDaysRow(
                     maxLines = 1,
                     overflow = TextOverflow.Clip
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AlarmDateSelectorSection(
+    dateMillis: Long?,
+    onPickDate: () -> Unit,
+    onClearDate: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(onClick = onPickDate)
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = if (dateMillis != null) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            painter = painterResource(R.drawable.date_range),
+                            contentDescription = null,
+                            tint = if (dateMillis != null) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+                Column {
+                    Text(
+                        text = if (dateMillis != null) {
+                            SimpleDateFormat("d MMMM yyyy", Locale.getDefault()).apply {
+                                timeZone = TimeZone.getTimeZone("UTC")
+                            }.format(Date(dateMillis))
+                        } else {
+                            stringResource(R.string.alarm_specific_date)
+                        },
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = if (dateMillis != null) FontWeight.Bold else FontWeight.Medium,
+                        color = if (dateMillis != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = if (dateMillis != null) {
+                            stringResource(R.string.alarm_specific_date_active)
+                        } else {
+                            stringResource(R.string.alarm_specific_date_desc)
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            if (dateMillis != null) {
+                IconButton(onClick = onClearDate) {
+                    Icon(
+                        painter = painterResource(R.drawable.close),
+                        contentDescription = stringResource(R.string.alarm_clear_date),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                IconButton(onClick = onPickDate) {
+                    Icon(
+                        painter = painterResource(R.drawable.edit),
+                        contentDescription = stringResource(R.string.alarm_set_date),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
         }
     }

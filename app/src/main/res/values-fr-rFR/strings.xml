@@ -2002,4 +2002,9 @@
     <string name="video_zoom_reset">Réinitialiser</string>
     <string name="show_lyrics_translate_prompt">Invites de traduction des paroles</string>
     <string name="show_lyrics_translate_prompt_desc">Proposer automatiquement de traduire les paroles ou de convertir les caractères chinois</string>
+    <string name="alarm_specific_date">Date précise</string>
+    <string name="alarm_specific_date_desc">Sonner une fois à une date précise du calendrier</string>
+    <string name="alarm_specific_date_active">Programmée pour cette date (répétitions désactivées)</string>
+    <string name="alarm_set_date">Définir la date</string>
+    <string name="alarm_clear_date">Effacer la date</string>
 </resources>

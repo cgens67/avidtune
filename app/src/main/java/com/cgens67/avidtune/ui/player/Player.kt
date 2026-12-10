@@ -18,22 +18,28 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -55,6 +61,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -89,10 +96,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -116,6 +125,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -129,12 +139,15 @@ import androidx.media3.common.Player.STATE_READY
 import androidx.navigation.NavController
 import androidx.palette.graphics.Palette
 import coil.compose.AsyncImage
+import coil.compose.SubcomposeAsyncImage
 import coil.imageLoader
+import coil.request.CachePolicy
 import coil.request.ImageRequest
 import com.cgens67.avidtune.LocalDatabase
 import com.cgens67.avidtune.LocalDownloadUtil
 import com.cgens67.avidtune.LocalPlayerConnection
 import com.cgens67.avidtune.R
+import com.cgens67.avidtune.constants.CoverResolution
 import com.cgens67.avidtune.constants.CoverResolutionKey
 import com.cgens67.avidtune.constants.DarkModeKey
 import com.cgens67.avidtune.constants.DisableBlurKey
@@ -157,6 +170,7 @@ import com.cgens67.avidtune.extensions.currentMetadata
 import com.cgens67.avidtune.extensions.metadata
 import com.cgens67.avidtune.models.MediaMetadata
 import com.cgens67.avidtune.playback.PlayerConnection
+import com.cgens67.avidtune.ui.component.AppConfig
 import com.cgens67.avidtune.ui.component.BottomSheet
 import com.cgens67.avidtune.ui.component.BottomSheetState
 import com.cgens67.avidtune.ui.component.LocalMenuState
@@ -169,6 +183,7 @@ import com.cgens67.avidtune.ui.menu.PlayerMenu
 import com.cgens67.avidtune.ui.screens.settings.DarkMode
 import com.cgens67.avidtune.ui.screens.settings.PlayerTextAlignment
 import com.cgens67.avidtune.ui.theme.PlayerColorExtractor
+import com.cgens67.avidtune.ui.utils.resize
 import com.cgens67.avidtune.utils.ShareUtils
 import com.cgens67.avidtune.utils.makeTimeString
 import com.cgens67.avidtune.utils.rememberEnumPreference
@@ -644,8 +659,7 @@ fun BottomSheetPlayer(
                         val screenHeight = LocalConfiguration.current.screenHeightDp
                         val thumbnailSize = (screenHeight * 0.75).dp
 
-                        Thumbnail(
-                            sliderPositionProvider = { sliderPosition },
+                        PlayerV1Artwork(
                             onOpenFullscreenLyrics = onOpenFullscreenLyrics,
                             modifier = Modifier.fillMaxSize(),
                             isPlayerExpanded = state.isExpanded,
@@ -807,20 +821,19 @@ fun BottomSheetPlayer(
                 ) {
                     Box(
                         contentAlignment = Alignment.Center,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
                     ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.nestedScroll(state.preUpPostDownNestedScrollConnection)
-                        ) {
-                            Thumbnail(
-                                sliderPositionProvider = { sliderPosition },
-                                onOpenFullscreenLyrics = onOpenFullscreenLyrics,
-                                isPlayerExpanded = state.isExpanded,
-                                onOpenFullscreenVideo = onOpenFullscreenVideo,
-                                onOpenVideoQuality = { showVideoQualitySheet = true }
-                            )
-                        }
+                        PlayerV1Artwork(
+                            onOpenFullscreenLyrics = onOpenFullscreenLyrics,
+                            isPlayerExpanded = state.isExpanded,
+                            onOpenFullscreenVideo = onOpenFullscreenVideo,
+                            onOpenVideoQuality = { showVideoQualitySheet = true },
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .nestedScroll(state.preUpPostDownNestedScrollConnection)
+                        )
                     }
 
                     Spacer(Modifier.height(10.dp))
@@ -1870,11 +1883,25 @@ fun PlayerTopActionsV4(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        val shareInteraction = remember { MutableInteractionSource() }
+        val sharePressed by shareInteraction.collectIsPressedAsState()
+        val shareCorner by animateDpAsState(
+            targetValue = if (sharePressed) 8.dp else 18.dp,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+            label = "shareCorner"
+        )
+        val shareScale by animateFloatAsState(
+            targetValue = if (sharePressed) 0.90f else 1f,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+            label = "shareScale"
+        )
         Surface(
             onClick = onShare,
-            shape = RoundedCornerShape(14.dp),
+            interactionSource = shareInteraction,
+            shape = RoundedCornerShape(shareCorner),
             color = textBackgroundColor.copy(alpha = 0.12f),
             modifier = Modifier
+                .scale(shareScale)
                 .height(44.dp)
                 .width(44.dp)
         ) {
@@ -1888,13 +1915,27 @@ fun PlayerTopActionsV4(
             }
         }
 
+        val likeInteraction = remember { MutableInteractionSource() }
+        val likePressed by likeInteraction.collectIsPressedAsState()
+        val likeCorner by animateDpAsState(
+            targetValue = if (likePressed) 8.dp else 18.dp,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+            label = "likeCorner"
+        )
+        val likeScale by animateFloatAsState(
+            targetValue = if (likePressed) 0.88f else 1f,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+            label = "likeScale"
+        )
         Surface(
             onClick = onToggleLike,
-            shape = RoundedCornerShape(14.dp),
+            interactionSource = likeInteraction,
+            shape = RoundedCornerShape(likeCorner),
             color = if (currentSongLiked)
                 MaterialTheme.colorScheme.error.copy(alpha = 0.25f)
             else textBackgroundColor.copy(alpha = 0.12f),
             modifier = Modifier
+                .scale(likeScale)
                 .height(44.dp)
                 .width(44.dp)
         ) {
@@ -1913,11 +1954,25 @@ fun PlayerTopActionsV4(
             }
         }
 
+        val moreInteraction = remember { MutableInteractionSource() }
+        val morePressed by moreInteraction.collectIsPressedAsState()
+        val moreCorner by animateDpAsState(
+            targetValue = if (morePressed) 8.dp else 18.dp,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+            label = "moreCorner"
+        )
+        val moreScale by animateFloatAsState(
+            targetValue = if (morePressed) 0.90f else 1f,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+            label = "moreScale"
+        )
         Surface(
             onClick = onMoreOptions,
-            shape = RoundedCornerShape(14.dp),
+            interactionSource = moreInteraction,
+            shape = RoundedCornerShape(moreCorner),
             color = textBackgroundColor.copy(alpha = 0.12f),
             modifier = Modifier
+                .scale(moreScale)
                 .height(44.dp)
                 .width(44.dp)
         ) {
@@ -1974,6 +2029,76 @@ fun PlayerPlaybackControlsV4(
         val largeRadius = baseLargeRadius * scale
         val smallRadius = baseSmallRadius * scale
 
+        // Play/Pause Morphing Animation (Circle -> Squircle)
+        val playInteraction = remember { MutableInteractionSource() }
+        val isPlayPressed by playInteraction.collectIsPressedAsState()
+        val playCorner by animateDpAsState(
+            targetValue = if (isPlayPressed) 16.dp else 44.dp,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+            label = "playCornerMorph"
+        )
+        val playScale by animateFloatAsState(
+            targetValue = if (isPlayPressed) 0.91f else 1f,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+            label = "playScale"
+        )
+
+        // Previous Morphing
+        val prevInteraction = remember { MutableInteractionSource() }
+        val isPrevPressed by prevInteraction.collectIsPressedAsState()
+        val prevCorner by animateDpAsState(
+            targetValue = if (isPrevPressed) 8.dp else large / 2,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+            label = "prevCorner"
+        )
+        val prevScale by animateFloatAsState(
+            targetValue = if (isPrevPressed) 0.89f else 1f,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+            label = "prevScale"
+        )
+
+        // Next Morphing
+        val nextInteraction = remember { MutableInteractionSource() }
+        val isNextPressed by nextInteraction.collectIsPressedAsState()
+        val nextCorner by animateDpAsState(
+            targetValue = if (isNextPressed) 8.dp else large / 2,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+            label = "nextCorner"
+        )
+        val nextScale by animateFloatAsState(
+            targetValue = if (isNextPressed) 0.89f else 1f,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+            label = "nextScale"
+        )
+
+        // Shuffle Morphing
+        val shuffleInteraction = remember { MutableInteractionSource() }
+        val isShufflePressed by shuffleInteraction.collectIsPressedAsState()
+        val shuffleCorner by animateDpAsState(
+            targetValue = if (isShufflePressed) 6.dp else if (shuffleModeEnabled) smallRadius else small / 2,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+            label = "shuffleCorner"
+        )
+        val shuffleScale by animateFloatAsState(
+            targetValue = if (isShufflePressed) 0.88f else 1f,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+            label = "shuffleScale"
+        )
+
+        // Repeat Morphing
+        val repeatInteraction = remember { MutableInteractionSource() }
+        val isRepeatPressed by repeatInteraction.collectIsPressedAsState()
+        val repeatCorner by animateDpAsState(
+            targetValue = if (isRepeatPressed) 6.dp else if (repeatMode != Player.REPEAT_MODE_OFF) smallRadius else small / 2,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+            label = "repeatCorner"
+        )
+        val repeatScale by animateFloatAsState(
+            targetValue = if (isRepeatPressed) 0.88f else 1f,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+            label = "repeatScale"
+        )
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
@@ -1987,11 +2112,14 @@ fun PlayerPlaybackControlsV4(
                     onClick = {
                         playerConnection.toggleShuffle()
                     },
-                    shape = RoundedCornerShape(smallRadius),
+                    interactionSource = shuffleInteraction,
+                    shape = RoundedCornerShape(shuffleCorner),
                     color = textBackgroundColor.copy(
                         alpha = if (shuffleModeEnabled) 0.2f else 0.08f
                     ),
-                    modifier = Modifier.size(small)
+                    modifier = Modifier
+                        .scale(shuffleScale)
+                        .size(small)
                 ) {
                     Box(
                         modifier = Modifier.fillMaxSize(),
@@ -2013,9 +2141,12 @@ fun PlayerPlaybackControlsV4(
                 Surface(
                     onClick = { playerConnection.seekToPrevious() },
                     enabled = canSkipPrevious,
-                    shape = RoundedCornerShape(largeRadius),
+                    interactionSource = prevInteraction,
+                    shape = RoundedCornerShape(prevCorner),
                     color = textBackgroundColor.copy(alpha = 0.15f),
-                    modifier = Modifier.size(large)
+                    modifier = Modifier
+                        .scale(prevScale)
+                        .size(large)
                 ) {
                     Box(
                         modifier = Modifier.fillMaxSize(),
@@ -2042,10 +2173,12 @@ fun PlayerPlaybackControlsV4(
                         playerConnection.togglePlayPause()
                     }
                 },
-                shape = RoundedCornerShape(28.dp),
+                interactionSource = playInteraction,
+                shape = RoundedCornerShape(playCorner),
                 color = textButtonColor,
                 modifier = Modifier
                     .padding(horizontal = 20.dp)
+                    .scale(playScale)
                     .size(88.dp)
             ) {
                 Box(
@@ -2081,9 +2214,12 @@ fun PlayerPlaybackControlsV4(
                 Surface(
                     onClick = { playerConnection.seekToNext() },
                     enabled = canSkipNext,
-                    shape = RoundedCornerShape(largeRadius),
+                    interactionSource = nextInteraction,
+                    shape = RoundedCornerShape(nextCorner),
                     color = textBackgroundColor.copy(alpha = 0.15f),
-                    modifier = Modifier.size(large)
+                    modifier = Modifier
+                        .scale(nextScale)
+                        .size(large)
                 ) {
                     Box(
                         modifier = Modifier.fillMaxSize(),
@@ -2104,11 +2240,14 @@ fun PlayerPlaybackControlsV4(
 
                 Surface(
                     onClick = { playerConnection.toggleReplayMode() },
-                    shape = RoundedCornerShape(smallRadius),
+                    interactionSource = repeatInteraction,
+                    shape = RoundedCornerShape(repeatCorner),
                     color = textBackgroundColor.copy(
                         alpha = if (repeatMode != Player.REPEAT_MODE_OFF) 0.2f else 0.08f
                     ),
-                    modifier = Modifier.size(small)
+                    modifier = Modifier
+                        .scale(repeatScale)
+                        .size(small)
                 ) {
                     Box(
                         modifier = Modifier.fillMaxSize(),
@@ -2321,11 +2460,27 @@ fun PlayerPlaybackControlsV3(
                 )
             }
 
+            val v3RepeatInteraction = remember { MutableInteractionSource() }
+            val v3RepeatPressed by v3RepeatInteraction.collectIsPressedAsState()
+            val v3RepeatCorner by animateDpAsState(
+                targetValue = if (v3RepeatPressed) 6.dp else 20.dp,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                label = "v3RepeatCorner"
+            )
+            val v3RepeatScale by animateFloatAsState(
+                targetValue = if (v3RepeatPressed) 0.88f else 1f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                label = "v3RepeatScale"
+            )
             Box(
                 modifier = Modifier
+                    .scale(v3RepeatScale)
                     .size(40.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable { playerConnection.toggleReplayMode() },
+                    .clip(RoundedCornerShape(v3RepeatCorner))
+                    .clickable(
+                        interactionSource = v3RepeatInteraction,
+                        indication = null
+                    ) { playerConnection.toggleReplayMode() },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -2343,6 +2498,328 @@ fun PlayerPlaybackControlsV3(
                     modifier = Modifier.size(22.dp)
                 )
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun PlayerV1Artwork(
+    onOpenFullscreenLyrics: () -> Unit,
+    modifier: Modifier = Modifier,
+    isPlayerExpanded: Boolean = true,
+    isLandscape: Boolean = false,
+    onOpenFullscreenVideo: () -> Unit = {},
+    onOpenVideoQuality: () -> Unit = {},
+) {
+    val playerConnection = LocalPlayerConnection.current ?: return
+    val context = LocalContext.current
+
+    val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
+    val error by playerConnection.error.collectAsState()
+    val queueTitle by playerConnection.queueTitle.collectAsState()
+
+    val swipeThumbnail by rememberPreference(SwipeThumbnailKey, true)
+    val canSkipPrevious by playerConnection.canSkipPrevious.collectAsState()
+    val canSkipNext by playerConnection.canSkipNext.collectAsState()
+
+    val playerBackground by rememberEnumPreference(
+        key = PlayerBackgroundStyleKey,
+        defaultValue = PlayerBackgroundStyle.DEFAULT
+    )
+
+    val (coverResolution) = rememberEnumPreference(
+        key = CoverResolutionKey,
+        defaultValue = CoverResolution.RES_1080
+    )
+
+    val isAppleMusicStyle =
+        playerBackground == PlayerBackgroundStyle.APPLE_MUSIC ||
+            playerBackground == PlayerBackgroundStyle.IMMERSIVE_ARTWORK
+
+    var thumbnailCornerRadius by remember { mutableStateOf(16f) }
+    LaunchedEffect(Unit) {
+        thumbnailCornerRadius = AppConfig.getThumbnailCornerRadius(context)
+    }
+
+    val textBackgroundColor = when (playerBackground) {
+        PlayerBackgroundStyle.DEFAULT -> MaterialTheme.colorScheme.onBackground
+        else -> Color.White
+    }
+
+    val showsVideo = rememberShowsMusicVideo(mediaMetadata)
+    val videoAspect by MusicVideoEngine.aspect.collectAsState()
+    val animatedVideoAspect by animateFloatAsState(
+        targetValue = if (showsVideo) videoAspect.coerceAtLeast(0.5f) else 1f,
+        animationSpec = tween(durationMillis = 300),
+        label = "v1ArtworkVideoAspect",
+    )
+    var videoRendered by remember(mediaMetadata?.id) { mutableStateOf(false) }
+
+    val currentMediaItem = playerConnection.player.currentMediaItem
+    val currentMediaId = mediaMetadata?.id ?: currentMediaItem?.mediaId
+    val currentArtworkUrl = mediaMetadata?.thumbnailUrl
+        ?: currentMediaItem?.mediaMetadata?.artworkUri?.toString()
+    val showVideoOverlay = currentMediaId != null && showsVideo
+
+    var showSeekEffect by remember { mutableStateOf(false) }
+    var seekDirection by remember { mutableStateOf("") }
+
+    LaunchedEffect(showSeekEffect, seekDirection) {
+        if (showSeekEffect) {
+            delay(1000)
+            showSeekEffect = false
+        }
+    }
+
+    Box(modifier = modifier) {
+        AnimatedVisibility(
+            visible = error == null,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+        ) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                val playingFrom = queueTitle
+                val shouldShowPlayingFrom = !isAppleMusicStyle && !isLandscape && !playingFrom.isNullOrBlank()
+                var playingFromReady by remember { mutableStateOf(false) }
+                LaunchedEffect(Unit) {
+                    playingFromReady = true
+                }
+
+                AnimatedVisibility(
+                    visible = shouldShowPlayingFrom && playingFromReady,
+                    enter = slideInVertically(
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = Spring.StiffnessMediumLow
+                        ),
+                        initialOffsetY = { -it }
+                    ) + expandVertically(
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = Spring.StiffnessMediumLow
+                        ),
+                        expandFrom = Alignment.Top
+                    ) + fadeIn(animationSpec = tween(220)),
+                    exit = slideOutVertically(
+                        animationSpec = tween(180),
+                        targetOffsetY = { -it }
+                    ) + shrinkVertically(
+                        animationSpec = tween(180),
+                        shrinkTowards = Alignment.Top
+                    ) + fadeOut(animationSpec = tween(160)),
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.padding(horizontal = 32.dp, vertical = 12.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.playing_from),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = textBackgroundColor
+                        )
+
+                        Spacer(modifier = Modifier.height(4.dp))
+                        AnimatedContent(
+                            targetState = playingFrom.orEmpty(),
+                            transitionSpec = {
+                                (slideInVertically(tween(220)) { -it / 2 } + fadeIn(tween(220)))
+                                    .togetherWith(slideOutVertically(tween(150)) { it / 2 } + fadeOut(tween(150)))
+                            },
+                            label = "v1PlayingFromTitleAnim",
+                        ) { titleText ->
+                            Text(
+                                text = titleText,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = textBackgroundColor.copy(alpha = 0.8f),
+                                maxLines = 1,
+                                modifier = Modifier.basicMarquee()
+                            )
+                        }
+                    }
+                }
+
+                if (!shouldShowPlayingFrom && !isLandscape) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = if (isLandscape) Alignment.Center else BiasAlignment(0f, -0.35f)
+                ) {
+                    val horizontalInset = if (isLandscape) 16.dp else 20.dp
+                    val size = minOf(maxWidth - horizontalInset * 2, maxHeight - 8.dp).coerceAtLeast(120.dp)
+                    val videoMaxWidth = (maxWidth - if (isLandscape) 28.dp else 24.dp).coerceAtLeast(120.dp)
+                    val containerMaxHeight = maxHeight
+
+                    val boxModifier = if (showVideoOverlay) {
+                        val clampedHeight = (videoMaxWidth / animatedVideoAspect)
+                            .coerceAtMost(
+                                if (isLandscape) (containerMaxHeight - 16.dp).coerceAtLeast(120.dp)
+                                else (containerMaxHeight - 8.dp).coerceAtLeast(120.dp)
+                            )
+                        val clampedWidth = (clampedHeight * animatedVideoAspect).coerceAtMost(videoMaxWidth)
+                        Modifier.width(clampedWidth).height(clampedHeight)
+                    } else {
+                        Modifier.size(size)
+                    }
+
+                    if (isAppleMusicStyle && !showVideoOverlay) {
+                        Box(
+                            modifier = Modifier
+                                .size(size)
+                                .pointerInput(Unit) {
+                                    detectTapGestures(
+                                        onTap = { onOpenFullscreenLyrics() },
+                                        onDoubleTap = { offset ->
+                                            if (offset.x < maxWidth.toPx() / 2) {
+                                                playerConnection.rewind()
+                                                seekDirection = "-${playerConnection.seekIncrementMs / 1000}s"
+                                                showSeekEffect = true
+                                            } else {
+                                                playerConnection.fastForward()
+                                                seekDirection = "+${playerConnection.seekIncrementMs / 1000}s"
+                                                showSeekEffect = true
+                                            }
+                                        }
+                                    )
+                                }
+                                .SwipeGesture(
+                                    enabled = swipeThumbnail && isPlayerExpanded && !playerConnection.isGuestPlaybackRestricted,
+                                    onSwipeLeft = { if (canSkipNext) playerConnection.seekToNext() },
+                                    onSwipeRight = { if (canSkipPrevious) playerConnection.seekToPrevious() }
+                                )
+                        )
+                    } else {
+                        Box(
+                            modifier = boxModifier
+                                .clip(RoundedCornerShape(thumbnailCornerRadius.dp * 2))
+                                .background(
+                                    if (showVideoOverlay) Color.Black
+                                    else MaterialTheme.colorScheme.surfaceVariant
+                                )
+                                .pointerInput(Unit) {
+                                    detectTapGestures(
+                                        onTap = { onOpenFullscreenLyrics() },
+                                        onDoubleTap = { offset ->
+                                            if (offset.x < maxWidth.toPx() / 2) {
+                                                playerConnection.rewind()
+                                                seekDirection = "-${playerConnection.seekIncrementMs / 1000}s"
+                                                showSeekEffect = true
+                                            } else {
+                                                playerConnection.fastForward()
+                                                seekDirection = "+${playerConnection.seekIncrementMs / 1000}s"
+                                                showSeekEffect = true
+                                            }
+                                        }
+                                    )
+                                }
+                                .SwipeGesture(
+                                    enabled = swipeThumbnail && isPlayerExpanded && !playerConnection.isGuestPlaybackRestricted,
+                                    onSwipeLeft = { if (canSkipNext) playerConnection.seekToNext() },
+                                    onSwipeRight = { if (canSkipPrevious) playerConnection.seekToPrevious() }
+                                )
+                        ) {
+                            if (isAppleMusicStyle && showVideoOverlay && !videoRendered) {
+                                VideoLoadingBackdrop(
+                                    modifier = Modifier.fillMaxSize(),
+                                    videoId = currentMediaId,
+                                )
+                            } else if (!isAppleMusicStyle && !(showVideoOverlay && videoRendered)) {
+                                SubcomposeAsyncImage(
+                                    model = ImageRequest.Builder(LocalContext.current)
+                                        .data(currentArtworkUrl?.resize(coverResolution.size, coverResolution.size))
+                                        .memoryCachePolicy(CachePolicy.ENABLED)
+                                        .diskCachePolicy(CachePolicy.ENABLED)
+                                        .networkCachePolicy(CachePolicy.ENABLED)
+                                        .crossfade(true)
+                                        .build(),
+                                    contentDescription = stringResource(R.string.cover_art),
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                    loading = {
+                                        Box(
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            CircularWavyProgressIndicator(
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                    }
+                                )
+                            }
+
+                            if (showVideoOverlay && currentMediaId != null) {
+                                AndroidMusicVideo(
+                                    videoId = currentMediaId,
+                                    fit = true,
+                                    onRenderedChanged = { videoRendered = it },
+                                    modifier = Modifier.fillMaxSize(),
+                                    priority = 1,
+                                    showLoadingOverlay = !isAppleMusicStyle,
+                                )
+
+                                VideoCornerControls(
+                                    fullscreen = false,
+                                    onToggleFullscreen = onOpenFullscreenVideo,
+                                    onOpenQuality = onOpenVideoQuality,
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(12.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = error != null,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(Alignment.Center)
+                .padding(horizontal = 16.dp)
+                .statusBarsPadding()
+        ) {
+            error?.let { err ->
+                PlaybackError(
+                    error = err,
+                    mediaId = mediaMetadata?.id,
+                    retry = {
+                        playerConnection.player.prepare()
+                        playerConnection.player.play()
+                    }
+                )
+            }
+        }
+
+        AnimatedVisibility(
+            visible = showSeekEffect,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.Center)
+        ) {
+            Text(
+                text = seekDirection,
+                color = Color.White,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
+                    .padding(8.dp)
+            )
         }
     }
 }

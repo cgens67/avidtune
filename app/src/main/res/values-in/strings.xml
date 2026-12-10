@@ -1785,4 +1785,9 @@ sudah siap.</string>
     <string name="video_zoom_reset">Atur ulang</string>
     <string name="show_lyrics_translate_prompt">Perintah terjemahan lirik</string>
     <string name="show_lyrics_translate_prompt_desc">Sarankan untuk menerjemahkan lirik atau mengonversi aksara Mandarin secara otomatis</string>
+    <string name="alarm_specific_date">Tanggal tertentu</string>
+    <string name="alarm_specific_date_desc">Berbunyi sekali pada tanggal kalender tertentu</string>
+    <string name="alarm_specific_date_active">Dijadwalkan untuk tanggal ini (pengulangan dinonaktifkan)</string>
+    <string name="alarm_set_date">Atur tanggal</string>
+    <string name="alarm_clear_date">Hapus tanggal</string>
 </resources>

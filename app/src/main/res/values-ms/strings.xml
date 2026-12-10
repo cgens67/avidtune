@@ -1763,4 +1763,9 @@
     <string name="video_zoom_reset">Set semula</string>
     <string name="show_lyrics_translate_prompt">Gesaan terjemahan lirik</string>
     <string name="show_lyrics_translate_prompt_desc">Cadangkan untuk menterjemah lirik atau menukar skrip Cina secara automatik</string>
+    <string name="alarm_specific_date">Tarikh tertentu</string>
+    <string name="alarm_specific_date_desc">Berbunyi sekali pada tarikh kalendar tertentu</string>
+    <string name="alarm_specific_date_active">Dijadualkan untuk tarikh ini (ulangan dinyahdayakan)</string>
+    <string name="alarm_set_date">Tetapkan tarikh</string>
+    <string name="alarm_clear_date">Kosongkan tarikh</string>
 </resources>

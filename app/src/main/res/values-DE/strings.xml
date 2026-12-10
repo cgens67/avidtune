@@ -1999,4 +1999,9 @@
     <string name="video_zoom_reset">Zurücksetzen</string>
     <string name="show_lyrics_translate_prompt">Hinweise zur Liedtext-Übersetzung</string>
     <string name="show_lyrics_translate_prompt_desc">Automatisch vorschlagen, Liedtexte zu übersetzen oder chinesische Schrift umzuwandeln</string>
+    <string name="alarm_specific_date">Bestimmtes Datum</string>
+    <string name="alarm_specific_date_desc">Einmalig an einem bestimmten Kalenderdatum klingeln</string>
+    <string name="alarm_specific_date_active">Für dieses Datum geplant (Wiederholungen deaktiviert)</string>
+    <string name="alarm_set_date">Datum festlegen</string>
+    <string name="alarm_clear_date">Datum löschen</string>
 </resources>

@@ -1308,6 +1308,11 @@
     <string name="alarm_search_placeholder">Search for a song…</string>
     <string name="alarm_type_to_search">Type to search songs</string>
     <string name="alarm_no_songs_found">No songs found for \'%1$s\'</string>
+    <string name="alarm_specific_date">Specific Date</string>
+    <string name="alarm_specific_date_desc">Ring once on a specific calendar date</string>
+    <string name="alarm_specific_date_active">Scheduled for this date (repeats disabled)</string>
+    <string name="alarm_set_date">Set Date</string>
+    <string name="alarm_clear_date">Clear Date</string>
     
     <string name="profiles">Profiles</string>
     <string name="plays">plays</string>
