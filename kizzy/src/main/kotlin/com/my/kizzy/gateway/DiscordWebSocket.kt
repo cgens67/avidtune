@@ -74,10 +74,11 @@ open class DiscordWebSocket(
             try {
                 Logger.getLogger("Kizzy").log(INFO, "Gateway: Connect called")
                 val url = resumeGatewayUrl ?: gatewayUrl
-                websocket = client.webSocketSession(url)
+                val session = client.webSocketSession(url)
+                websocket = session
 
                 // start receiving messages
-                websocket!!.incoming.receiveAsFlow()
+                session.incoming.receiveAsFlow()
                     .collect {
                         when (it) {
                             is Frame.Text -> {
@@ -127,7 +128,8 @@ open class DiscordWebSocket(
     open fun Payload.handleDispatch() {
         when (this.t.toString()) {
             "READY" -> {
-                val ready = json.decodeFromJsonElement<Ready>(this.d!!)
+                val payloadData = this.d ?: return
+                val ready = json.decodeFromJsonElement<Ready>(payloadData)
                 sessionId = ready.sessionId
                 resumeGatewayUrl = ready.resumeGatewayUrl + "/?v=10&encoding=json"
                 Logger.getLogger("Kizzy").log(INFO, "Gateway: resume_gateway_url updated to $resumeGatewayUrl")
@@ -157,7 +159,8 @@ open class DiscordWebSocket(
         } else {
             sendIdentify()
         }
-        heartbeatInterval = json.decodeFromJsonElement<Heartbeat>(this.d!!).heartbeatInterval
+        val payloadData = this.d ?: return
+        heartbeatInterval = json.decodeFromJsonElement<Heartbeat>(payloadData).heartbeatInterval
         Logger.getLogger("Kizzy").log(INFO, "Gateway: Setting heartbeatInterval= $heartbeatInterval")
         startHeartbeatJob(heartbeatInterval)
     }

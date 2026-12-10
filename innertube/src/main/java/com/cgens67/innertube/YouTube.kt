@@ -277,25 +277,30 @@ object YouTube {
         runCatching {
             val response = innerTube.browse(WEB_REMIX, browseId).body<BrowseResponse>()
             if (browseId.contains("FEmusic_library_privately_owned_release_detail")) {
-                val playlistId = response.header?.musicDetailHeaderRenderer?.menu?.menuRenderer?.topLevelButtons?.firstOrNull()?.buttonRenderer?.navigationEndpoint?.watchPlaylistEndpoint?.playlistId!!
+                val detailHeader = response.header?.musicDetailHeaderRenderer ?: error("Missing detail header for album $browseId")
+                val playlistId = detailHeader.menu.menuRenderer.topLevelButtons?.firstOrNull()?.buttonRenderer?.navigationEndpoint?.watchPlaylistEndpoint?.playlistId
+                    ?: error("Missing playlistId for album $browseId")
                 val albumItem = AlbumItem(
-                    browseId = browseId, playlistId = playlistId, title = response.header.musicDetailHeaderRenderer.title.runs?.firstOrNull()?.text!!,
-                    artists = PageHelper.extractArtists(response.header.musicDetailHeaderRenderer.subtitle.runs).takeIf { it.isNotEmpty() },
-                    year = response.header.musicDetailHeaderRenderer.subtitle.runs?.lastOrNull()?.text?.toIntOrNull(),
-                    thumbnail = response.header.musicDetailHeaderRenderer.thumbnail.croppedSquareThumbnailRenderer?.thumbnail?.thumbnails?.lastOrNull()!!.url, explicit = false
+                    browseId = browseId, playlistId = playlistId, title = detailHeader.title.runs?.firstOrNull()?.text ?: error("Missing title for album $browseId"),
+                    artists = PageHelper.extractArtists(detailHeader.subtitle.runs).takeIf { it.isNotEmpty() },
+                    year = detailHeader.subtitle.runs?.lastOrNull()?.text?.toIntOrNull(),
+                    thumbnail = detailHeader.thumbnail.croppedSquareThumbnailRenderer?.thumbnail?.thumbnails?.lastOrNull()?.url.orEmpty(), explicit = false
                 )
                 return@runCatching AlbumPage(
                     album = albumItem,
-                    songs = response.contents?.singleColumnBrowseResultsRenderer?.tabs?.firstOrNull()?.tabRenderer?.content?.sectionListRenderer?.contents?.firstOrNull()?.musicShelfRenderer?.contents?.getItems()?.mapNotNull { AlbumPage.getSong(it, albumItem) }!!.toMutableList(),
+                    songs = response.contents?.singleColumnBrowseResultsRenderer?.tabs?.firstOrNull()?.tabRenderer?.content?.sectionListRenderer?.contents?.firstOrNull()?.musicShelfRenderer?.contents?.getItems()?.mapNotNull { AlbumPage.getSong(it, albumItem) }?.toMutableList() ?: mutableListOf(),
                     otherVersions = emptyList(),
                 )
             } else {
-                val playlistId = response.microformat?.microformatDataRenderer?.urlCanonical?.substringAfterLast('=')!!
+                val playlistId = response.microformat?.microformatDataRenderer?.urlCanonical?.substringAfterLast('=')
+                    ?: error("Missing playlistId for album $browseId")
+                val responsiveHeader = response.contents?.twoColumnBrowseResultsRenderer?.tabs?.firstOrNull()?.tabRenderer?.content?.sectionListRenderer?.contents?.firstOrNull()?.musicResponsiveHeaderRenderer
+                    ?: error("Missing header for album $browseId")
                 val albumItem = AlbumItem(
-                    browseId = browseId, playlistId = playlistId, title = response.contents?.twoColumnBrowseResultsRenderer?.tabs?.firstOrNull()?.tabRenderer?.content?.sectionListRenderer?.contents?.firstOrNull()?.musicResponsiveHeaderRenderer?.title?.runs?.firstOrNull()?.text!!,
-                    artists = response.contents.twoColumnBrowseResultsRenderer.tabs.firstOrNull()?.tabRenderer?.content?.sectionListRenderer?.contents?.firstOrNull()?.musicResponsiveHeaderRenderer?.straplineTextOne?.runs?.let(PageHelper::extractArtists)?.takeIf { it.isNotEmpty() },
-                    year = response.contents.twoColumnBrowseResultsRenderer.tabs.firstOrNull()?.tabRenderer?.content?.sectionListRenderer?.contents?.firstOrNull()?.musicResponsiveHeaderRenderer?.subtitle?.runs?.lastOrNull()?.text?.toIntOrNull(),
-                    thumbnail = response.contents.twoColumnBrowseResultsRenderer.tabs.firstOrNull()?.tabRenderer?.content?.sectionListRenderer?.contents?.firstOrNull()?.musicResponsiveHeaderRenderer?.thumbnail?.musicThumbnailRenderer?.thumbnail?.thumbnails?.lastOrNull()?.url!!, explicit = false
+                    browseId = browseId, playlistId = playlistId, title = responsiveHeader.title.runs?.firstOrNull()?.text ?: error("Missing title for album $browseId"),
+                    artists = responsiveHeader.straplineTextOne?.runs?.let(PageHelper::extractArtists)?.takeIf { it.isNotEmpty() },
+                    year = responsiveHeader.subtitle.runs?.lastOrNull()?.text?.toIntOrNull(),
+                    thumbnail = responsiveHeader.thumbnail?.musicThumbnailRenderer?.thumbnail?.thumbnails?.lastOrNull()?.url.orEmpty(), explicit = false
                 )
                 val albumSongsList = if (withSongs) albumSongs(playlistId, albumItem).getOrThrow() else emptyList()
                 val performer = albumSongsList.firstOrNull()?.artists?.firstOrNull()?.takeIf { first -> first.name.isNotBlank() && albumSongsList.all { it.artists.firstOrNull()?.name == first.name } }
@@ -340,14 +345,14 @@ object YouTube {
             ArtistPage(
                 artist = ArtistItem(
                     id = browseId,
-                    title = response.header?.musicImmersiveHeaderRenderer?.title?.runs?.firstOrNull()?.text ?: response.header?.musicVisualHeaderRenderer?.title?.runs?.firstOrNull()?.text ?: response.header?.musicHeaderRenderer?.title?.runs?.firstOrNull()?.text!!,
+                    title = response.header?.musicImmersiveHeaderRenderer?.title?.runs?.firstOrNull()?.text ?: response.header?.musicVisualHeaderRenderer?.title?.runs?.firstOrNull()?.text ?: response.header?.musicHeaderRenderer?.title?.runs?.firstOrNull()?.text ?: error("Missing title for artist $browseId"),
                     thumbnail = response.header?.musicImmersiveHeaderRenderer?.thumbnail?.musicThumbnailRenderer?.getThumbnailUrl() ?: response.header?.musicVisualHeaderRenderer?.foregroundThumbnail?.musicThumbnailRenderer?.getThumbnailUrl() ?: response.header?.musicDetailHeaderRenderer?.thumbnail?.musicThumbnailRenderer?.getThumbnailUrl(),
                     channelId = channelId,
                     playEndpoint = response.contents?.singleColumnBrowseResultsRenderer?.tabs?.firstOrNull()?.tabRenderer?.content?.sectionListRenderer?.contents?.firstOrNull()?.musicShelfRenderer?.contents?.firstOrNull()?.musicResponsiveListItemRenderer?.overlay?.musicItemThumbnailOverlayRenderer?.content?.musicPlayButtonRenderer?.playNavigationEndpoint?.watchEndpoint,
                     shuffleEndpoint = response.header?.musicImmersiveHeaderRenderer?.playButton?.buttonRenderer?.navigationEndpoint?.watchEndpoint ?: response.contents?.singleColumnBrowseResultsRenderer?.tabs?.firstOrNull()?.tabRenderer?.content?.sectionListRenderer?.contents?.firstOrNull()?.musicShelfRenderer?.contents?.firstOrNull()?.musicResponsiveListItemRenderer?.navigationEndpoint?.watchPlaylistEndpoint,
                     radioEndpoint = response.header?.musicImmersiveHeaderRenderer?.startRadioButton?.buttonRenderer?.navigationEndpoint?.watchEndpoint,
                 ),
-                sections = response.contents?.singleColumnBrowseResultsRenderer?.tabs?.firstOrNull()?.tabRenderer?.content?.sectionListRenderer?.contents?.mapNotNull(ArtistPage::fromSectionListRendererContent)!!,
+                sections = response.contents?.singleColumnBrowseResultsRenderer?.tabs?.firstOrNull()?.tabRenderer?.content?.sectionListRenderer?.contents?.mapNotNull(ArtistPage::fromSectionListRendererContent).orEmpty(),
                 description = descriptionRuns?.joinToString(separator = "") { it.text },
                 subscriberCountText = response.header?.musicImmersiveHeaderRenderer?.subscriptionButton2?.subscribeButtonRenderer?.subscriberCountWithSubscribeText?.runs?.firstOrNull()?.text ?: response.header?.musicImmersiveHeaderRenderer?.subscriptionButton?.subscribeButtonRenderer?.longSubscriberCountText?.runs?.firstOrNull()?.text ?: response.header?.musicImmersiveHeaderRenderer?.subscriptionButton?.subscribeButtonRenderer?.shortSubscriberCountText?.runs?.firstOrNull()?.text,
                 monthlyListenerCount = response.header?.musicImmersiveHeaderRenderer?.monthlyListenerCount?.runs?.firstOrNull()?.text,
@@ -697,7 +702,9 @@ object YouTube {
     suspend fun accountInfo(): Result<AccountInfo> =
         runCatching {
             val response = innerTube.accountMenu(WEB_REMIX).body<AccountMenuResponse>()
-            response.actions.first().openPopupAction.popup.multiPageMenuRenderer.header!!.activeAccountHeaderRenderer.toAccountInfo()
+            val header = response.actions.firstOrNull()?.openPopupAction?.popup?.multiPageMenuRenderer?.header?.activeAccountHeaderRenderer
+                ?: error("Missing activeAccountHeaderRenderer")
+            header.toAccountInfo()
         }
 
     suspend fun moodAndGenres(): Result<List<MoodAndGenres>> =
@@ -998,7 +1005,7 @@ object YouTube {
         }.filter { !PageHelper.isInvalidArtistToken(it) }.toSet()
         if (missingNames.isEmpty()) return normalizedItems
         val resolved = coroutineScope {
-            missingNames.map { name -> async { val res = search(name, SearchFilter.FILTER_ARTIST).getOrNull(); name to (res?.items?.filterIsInstance<ArtistItem>()?.firstOrNull { it.title.trim().equals(name.trim(), ignoreCase = true) }?.id) } }.awaitAll().filter { it.second != null }.associate { it.first to it.second!! }
+            missingNames.map { name -> async { val res = search(name, SearchFilter.FILTER_ARTIST).getOrNull(); name to (res?.items?.filterIsInstance<ArtistItem>()?.firstOrNull { it.title.trim().equals(name.trim(), ignoreCase = true) }?.id) } }.awaitAll().mapNotNull { (name, id) -> id?.let { name to it } }.toMap()
         }
         fun Artist.resolve() = if (id == null) resolved[name]?.let { copy(id = it) } ?: this else this
         return normalizedItems.map { item ->
@@ -1026,7 +1033,7 @@ object YouTube {
         }.toSet()
         if (missingNames.isEmpty()) return emptyMap()
         return coroutineScope {
-            missingNames.map { name -> async { val res = search(name, SearchFilter.FILTER_ARTIST).getOrNull(); name to (res?.items?.filterIsInstance<ArtistItem>()?.firstOrNull { it.title.trim().equals(name.trim(), ignoreCase = true) }?.id) } }.awaitAll().filter { it.second != null }.associate { it.first to it.second!! }
+            missingNames.map { name -> async { val res = search(name, SearchFilter.FILTER_ARTIST).getOrNull(); name to (res?.items?.filterIsInstance<ArtistItem>()?.firstOrNull { it.title.trim().equals(name.trim(), ignoreCase = true) }?.id) } }.awaitAll().mapNotNull { (name, id) -> id?.let { name to it } }.toMap()
         }
     }
 

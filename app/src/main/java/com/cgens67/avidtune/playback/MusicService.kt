@@ -553,7 +553,8 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                     lastSkippedSegment = segmentToSkip
                     android.widget.Toast.makeText(this@MusicService, R.string.skipped_sponsor, android.widget.Toast.LENGTH_SHORT).show()
                 }
-                if (lastSkippedSegment != null && currentPos !in (lastSkippedSegment!!.first - 2000)..(lastSkippedSegment!!.second + 2000)) {
+                val skippedSegment = lastSkippedSegment
+                if (skippedSegment != null && currentPos !in (skippedSegment.first - 2000)..(skippedSegment.second + 2000)) {
                     lastSkippedSegment = null
                 }
                 val nextStart = segments.filter { it.first > currentPos }.minOfOrNull { it.first }
@@ -1013,9 +1014,10 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         }
         player.shuffleModeEnabled = false
 
-        if (queue.preloadItem != null) {
-            YTPlayerUtils.rememberTrackMetadata(queue.preloadItem)
-            player.setMediaItem(queue.preloadItem!!.toMediaItem())
+        val preloadItem = queue.preloadItem
+        if (preloadItem != null) {
+            YTPlayerUtils.rememberTrackMetadata(preloadItem)
+            player.setMediaItem(preloadItem.toMediaItem())
             player.prepare()
             player.playWhenReady = playWhenReady
         }
@@ -1024,7 +1026,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             val initialStatus = withContext(Dispatchers.IO) {
                 queue.getInitialStatus().filterExplicit(dataStore.get(HideExplicitKey, false))
             }
-            if (queue.preloadItem != null && player.playbackState == STATE_IDLE) return@launch
+            if (preloadItem != null && player.playbackState == STATE_IDLE) return@launch
 
             if (togetherSessionState.value is TogetherSessionState.Hosting || togetherSessionState.value is TogetherSessionState.Joined) {
                 queueTitle = getString(R.string.music_together)
@@ -1036,8 +1038,8 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             if (initialStatus.items.isEmpty()) return@launch
             initialStatus.items.forEach { YTPlayerUtils.rememberTrackMetadata(it.metadata) }
 
-            if (queue.preloadItem != null) {
-                val preloadedId = queue.preloadItem!!.id
+            if (preloadItem != null) {
+                val preloadedId = preloadItem.id
                 val foundIndex = initialStatus.items.indexOfFirst { it.mediaId == preloadedId }
                 val targetIndex = if (foundIndex != -1) foundIndex else initialStatus.mediaItemIndex
 
@@ -1882,7 +1884,8 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                 }
             }
             val PauseRemoteListenHistoryKey = booleanPreferencesKey("pauseRemoteListenHistory")
-            if (!dataStore.get(PauseRemoteListenHistoryKey, false)) {
+            val hasAuthCookie = !YouTube.cookie.isNullOrBlank()
+            if (hasAuthCookie && mediaItem.mediaId.isNotBlank() && !dataStore.get(PauseRemoteListenHistoryKey, false)) {
                 CoroutineScope(Dispatchers.IO).launch {
                     val cpn = (1..16).map { "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_".random() }.joinToString("")
                     YouTube.registerPlayback(

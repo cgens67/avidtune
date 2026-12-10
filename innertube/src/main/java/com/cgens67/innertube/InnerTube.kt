@@ -39,6 +39,7 @@ import io.ktor.http.isSuccess
 import io.ktor.http.userAgent
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.utils.io.jvm.javaio.toByteReadChannel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -234,29 +235,63 @@ class InnerTube(
     ): Boolean {
         val transport = innerTubeX
         val session = transport.sessionSnapshot()
-        if (session.cookie.isNullOrBlank() || !isHistoryEnabled()) return false
-        val response = transport.playerWithSessionBound(
-            client = YouTubeClient.WEB_REMIX.toInnerTubeX(),
-            videoId = videoId,
-            playlistId = null,
-            signatureTimestamp = null,
-            poToken = null,
-            requestVisitorData = null,
-            requestSession = session,
-        ).requireSuccess("playbackTracking").body<PlayerResponse>()
-        val trackingUrl = requireNotNull(response.playbackTracking?.videostatsPlaybackUrl?.baseUrl) {
-            "No playback tracking URL returned"
+        if (videoId.isBlank() || session.cookie.isNullOrBlank() || !isHistoryEnabled()) return false
+
+        val candidateClients = listOf(
+            YouTubeClient.WEB_REMIX,
+            YouTubeClient.TVHTML5_SIMPLY_EMBEDDED_PLAYER,
+            YouTubeClient.WEB,
+        )
+
+        for (candidateClient in candidateClients) {
+            if (transport !== innerTubeX || transport.sessionSnapshot() != session || !isHistoryEnabled()) {
+                return false
+            }
+
+            val playerHttpResponse = try {
+                transport.playerWithSessionBound(
+                    client = candidateClient.toInnerTubeX(),
+                    videoId = videoId,
+                    playlistId = null,
+                    signatureTimestamp = null,
+                    poToken = null,
+                    requestVisitorData = null,
+                    requestSession = session,
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (candidateClient == YouTubeClient.WEB_REMIX) throw e
+                continue
+            }
+
+            if (!playerHttpResponse.status.isSuccess()) {
+                if (candidateClient == YouTubeClient.WEB_REMIX) {
+                    playerHttpResponse.requireSuccess("playbackTracking")
+                } else {
+                    playerHttpResponse.bodyAsChannel().cancel(null)
+                    continue
+                }
+            }
+
+            val response = playerHttpResponse.body<PlayerResponse>()
+            val trackingUrl = response.playbackTracking?.videostatsPlaybackUrl?.baseUrl?.takeIf { it.isNotBlank() }
+                ?: continue
+
+            require(Url(trackingUrl).encodedPath == "/api/stats/playback") { "Invalid playback tracking URL" }
+            if (transport !== innerTubeX || transport.sessionSnapshot() != session || !isHistoryEnabled()) return false
+
+            transport.registerPlaybackWithSession(
+                client = candidateClient.toInnerTubeX(),
+                url = trackingUrl,
+                cpn = cpn,
+                playlistId = null,
+                requestSession = session,
+            ).requireSuccess("registerPlayback")
+            return true
         }
-        require(Url(trackingUrl).encodedPath == "/api/stats/playback") { "Invalid playback tracking URL" }
-        if (transport !== innerTubeX || transport.sessionSnapshot() != session || !isHistoryEnabled()) return false
-        transport.registerPlaybackWithSession(
-            client = YouTubeClient.WEB_REMIX.toInnerTubeX(),
-            url = trackingUrl,
-            cpn = cpn,
-            playlistId = null,
-            requestSession = session,
-        ).requireSuccess("registerPlayback")
-        return true
+
+        return false
     }
 
     suspend fun browse(

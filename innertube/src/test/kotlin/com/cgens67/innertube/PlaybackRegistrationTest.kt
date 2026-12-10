@@ -96,6 +96,42 @@ class PlaybackRegistrationTest {
         }
     }
 
+    @Test
+    fun missingTrackingUrlFallsBackAndReturnsFalseWithoutThrowing() = runBlocking {
+        var callCount = 0
+        val fallbackEngine = MockEngine { request ->
+            when (request.url.encodedPath) {
+                "/youtubei/v1/player" -> {
+                    callCount++
+                    if (callCount == 2) {
+                        respond(playerResponse(), headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                    } else {
+                        respond("""{"playabilityStatus":{"status":"OK"}}""", headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                    }
+                }
+                "/api/stats/playback" -> respond("")
+                else -> error("Unexpected ${request.url.encodedPath}")
+            }
+        }
+        client(fallbackEngine).use { client ->
+            val api = InnerTube(client).apply { cookie = "SAPISID=test-session" }
+            assertTrue(api.registerPlayback("song", "fallback-nonce"))
+            assertEquals(
+                listOf("/youtubei/v1/player", "/youtubei/v1/player", "/api/stats/playback"),
+                fallbackEngine.requestHistory.map { it.url.encodedPath },
+            )
+        }
+
+        val emptyEngine = MockEngine {
+            respond("""{"playabilityStatus":{"status":"UNPLAYABLE"}}""", headers = headersOf(HttpHeaders.ContentType, "application/json"))
+        }
+        client(emptyEngine).use { client ->
+            val api = InnerTube(client).apply { cookie = "SAPISID=test-session" }
+            assertFalse(api.registerPlayback("song", "missing-nonce"))
+            assertEquals(3, emptyEngine.requestHistory.size)
+        }
+    }
+
     private fun client(engine: MockEngine) = HttpClient(engine) {
         install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
     }

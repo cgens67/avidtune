@@ -149,9 +149,10 @@ data class HomePage(
                                 }
                             }
                             ?.let {
+                                val albumId = it.navigationEndpoint?.browseEndpoint?.browseId ?: return@let null
                                 Album(
                                     name = it.text,
-                                    id = it.navigationEndpoint?.browseEndpoint?.browseId!!,
+                                    id = albumId,
                                 )
                             }
                             ?: secondaryLine
@@ -162,9 +163,10 @@ data class HomePage(
                                     ep != null && !ep.isArtistEndpoint && !ep.browseId.startsWith("UC")
                                 }
                                 ?.let {
+                                    val albumId = it.navigationEndpoint?.browseEndpoint?.browseId ?: return@let null
                                     Album(
                                         name = it.text,
-                                        id = it.navigationEndpoint?.browseEndpoint?.browseId!!,
+                                        id = albumId,
                                     )
                                 },
                     duration =

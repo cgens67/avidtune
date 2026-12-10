@@ -61,11 +61,12 @@ data class AlbumPage(
                     album?.let {
                         Album(it.title, it.browseId)
                     } ?: renderer.flexColumns.getOrNull(2)?.musicResponsiveListItemFlexColumnRenderer?.text?.runs?.firstOrNull()?.let {
+                        val albumId = it.navigationEndpoint?.browseEndpoint?.browseId ?: return null
                         Album(
                             name = it.text,
-                            id = it.navigationEndpoint?.browseEndpoint?.browseId!!,
+                            id = albumId,
                         )
-                    }!!,
+                    },
                 duration =
                     renderer.fixedColumns
                         ?.firstOrNull()
@@ -76,7 +77,7 @@ data class AlbumPage(
                         ?.text
                         ?.parseTime() ?: return null,
                 musicVideoType = renderer.musicVideoType,
-                thumbnail = renderer.thumbnail?.getThumbnailUrl() ?: album?.thumbnail!!,
+                thumbnail = renderer.thumbnail?.getThumbnailUrl() ?: album?.thumbnail.orEmpty(),
                 explicit = renderer.badges?.find {
                     it.musicInlineBadgeRenderer?.icon?.iconType == "MUSIC_EXPLICIT_BADGE"
                 } != null,

@@ -450,8 +450,9 @@ object YTPlayerUtils {
 
             if (title.isBlank() && preFetchedDetails != null) {
                 title = preFetchedDetails.title.orEmpty().trim()
-                if (artists.isEmpty() && !preFetchedDetails.author.isNullOrBlank()) {
-                    artists = listOf(preFetchedDetails.author!!)
+                val preFetchedAuthor = preFetchedDetails.author?.trim()
+                if (artists.isEmpty() && !preFetchedAuthor.isNullOrEmpty()) {
+                    artists = listOf(preFetchedAuthor)
                     artistsAreLikelyUploader = true
                 }
                 if (durationSec == null) {
@@ -480,8 +481,9 @@ object YTPlayerUtils {
                 val mediaInfo = YouTube.getMediaInfo(videoId).getOrNull()
                 if (mediaInfo != null) {
                     title = mediaInfo.title.orEmpty().trim()
-                    if (artists.isEmpty() && !mediaInfo.author.isNullOrBlank()) {
-                        artists = listOf(mediaInfo.author!!.trim())
+                    val mediaAuthor = mediaInfo.author?.trim()
+                    if (artists.isEmpty() && !mediaAuthor.isNullOrEmpty()) {
+                        artists = listOf(mediaAuthor)
                         artistsAreLikelyUploader = true
                     }
                 }
@@ -491,8 +493,9 @@ object YTPlayerUtils {
                 val meta = playerResponseForMetadata(videoId).getOrNull()?.videoDetails
                 if (meta != null) {
                     title = meta.title.orEmpty().trim()
-                    if (artists.isEmpty() && !meta.author.isNullOrBlank()) {
-                        artists = listOf(meta.author!!)
+                    val metaAuthor = meta.author?.trim()
+                    if (artists.isEmpty() && !metaAuthor.isNullOrEmpty()) {
+                        artists = listOf(metaAuthor)
                         artistsAreLikelyUploader = true
                     }
                     if (durationSec == null) {
