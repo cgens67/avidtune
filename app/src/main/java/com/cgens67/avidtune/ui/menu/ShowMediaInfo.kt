@@ -47,6 +47,7 @@ fun MediaInfoBottomSheet(videoId: String, onDismiss: () -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) }
     ) {
         ShowMediaInfo(videoId) {
@@ -375,7 +376,7 @@ fun ColumnScope.ShowMediaInfo(videoId: String, onClose: () -> Unit) {
                             } else {
                                 Card(
                                     modifier = Modifier.fillMaxWidth(),
-                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
                                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                                 ) {
                                     Column(
@@ -488,7 +489,7 @@ fun ColumnScope.ShowMediaInfo(videoId: String, onClose: () -> Unit) {
                                                         .clickable(enabled = value != unk) { copyToClip(value) }
                                                         .testTag("media_info_stat_$tagKey"),
                                                     colors = CardDefaults.cardColors(
-                                                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                                                     ),
                                                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                                                 ) {
@@ -530,7 +531,7 @@ fun ColumnScope.ShowMediaInfo(videoId: String, onClose: () -> Unit) {
 private fun CompactInfoGrid(items: List<Pair<String, String>>, onCopy: (String) -> Unit) =
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
@@ -576,7 +577,7 @@ private fun CompactInfoGrid(items: List<Pair<String, String>>, onCopy: (String) 
 private fun PendingCard(t: String, m: String) =
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
@@ -596,7 +597,7 @@ private fun PendingCard(t: String, m: String) =
 private fun RetryInfoCard(title: String, message: String, onRetry: () -> Unit) =
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(

@@ -670,9 +670,9 @@ class PoTokenWebView private constructor(
                     throw new Error('ODM:Invalid - result is not Uint8Array, got: ' + Object.prototype.toString.call(result));
                   }
 
-                  // Validate token size (expected 110-128 bytes per BgUtils documentation)
-                  if (result.length < 100 || result.length > 140) {
-                    console.warn('[obtainPoToken] Token size ' + result.length + ' bytes may be outside expected range (110-128)');
+                  // Validate token size (modern PoTokens commonly vary between ~64 and ~256 bytes)
+                  if (result.length < 64 || result.length > 256) {
+                    console.warn('[obtainPoToken] Token size ' + result.length + ' bytes is outside expected range (64-256)');
                   }
 
                   return result;

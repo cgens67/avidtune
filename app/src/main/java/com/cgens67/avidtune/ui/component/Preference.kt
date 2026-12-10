@@ -44,7 +44,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -65,7 +67,7 @@ val LocalHighlightedSettingKey = compositionLocalOf<String?> { null }
 @OptIn(ExperimentalFoundationApi::class)
 fun Modifier.highlightSetting(
     vararg keys: String,
-    cornerRadius: Dp = 14.dp,
+    cornerRadius: Dp = 20.dp,
 ): Modifier = composed {
     val activeKey = LocalHighlightedSettingKey.current
     val isTarget = activeKey != null && activeKey in keys
@@ -106,20 +108,32 @@ fun Modifier.highlightSetting(
         .bringIntoViewRequester(bringIntoViewRequester)
         .drawWithContent {
             val alpha = highlightAnim.value
+            val insetPx = 4.dp.toPx()
+            val strokePx = 2.dp.toPx()
+            val hasRoom = size.width > insetPx * 2f && size.height > insetPx * 2f
+            val rectTopLeft = if (hasRoom) Offset(insetPx, insetPx) else Offset.Zero
+            val rectSize = if (hasRoom) {
+                Size(size.width - insetPx * 2f, size.height - insetPx * 2f)
+            } else {
+                size
+            }
+            val radiusPx = cornerRadius.toPx()
             if (alpha > 0f) {
-                val radiusPx = cornerRadius.toPx()
                 drawRoundRect(
                     color = highlightColor.copy(alpha = 0.22f * alpha),
+                    topLeft = rectTopLeft,
+                    size = rectSize,
                     cornerRadius = CornerRadius(radiusPx, radiusPx),
                 )
             }
             drawContent()
             if (alpha > 0f) {
-                val radiusPx = cornerRadius.toPx()
                 drawRoundRect(
                     color = highlightColor.copy(alpha = 0.75f * alpha),
+                    topLeft = rectTopLeft,
+                    size = rectSize,
                     cornerRadius = CornerRadius(radiusPx, radiusPx),
-                    style = Stroke(width = 2.dp.toPx()),
+                    style = Stroke(width = strokePx),
                 )
             }
         }

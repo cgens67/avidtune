@@ -128,6 +128,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
@@ -845,7 +846,7 @@ fun BottomSheetPlayer(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = PlayerHorizontalPadding),
+                                .padding(horizontal = 20.dp),
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 PlayerTitleSection(
@@ -925,7 +926,8 @@ fun BottomSheetPlayer(
                                 sliderPosition = null
                             },
                             currentSkipSegments = currentSkipSegments,
-                            sponsorBlockEnabled = sponsorBlockEnabled
+                            sponsorBlockEnabled = sponsorBlockEnabled,
+                            horizontalPadding = 20.dp,
                         )
 
                         Spacer(Modifier.height(4.dp))
@@ -934,7 +936,8 @@ fun BottomSheetPlayer(
                             sliderPosition = sliderPosition,
                             position = position,
                             duration = duration,
-                            textBackgroundColor = TextBackgroundColor
+                            textBackgroundColor = TextBackgroundColor,
+                            horizontalPadding = 20.dp,
                         )
 
                         Spacer(Modifier.height(12.dp))
@@ -1538,6 +1541,7 @@ fun PlayerSliderV4(
     onValueChangeFinished: () -> Unit,
     currentSkipSegments: List<Pair<Long, Long>> = emptyList(),
     sponsorBlockEnabled: Boolean = false,
+    horizontalPadding: Dp = PlayerHorizontalPadding,
 ) {
     val sponsorFractions = remember(currentSkipSegments, duration, sponsorBlockEnabled) {
         if (!sponsorBlockEnabled || duration <= 0L) emptyList()
@@ -1579,7 +1583,7 @@ fun PlayerSliderV4(
                         sponsorSegments = sponsorFractions
                     )
                 },
-                modifier = Modifier.padding(horizontal = PlayerHorizontalPadding),
+                modifier = Modifier.padding(horizontal = horizontalPadding),
             )
         }
         SliderStyle.DEFAULT -> {
@@ -1587,7 +1591,7 @@ fun PlayerSliderV4(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = PlayerHorizontalPadding)
+                    .padding(horizontal = horizontalPadding)
             ) {
                 Slider(
                     value = (sliderPosition ?: position).toFloat(),
@@ -1624,7 +1628,7 @@ fun PlayerSliderV4(
                 sponsorSegments = sponsorFractions,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = PlayerHorizontalPadding)
+                    .padding(horizontal = horizontalPadding)
             )
         }
         SliderStyle.SLIM -> {
@@ -1641,7 +1645,7 @@ fun PlayerSliderV4(
                 sponsorSegments = sponsorFractions,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = PlayerHorizontalPadding)
+                    .padding(horizontal = horizontalPadding)
             )
         }
     }
@@ -1653,13 +1657,14 @@ fun PlayerTimeLabelV4(
     position: Long,
     duration: Long,
     textBackgroundColor: Color,
+    horizontalPadding: Dp = PlayerHorizontalPadding,
 ) {
     Row(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = PlayerHorizontalPadding + 4.dp),
+            .padding(horizontal = horizontalPadding + 2.dp),
     ) {
         Text(
             text = makeTimeString(sliderPosition ?: position),

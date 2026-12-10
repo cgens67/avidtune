@@ -390,14 +390,14 @@ fun Queue(
                                                     )
                                                 }
                                             }) {
-                                                Icon(painterResource(R.drawable.more_vert), stringResource(R.string.more_options), tint = effectiveOnBgColor)
+                                                Icon(painterResource(R.drawable.more_vert), stringResource(R.string.more_options))
                                             }
                                             if (!locked) {
                                                 IconButton(
                                                     onClick = {},
                                                     modifier = Modifier.draggableHandle().graphicsLayer { alpha = 0.99f }
                                                 ) {
-                                                    Icon(painterResource(R.drawable.drag_handle), stringResource(R.string.drag_to_reorder), tint = effectiveOnBgColor)
+                                                    Icon(painterResource(R.drawable.drag_handle), stringResource(R.string.drag_to_reorder))
                                                 }
                                             }
                                         },
