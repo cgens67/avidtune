@@ -13,6 +13,7 @@ data class YouTubeClient(
     val deviceMake: String? = null,
     val deviceModel: String? = null,
     val androidSdkVersion: String? = null,
+    val platform: String? = null,
     val buildId: String? = null,
     val cronetVersion: String? = null,
     val packageName: String? = null,
@@ -23,11 +24,15 @@ data class YouTubeClient(
     val isEmbedded: Boolean = false,
     val useWebPoTokens: Boolean = false,
     val requirePoToken: Boolean = false,
+    val poTokenBinding: String = "VIDEO_ID",
     val includeUserAgentInContext: Boolean = false,
+    val useSabr: Boolean = false,
+    val useMusicPlayerEndpoint: Boolean = false,
+    val skipPlayerResponseValidation: Boolean = false,
 ) {
     companion object {
         const val USER_AGENT_WEB = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0"
-        const val USER_AGENT_MOBILE_WEB = "Mozilla/5.0 (Android 14; Mobile; rv:140.0) Gecko/140.0 Firefox/140.0"
+        const val USER_AGENT_MOBILE_WEB = "Mozilla/5.0 (iPad; CPU OS 16_7_10 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1,gzip(gfe)"
 
         const val ORIGIN_YOUTUBE = "https://www.youtube.com"
         const val REFERER_YOUTUBE = "$ORIGIN_YOUTUBE/"
@@ -37,15 +42,17 @@ data class YouTubeClient(
 
         val WEB = YouTubeClient(
             clientName = "WEB",
-            clientVersion = "2.20260213.00.00",
+            clientVersion = "2.20260708.00.00",
             clientId = "1",
             userAgent = USER_AGENT_WEB,
             loginSupported = true,
+            useSignatureTimestamp = true,
+            useWebPoTokens = true,
         )
 
         val WEB_REMIX = YouTubeClient(
             clientName = "WEB_REMIX",
-            clientVersion = "1.20260828.01.00",
+            clientVersion = "1.20260707.12.00",
             clientId = "67",
             userAgent = USER_AGENT_WEB,
             loginSupported = true,
@@ -54,22 +61,23 @@ data class YouTubeClient(
         )
 
         /**
-         * YouTube Mobile Web client — does NOT require PoToken for unauthenticated streaming.
-         * This is the equivalent of what Brave/Chrome Mobile sends when playing YouTube without login.
-         * Uses clientId=2 which YouTube treats as a trusted mobile browser.
+         * YouTube Mobile Web client.
          */
         val MWEB = YouTubeClient(
             clientName = "MWEB",
-            clientVersion = "2.20260828.03.00",
+            clientVersion = "2.20260708.05.00",
             clientId = "2",
             userAgent = USER_AGENT_MOBILE_WEB,
-            loginSupported = false,
+            friendlyName = "Mobile Web",
+            loginSupported = true,
             useSignatureTimestamp = true,
+            useWebPoTokens = true,
+            includeUserAgentInContext = true,
         )
 
         val WEB_CREATOR = YouTubeClient(
             clientName = "WEB_CREATOR",
-            clientVersion = "1.20260213.00.00",
+            clientVersion = "1.20260708.06.00",
             clientId = "62",
             userAgent = USER_AGENT_WEB,
             loginSupported = true,
@@ -97,6 +105,8 @@ data class YouTubeClient(
             useSignatureTimestamp = true,
             useWebPoTokens = true,
             requirePoToken = true,
+            poTokenBinding = "VISITOR_DATA",
+            useMusicPlayerEndpoint = true,
         )
 
         /**
@@ -107,43 +117,60 @@ data class YouTubeClient(
             clientName = "TVHTML5_SIMPLY_EMBEDDED_PLAYER",
             clientVersion = "2.0",
             clientId = "85",
-            userAgent = "Mozilla/5.0 (PlayStation; PlayStation 4/12.02) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.4 Safari/605.1.15",
-            loginSupported = true,
+            userAgent = TVHTML5.userAgent,
+            friendlyName = "TVHTML5 Simply Embedded",
+            loginSupported = false,
             loginRequired = false,
             useSignatureTimestamp = true,
             isEmbedded = true,
+            useWebPoTokens = true,
+            requirePoToken = true,
+            poTokenBinding = "VISITOR_DATA",
         )
 
         val IOS = YouTubeClient(
             clientName = "IOS",
-            clientVersion = "21.03.1",
+            clientVersion = "21.26.4",
             clientId = "5",
-            userAgent = "com.google.ios.youtube/21.03.1 (iPhone16,2; U; CPU iOS 18_2 like Mac OS X;)",
-            osVersion = "18.2.22C152",
+            userAgent = "com.google.ios.youtube/21.26.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
+            osName = "iPhone",
+            osVersion = "18.3.2.22D82",
+            deviceMake = "Apple",
+            deviceModel = "iPhone16,2",
+            friendlyName = "iOS",
+            includeUserAgentInContext = true,
         )
 
         val MOBILE = YouTubeClient(
             clientName = "ANDROID",
-            clientVersion = "21.03.38",
+            clientVersion = "21.26.364",
             clientId = "3",
-            userAgent = "com.google.android.youtube/21.03.38 (Linux; U; Android 14) gzip",
+            userAgent = "com.google.android.youtube/21.26.364 (Linux; U; Android 11) gzip",
+            osName = "Android",
+            osVersion = "11",
+            androidSdkVersion = "30",
+            friendlyName = "Android",
             loginSupported = true,
-            useSignatureTimestamp = true
+            useSignatureTimestamp = true,
+            includeUserAgentInContext = true,
         )
 
         /**
          * Video not playable: Paid / Movie / Private / Age-restricted.
          * Note: The 'Authorization' key must be excluded from the header.
-         * For some reason, PoToken is not required.
          */
         val ANDROID_NO_SDK = YouTubeClient(
             clientName = "ANDROID",
-            clientVersion = "21.03.38",
+            clientVersion = "21.26.364",
             clientId = "3",
-            userAgent = "com.google.android.youtube/21.03.38 (Linux; U; Android 14) gzip",
+            userAgent = "com.google.android.youtube/21.26.364 (Linux; U; Android 11) gzip",
+            osName = "Android",
+            osVersion = "11",
+            androidSdkVersion = "30",
             friendlyName = "Android No SDK",
             loginSupported = false,
-            useSignatureTimestamp = false
+            useSignatureTimestamp = false,
+            includeUserAgentInContext = true,
         )
 
         val ANDROID_VR_NO_AUTH = YouTubeClient(
@@ -154,6 +181,7 @@ data class YouTubeClient(
             loginSupported = false,
             useSignatureTimestamp = false,
             includeUserAgentInContext = true,
+            useMusicPlayerEndpoint = true,
         )
 
         val ANDROID_VR_1_65_10 = YouTubeClient(
@@ -170,6 +198,7 @@ data class YouTubeClient(
             loginSupported = false,
             useSignatureTimestamp = false,
             includeUserAgentInContext = true,
+            useMusicPlayerEndpoint = true,
         )
 
         /**
@@ -191,7 +220,9 @@ data class YouTubeClient(
             packageName = "com.google.android.apps.youtube.vr.oculus",
             friendlyName = "Android VR 1.61",
             loginSupported = false,
-            useSignatureTimestamp = false
+            useSignatureTimestamp = false,
+            includeUserAgentInContext = true,
+            useMusicPlayerEndpoint = true,
         )
 
         /**
@@ -213,7 +244,9 @@ data class YouTubeClient(
             packageName = "com.google.android.apps.youtube.vr.oculus",
             friendlyName = "Android VR 1.43",
             loginSupported = false,
-            useSignatureTimestamp = false
+            useSignatureTimestamp = false,
+            includeUserAgentInContext = true,
+            useMusicPlayerEndpoint = true,
         )
 
         /**
@@ -234,24 +267,44 @@ data class YouTubeClient(
             packageName = "com.google.android.apps.youtube.creator",
             friendlyName = "Android Studio",
             loginSupported = true,
-            useSignatureTimestamp = true
+            loginRequired = true,
+            useSignatureTimestamp = true,
+            includeUserAgentInContext = true,
         )
 
         /**
-         * Internal YT client for an unreleased YT client. May stop working at any time.
+         * Apple Vision Pro client (uses YouTube Music endpoint).
          */
         val VISIONOS = YouTubeClient(
             clientName = "VISIONOS",
-            clientVersion = "0.1",
+            clientVersion = "1.02",
             clientId = "101",
-            userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+            userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15",
             osName = "visionOS",
-            osVersion = "1.3.21O771",
+            osVersion = "26.5.23O471",
             deviceMake = "Apple",
-            deviceModel = "RealityDevice14,1",
+            deviceModel = "RealityDevice17,1",
             friendlyName = "visionOS",
             loginSupported = false,
-            useSignatureTimestamp = false
+            useSignatureTimestamp = false,
+            useMusicPlayerEndpoint = true,
+        )
+
+        val VISIONOS_0_1 = YouTubeClient(
+            clientName = "VISIONOS",
+            clientVersion = "0.1",
+            clientId = "101",
+            userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15",
+            osName = "VISION_OS",
+            osVersion = "1.3",
+            deviceMake = "Apple",
+            deviceModel = "RealityDevice14,1",
+            platform = "MOBILE",
+            friendlyName = "visionOS 0.1",
+            loginSupported = false,
+            useSignatureTimestamp = false,
+            useMusicPlayerEndpoint = true,
+            skipPlayerResponseValidation = true,
         )
 
         /**
@@ -260,9 +313,9 @@ data class YouTubeClient(
          */
         val IPADOS = YouTubeClient(
             clientName = "IOS",
-            clientVersion = "21.03.3",
+            clientVersion = "21.26.4",
             clientId = "5",
-            userAgent = "com.google.ios.youtube/21.03.3 (iPad7,6; U; CPU iPadOS 17_7_10 like Mac OS X; en-US)",
+            userAgent = "com.google.ios.youtube/21.26.4 (iPad7,6; U; CPU iPadOS 17_7_10 like Mac OS X; en-US)",
             osName = "iPadOS",
             osVersion = "17.7.10.21H450",
             deviceMake = "Apple",
@@ -270,7 +323,7 @@ data class YouTubeClient(
             friendlyName = "iPadOS",
             loginSupported = false,
             useSignatureTimestamp = false,
-            packageName = "com.google.ios.youtube"
+            includeUserAgentInContext = true,
         )
     }
 }

@@ -1560,9 +1560,10 @@ fun PlayerSliderV4(
 ) {
     val hasValidDuration = duration != C.TIME_UNSET && duration > 0L
     val isUnboundedLive = isLive && (!hasValidDuration || !isSeekable)
-    val sliderEnabled = !isUnboundedLive && hasValidDuration
-    val effectiveValue = if (isUnboundedLive) 1f else (sliderPosition ?: position).toFloat()
-    val effectiveRange = if (isUnboundedLive) 0f..1f else 0f..(if (hasValidDuration) duration.toFloat() else 0f)
+    if (isUnboundedLive) return
+    val sliderEnabled = hasValidDuration
+    val effectiveValue = (sliderPosition ?: position).toFloat()
+    val effectiveRange = 0f..(if (hasValidDuration) duration.toFloat() else 0f)
 
     val sponsorFractions = remember(currentSkipSegments, duration, sponsorBlockEnabled, isLive) {
         if (isLive || !sponsorBlockEnabled || !hasValidDuration) emptyList()

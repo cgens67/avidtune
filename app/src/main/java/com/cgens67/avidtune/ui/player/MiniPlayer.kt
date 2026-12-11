@@ -578,19 +578,17 @@ fun ModernMiniPlayerContent(
                         }
                     }
             ) {
-                androidx.compose.material3.CircularProgressIndicator(
-                    progress = {
-                        when {
-                            isLive && duration <= 0L -> 1f
-                            duration > 0L -> (position.toFloat() / duration).coerceIn(0f, 1f)
-                            else -> 0f
-                        }
-                    },
-                    modifier = Modifier.fillMaxSize(),
-                    color = primaryColor,
-                    trackColor = outlineColor.copy(alpha = 0.2f),
-                    strokeWidth = 2.dp
-                )
+                if (!isLive || duration > 0L) {
+                    androidx.compose.material3.CircularProgressIndicator(
+                        progress = {
+                            if (duration > 0L) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                        color = primaryColor,
+                        trackColor = outlineColor.copy(alpha = 0.2f),
+                        strokeWidth = 2.dp
+                    )
+                }
                 Icon(
                     painter = painterResource(
                         when {
@@ -688,22 +686,20 @@ fun AppleMiniPlayerContent(
         }
 
         // Bottom Progress Bar
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(3.dp)
-                .align(Alignment.BottomCenter)
-                .drawWithContent {
-                    val progress = when {
-                        isLive && duration <= 0L -> 1f
-                        duration > 0L -> (position.toFloat() / duration).coerceIn(0f, 1f)
-                        else -> 0f
+        if (!isLive || duration > 0L) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(3.dp)
+                    .align(Alignment.BottomCenter)
+                    .drawWithContent {
+                        val progress = if (duration > 0L) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
+                        val trackColor = outlineColor.copy(alpha = 0.2f)
+                        drawRect(trackColor)
+                        drawRect(primaryColor, size = Size(size.width * progress, size.height))
                     }
-                    val trackColor = outlineColor.copy(alpha = 0.2f)
-                    drawRect(trackColor)
-                    drawRect(primaryColor, size = Size(size.width * progress, size.height))
-                }
-        )
+            )
+        }
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -920,7 +916,7 @@ fun VinylMiniPlayerContent(
     val secondaryColor = if (isLiveMesh) Color.White.copy(alpha = 0.72f) else MaterialTheme.colorScheme.onSurfaceVariant
     val borderColor = if (isLiveMesh) Color.White.copy(alpha = 0.16f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
     val progress = when {
-        isLive && duration <= 0L -> 1f
+        isLive && duration <= 0L -> 0f
         duration > 0L -> (position.toFloat() / duration).coerceIn(0f, 1f)
         else -> 0f
     }
@@ -953,16 +949,18 @@ fun VinylMiniPlayerContent(
         }
 
         // Thin bottom progress accent
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(2.5.dp)
-                .align(Alignment.BottomCenter)
-                .drawWithContent {
-                    drawRect(onSurfaceColor.copy(alpha = 0.12f))
-                    drawRect(primaryColor, size = Size(size.width * progress, size.height))
-                }
-        )
+        if (!isLive || duration > 0L) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.5.dp)
+                    .align(Alignment.BottomCenter)
+                    .drawWithContent {
+                        drawRect(onSurfaceColor.copy(alpha = 0.12f))
+                        drawRect(primaryColor, size = Size(size.width * progress, size.height))
+                    }
+            )
+        }
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -1094,12 +1092,14 @@ fun VinylMiniPlayerContent(
                         }
                     }
             ) {
-                CircularWavyProgressIndicator(
-                    progress = { progress },
-                    modifier = Modifier.fillMaxSize(),
-                    color = primaryColor,
-                    trackColor = Color.Transparent,
-                )
+                if (!isLive || duration > 0L) {
+                    CircularWavyProgressIndicator(
+                        progress = { progress },
+                        modifier = Modifier.fillMaxSize(),
+                        color = primaryColor,
+                        trackColor = Color.Transparent,
+                    )
+                }
                 Icon(
                     painter = painterResource(
                         when {
@@ -1171,7 +1171,7 @@ fun DockedBarMiniPlayerContent(
     val onSurfaceColor = if (isLiveMesh) Color.White else MaterialTheme.colorScheme.onSurface
     val secondaryColor = if (isLiveMesh) Color.White.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant
     val progress = when {
-        isLive && duration <= 0L -> 1f
+        isLive && duration <= 0L -> 0f
         duration > 0L -> (position.toFloat() / duration).coerceIn(0f, 1f)
         else -> 0f
     }
@@ -1190,16 +1190,18 @@ fun DockedBarMiniPlayerContent(
         }
 
         // Top linear progress bar
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(3.dp)
-                .align(Alignment.TopCenter)
-                .drawWithContent {
-                    drawRect(onSurfaceColor.copy(alpha = 0.1f))
-                    drawRect(primaryColor, size = Size(size.width * progress, size.height))
-                }
-        )
+        if (!isLive || duration > 0L) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(3.dp)
+                    .align(Alignment.TopCenter)
+                    .drawWithContent {
+                        drawRect(onSurfaceColor.copy(alpha = 0.1f))
+                        drawRect(primaryColor, size = Size(size.width * progress, size.height))
+                    }
+            )
+        }
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -1396,7 +1398,7 @@ fun CompactCapsuleMiniPlayerContent(
     val onSurfaceColor = if (isLiveMesh) Color.White else MaterialTheme.colorScheme.onSurface
     val secondaryColor = if (isLiveMesh) Color.White.copy(alpha = 0.72f) else MaterialTheme.colorScheme.onSurfaceVariant
     val progress = when {
-        isLive && duration <= 0L -> 1f
+        isLive && duration <= 0L -> 0f
         duration > 0L -> (position.toFloat() / duration).coerceIn(0f, 1f)
         else -> 0f
     }
@@ -1411,10 +1413,12 @@ fun CompactCapsuleMiniPlayerContent(
             .border(1.dp, onSurfaceColor.copy(alpha = 0.1f), CircleShape)
             .drawWithContent {
                 drawContent()
-                drawRect(
-                    color = primaryColor.copy(alpha = 0.09f),
-                    size = Size(size.width * progress, size.height)
-                )
+                if (progress > 0f) {
+                    drawRect(
+                        color = primaryColor.copy(alpha = 0.09f),
+                        size = Size(size.width * progress, size.height)
+                    )
+                }
             }
     ) {
         if (isLiveMesh) {
@@ -1780,14 +1784,10 @@ private fun MiniPlayerArtwork(
                 color = progressColor,
                 trackColor = progressTrackColor
             )
-        } else {
+        } else if (!isLive || duration > 0L) {
             CircularWavyProgressIndicator(
                 progress = {
-                    when {
-                        isLive && duration <= 0L -> 1f
-                        duration > 0L -> (position.toFloat() / duration).coerceIn(0f, 1f)
-                        else -> 0f
-                    }
+                    if (duration > 0L) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
                 },
                 modifier = Modifier.fillMaxSize(),
                 color = progressColor,

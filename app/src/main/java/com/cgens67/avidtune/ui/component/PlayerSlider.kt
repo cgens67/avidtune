@@ -1,17 +1,12 @@
 package com.cgens67.avidtune.ui.component
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -32,6 +27,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
@@ -49,16 +46,16 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.cgens67.avidtune.R
 import kotlin.math.PI
 import kotlin.math.abs
@@ -619,96 +616,90 @@ fun LiveStatusBadge(
     isPlaying: Boolean,
     modifier: Modifier = Modifier,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
-    containerColor: Color = contentColor.copy(alpha = 0.14f),
+    containerColor: Color = contentColor.copy(alpha = 0.12f),
     dotColor: Color = MaterialTheme.colorScheme.error,
     compact: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
-    val dotScale = if (isPlaying) {
-        val infiniteTransition = rememberInfiniteTransition(label = "liveDotPulse")
-        val animatedScale by infiniteTransition.animateFloat(
-            initialValue = 0.75f,
-            targetValue = 1.25f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 850, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse,
-            ),
-            label = "liveDotScale",
-        )
-        animatedScale
-    } else {
-        1f
-    }
-
-    val dotAlpha = if (isPlaying) {
-        val infiniteTransition = rememberInfiniteTransition(label = "liveDotGlow")
-        val animatedAlpha by infiniteTransition.animateFloat(
-            initialValue = 0.55f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 850, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse,
-            ),
-            label = "liveDotAlpha",
-        )
-        animatedAlpha
-    } else {
-        0.7f
-    }
-
     val liveLabel = stringResource(R.string.live_badge)
     val jumpToLiveDescription = stringResource(R.string.jump_to_live)
-    val pillContent: @Composable () -> Unit = {
+    val indicatorColor = if (isPlaying) dotColor else contentColor.copy(alpha = 0.42f)
+    val labelColor = if (isPlaying) contentColor else contentColor.copy(alpha = 0.72f)
+
+    if (compact) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(
-                horizontal = if (compact) 6.dp else 10.dp,
-                vertical = if (compact) 2.dp else 4.dp,
-            ),
+            modifier = modifier
+                .testTag("live_status_badge")
+                .semantics { contentDescription = liveLabel },
         ) {
             Box(
                 modifier = Modifier
-                    .size(if (compact) 6.dp else 7.dp)
-                    .graphicsLayer {
-                        scaleX = dotScale
-                        scaleY = dotScale
-                        alpha = dotAlpha
-                    }
-                    .background(color = dotColor, shape = CircleShape)
+                    .size(5.dp)
+                    .background(color = indicatorColor, shape = CircleShape)
             )
             Text(
                 text = liveLabel,
-                style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.8.sp,
-                color = contentColor,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = labelColor,
                 maxLines = 1,
             )
+        }
+        return
+    }
+
+    val tagContent: @Composable () -> Unit = {
+        Surface(
+            shape = RoundedCornerShape(4.dp),
+            color = containerColor,
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .background(color = indicatorColor, shape = CircleShape)
+                )
+                Text(
+                    text = liveLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = labelColor,
+                    maxLines = 1,
+                )
+            }
         }
     }
 
     if (onClick != null) {
-        Surface(
-            onClick = onClick,
-            shape = RoundedCornerShape(999.dp),
-            color = containerColor,
-            border = BorderStroke(1.dp, contentColor.copy(alpha = 0.18f)),
+        Box(
+            contentAlignment = Alignment.Center,
             modifier = modifier
                 .testTag("live_status_badge")
-                .semantics { contentDescription = jumpToLiveDescription },
-            content = pillContent,
-        )
+                .minimumInteractiveComponentSize()
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(onClick = onClick)
+                .semantics {
+                    role = Role.Button
+                    contentDescription = jumpToLiveDescription
+                },
+        ) {
+            tagContent()
+        }
     } else {
-        Surface(
-            shape = RoundedCornerShape(999.dp),
-            color = containerColor,
-            border = BorderStroke(1.dp, contentColor.copy(alpha = 0.18f)),
+        Box(
+            contentAlignment = Alignment.Center,
             modifier = modifier
                 .testTag("live_status_badge")
                 .semantics { contentDescription = liveLabel },
-            content = pillContent,
-        )
+        ) {
+            tagContent()
+        }
     }
 }
 

@@ -12,6 +12,7 @@ import com.cgens67.innertube.models.response.NextResponse
 import com.cgens67.innertube.utils.parseCookieString
 import com.cgens67.innertube.utils.sha1
 import com.metrolist.innertubex.InnerTube as InnerTubeX
+import com.metrolist.innertubex.models.PoTokenBinding as InnerTubeXPoTokenBinding
 import com.metrolist.innertubex.models.YouTubeClient as InnerTubeXClient
 import com.metrolist.innertubex.InnerTubeHttpException
 import com.metrolist.innertubex.models.response.PlayerResponse
@@ -47,7 +48,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.encodeToString
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -62,13 +62,39 @@ class InnerTube(
     private var httpClient = client ?: createClient()
     private var innerTubeX = InnerTubeX(httpClient)
     private var transportGeneration = 0L
-    
-    private val jsonMapper = Json { ignoreUnknownKeys = true; encodeDefaults = true }
-    
-    // Safely transforms the custom, updated client to the library's accepted object layout
+
     private fun YouTubeClient.toInnerTubeX(): InnerTubeXClient {
-        val jsonString = jsonMapper.encodeToString(YouTubeClient.serializer(), this)
-        return jsonMapper.decodeFromString(InnerTubeXClient.serializer(), jsonString)
+        val binding = when (poTokenBinding.uppercase()) {
+            "VISITOR_DATA" -> InnerTubeXPoTokenBinding.VISITOR_DATA
+            else -> InnerTubeXPoTokenBinding.VIDEO_ID
+        }
+        return InnerTubeXClient(
+            clientName = clientName,
+            clientVersion = clientVersion,
+            clientId = clientId,
+            userAgent = userAgent,
+            osName = osName,
+            osVersion = osVersion,
+            deviceMake = deviceMake,
+            deviceModel = deviceModel,
+            androidSdkVersion = androidSdkVersion,
+            platform = platform,
+            buildId = buildId,
+            cronetVersion = cronetVersion,
+            packageName = packageName,
+            friendlyName = friendlyName,
+            loginSupported = loginSupported,
+            loginRequired = loginRequired,
+            useSignatureTimestamp = useSignatureTimestamp,
+            isEmbedded = isEmbedded,
+            useWebPoTokens = useWebPoTokens,
+            requirePoToken = requirePoToken,
+            poTokenBinding = binding,
+            includeUserAgentInContext = includeUserAgentInContext,
+            useSabr = useSabr,
+            useMusicPlayerEndpoint = useMusicPlayerEndpoint,
+            skipPlayerResponseValidation = skipPlayerResponseValidation,
+        )
     }
 
     class ExtractionTransport internal constructor(

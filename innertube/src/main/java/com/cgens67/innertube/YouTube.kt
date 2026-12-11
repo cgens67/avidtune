@@ -80,6 +80,7 @@ import com.cgens67.innertube.pages.NewPipeExtractor
 import com.cgens67.innertube.pages.VersionCounterpartResult
 import io.ktor.client.call.body
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.isSuccess
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -874,7 +875,13 @@ object YouTube {
         signatureTimestamp: Int? = null,
         poToken: String? = null,
     ): Result<PlayerResponse> = runCatching {
-        innerTube.player(client, videoId, playlistId, signatureTimestamp, poToken).body()
+        val response = innerTube.player(client, videoId, playlistId, signatureTimestamp, poToken)
+        if (!response.status.isSuccess()) {
+            throw IllegalStateException(
+                "HTTP ${response.status.value} ${response.status.description} from ${client.friendlyName ?: client.clientName}"
+            )
+        }
+        response.body()
     }
 
     suspend fun registerPlayback(

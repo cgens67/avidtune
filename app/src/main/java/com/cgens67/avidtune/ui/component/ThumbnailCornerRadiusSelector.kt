@@ -211,8 +211,8 @@ fun ThumbnailCornerRadiusBottomSheet(
     val playerConnection = LocalPlayerConnection.current
     val mediaMetadata by playerConnection?.mediaMetadata?.collectAsState() ?: remember { mutableStateOf(null) }
 
-    var thumbnailCornerRadius by remember { mutableFloatStateOf(initialRadius) }
-    val presetValues = remember { listOf(0f, 8f, 16f, 24f, 32f, 45f) }
+    var thumbnailCornerRadius by remember { mutableFloatStateOf(initialRadius.coerceIn(0f, 100f)) }
+    val presetValues = remember { listOf(0f, 8f, 16f, 24f, 32f, 45f, 64f, 100f) }
     val coroutineScope = rememberCoroutineScope()
     val presetsListState = rememberLazyListState()
 
@@ -358,9 +358,11 @@ fun ThumbnailCornerRadiusBottomSheet(
                         // Minus Button
                         FilledTonalIconButton(
                             onClick = { 
-                                if (thumbnailCornerRadius > 0f) thumbnailCornerRadius -= 1f 
+                                if (thumbnailCornerRadius > 0f) {
+                                    thumbnailCornerRadius = (thumbnailCornerRadius - 1f).coerceAtLeast(0f)
+                                }
                             },
-                            modifier = Modifier.size(40.dp)
+                            modifier = Modifier.size(48.dp)
                         ) {
                             Icon(Icons.Rounded.Remove, contentDescription = stringResource(R.string.decrease))
                         }
@@ -369,7 +371,7 @@ fun ThumbnailCornerRadiusBottomSheet(
                         Slider(
                             value = thumbnailCornerRadius,
                             onValueChange = { thumbnailCornerRadius = it },
-                            valueRange = 0f..45f,
+                            valueRange = 0f..100f,
                             modifier = Modifier.weight(1f),
                             colors = SliderDefaults.colors(
                                 thumbColor = MaterialTheme.colorScheme.primary,
@@ -381,9 +383,11 @@ fun ThumbnailCornerRadiusBottomSheet(
                         // Plus Button
                         FilledTonalIconButton(
                             onClick = { 
-                                if (thumbnailCornerRadius < 45f) thumbnailCornerRadius += 1f 
+                                if (thumbnailCornerRadius < 100f) {
+                                    thumbnailCornerRadius = (thumbnailCornerRadius + 1f).coerceAtMost(100f)
+                                }
                             },
-                            modifier = Modifier.size(40.dp)
+                            modifier = Modifier.size(48.dp)
                         ) {
                             Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.increase))
                         }

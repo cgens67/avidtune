@@ -584,7 +584,7 @@ fun PlayerSettings(
 private fun getPlaybackClientDescription(clientName: String): String {
     return when (clientName.trim().uppercase()) {
         "ANDROID_NO_SDK" -> stringResource(R.string.client_desc_android_no_sdk)
-        "VISIONOS" -> stringResource(R.string.client_desc_visionos)
+        "VISIONOS", "VISIONOS_0_1" -> stringResource(R.string.client_desc_visionos)
         "ANDROID_CREATOR" -> stringResource(R.string.client_desc_android_creator)
         "ANDROID_VR_1_43_32" -> stringResource(R.string.client_desc_android_vr_1_43_32)
         "TVHTML5_SIMPLY_EMBEDDED_PLAYER" -> stringResource(R.string.client_desc_tv_embedded)

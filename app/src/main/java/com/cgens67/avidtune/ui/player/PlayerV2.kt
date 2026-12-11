@@ -378,9 +378,10 @@ fun PlayerV2Slider(
     var scrubbedValue by remember { mutableStateOf<Float?>(null) }
     val hasValidDuration = duration != C.TIME_UNSET && duration > 0L
     val isUnboundedLive = isLive && (!hasValidDuration || !isSeekable)
-    val maxRange = if (isUnboundedLive) 1f else if (!hasValidDuration) 0f else duration.toFloat()
-    val displayValue = if (isUnboundedLive) 1f else (scrubbedValue ?: currentPos.toFloat()).coerceIn(0f, if (maxRange > 0f) maxRange else 1f)
-    val canDrag = !isListenTogetherGuest && !isUnboundedLive && hasValidDuration
+    if (isUnboundedLive) return
+    val maxRange = if (!hasValidDuration) 0f else duration.toFloat()
+    val displayValue = (scrubbedValue ?: currentPos.toFloat()).coerceIn(0f, if (maxRange > 0f) maxRange else 1f)
+    val canDrag = !isListenTogetherGuest && hasValidDuration
 
     val sponsorFractions = remember(currentSkipSegments, duration, sponsorBlockEnabled, isLive) {
         if (isLive || !sponsorBlockEnabled || !hasValidDuration) emptyList()

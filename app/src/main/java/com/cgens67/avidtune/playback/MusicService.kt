@@ -38,6 +38,7 @@ import androidx.media3.common.audio.SonicAudioProcessor
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.CacheWriter
@@ -138,6 +139,7 @@ import com.cgens67.innertube.models.WatchEndpoint
 import com.cgens67.jiosaavn.SaavnRepository
 import com.google.common.util.concurrent.MoreExecutors
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -1244,9 +1246,15 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
 
         val active = activePlayerFlow.value
         val isCurrentActive = active.currentMediaItem?.mediaId == targetId
+        val hadError = isCurrentActive && active.playerError != null
         val wasDownloaded = mediaLibrarySessionCallback.downloadUtil.downloads.value[targetId]?.state ==
             Download.STATE_COMPLETED
 
+        if (hadError) {
+            YTPlayerUtils.markClientFailed(targetId, currentPlaybackClient.value)
+        } else {
+            YTPlayerUtils.clearFailedClients(targetId)
+        }
         songUrlCache.remove(targetId)
         liveMediaIds.remove(targetId)
         mediaLibrarySessionCallback.downloadUtil.clearCachedUrl(targetId)
@@ -1381,6 +1389,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                     }
                 }
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 reportException(e)
                 releaseLoudnessEnhancer()
             }
@@ -1579,9 +1588,29 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         super.onPlayerError(error)
         Log.e(TAG, "Player error: ${error.errorCodeName}, message: ${error.message}", error)
 
-        player.currentMediaItem?.mediaId?.let { id ->
+        val failedMediaId = player.currentMediaItem?.mediaId
+        val failedClient = currentPlaybackClient.value
+        failedMediaId?.let { id ->
             songUrlCache.remove(id)
             runCatching { playerCache.removeResource(id) }
+        }
+
+        val httpCode = generateSequence<Throwable>(error.cause) { it.cause }
+            .filterIsInstance<HttpDataSource.InvalidResponseCodeException>()
+            .firstOrNull()
+            ?.responseCode
+
+        if (httpCode in setOf(403, 404, 410) && failedMediaId != null) {
+            YTPlayerUtils.markClientFailed(failedMediaId, failedClient)
+            YTPlayerUtils.clearRememberedPlaybackClient(this, failedMediaId)
+            currentPlaybackClient.value = null
+            if (consecutivePlaybackErr < 4 && isNetworkConnected.value) {
+                consecutivePlaybackErr++
+                Timber.tag(TAG).w("HTTP $httpCode on client=${failedClient ?: "unknown"} for $failedMediaId; retrying with next fallback client (attempt $consecutivePlaybackErr)")
+                player.prepare()
+                player.play()
+                return
+            }
         }
 
         val isEofError = error.cause is java.io.EOFException || error.cause?.cause is java.io.EOFException
@@ -1755,15 +1784,30 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                     .addInterceptor { chain ->
                         val req = chain.request()
                         val host = req.url.host
-                        if (host.endsWith("saavncdn.com") || host.endsWith("jio.com") || host.endsWith("jiosaavn.com")) {
-                            chain.proceed(
-                                req.newBuilder()
-                                    .header("Referer", "https://www.jiosaavn.com/")
-                                    .header("Origin", "https://www.jiosaavn.com")
-                                    .build()
-                            )
-                        } else {
-                            chain.proceed(req)
+                        when {
+                            host.endsWith("saavncdn.com") || host.endsWith("jio.com") || host.endsWith("jiosaavn.com") -> {
+                                chain.proceed(
+                                    req.newBuilder()
+                                        .header("Referer", "https://www.jiosaavn.com/")
+                                        .header("Origin", "https://www.jiosaavn.com")
+                                        .build()
+                                )
+                            }
+                            host.endsWith("googlevideo.com") -> {
+                                val clientHeaders = YTPlayerUtils.mediaHeadersForClientQueryParam(
+                                    req.url.queryParameter("c")
+                                )
+                                if (clientHeaders.isNotEmpty()) {
+                                    val builder = req.newBuilder()
+                                    clientHeaders.forEach { (key, value) ->
+                                        builder.header(key, value)
+                                    }
+                                    chain.proceed(builder.build())
+                                } else {
+                                    chain.proceed(req)
+                                }
+                            }
+                            else -> chain.proceed(req)
                         }
                     }
                     .build()

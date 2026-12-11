@@ -337,7 +337,7 @@ fun PlayerV3(
     val currentDisplayPos = scrubbedPosition ?: position
     val isUnboundedLive = isLivePlayback && (duration <= 0L || !isLiveDvrSeekable)
     val progressFraction = when {
-        isUnboundedLive -> 1f
+        isUnboundedLive -> 0f
         duration > 0 -> (currentDisplayPos.toFloat() / duration).coerceIn(0f, 1f)
         else -> 0f
     }
@@ -1310,18 +1310,20 @@ private fun TanksAndPlayRow(
                     .background(adaptiveSurface.copy(alpha = 0.5f))
             )
 
-            CircularWavyProgressIndicator(
-                progress = { animatedProgress },
-                modifier = Modifier.fillMaxSize(),
-                color = tankFillColor,
-                trackColor = adaptiveSurface,
-                stroke = Stroke(width = wavyStrokePx, cap = StrokeCap.Round),
-                trackStroke = Stroke(width = wavyStrokePx, cap = StrokeCap.Round),
-                wavelength = 24.dp,
-                waveSpeed = if (isPlaying) 20.dp else 0.dp,
-                amplitude = { if (isUserDragging) 0.35f else 0.85f },
-                gapSize = 0.dp
-            )
+            if (!isUnboundedLive) {
+                CircularWavyProgressIndicator(
+                    progress = { animatedProgress },
+                    modifier = Modifier.fillMaxSize(),
+                    color = tankFillColor,
+                    trackColor = adaptiveSurface,
+                    stroke = Stroke(width = wavyStrokePx, cap = StrokeCap.Round),
+                    trackStroke = Stroke(width = wavyStrokePx, cap = StrokeCap.Round),
+                    wavelength = 24.dp,
+                    waveSpeed = if (isPlaying) 20.dp else 0.dp,
+                    amplitude = { if (isUserDragging) 0.35f else 0.85f },
+                    gapSize = 0.dp
+                )
+            }
 
             MorphingSurface(
                 onClick = onPlayPauseToggle,

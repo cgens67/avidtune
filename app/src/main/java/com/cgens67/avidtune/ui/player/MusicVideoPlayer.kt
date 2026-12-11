@@ -673,6 +673,7 @@ object MusicVideoEngine {
         if (nextIdx == C.INDEX_UNSET || nextIdx !in 0 until audio.mediaItemCount) return
         val nextItem = audio.getMediaItemAt(nextIdx)
         val nextId = nextItem.mediaId.takeIf { it.isNotBlank() } ?: return
+        if (com.cgens67.avidtune.playback.MusicService.instance?.isMediaLive(nextId) == true) return
         if (nextId == loadedId || nextId in _noPictureIds.value || nextId in _audioOnlyTracks.value) return
         val meta = nextItem.metadata
         val isVideo = meta?.isVideo == true || _detectedVideoIds.value[nextId] == true
@@ -1095,7 +1096,12 @@ internal fun rememberShowsMusicVideo(mediaMetadata: MediaMetadata?): Boolean {
     val detected by MusicVideoEngine.detectedVideoIds.collectAsState()
     val noPic by MusicVideoEngine.noPictureIds.collectAsState()
     val audioOnly by MusicVideoEngine.audioOnlyTracks.collectAsState()
+    val playerConnection = com.cgens67.avidtune.LocalPlayerConnection.current
+    val isLivePlayback by (playerConnection?.isLivePlayback?.collectAsState() ?: remember { mutableStateOf(false) })
     val id = mediaMetadata?.id ?: return false
+    val isLive = isLivePlayback ||
+        com.cgens67.avidtune.playback.MusicService.instance?.isMediaLive(id) == true
+    if (isLive) return false
     val isVideo = mediaMetadata.isVideo || detected[id] == true
     return enabled && isVideo && id !in noPic && id !in audioOnly
 }

@@ -41,7 +41,36 @@ object YTPlayerUtils {
 
     private val trackMetadataCache = ConcurrentHashMap<String, MediaMetadata>()
     private val playbackClientCache = ConcurrentHashMap<String, String>()
+    private val failedClientsByVideoId = ConcurrentHashMap<String, MutableSet<String>>()
     private val inFlightPlaybackRequests = ConcurrentHashMap<String, CompletableDeferred<Result<PlaybackData>>>()
+
+    private fun normalizeClientKey(clientName: String?): String? {
+        val raw = clientName?.trim()?.substringBefore(" (")?.trim()?.uppercase()?.takeIf { it.isNotBlank() }
+            ?: return null
+        return raw
+    }
+
+    fun markClientFailed(videoId: String?, clientName: String?) {
+        val vid = videoId?.takeIf { it.isNotBlank() } ?: return
+        val key = normalizeClientKey(clientName) ?: return
+        if (key == "OFFLINE" || key == "CACHED") return
+        val set = failedClientsByVideoId.getOrPut(vid) { java.util.Collections.synchronizedSet(HashSet()) }
+        set.add(key)
+        if (failedClientsByVideoId.size > MAX_CLIENT_REGISTRY_ENTRIES) {
+            val iterator = failedClientsByVideoId.keys.iterator()
+            var removed = 0
+            while (iterator.hasNext() && removed < 100) {
+                iterator.next()
+                iterator.remove()
+                removed++
+            }
+        }
+    }
+
+    fun clearFailedClients(videoId: String?) {
+        val vid = videoId?.takeIf { it.isNotBlank() } ?: return
+        failedClientsByVideoId.remove(vid)
+    }
 
     fun rememberPlaybackClient(context: Context = App.instance, videoId: String, clientName: String) {
         if (videoId.isBlank() || clientName.isBlank()) return
@@ -113,6 +142,67 @@ object YTPlayerUtils {
         }
         .build()
 
+    private val probeClient = httpClient.newBuilder()
+        .connectTimeout(4, java.util.concurrent.TimeUnit.SECONDS)
+        .readTimeout(4, java.util.concurrent.TimeUnit.SECONDS)
+        .callTimeout(5, java.util.concurrent.TimeUnit.SECONDS)
+        .build()
+
+    fun mediaHeadersForClient(client: YouTubeClient): Map<String, String> = buildMap {
+        put("User-Agent", client.userAgent)
+        when {
+            client.clientName == "WEB_REMIX" -> {
+                put("Origin", YouTubeClient.ORIGIN_YOUTUBE_MUSIC)
+                put("Referer", YouTubeClient.REFERER_YOUTUBE_MUSIC)
+            }
+            client.clientName.startsWith("WEB") ||
+                client.clientName == "MWEB" ||
+                client.clientName.startsWith("TVHTML5") -> {
+                put("Origin", YouTubeClient.ORIGIN_YOUTUBE)
+                put("Referer", YouTubeClient.REFERER_YOUTUBE)
+            }
+        }
+    }
+
+    fun mediaHeadersForClientQueryParam(cParam: String?): Map<String, String> {
+        val key = cParam?.trim()?.uppercase()?.takeIf { it.isNotBlank() } ?: return emptyMap()
+        val matchedClient = when (key) {
+            "VISIONOS" -> YouTubeClient.VISIONOS
+            "IOS" -> YouTubeClient.IOS
+            "ANDROID" -> YouTubeClient.ANDROID_NO_SDK
+            "ANDROID_VR" -> YouTubeClient.ANDROID_VR_1_65_10
+            "ANDROID_CREATOR" -> YouTubeClient.ANDROID_CREATOR
+            "WEB_REMIX" -> YouTubeClient.WEB_REMIX
+            "WEB" -> YouTubeClient.WEB
+            "WEB_CREATOR" -> YouTubeClient.WEB_CREATOR
+            "MWEB" -> YouTubeClient.MWEB
+            "TVHTML5" -> YouTubeClient.TVHTML5
+            "TVHTML5_SIMPLY" -> YouTubeClient.TVHTML5_SIMPLY
+            "TVHTML5_SIMPLY_EMBEDDED_PLAYER" -> YouTubeClient.TVHTML5_SIMPLY_EMBEDDED_PLAYER
+            else -> AVAILABLE_CLIENTS[key]
+        } ?: return emptyMap()
+        return mediaHeadersForClient(matchedClient)
+    }
+
+    private fun probeAudioStreamUrl(url: String, headers: Map<String, String>): Boolean {
+        return runCatching {
+            val builder = Request.Builder()
+                .url(url)
+                .header("Range", "bytes=0-511")
+            headers.forEach { (k, v) -> builder.header(k, v) }
+            probeClient.newCall(builder.build()).execute().use { res ->
+                val ok = res.code in 200..299 || res.code == 416
+                if (!ok) {
+                    Timber.tag(logTag).w("Stream CDN probe returned HTTP ${res.code} for host=${res.request.url.host}")
+                }
+                ok
+            }
+        }.getOrElse { e ->
+            Timber.tag(logTag).w("Stream CDN probe failed: ${e.message}")
+            false
+        }
+    }
+
     data class PlaybackData(
         val audioConfig: PlayerResponse.PlayerConfig.AudioConfig?,
         val videoDetails: PlayerResponse.VideoDetails?,
@@ -145,6 +235,7 @@ object YTPlayerUtils {
 
     val AVAILABLE_CLIENTS = mapOf(
         "VISIONOS" to YouTubeClient.VISIONOS,
+        "VISIONOS_0_1" to YouTubeClient.VISIONOS_0_1,
         "ANDROID_NO_SDK" to YouTubeClient.ANDROID_NO_SDK,
         "ANDROID_CREATOR" to YouTubeClient.ANDROID_CREATOR,
         "ANDROID_VR_1_43_32" to YouTubeClient.ANDROID_VR_1_43_32,
@@ -165,6 +256,7 @@ object YTPlayerUtils {
 
     val DEFAULT_CLIENT_FALLBACK_CHAIN = listOf(
         "VISIONOS",
+        "VISIONOS_0_1",
         "ANDROID_NO_SDK",
         "ANDROID_CREATOR",
         "ANDROID_VR_1_43_32",
@@ -283,19 +375,33 @@ object YTPlayerUtils {
         var chosenIsLive = false
         var cachedMetadataFallback: PlayerResponse.VideoDetails? = null
 
-        val pendingClients = ArrayDeque(getOrderedPlaybackKeys(context))
+        val orderedKeys = getOrderedPlaybackKeys(context)
+        val excludedClients = failedClientsByVideoId[videoId]?.let { synchronized(it) { it.toSet() } }.orEmpty()
+        val effectiveExcluded = if (excludedClients.isNotEmpty() && orderedKeys.none { it !in excludedClients }) {
+            failedClientsByVideoId.remove(videoId)
+            emptySet()
+        } else {
+            excludedClients
+        }
+        val pendingClients = ArrayDeque(orderedKeys)
         val attemptedClients = HashSet<String>()
         var detectedLivestream = com.cgens67.avidtune.playback.MusicService.instance?.isMediaLive(videoId) == true
 
         if (detectedLivestream) {
             for (hlsClient in LIVE_PREFERRED_CLIENTS.asReversed()) {
-                pendingClients.addFirst(hlsClient)
+                if (hlsClient !in effectiveExcluded) {
+                    pendingClients.addFirst(hlsClient)
+                }
             }
         }
 
         while (pendingClients.isNotEmpty()) {
             val clientKey = pendingClients.removeFirst()
             if (!attemptedClients.add(clientKey)) continue
+            if (clientKey in effectiveExcluded) {
+                Timber.tag(logTag).d("Skipping previously failed client $clientKey for videoId: $videoId")
+                continue
+            }
 
             if (clientKey == CLIENT_ALTERNATIVE_STREAMS) {
                 if (detectedLivestream) continue
@@ -359,12 +465,12 @@ object YTPlayerUtils {
                 continue
             }
 
-            if (!sigFetched) {
+            if (!sigFetched && client.useSignatureTimestamp) {
                 sigFetched = true
                 cachedSignatureTimestamp = getSignatureTimestampOrNull(videoId)
             }
 
-            val clientPoToken = if (clientKey == "WEB_REMIX" || clientKey == "WEB") {
+            val clientPoToken = if (client.useWebPoTokens) {
                 if (!poTokenFetched) {
                     poTokenFetched = true
                     cachedWebPoToken = PoTokenGenerator.getWebClientPoToken(videoId, sessionId ?: "")?.playerRequestPoToken
@@ -375,10 +481,18 @@ object YTPlayerUtils {
             }
 
             Timber.tag(logTag).d("Attempting player fetch with client: $clientKey for videoId: $videoId")
-            val playerRes = YouTube.player(videoId, playlistId, client, cachedSignatureTimestamp, clientPoToken).getOrNull()
+            val playerResult = YouTube.player(
+                videoId = videoId,
+                playlistId = playlistId,
+                client = client,
+                signatureTimestamp = if (client.useSignatureTimestamp) cachedSignatureTimestamp else null,
+                poToken = clientPoToken,
+            )
+            val playerRes = playerResult.getOrNull()
 
             if (playerRes == null) {
-                Timber.tag(logTag).w("Client $clientKey returned null response, trying next client...")
+                val reason = playerResult.exceptionOrNull()?.message ?: "unknown error"
+                Timber.tag(logTag).w("Client $clientKey failed ($reason), trying next client...")
                 continue
             }
 
@@ -391,7 +505,7 @@ object YTPlayerUtils {
                 detectedLivestream = true
                 Timber.tag(logTag).i("Detected active livestream for videoId: $videoId via $clientKey; prioritizing HLS clients")
                 for (hlsClient in LIVE_PREFERRED_CLIENTS.asReversed()) {
-                    if (hlsClient !in attemptedClients) {
+                    if (hlsClient !in attemptedClients && hlsClient !in effectiveExcluded) {
                         pendingClients.addFirst(hlsClient)
                     }
                 }
@@ -444,13 +558,19 @@ object YTPlayerUtils {
                 }
             }
 
+            val clientHeaders = mediaHeadersForClient(client)
             val candidateFormats = findCandidateFormats(playerRes, audioQuality, connectivityManager)
+            var rejectedByCdn = false
             for (candidate in candidateFormats) {
                 val candidateUrl = findUrlOrNull(candidate, videoId)
                 if (!candidateUrl.isNullOrBlank()) {
-                    chosenFormat = candidate
-                    chosenStreamUrl = candidateUrl
-                    break
+                    if (probeAudioStreamUrl(candidateUrl, clientHeaders)) {
+                        chosenFormat = candidate
+                        chosenStreamUrl = candidateUrl
+                        break
+                    } else {
+                        rejectedByCdn = true
+                    }
                 }
             }
 
@@ -460,6 +580,9 @@ object YTPlayerUtils {
                 chosenClientName = clientKey
                 Timber.tag(logTag).i("Successfully obtained valid stream using client: $chosenClientName")
                 break
+            } else if (rejectedByCdn) {
+                markClientFailed(videoId, clientKey)
+                Timber.tag(logTag).w("All stream URLs from client $clientKey failed CDN probe, trying next client...")
             }
         }
 
