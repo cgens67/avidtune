@@ -371,44 +371,74 @@ fun PlayerV2Slider(
     onSeekTo: (Long) -> Unit,
     currentSkipSegments: List<Pair<Long, Long>> = emptyList(),
     sponsorBlockEnabled: Boolean = false,
+    isLive: Boolean = false,
+    isSeekable: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     var scrubbedValue by remember { mutableStateOf<Float?>(null) }
-    val maxRange = if (duration == C.TIME_UNSET || duration <= 0L) 0f else duration.toFloat()
-    val displayValue = (scrubbedValue ?: currentPos.toFloat()).coerceIn(0f, if (maxRange > 0f) maxRange else 1f)
+    val hasValidDuration = duration != C.TIME_UNSET && duration > 0L
+    val isUnboundedLive = isLive && (!hasValidDuration || !isSeekable)
+    val maxRange = if (isUnboundedLive) 1f else if (!hasValidDuration) 0f else duration.toFloat()
+    val displayValue = if (isUnboundedLive) 1f else (scrubbedValue ?: currentPos.toFloat()).coerceIn(0f, if (maxRange > 0f) maxRange else 1f)
+    val canDrag = !isListenTogetherGuest && !isUnboundedLive && hasValidDuration
 
-    val sponsorFractions = remember(currentSkipSegments, duration, sponsorBlockEnabled) {
-        if (!sponsorBlockEnabled || duration <= 0L) emptyList()
+    val sponsorFractions = remember(currentSkipSegments, duration, sponsorBlockEnabled, isLive) {
+        if (isLive || !sponsorBlockEnabled || !hasValidDuration) emptyList()
         else currentSkipSegments.map { (startMs, endMs) ->
             (startMs.toFloat() / duration).coerceIn(0f, 1f) to (endMs.toFloat() / duration).coerceIn(0f, 1f)
         }
     }
-    val currentProgressFrac = if (maxRange > 0f) (displayValue / maxRange).coerceIn(0f, 1f) else 0f
+    val currentProgressFrac = when {
+        isUnboundedLive -> 1f
+        maxRange > 0f -> (displayValue / maxRange).coerceIn(0f, 1f)
+        else -> 0f
+    }
+    val primarySliderColors = SliderDefaults.colors(
+        activeTrackColor = adaptivePrimary,
+        inactiveTrackColor = adaptivePrimary.copy(alpha = 0.25f),
+        thumbColor = adaptivePrimary,
+        disabledActiveTrackColor = adaptivePrimary,
+        disabledInactiveTrackColor = adaptivePrimary.copy(alpha = 0.25f),
+        disabledThumbColor = adaptivePrimary,
+    )
 
     when (sliderStyle) {
         SliderStyle.EXPANDING -> {
             val trackInteractionSource = remember { MutableInteractionSource() }
             val isTrackDragged by trackInteractionSource.collectIsDraggedAsState()
             val isTrackPressed by trackInteractionSource.collectIsPressedAsState()
-            val isTrackActive = isTrackDragged || isTrackPressed
+            val isTrackActive = canDrag && (isTrackDragged || isTrackPressed)
 
             val trackHeight by animateDpAsState(
                 targetValue = if (isTrackActive) 12.dp else 6.dp,
                 animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
                 label = "trackScale"
             )
+            val expandingBaseColors = PlayerSliderColors.getSliderColors(
+                activeColor = adaptivePrimary.copy(alpha = 0.8f),
+                playerBackground = playerBackground,
+                useDarkTheme = useDarkTheme
+            )
+            val expandingColors = SliderDefaults.colors(
+                activeTrackColor = expandingBaseColors.activeTrackColor,
+                inactiveTrackColor = expandingBaseColors.inactiveTrackColor,
+                thumbColor = expandingBaseColors.thumbColor,
+                disabledActiveTrackColor = expandingBaseColors.activeTrackColor,
+                disabledInactiveTrackColor = expandingBaseColors.inactiveTrackColor,
+                disabledThumbColor = expandingBaseColors.thumbColor,
+            )
 
             Slider(
                 value = displayValue,
                 valueRange = 0f..maxRange,
                 onValueChange = { value ->
-                    if (!isListenTogetherGuest) {
+                    if (canDrag) {
                         scrubbedValue = value
                         onValueChange(value.toLong())
                     }
                 },
                 onValueChangeFinished = {
-                    if (!isListenTogetherGuest) {
+                    if (canDrag) {
                         val targetPos = scrubbedValue?.toLong()
                         if (targetPos != null) {
                             onSeekTo(targetPos)
@@ -416,18 +446,15 @@ fun PlayerV2Slider(
                         scrubbedValue = null
                     }
                 },
-                enabled = !isListenTogetherGuest && maxRange > 0f,
+                enabled = canDrag,
                 interactionSource = trackInteractionSource,
+                colors = expandingColors,
                 thumb = { Spacer(modifier = Modifier.size(0.dp)) },
                 track = { sliderState ->
                     PlayerSliderTrack(
                         sliderState = sliderState,
                         trackHeight = trackHeight,
-                        colors = PlayerSliderColors.getSliderColors(
-                            activeColor = adaptivePrimary.copy(alpha = 0.8f),
-                            playerBackground = playerBackground,
-                            useDarkTheme = useDarkTheme
-                        ),
+                        colors = expandingColors,
                         sponsorSegments = sponsorFractions
                     )
                 },
@@ -443,13 +470,13 @@ fun PlayerV2Slider(
                     value = displayValue,
                     valueRange = 0f..maxRange,
                     onValueChange = { value ->
-                        if (!isListenTogetherGuest) {
+                        if (canDrag) {
                             scrubbedValue = value
                             onValueChange(value.toLong())
                         }
                     },
                     onValueChangeFinished = {
-                        if (!isListenTogetherGuest) {
+                        if (canDrag) {
                             val targetPos = scrubbedValue?.toLong()
                             if (targetPos != null) {
                                 onSeekTo(targetPos)
@@ -457,12 +484,8 @@ fun PlayerV2Slider(
                             scrubbedValue = null
                         }
                     },
-                    enabled = !isListenTogetherGuest && maxRange > 0f,
-                    colors = SliderDefaults.colors(
-                        activeTrackColor = adaptivePrimary,
-                        inactiveTrackColor = adaptivePrimary.copy(alpha = 0.25f),
-                        thumbColor = adaptivePrimary
-                    ),
+                    enabled = canDrag,
+                    colors = primarySliderColors,
                     modifier = Modifier.fillMaxWidth()
                 )
                 SponsorBlockOverlay(
@@ -478,13 +501,13 @@ fun PlayerV2Slider(
                 value = displayValue,
                 valueRange = 0f..maxRange,
                 onValueChange = { value ->
-                    if (!isListenTogetherGuest) {
+                    if (canDrag) {
                         scrubbedValue = value
                         onValueChange(value.toLong())
                     }
                 },
                 onValueChangeFinished = {
-                    if (!isListenTogetherGuest) {
+                    if (canDrag) {
                         val targetPos = scrubbedValue?.toLong()
                         if (targetPos != null) {
                             onSeekTo(targetPos)
@@ -492,13 +515,9 @@ fun PlayerV2Slider(
                         scrubbedValue = null
                     }
                 },
-                enabled = !isListenTogetherGuest && maxRange > 0f,
+                enabled = canDrag,
                 isPlaying = isPlaying && !LocalIsFullscreenVideoActive.current,
-                colors = SliderDefaults.colors(
-                    activeTrackColor = adaptivePrimary,
-                    inactiveTrackColor = adaptivePrimary.copy(alpha = 0.25f),
-                    thumbColor = adaptivePrimary
-                ),
+                colors = primarySliderColors,
                 sponsorSegments = sponsorFractions,
                 modifier = modifier.fillMaxWidth()
             )
@@ -508,13 +527,13 @@ fun PlayerV2Slider(
                 value = displayValue,
                 valueRange = 0f..maxRange,
                 onValueChange = { value ->
-                    if (!isListenTogetherGuest) {
+                    if (canDrag) {
                         scrubbedValue = value
                         onValueChange(value.toLong())
                     }
                 },
                 onValueChangeFinished = {
-                    if (!isListenTogetherGuest) {
+                    if (canDrag) {
                         val targetPos = scrubbedValue?.toLong()
                         if (targetPos != null) {
                             onSeekTo(targetPos)
@@ -522,12 +541,8 @@ fun PlayerV2Slider(
                         scrubbedValue = null
                     }
                 },
-                enabled = !isListenTogetherGuest && maxRange > 0f,
-                colors = PlayerSliderColors.getSliderColors(
-                    activeColor = adaptivePrimary,
-                    playerBackground = playerBackground,
-                    useDarkTheme = useDarkTheme
-                ),
+                enabled = canDrag,
+                colors = primarySliderColors,
                 sponsorSegments = sponsorFractions,
                 modifier = modifier.fillMaxWidth()
             )
@@ -725,6 +740,8 @@ fun PlayerV2(
     val playerConnection = LocalPlayerConnection.current ?: return
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
     val isPlaying by playerConnection.isPlaying.collectAsState()
+    val isLivePlayback by playerConnection.isLivePlayback.collectAsState()
+    val isLiveDvrSeekable by playerConnection.isLiveDvrSeekable.collectAsState()
     val currentSong by playerConnection.currentSong.collectAsState(initial = null)
     val currentLyrics by playerConnection.currentLyrics.collectAsState(initial = null)
     val menuState = LocalMenuState.current
@@ -1055,6 +1072,9 @@ fun PlayerV2(
             onOpenVideoQuality = onOpenVideoQuality,
             showCommentsSheet = showCommentsSheet,
             onOpenComments = { showCommentsSheet = true },
+            isLive = isLivePlayback,
+            isLiveDvrSeekable = isLiveDvrSeekable,
+            onSeekToLiveEdge = playerConnection::seekToLiveEdge,
             modifier = modifier
         )
     } else {
@@ -1114,6 +1134,9 @@ fun PlayerV2(
             onOpenVideoQuality = onOpenVideoQuality,
             showCommentsSheet = showCommentsSheet,
             onOpenComments = { showCommentsSheet = true },
+            isLive = isLivePlayback,
+            isLiveDvrSeekable = isLiveDvrSeekable,
+            onSeekToLiveEdge = playerConnection::seekToLiveEdge,
             modifier = modifier
         )
     }
@@ -1229,6 +1252,9 @@ private fun PlayerV2Landscape(
     onOpenVideoQuality: () -> Unit = {},
     showCommentsSheet: Boolean = false,
     onOpenComments: () -> Unit = {},
+    isLive: Boolean = false,
+    isLiveDvrSeekable: Boolean = false,
+    onSeekToLiveEdge: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
@@ -1341,7 +1367,7 @@ private fun PlayerV2Landscape(
                                         onTap = if (isAppleMusicBg && !showsVideo) {
                                             { onPlayerStateChange(PlayerInternalState.LYRICS) }
                                         } else null,
-                                        onDoubleTap = if (!isListenTogetherGuest) {
+                                        onDoubleTap = if (!isListenTogetherGuest && (!isLive || isLiveDvrSeekable)) {
                                             { offset ->
                                                 if (offset.x < size.width / 2f) {
                                                     playerConnection.rewind()
@@ -1588,26 +1614,41 @@ private fun PlayerV2Landscape(
                             onValueChange = onSliderPositionChange,
                             onSeekTo = onSeekTo,
                             currentSkipSegments = currentSkipSegments,
-                            sponsorBlockEnabled = sponsorBlockEnabled
+                            sponsorBlockEnabled = sponsorBlockEnabled,
+                            isLive = isLive,
+                            isSeekable = !isLive || isLiveDvrSeekable,
                         )
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 4.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = makeTimeString(currentPos),
+                                text = if (isLive && duration <= 0L) {
+                                    stringResource(R.string.streaming_live)
+                                } else {
+                                    makeTimeString(currentPos)
+                                },
                                 color = adaptiveSecondary,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold
                             )
-                            Text(
-                                text = "-" + makeTimeString(maxOf(0L, duration - currentPos)),
-                                color = adaptiveSecondary,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold
-                            )
+                            if (isLive) {
+                                LiveStatusBadge(
+                                    isPlaying = isPlaying,
+                                    contentColor = adaptivePrimary,
+                                    onClick = onSeekToLiveEdge,
+                                )
+                            } else {
+                                Text(
+                                    text = "-" + makeTimeString(maxOf(0L, duration - currentPos)),
+                                    color = adaptiveSecondary,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                     }
 
@@ -1963,22 +2004,37 @@ private fun PlayerV2Landscape(
                             onValueChange = onSliderPositionChange,
                             onSeekTo = onSeekTo,
                             currentSkipSegments = currentSkipSegments,
-                            sponsorBlockEnabled = sponsorBlockEnabled
+                            sponsorBlockEnabled = sponsorBlockEnabled,
+                            isLive = isLive,
+                            isSeekable = !isLive || isLiveDvrSeekable,
                         )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = makeTimeString(currentPos),
+                                text = if (isLive && duration <= 0L) {
+                                    stringResource(R.string.streaming_live)
+                                } else {
+                                    makeTimeString(currentPos)
+                                },
                                 color = adaptiveSecondary,
                                 style = MaterialTheme.typography.labelSmall
                             )
-                            Text(
-                                text = "-" + makeTimeString(maxOf(0L, duration - currentPos)),
-                                color = adaptiveSecondary,
-                                style = MaterialTheme.typography.labelSmall
-                            )
+                            if (isLive) {
+                                LiveStatusBadge(
+                                    isPlaying = isPlaying,
+                                    contentColor = adaptivePrimary,
+                                    onClick = onSeekToLiveEdge,
+                                )
+                            } else {
+                                Text(
+                                    text = "-" + makeTimeString(maxOf(0L, duration - currentPos)),
+                                    color = adaptiveSecondary,
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
                         }
                     }
 
@@ -2131,6 +2187,9 @@ private fun PlayerV2Portrait(
     onOpenVideoQuality: () -> Unit = {},
     showCommentsSheet: Boolean = false,
     onOpenComments: () -> Unit = {},
+    isLive: Boolean = false,
+    isLiveDvrSeekable: Boolean = false,
+    onSeekToLiveEdge: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
@@ -2286,12 +2345,12 @@ private fun PlayerV2Portrait(
                                                 RoundedCornerShape(coverRadius)
                                             )
                                             .clip(RoundedCornerShape(coverRadius))
-                                            .pointerInput(isAppleMusicBg, showsVideo, isListenTogetherGuest) {
+                                            .pointerInput(isAppleMusicBg, showsVideo, isListenTogetherGuest, isLive, isLiveDvrSeekable) {
                                                 detectTapGestures(
                                                     onTap = if (isAppleMusicBg && !showsVideo) {
                                                         { onPlayerStateChange(PlayerInternalState.LYRICS) }
                                                     } else null,
-                                                    onDoubleTap = if (!isListenTogetherGuest) {
+                                                    onDoubleTap = if (!isListenTogetherGuest && (!isLive || isLiveDvrSeekable)) {
                                                         { offset ->
                                                             if (offset.x < size.width / 2f) {
                                                                 playerConnection.rewind()
@@ -2825,27 +2884,42 @@ private fun PlayerV2Portrait(
                             onValueChange = onSliderPositionChange,
                             onSeekTo = onSeekTo,
                             currentSkipSegments = currentSkipSegments,
-                            sponsorBlockEnabled = sponsorBlockEnabled
+                            sponsorBlockEnabled = sponsorBlockEnabled,
+                            isLive = isLive,
+                            isSeekable = !isLive || isLiveDvrSeekable,
                         )
 
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 4.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = makeTimeString(currentPos),
+                                text = if (isLive && duration <= 0L) {
+                                    stringResource(R.string.streaming_live)
+                                } else {
+                                    makeTimeString(currentPos)
+                                },
                                 color = adaptiveSecondary,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold
                             )
-                            Text(
-                                text = "-" + makeTimeString(maxOf(0L, duration - currentPos)),
-                                color = adaptiveSecondary,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold
-                            )
+                            if (isLive) {
+                                LiveStatusBadge(
+                                    isPlaying = isPlaying,
+                                    contentColor = adaptivePrimary,
+                                    onClick = onSeekToLiveEdge,
+                                )
+                            } else {
+                                Text(
+                                    text = "-" + makeTimeString(maxOf(0L, duration - currentPos)),
+                                    color = adaptiveSecondary,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
 
                         Spacer(modifier = Modifier.height(if (minimalPlayerDesign) 10.dp else 16.dp))

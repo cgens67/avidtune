@@ -122,7 +122,26 @@ object YTPlayerUtils {
         val streamExpiresInSeconds: Int,
         val clientName: String = "",
         val musicVideoType: String? = null,
+        val isLive: Boolean = false,
     )
+
+    val LIVE_PREFERRED_CLIENTS = listOf(
+        "IOS",
+        "TVHTML5",
+        "WEB_REMIX",
+        "WEB",
+        "IPADOS",
+        "MWEB",
+        "TVHTML5_SIMPLY",
+    )
+
+    fun isHlsUrl(url: String?): Boolean {
+        if (url.isNullOrBlank()) return false
+        return url.contains(".m3u8", ignoreCase = true) ||
+            url.contains("/api/manifest/hls", ignoreCase = true) ||
+            url.contains("/hls_playlist/", ignoreCase = true) ||
+            url.contains("mime=application%2Fx-mpegurl", ignoreCase = true)
+    }
 
     val AVAILABLE_CLIENTS = mapOf(
         "VISIONOS" to YouTubeClient.VISIONOS,
@@ -261,12 +280,25 @@ object YTPlayerUtils {
         var chosenStreamUrl: String? = null
         var chosenExpiresInSeconds: Int? = null
         var chosenClientName = ""
+        var chosenIsLive = false
         var cachedMetadataFallback: PlayerResponse.VideoDetails? = null
 
-        val playbackOrder = getOrderedPlaybackKeys(context)
+        val pendingClients = ArrayDeque(getOrderedPlaybackKeys(context))
+        val attemptedClients = HashSet<String>()
+        var detectedLivestream = com.cgens67.avidtune.playback.MusicService.instance?.isMediaLive(videoId) == true
 
-        for (clientKey in playbackOrder) {
+        if (detectedLivestream) {
+            for (hlsClient in LIVE_PREFERRED_CLIENTS.asReversed()) {
+                pendingClients.addFirst(hlsClient)
+            }
+        }
+
+        while (pendingClients.isNotEmpty()) {
+            val clientKey = pendingClients.removeFirst()
+            if (!attemptedClients.add(clientKey)) continue
+
             if (clientKey == CLIENT_ALTERNATIVE_STREAMS) {
+                if (detectedLivestream) continue
                 Timber.tag(logTag).d("Attempting alternative stream clients (Piped/Invidious) for videoId: $videoId")
                 val alt = AlternativeStreamClient.getStreamData(videoId, audioQuality)
                 if (alt != null) {
@@ -307,6 +339,7 @@ object YTPlayerUtils {
             }
 
             if (clientKey == CLIENT_JIOSAAVN) {
+                if (detectedLivestream) continue
                 if (!saavnAttempted) {
                     saavnAttempted = true
                     Timber.tag(logTag).d("Attempting JioSaavn playback for videoId: $videoId (enabled=$saavnEnabled)")
@@ -353,10 +386,62 @@ object YTPlayerUtils {
                 cachedMetadataFallback = playerRes.videoDetails
             }
 
+            val isLiveMeta = playerRes.isLiveMetadata || playerRes.isActiveLiveStream
+            if (isLiveMeta && !detectedLivestream) {
+                detectedLivestream = true
+                Timber.tag(logTag).i("Detected active livestream for videoId: $videoId via $clientKey; prioritizing HLS clients")
+                for (hlsClient in LIVE_PREFERRED_CLIENTS.asReversed()) {
+                    if (hlsClient !in attemptedClients) {
+                        pendingClients.addFirst(hlsClient)
+                    }
+                }
+            }
+
             val status = playerRes.playabilityStatus.status
             if (status != "OK") {
                 Timber.tag(logTag).w("Client $clientKey unplayable: $status (${playerRes.playabilityStatus.reason}), trying next client...")
                 continue
+            }
+
+            val isLiveStream = playerRes.isActiveLiveStream ||
+                (detectedLivestream && !playerRes.streamingData?.hlsManifestUrl.isNullOrBlank())
+
+            if (isLiveStream) {
+                val hlsUrl = playerRes.streamingData?.hlsManifestUrl?.takeIf { it.isNotBlank() }
+                if (hlsUrl != null) {
+                    val hlsBitrate = playerRes.streamingData?.adaptiveFormats
+                        ?.filter { it.isAudio || it.audioSampleRate != null }
+                        ?.maxOfOrNull { it.bitrate }
+                        ?.takeIf { it > 0 }
+                        ?: playerRes.streamingData?.formats
+                            ?.maxOfOrNull { it.bitrate }
+                            ?.takeIf { it > 0 }
+                        ?: 128_000
+                    val hlsFormat = PlayerResponse.StreamingData.Format(
+                        itag = 0,
+                        url = hlsUrl,
+                        mimeType = "application/x-mpegURL",
+                        bitrate = hlsBitrate,
+                        quality = "live",
+                        qualityLabel = "LIVE",
+                        averageBitrate = hlsBitrate,
+                        audioQuality = "AUDIO_QUALITY_MEDIUM",
+                        audioSampleRate = 48_000,
+                        audioChannels = 2,
+                        loudnessDb = playerRes.playerConfig?.audioConfig?.loudnessDb,
+                    )
+                    successfulResponse = playerRes
+                    chosenFormat = hlsFormat
+                    chosenStreamUrl = hlsUrl
+                    chosenExpiresInSeconds = playerRes.streamingData?.expiresInSeconds?.takeIf { it > 0 } ?: 21600
+                    chosenClientName = "$clientKey (Live)"
+                    chosenIsLive = true
+                    Timber.tag(logTag).i("Successfully obtained livestream HLS manifest using client: $chosenClientName")
+                    break
+                } else {
+                    Timber.tag(logTag).w("Livestream playable on $clientKey without hlsManifestUrl, trying next HLS client...")
+                    continue
+                }
             }
 
             val candidateFormats = findCandidateFormats(playerRes, audioQuality, connectivityManager)
@@ -371,7 +456,7 @@ object YTPlayerUtils {
 
             if (chosenFormat != null && chosenStreamUrl != null) {
                 successfulResponse = playerRes
-                chosenExpiresInSeconds = playerRes.streamingData?.expiresInSeconds ?: 21600
+                chosenExpiresInSeconds = playerRes.streamingData?.expiresInSeconds?.takeIf { it > 0 } ?: 21600
                 chosenClientName = clientKey
                 Timber.tag(logTag).i("Successfully obtained valid stream using client: $chosenClientName")
                 break
@@ -379,7 +464,7 @@ object YTPlayerUtils {
         }
 
         if (successfulResponse == null || chosenFormat == null || chosenStreamUrl == null) {
-            if (!saavnAttempted) {
+            if (!saavnAttempted && !detectedLivestream) {
                 saavnAttempted = true
                 Timber.tag(logTag).d("Attempting final JioSaavn fallback for videoId: $videoId")
                 resolveJioSaavnPlayback(
@@ -391,10 +476,10 @@ object YTPlayerUtils {
                 )?.let { return@runCatching it }
             }
             val saavnHint = SaavnDiagnostics.getReportForMedia(videoId)?.summary
-            val message = if (saavnEnabled && !saavnHint.isNullOrBlank()) {
-                "Unable to obtain playback stream. JioSaavn: $saavnHint"
-            } else {
-                "Unable to obtain playback stream from any client (bot detection or restrictions)"
+            val message = when {
+                detectedLivestream -> "Unable to obtain livestream HLS manifest from any client"
+                saavnEnabled && !saavnHint.isNullOrBlank() -> "Unable to obtain playback stream. JioSaavn: $saavnHint"
+                else -> "Unable to obtain playback stream from any client (bot detection or restrictions)"
             }
             throw PlaybackException(
                 message,
@@ -412,6 +497,7 @@ object YTPlayerUtils {
             streamExpiresInSeconds = chosenExpiresInSeconds ?: 21600,
             clientName = chosenClientName,
             musicVideoType = successfulResponse.videoDetails?.musicVideoType,
+            isLive = chosenIsLive,
         )
     }
 
@@ -693,6 +779,9 @@ object YTPlayerUtils {
             val response = YouTube.player(videoId, playlistId, client, signatureTimestamp, clientPoToken).getOrNull()
 
             if (response?.playabilityStatus?.status == "OK") {
+                if (response.isActiveLiveStream) {
+                    throw IllegalStateException("Livestreams cannot be exported")
+                }
                 val audioFormats = response.streamingData?.adaptiveFormats
                     ?.filter { it.isAudio } ?: emptyList()
 

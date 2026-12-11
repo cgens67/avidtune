@@ -108,6 +108,9 @@ constructor(
                     context = context,
                 )
             }.getOrThrow()
+            if (playbackData.isLive || YTPlayerUtils.isHlsUrl(playbackData.streamUrl)) {
+                throw IllegalStateException("Livestreams cannot be downloaded")
+            }
             val format = playbackData.format
 
             val existingLoudness = runBlocking(Dispatchers.IO) {

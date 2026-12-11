@@ -229,11 +229,18 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         }
     val currentMediaMetadata = MutableStateFlow<com.cgens67.avidtune.models.MediaMetadata?>(null)
     val currentPlaybackClient = MutableStateFlow<String?>(null)
+    val isCurrentMediaLive = MutableStateFlow(false)
+
+    private val liveMediaIds = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    fun isMediaLive(mediaId: String?): Boolean = mediaId != null && mediaId in liveMediaIds
 
     @Volatile
     private var activeMediaId: String? = null
     private var nextTrackPrewarmJob: Job? = null
     private lateinit var playerCacheDataSourceFactory: CacheDataSource.Factory
+    @Volatile
+    private var upstreamHttpDataSourceFactory: DataSource.Factory? = null
 
     private val currentSong = currentMediaMetadata
         .flatMapLatest { mediaMetadata ->
@@ -521,7 +528,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         currentMediaMetadata.distinctUntilChangedBy { it?.id }.collectLatest(scope) { metadata ->
             currentSkipSegments.value = emptyList()
             lastSkippedSegment = null
-            if (metadata != null && sponsorBlockEnabled.value && metadata.isVideo) {
+            if (metadata != null && sponsorBlockEnabled.value && metadata.isVideo && !isMediaLive(metadata.id)) {
                 val segments = withContext(Dispatchers.IO) {
                     com.cgens67.avidtune.models.SponsorBlock.getSkipSegments(metadata.id)
                 }
@@ -956,17 +963,33 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             player.findNextMediaItemById(mediaId)?.metadata
         } ?: return
 
+        val isLiveTrack = playbackData?.isLive == true ||
+            isMediaLive(mediaId) ||
+            playbackData?.videoDetails?.isLive == true
+        if (isLiveTrack) {
+            liveMediaIds.add(mediaId)
+            if (mediaId == activeMediaId) {
+                isCurrentMediaLive.value = true
+            }
+        }
+
         val currentDbFormat = database.format(mediaId).first()
-        val needsVideoType = playbackData == null && mediaId !in MusicVideoEngine.detectedVideoIds.value
-        val needsMetadata = song?.song?.duration == -1 || currentDbFormat?.loudnessDb == null || needsVideoType
+        val needsVideoType = !isLiveTrack && playbackData == null && mediaId !in MusicVideoEngine.detectedVideoIds.value
+        val needsMetadata = (!isLiveTrack && song?.song?.duration == -1) ||
+            (!isLiveTrack && currentDbFormat?.loudnessDb == null) ||
+            needsVideoType
         val metadataResponse = if (needsMetadata) {
             YTPlayerUtils.playerResponseForMetadata(mediaId).getOrNull()
         } else null
 
-        val duration = song?.song?.duration?.takeIf { it != -1 }
-            ?: mediaMetadata.duration.takeIf { it != -1 }
-            ?: (playbackData?.videoDetails ?: metadataResponse?.videoDetails)?.lengthSeconds?.toInt()
-            ?: -1
+        val duration = if (isLiveTrack) {
+            -1
+        } else {
+            song?.song?.duration?.takeIf { it != -1 }
+                ?: mediaMetadata.duration.takeIf { it != -1 }
+                ?: (playbackData?.videoDetails ?: metadataResponse?.videoDetails)?.lengthSeconds?.toIntOrNull()?.takeIf { it > 0 }
+                ?: -1
+        }
 
         val resolvedVideoType = playbackData?.musicVideoType
             ?: metadataResponse?.videoDetails?.musicVideoType
@@ -977,7 +1000,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
 
         database.query {
             if (song == null) insert(mediaMetadata.copy(duration = duration))
-            else if (song.song.duration == -1) update(song.song.copy(duration = duration))
+            else if (!isLiveTrack && song.song.duration == -1 && duration > 0) update(song.song.copy(duration = duration))
 
             if (currentDbFormat != null && currentDbFormat.loudnessDb == null && loudnessDb != null) {
                 upsert(currentDbFormat.copy(loudnessDb = loudnessDb))
@@ -1225,6 +1248,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             Download.STATE_COMPLETED
 
         songUrlCache.remove(targetId)
+        liveMediaIds.remove(targetId)
         mediaLibrarySessionCallback.downloadUtil.clearCachedUrl(targetId)
         YTPlayerUtils.clearRememberedPlaybackClient(this, targetId)
         SaavnRepository.evict(targetId)
@@ -1232,6 +1256,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
 
         if (isCurrentActive) {
             currentPlaybackClient.value = null
+            isCurrentMediaLive.value = false
             consecutivePlaybackErr = 0
         }
 
@@ -1441,6 +1466,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                     currentMediaMetadata.value = null
                     activeMediaId = null
                     currentPlaybackClient.value = null
+                    isCurrentMediaLive.value = false
                 }
             }
         }
@@ -1482,6 +1508,8 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             if (activeMediaId != newMetadata?.id) {
                 syncActivePlaybackClient(newMetadata?.id)
                 schedulePrewarmNextTrack()
+            } else {
+                updateCurrentMediaLiveState(newMetadata?.id)
             }
             scope.launch {
                 delay(200)
@@ -1579,8 +1607,19 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
 
     private val songUrlCache = java.util.concurrent.ConcurrentHashMap<String, Pair<String, Long>>()
 
+    private fun updateCurrentMediaLiveState(mediaId: String?) {
+        val timelineWindowLive = runCatching {
+            val active = if (::multiDeviceController.isInitialized) multiDeviceController.activePlayerFlow.value else player
+            val tl = active.currentTimeline
+            val idx = active.currentMediaItemIndex
+            !tl.isEmpty && idx in 0 until tl.windowCount && tl.getWindow(idx, Timeline.Window()).isLive
+        }.getOrDefault(false)
+        isCurrentMediaLive.value = timelineWindowLive || isMediaLive(mediaId)
+    }
+
     private fun syncActivePlaybackClient(mediaId: String?) {
         activeMediaId = mediaId
+        updateCurrentMediaLiveState(mediaId)
         if (mediaId.isNullOrBlank()) {
             currentPlaybackClient.value = null
             return
@@ -1615,6 +1654,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             val nextItem = player.getMediaItemAt(nextIdx)
             val nextId = nextItem.mediaId
             if (nextId.isBlank() || nextId == activeMediaId) return@launch
+            if (isMediaLive(nextId)) return@launch
             YTPlayerUtils.rememberTrackMetadata(nextItem.metadata)
 
             withContext(Dispatchers.IO) {
@@ -1635,6 +1675,10 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                 }
 
                 val cachedUrl = songUrlCache[nextId]?.takeIf { it.second > System.currentTimeMillis() }?.first
+                if (YTPlayerUtils.isHlsUrl(cachedUrl)) {
+                    liveMediaIds.add(nextId)
+                    return@withContext
+                }
                 val streamUrl = cachedUrl ?: run {
                     val playbackData = YTPlayerUtils.playerResponseForPlayback(
                         nextId,
@@ -1644,9 +1688,13 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                     ).getOrNull() ?: return@withContext
 
                     val format = playbackData.format
+                    val resolvedUrl = playbackData.streamUrl
+                    val isLive = playbackData.isLive || YTPlayerUtils.isHlsUrl(resolvedUrl)
+                    if (isLive) {
+                        liveMediaIds.add(nextId)
+                    }
                     YTPlayerUtils.rememberPlaybackClient(this@MusicService, nextId, playbackData.clientName)
                     MusicVideoEngine.onVideoTypeResolved(nextId, playbackData.musicVideoType)
-                    val resolvedUrl = playbackData.streamUrl
                     songUrlCache[nextId] = resolvedUrl to System.currentTimeMillis() + (playbackData.streamExpiresInSeconds * 1000L)
 
                     scope.launch(Dispatchers.IO) {
@@ -1666,6 +1714,10 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                             )
                         }
                         recoverSong(nextId, playbackData)
+                    }
+                    if (isLive) {
+                        // Never write rolling HLS manifests/segments into playerCache
+                        return@withContext
                     }
                     resolvedUrl
                 }
@@ -1717,6 +1769,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                     .build()
             ).setUserAgent(userAgent)
         )
+        upstreamHttpDataSourceFactory = upstreamFactory
 
         playerCacheDataSourceFactory = CacheDataSource.Factory()
             .setCache(playerCache)
@@ -1730,14 +1783,145 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
     }
 
-    private fun createMediaSourceFactory() =
-        DefaultMediaSourceFactory(
+    private fun createMediaSourceFactory(): androidx.media3.exoplayer.source.MediaSource.Factory {
+        val progressiveFactory = DefaultMediaSourceFactory(
             createDataSourceFactory(),
             DefaultExtractorsFactory()
                 .setConstantBitrateSeekingEnabled(true)
         ).setLoadErrorHandlingPolicy(
             DefaultLoadErrorHandlingPolicy(3)
         )
+        val hlsUpstream = upstreamHttpDataSourceFactory ?: DefaultDataSource.Factory(this)
+        return LivestreamMediaSourceFactory(
+            progressiveFactory = progressiveFactory,
+            hlsUpstreamFactory = hlsUpstream,
+            resolveStreamKind = ::resolveStreamKindForMediaSource,
+        ).setLoadErrorHandlingPolicy(
+            DefaultLoadErrorHandlingPolicy(3)
+        )
+    }
+
+    private suspend fun resolveStreamKindForMediaSource(mediaId: String): ResolvedStreamKind {
+        val cachedUrl = songUrlCache[mediaId]?.takeIf { it.second > System.currentTimeMillis() }?.first
+        if (cachedUrl != null) {
+            val isHls = isMediaLive(mediaId) || YTPlayerUtils.isHlsUrl(cachedUrl)
+            if (isHls) {
+                liveMediaIds.add(mediaId)
+                if (mediaId == activeMediaId || activeMediaId == null) {
+                    activeMediaId = mediaId
+                    isCurrentMediaLive.value = true
+                }
+                return ResolvedStreamKind.HlsLive(cachedUrl)
+            }
+            return ResolvedStreamKind.Progressive
+        }
+
+        val downloadContentLength = runCatching {
+            ContentMetadata.getContentLength(downloadCache.getContentMetadata(mediaId))
+        }.getOrDefault(0L)
+        val isFullyDownloaded = downloadContentLength > 0L && runCatching {
+            downloadCache.isCached(mediaId, 0L, downloadContentLength)
+        }.getOrDefault(false)
+
+        val playerContentLength = runCatching {
+            ContentMetadata.getContentLength(playerCache.getContentMetadata(mediaId))
+        }.getOrDefault(0L)
+        val isFullyPlayerCached = playerContentLength > 0L && runCatching {
+            playerCache.isCached(mediaId, 0L, playerContentLength)
+        }.getOrDefault(false)
+
+        if (isFullyDownloaded || isFullyPlayerCached) {
+            return ResolvedStreamKind.Progressive
+        }
+
+        val playbackData = resolvePlaybackStreamData(mediaId)
+        val isLive = playbackData.isLive || YTPlayerUtils.isHlsUrl(playbackData.streamUrl)
+        return if (isLive) {
+            ResolvedStreamKind.HlsLive(playbackData.streamUrl)
+        } else {
+            ResolvedStreamKind.Progressive
+        }
+    }
+
+    private suspend fun resolvePlaybackStreamData(mediaId: String): YTPlayerUtils.PlaybackData {
+        val ytLogTag = "YouTube"
+        try {
+            val playbackData = YTPlayerUtils.playerResponseForPlayback(
+                mediaId,
+                audioQuality = audioQuality,
+                connectivityManager = connectivityManager,
+                context = this@MusicService,
+            ).getOrElse { throwable ->
+                when (throwable) {
+                    is PlaybackException -> throw throwable
+                    is ConnectException, is UnknownHostException -> {
+                        throw PlaybackException(
+                            getString(R.string.error_no_internet),
+                            throwable,
+                            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
+                        )
+                    }
+                    is SocketTimeoutException -> {
+                        throw PlaybackException(
+                            getString(R.string.error_timeout),
+                            throwable,
+                            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
+                        )
+                    }
+                    else -> throw PlaybackException(
+                        getString(R.string.error_unknown),
+                        throwable,
+                        PlaybackException.ERROR_CODE_REMOTE_ERROR
+                    )
+                }
+            }
+
+            val format = playbackData.format
+            val loudnessDb = playbackData.audioConfig?.loudnessDb
+            val streamUrl = playbackData.streamUrl
+            val isLive = playbackData.isLive || YTPlayerUtils.isHlsUrl(streamUrl)
+
+            if (isLive) {
+                liveMediaIds.add(mediaId)
+            } else {
+                liveMediaIds.remove(mediaId)
+            }
+
+            YTPlayerUtils.rememberPlaybackClient(this@MusicService, mediaId, playbackData.clientName)
+            if (mediaId == activeMediaId || activeMediaId == null) {
+                activeMediaId = mediaId
+                currentPlaybackClient.value = playbackData.clientName
+                isCurrentMediaLive.value = isLive
+            }
+
+            MusicVideoEngine.onVideoTypeResolved(mediaId, playbackData.musicVideoType)
+            songUrlCache[mediaId] = streamUrl to System.currentTimeMillis() + (playbackData.streamExpiresInSeconds * 1000L)
+
+            scope.launch(Dispatchers.IO) {
+                database.query {
+                    upsert(
+                        FormatEntity(
+                            id = mediaId,
+                            itag = format.itag,
+                            mimeType = format.mimeType.substringBefore(";").trim(),
+                            codecs = format.mimeType.split("codecs=").getOrNull(1)?.removeSurrounding("\"")?.trim() ?: "",
+                            bitrate = format.bitrate,
+                            sampleRate = format.audioSampleRate,
+                            contentLength = format.contentLength ?: 0L,
+                            loudnessDb = loudnessDb,
+                            playbackUrl = streamUrl
+                        )
+                    )
+                }
+                recoverSong(mediaId, playbackData)
+            }
+
+            return playbackData
+        } catch (e: Exception) {
+            Timber.tag(ytLogTag).e(e, "Stream resolution failed for $mediaId")
+            throw e
+        }
+    }
 
     private fun createDataSourceFactory(): DataSource.Factory {
         return ResolvingDataSource.Factory(createCacheDataSource()) { dataSpec ->
@@ -1773,77 +1957,10 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                 return@Factory dataSpec
             }
 
-            val ytLogTag = "YouTube"
-            try {
-                val playbackData = runBlocking(Dispatchers.IO) {
-                    YTPlayerUtils.playerResponseForPlayback(
-                        mediaId,
-                        audioQuality = audioQuality,
-                        connectivityManager = connectivityManager,
-                        context = this@MusicService,
-                    )
-                }.getOrElse { throwable ->
-                    when (throwable) {
-                        is PlaybackException -> throw throwable
-                        is ConnectException, is UnknownHostException -> {
-                            throw PlaybackException(
-                                getString(R.string.error_no_internet),
-                                throwable,
-                                PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
-                            )
-                        }
-                        is SocketTimeoutException -> {
-                            throw PlaybackException(
-                                getString(R.string.error_timeout),
-                                throwable,
-                                PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
-                            )
-                        }
-                        else -> throw PlaybackException(
-                            getString(R.string.error_unknown),
-                            throwable,
-                            PlaybackException.ERROR_CODE_REMOTE_ERROR
-                        )
-                    }
-                }
-
-                val format = playbackData.format
-                val loudnessDb = playbackData.audioConfig?.loudnessDb
-                val streamUrl = playbackData.streamUrl
-
-                YTPlayerUtils.rememberPlaybackClient(this@MusicService, mediaId, playbackData.clientName)
-                if (mediaId == activeMediaId || activeMediaId == null) {
-                    activeMediaId = mediaId
-                    currentPlaybackClient.value = playbackData.clientName
-                }
-
-                MusicVideoEngine.onVideoTypeResolved(mediaId, playbackData.musicVideoType)
-                songUrlCache[mediaId] = streamUrl to System.currentTimeMillis() + (playbackData.streamExpiresInSeconds * 1000L)
-
-                scope.launch(Dispatchers.IO) {
-                    database.query {
-                        upsert(
-                            FormatEntity(
-                                id = mediaId,
-                                itag = format.itag,
-                                mimeType = format.mimeType.substringBefore(";").trim(),
-                                codecs = format.mimeType.split("codecs=").getOrNull(1)?.removeSurrounding("\"")?.trim() ?: "",
-                                bitrate = format.bitrate,
-                                sampleRate = format.audioSampleRate,
-                                contentLength = format.contentLength ?: 0L,
-                                loudnessDb = loudnessDb,
-                                playbackUrl = streamUrl
-                            )
-                        )
-                    }
-                    recoverSong(mediaId, playbackData)
-                }
-
-                return@Factory dataSpec.withUri(streamUrl.toUri())
-            } catch (e: Exception) {
-                Timber.tag(ytLogTag).e(e, "Stream resolution failed for $mediaId")
-                throw e
+            val playbackData = runBlocking(Dispatchers.IO) {
+                resolvePlaybackStreamData(mediaId)
             }
+            dataSpec.withUri(playbackData.streamUrl.toUri())
         }
     }
 

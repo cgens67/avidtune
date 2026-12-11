@@ -901,16 +901,12 @@ class MainActivity : ComponentActivity() {
                                         if (parsed != null) {
                                             val (videoId, timestampMs) = parsed
                                             coroutineScope.launch {
-                                                withContext(Dispatchers.IO) {
-                                                    YouTube.queue(listOf(videoId))
-                                                }.onSuccess {
-                                                    playerConnection?.playQueue(
-                                                        YouTubeQueue(
-                                                            endpoint = WatchEndpoint(videoId = it.firstOrNull()?.id),
-                                                            preloadItem = it.firstOrNull()?.toMediaMetadata(),
-                                                            startPosition = timestampMs
-                                                        )
-                                                    )
+                                                runCatching {
+                                                    withContext(Dispatchers.IO) {
+                                                        resolveDeepLinkQueue(videoId, timestampMs)
+                                                    }
+                                                }.onSuccess { queue ->
+                                                    playerConnection?.playQueue(queue)
                                                 }.onFailure {
                                                     reportException(it)
                                                 }
@@ -1821,14 +1817,70 @@ class MainActivity : ComponentActivity() {
                 val tParam = uri.getQueryParameter("t")?.let { it.toLongOrNull() ?: parseTimeToSeconds(it) } ?: 0L
                 timestampMs = tParam * 1000L
             }
+            uri.pathSegments.firstOrNull() == "live" || uri.pathSegments.firstOrNull() == "shorts" -> {
+                videoId = uri.pathSegments.getOrNull(1)
+                val tParam = uri.getQueryParameter("t")?.let { it.toLongOrNull() ?: parseTimeToSeconds(it) } ?: 0L
+                timestampMs = tParam * 1000L
+            }
             host == "youtu.be" -> {
                 videoId = uri.pathSegments.firstOrNull()
+                val tParam = uri.getQueryParameter("t")?.let { it.toLongOrNull() ?: parseTimeToSeconds(it) } ?: 0L
+                timestampMs = tParam * 1000L
+            }
+            else -> {
+                videoId = com.cgens67.innertube.utils.YouTubeUrlParser.extractVideoId(uri.toString())
                 val tParam = uri.getQueryParameter("t")?.let { it.toLongOrNull() ?: parseTimeToSeconds(it) } ?: 0L
                 timestampMs = tParam * 1000L
             }
         }
 
         return if (!videoId.isNullOrBlank()) videoId to timestampMs else null
+    }
+
+    private suspend fun resolveDeepLinkQueue(videoId: String, timestampMs: Long): YouTubeQueue {
+        val queueItem = YouTube.queue(listOf(videoId)).getOrNull()?.firstOrNull()
+        if (queueItem != null) {
+            return YouTubeQueue(
+                endpoint = WatchEndpoint(videoId = queueItem.id),
+                preloadItem = queueItem.toMediaMetadata(),
+                startPosition = timestampMs
+            )
+        }
+        val mediaInfo = YouTube.getMediaInfo(videoId).getOrNull()
+        val videoDetails = com.cgens67.avidtune.utils.YTPlayerUtils
+            .playerResponseForMetadata(videoId)
+            .getOrNull()
+            ?.videoDetails
+        val title = mediaInfo?.title?.takeIf { it.isNotBlank() }
+            ?: videoDetails?.title?.takeIf { it.isNotBlank() }
+            ?: videoId
+        val authorName = mediaInfo?.author?.takeIf { it.isNotBlank() }
+            ?: videoDetails?.author?.takeIf { it.isNotBlank() }
+        val authorId = mediaInfo?.authorId?.takeIf { it.isNotBlank() }
+            ?: videoDetails?.channelId?.takeIf { it.isNotBlank() }
+        val durationSec = if (videoDetails?.isLive == true) {
+            -1
+        } else {
+            videoDetails?.lengthSeconds?.toIntOrNull()?.takeIf { it > 0 } ?: -1
+        }
+        val thumbUrl = videoDetails?.thumbnail?.thumbnails?.lastOrNull()?.url
+            ?: "https://i.ytimg.com/vi/$videoId/hqdefault.jpg"
+        val fallbackMeta = com.cgens67.avidtune.models.MediaMetadata(
+            id = videoId,
+            title = title,
+            artists = listOfNotNull(
+                authorName?.let {
+                    com.cgens67.avidtune.models.MediaMetadata.Artist(id = authorId, name = it)
+                }
+            ),
+            duration = durationSec,
+            thumbnailUrl = thumbUrl,
+        )
+        return YouTubeQueue(
+            endpoint = WatchEndpoint(videoId = videoId),
+            preloadItem = fallbackMeta,
+            startPosition = timestampMs
+        )
     }
 
     private fun parseTimeToSeconds(value: String): Long {
@@ -1869,16 +1921,12 @@ class MainActivity : ComponentActivity() {
         val (videoId, timestampMs) = parsed
 
         lifecycleScope.launch {
-            withContext(Dispatchers.IO) {
-                YouTube.queue(listOf(videoId))
-            }.onSuccess {
-                playerConnection?.playQueue(
-                    YouTubeQueue(
-                        endpoint = WatchEndpoint(videoId = it.firstOrNull()?.id),
-                        preloadItem = it.firstOrNull()?.toMediaMetadata(),
-                        startPosition = timestampMs
-                    )
-                )
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    resolveDeepLinkQueue(videoId, timestampMs)
+                }
+            }.onSuccess { queue ->
+                playerConnection?.playQueue(queue)
             }.onFailure {
                 reportException(it)
             }

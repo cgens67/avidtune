@@ -93,6 +93,12 @@ class PlayerConnection(
     val currentSkipSegments: StateFlow<List<Pair<Long, Long>>> = service.currentSkipSegments.asStateFlow()
     val currentPlaybackClient: StateFlow<String?> = service.currentPlaybackClient.asStateFlow()
 
+    private val _isLivePlayback = MutableStateFlow(false)
+    val isLivePlayback: StateFlow<Boolean> = _isLivePlayback.asStateFlow()
+
+    private val _isLiveDvrSeekable = MutableStateFlow(false)
+    val isLiveDvrSeekable: StateFlow<Boolean> = _isLiveDvrSeekable.asStateFlow()
+
     private val _playbackState = MutableStateFlow(observedPlayer.playbackState)
     val playbackState: StateFlow<Int> = _playbackState.asStateFlow()
 
@@ -268,9 +274,27 @@ class PlayerConnection(
             }
         }
 
+        scope.launch {
+            service.isCurrentMediaLive.collect {
+                updateLiveStates(activePlayer)
+            }
+        }
+
         instance = this
 
         Log.d(TAG, "PlayerConnection initialized successfully")
+    }
+
+    private fun updateLiveStates(target: Player = activePlayer) {
+        val mediaId = target.currentMediaItem?.mediaId
+        val timeline = target.currentTimeline
+        val idx = target.currentMediaItemIndex
+        val window = if (!timeline.isEmpty && idx in 0 until timeline.windowCount) {
+            timeline.getWindow(idx, Timeline.Window())
+        } else null
+        val isLive = window?.isLive == true || service.isCurrentMediaLive.value || service.isMediaLive(mediaId)
+        _isLivePlayback.value = isLive
+        _isLiveDvrSeekable.value = isLive && window?.isDynamic == true && target.duration > 0L
     }
 
     private fun initializeStates(target: Player = activePlayer) {
@@ -305,6 +329,7 @@ class PlayerConnection(
             }
 
             updateCanSkipPreviousAndNext(target)
+            updateLiveStates(target)
             Log.d(TAG, "States initialized")
         } catch (e: Exception) {
             Log.e(TAG, "Error initializing states", e)
@@ -505,6 +530,9 @@ class PlayerConnection(
                 _currentPosition.value = currentPos
                 _duration.value = totalDuration
                 _bufferedPosition.value = buffered
+                if (_isLivePlayback.value) {
+                    updateLiveStates(target)
+                }
 
                 lastPosition = currentPos
 
@@ -727,6 +755,7 @@ class PlayerConnection(
 
     fun fastForward() {
         if (isGuestPlaybackRestricted) return
+        if (_isLivePlayback.value && !_isLiveDvrSeekable.value) return
         try {
             val target = activePlayer
             val maxPos = target.duration.takeIf { it > 0L } ?: Long.MAX_VALUE
@@ -738,10 +767,30 @@ class PlayerConnection(
 
     fun rewind() {
         if (isGuestPlaybackRestricted) return
+        if (_isLivePlayback.value && !_isLiveDvrSeekable.value) return
         try {
             val target = activePlayer
             target.seekTo((target.currentPosition - seekIncrementMs).coerceAtLeast(0L))
         } catch (e: Exception) {
+            reportException(e)
+        }
+    }
+
+    fun seekToLiveEdge() {
+        if (isGuestPlaybackRestricted) {
+            Toast.makeText(
+                context,
+                context.getString(R.string.together_playback_controlled_by_host),
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+        try {
+            val target = activePlayer
+            target.seekToDefaultPosition()
+            updateProgressStates(broadcastToWidget = true)
+        } catch (e: Exception) {
+            Log.e(TAG, "Error seeking to live edge", e)
             reportException(e)
         }
     }
@@ -833,6 +882,7 @@ class PlayerConnection(
 
     fun seekTo(positionMs: Long) {
         if (isGuestPlaybackRestricted) return
+        if (_isLivePlayback.value && !_isLiveDvrSeekable.value) return
         try {
             val target = activePlayer
             val maxDur = target.duration.takeIf { it > 0L } ?: Long.MAX_VALUE
@@ -928,6 +978,7 @@ class PlayerConnection(
             updateCanSkipPreviousAndNext(target)
             scheduleWidgetUpdate()
         }
+        updateLiveStates(target)
     }
 
     private suspend fun updateLikeStatusForCurrentSong() {
@@ -957,6 +1008,7 @@ class PlayerConnection(
         _currentMediaItemIndex.value = target.currentMediaItemIndex
         _currentWindowIndex.value = target.getCurrentQueueIndex()
         updateCanSkipPreviousAndNext(target)
+        updateLiveStates(target)
     }
 
     override fun onShuffleModeEnabledChanged(enabled: Boolean) {

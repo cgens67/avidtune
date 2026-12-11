@@ -1,25 +1,37 @@
 package com.cgens67.avidtune.ui.component
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderColors
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SliderState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,9 +49,17 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.cgens67.avidtune.R
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
@@ -593,3 +613,102 @@ fun SlimPlayerSlider(
         }
     )
 }
+
+@Composable
+fun LiveStatusBadge(
+    isPlaying: Boolean,
+    modifier: Modifier = Modifier,
+    contentColor: Color = MaterialTheme.colorScheme.onSurface,
+    containerColor: Color = contentColor.copy(alpha = 0.14f),
+    dotColor: Color = MaterialTheme.colorScheme.error,
+    compact: Boolean = false,
+    onClick: (() -> Unit)? = null,
+) {
+    val dotScale = if (isPlaying) {
+        val infiniteTransition = rememberInfiniteTransition(label = "liveDotPulse")
+        val animatedScale by infiniteTransition.animateFloat(
+            initialValue = 0.75f,
+            targetValue = 1.25f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 850, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "liveDotScale",
+        )
+        animatedScale
+    } else {
+        1f
+    }
+
+    val dotAlpha = if (isPlaying) {
+        val infiniteTransition = rememberInfiniteTransition(label = "liveDotGlow")
+        val animatedAlpha by infiniteTransition.animateFloat(
+            initialValue = 0.55f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 850, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "liveDotAlpha",
+        )
+        animatedAlpha
+    } else {
+        0.7f
+    }
+
+    val liveLabel = stringResource(R.string.live_badge)
+    val jumpToLiveDescription = stringResource(R.string.jump_to_live)
+    val pillContent: @Composable () -> Unit = {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(
+                horizontal = if (compact) 6.dp else 10.dp,
+                vertical = if (compact) 2.dp else 4.dp,
+            ),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(if (compact) 6.dp else 7.dp)
+                    .graphicsLayer {
+                        scaleX = dotScale
+                        scaleY = dotScale
+                        alpha = dotAlpha
+                    }
+                    .background(color = dotColor, shape = CircleShape)
+            )
+            Text(
+                text = liveLabel,
+                style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.8.sp,
+                color = contentColor,
+                maxLines = 1,
+            )
+        }
+    }
+
+    if (onClick != null) {
+        Surface(
+            onClick = onClick,
+            shape = RoundedCornerShape(999.dp),
+            color = containerColor,
+            border = BorderStroke(1.dp, contentColor.copy(alpha = 0.18f)),
+            modifier = modifier
+                .testTag("live_status_badge")
+                .semantics { contentDescription = jumpToLiveDescription },
+            content = pillContent,
+        )
+    } else {
+        Surface(
+            shape = RoundedCornerShape(999.dp),
+            color = containerColor,
+            border = BorderStroke(1.dp, contentColor.copy(alpha = 0.18f)),
+            modifier = modifier
+                .testTag("live_status_badge")
+                .semantics { contentDescription = liveLabel },
+            content = pillContent,
+        )
+    }
+}
+

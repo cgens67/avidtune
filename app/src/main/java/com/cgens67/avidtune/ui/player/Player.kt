@@ -174,6 +174,7 @@ import com.cgens67.avidtune.playback.PlayerConnection
 import com.cgens67.avidtune.ui.component.AppConfig
 import com.cgens67.avidtune.ui.component.BottomSheet
 import com.cgens67.avidtune.ui.component.BottomSheetState
+import com.cgens67.avidtune.ui.component.LiveStatusBadge
 import com.cgens67.avidtune.ui.component.LocalMenuState
 import com.cgens67.avidtune.ui.component.PlayerSliderTrack
 import com.cgens67.avidtune.ui.component.SlimPlayerSlider
@@ -267,6 +268,8 @@ fun BottomSheetPlayer(
 
     val playbackState by playerConnection.playbackState.collectAsState()
     val isPlaying by playerConnection.isPlaying.collectAsState()
+    val isLivePlayback by playerConnection.isLivePlayback.collectAsState()
+    val isLiveDvrSeekable by playerConnection.isLiveDvrSeekable.collectAsState()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
     val currentSong by playerConnection.currentSong.collectAsState(initial = null)
     val currentSongLiked = currentSong?.song?.liked == true
@@ -728,7 +731,7 @@ fun BottomSheetPlayer(
                                                 context = context,
                                                 videoId = currentMetadata.id,
                                                 title = currentMetadata.title,
-                                                positionMs = position
+                                                positionMs = if (isLivePlayback) 0L else position
                                             )
                                         },
                                         onToggleLike = { playerConnection.toggleLike() },
@@ -765,7 +768,9 @@ fun BottomSheetPlayer(
                                     sliderPosition = null
                                 },
                                 currentSkipSegments = currentSkipSegments,
-                                sponsorBlockEnabled = sponsorBlockEnabled
+                                sponsorBlockEnabled = sponsorBlockEnabled,
+                                isLive = isLivePlayback,
+                                isSeekable = !isLivePlayback || isLiveDvrSeekable,
                             )
 
                             Spacer(Modifier.height(4.dp))
@@ -774,7 +779,10 @@ fun BottomSheetPlayer(
                                 sliderPosition = sliderPosition,
                                 position = position,
                                 duration = duration,
-                                textBackgroundColor = TextBackgroundColor
+                                textBackgroundColor = TextBackgroundColor,
+                                isLive = isLivePlayback,
+                                isPlaying = isPlaying,
+                                onSeekToLiveEdge = playerConnection::seekToLiveEdge,
                             )
 
                             Spacer(Modifier.height(12.dp))
@@ -889,7 +897,7 @@ fun BottomSheetPlayer(
                                             context = context,
                                             videoId = currentMetadata.id,
                                             title = currentMetadata.title,
-                                            positionMs = position
+                                            positionMs = if (isLivePlayback) 0L else position
                                         )
                                     },
                                     onToggleLike = { playerConnection.toggleLike() },
@@ -928,6 +936,8 @@ fun BottomSheetPlayer(
                             currentSkipSegments = currentSkipSegments,
                             sponsorBlockEnabled = sponsorBlockEnabled,
                             horizontalPadding = 20.dp,
+                            isLive = isLivePlayback,
+                            isSeekable = !isLivePlayback || isLiveDvrSeekable,
                         )
 
                         Spacer(Modifier.height(4.dp))
@@ -938,6 +948,9 @@ fun BottomSheetPlayer(
                             duration = duration,
                             textBackgroundColor = TextBackgroundColor,
                             horizontalPadding = 20.dp,
+                            isLive = isLivePlayback,
+                            isPlaying = isPlaying,
+                            onSeekToLiveEdge = playerConnection::seekToLiveEdge,
                         )
 
                         Spacer(Modifier.height(12.dp))
@@ -1542,21 +1555,41 @@ fun PlayerSliderV4(
     currentSkipSegments: List<Pair<Long, Long>> = emptyList(),
     sponsorBlockEnabled: Boolean = false,
     horizontalPadding: Dp = PlayerHorizontalPadding,
+    isLive: Boolean = false,
+    isSeekable: Boolean = true,
 ) {
-    val sponsorFractions = remember(currentSkipSegments, duration, sponsorBlockEnabled) {
-        if (!sponsorBlockEnabled || duration <= 0L) emptyList()
+    val hasValidDuration = duration != C.TIME_UNSET && duration > 0L
+    val isUnboundedLive = isLive && (!hasValidDuration || !isSeekable)
+    val sliderEnabled = !isUnboundedLive && hasValidDuration
+    val effectiveValue = if (isUnboundedLive) 1f else (sliderPosition ?: position).toFloat()
+    val effectiveRange = if (isUnboundedLive) 0f..1f else 0f..(if (hasValidDuration) duration.toFloat() else 0f)
+
+    val sponsorFractions = remember(currentSkipSegments, duration, sponsorBlockEnabled, isLive) {
+        if (isLive || !sponsorBlockEnabled || !hasValidDuration) emptyList()
         else currentSkipSegments.map { (startMs, endMs) ->
             (startMs.toFloat() / duration).coerceIn(0f, 1f) to (endMs.toFloat() / duration).coerceIn(0f, 1f)
         }
     }
-    val currentProgressFrac = if (duration > 0) ((sliderPosition ?: position).toFloat() / duration).coerceIn(0f, 1f) else 0f
+    val currentProgressFrac = when {
+        isUnboundedLive -> 1f
+        hasValidDuration -> ((sliderPosition ?: position).toFloat() / duration).coerceIn(0f, 1f)
+        else -> 0f
+    }
+    val sliderColors = SliderDefaults.colors(
+        activeTrackColor = textBackgroundColor,
+        inactiveTrackColor = textBackgroundColor.copy(alpha = 0.3f),
+        thumbColor = textBackgroundColor,
+        disabledActiveTrackColor = textBackgroundColor,
+        disabledInactiveTrackColor = textBackgroundColor.copy(alpha = 0.3f),
+        disabledThumbColor = textBackgroundColor,
+    )
 
     when (sliderStyle) {
         SliderStyle.EXPANDING -> {
             val trackInteractionSource = remember { MutableInteractionSource() }
             val isTrackDragged by trackInteractionSource.collectIsDraggedAsState()
             val isTrackPressed by trackInteractionSource.collectIsPressedAsState()
-            val isTrackActive = isTrackDragged || isTrackPressed
+            val isTrackActive = sliderEnabled && (isTrackDragged || isTrackPressed)
 
             val trackHeight by animateDpAsState(
                 targetValue = if (isTrackActive) 12.dp else 6.dp,
@@ -1565,21 +1598,19 @@ fun PlayerSliderV4(
             )
 
             Slider(
-                value = (sliderPosition ?: position).toFloat(),
-                valueRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat()),
-                onValueChange = { onValueChange(it.toLong()) },
-                onValueChangeFinished = onValueChangeFinished,
+                value = effectiveValue,
+                valueRange = effectiveRange,
+                enabled = sliderEnabled,
+                onValueChange = { if (sliderEnabled) onValueChange(it.toLong()) },
+                onValueChangeFinished = { if (sliderEnabled) onValueChangeFinished() },
                 interactionSource = trackInteractionSource,
+                colors = sliderColors,
                 thumb = { Spacer(modifier = Modifier.size(0.dp)) },
                 track = { sliderState ->
                     PlayerSliderTrack(
                         sliderState = sliderState,
                         trackHeight = trackHeight,
-                        colors = SliderDefaults.colors(
-                            activeTrackColor = textBackgroundColor,
-                            inactiveTrackColor = textBackgroundColor.copy(alpha = 0.3f),
-                            thumbColor = textBackgroundColor
-                        ),
+                        colors = sliderColors,
                         sponsorSegments = sponsorFractions
                     )
                 },
@@ -1594,15 +1625,12 @@ fun PlayerSliderV4(
                     .padding(horizontal = horizontalPadding)
             ) {
                 Slider(
-                    value = (sliderPosition ?: position).toFloat(),
-                    valueRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat()),
-                    onValueChange = { onValueChange(it.toLong()) },
-                    onValueChangeFinished = onValueChangeFinished,
-                    colors = SliderDefaults.colors(
-                        activeTrackColor = textBackgroundColor,
-                        inactiveTrackColor = textBackgroundColor.copy(alpha = 0.3f),
-                        thumbColor = textBackgroundColor
-                    ),
+                    value = effectiveValue,
+                    valueRange = effectiveRange,
+                    enabled = sliderEnabled,
+                    onValueChange = { if (sliderEnabled) onValueChange(it.toLong()) },
+                    onValueChangeFinished = { if (sliderEnabled) onValueChangeFinished() },
+                    colors = sliderColors,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 SponsorBlockOverlay(
@@ -1615,16 +1643,13 @@ fun PlayerSliderV4(
         }
         SliderStyle.SQUIGGLY -> {
             WavyPlayerSlider(
-                value = (sliderPosition ?: position).toFloat(),
-                valueRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat()),
-                onValueChange = { onValueChange(it.toLong()) },
-                onValueChangeFinished = onValueChangeFinished,
+                value = effectiveValue,
+                valueRange = effectiveRange,
+                enabled = sliderEnabled,
+                onValueChange = { if (sliderEnabled) onValueChange(it.toLong()) },
+                onValueChangeFinished = { if (sliderEnabled) onValueChangeFinished() },
                 isPlaying = isPlaying && !LocalIsFullscreenVideoActive.current,
-                colors = SliderDefaults.colors(
-                    activeTrackColor = textBackgroundColor,
-                    inactiveTrackColor = textBackgroundColor.copy(alpha = 0.3f),
-                    thumbColor = textBackgroundColor
-                ),
+                colors = sliderColors,
                 sponsorSegments = sponsorFractions,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1633,15 +1658,12 @@ fun PlayerSliderV4(
         }
         SliderStyle.SLIM -> {
             SlimPlayerSlider(
-                value = (sliderPosition ?: position).toFloat(),
-                valueRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat()),
-                onValueChange = { onValueChange(it.toLong()) },
-                onValueChangeFinished = onValueChangeFinished,
-                colors = SliderDefaults.colors(
-                    activeTrackColor = textBackgroundColor,
-                    inactiveTrackColor = textBackgroundColor.copy(alpha = 0.3f),
-                    thumbColor = textBackgroundColor
-                ),
+                value = effectiveValue,
+                valueRange = effectiveRange,
+                enabled = sliderEnabled,
+                onValueChange = { if (sliderEnabled) onValueChange(it.toLong()) },
+                onValueChangeFinished = { if (sliderEnabled) onValueChangeFinished() },
+                colors = sliderColors,
                 sponsorSegments = sponsorFractions,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1658,6 +1680,9 @@ fun PlayerTimeLabelV4(
     duration: Long,
     textBackgroundColor: Color,
     horizontalPadding: Dp = PlayerHorizontalPadding,
+    isLive: Boolean = false,
+    isPlaying: Boolean = true,
+    onSeekToLiveEdge: (() -> Unit)? = null,
 ) {
     Row(
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1667,20 +1692,32 @@ fun PlayerTimeLabelV4(
             .padding(horizontal = horizontalPadding + 2.dp),
     ) {
         Text(
-            text = makeTimeString(sliderPosition ?: position),
+            text = if (isLive && (duration == C.TIME_UNSET || duration <= 0L)) {
+                stringResource(R.string.streaming_live)
+            } else {
+                makeTimeString(sliderPosition ?: position)
+            },
             style = MaterialTheme.typography.labelMedium,
             color = textBackgroundColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
 
-        Text(
-            text = if (duration != C.TIME_UNSET) makeTimeString(duration) else "",
-            style = MaterialTheme.typography.labelMedium,
-            color = textBackgroundColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        if (isLive) {
+            LiveStatusBadge(
+                isPlaying = isPlaying,
+                contentColor = textBackgroundColor,
+                onClick = onSeekToLiveEdge,
+            )
+        } else {
+            Text(
+                text = if (duration != C.TIME_UNSET && duration >= 0L) makeTimeString(duration) else "",
+                style = MaterialTheme.typography.labelMedium,
+                color = textBackgroundColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
@@ -2308,7 +2345,7 @@ fun PlayerTopActionsV3(
                         context = context,
                         videoId = mediaMetadata.id,
                         title = mediaMetadata.title,
-                        positionMs = playerConnection.player.currentPosition
+                        positionMs = if (playerConnection.isLivePlayback.value) 0L else playerConnection.player.currentPosition
                     )
                 },
             contentAlignment = Alignment.Center
@@ -2685,24 +2722,30 @@ private fun PlayerV1Artwork(
                         Modifier.size(size)
                     }
 
+                    val isLivePlayback by playerConnection.isLivePlayback.collectAsState()
+                    val isLiveDvrSeekable by playerConnection.isLiveDvrSeekable.collectAsState()
+                    val canDoubleTapSeek = !isLivePlayback || isLiveDvrSeekable
+
                     if (isAppleMusicStyle && !showVideoOverlay) {
                         Box(
                             modifier = Modifier
                                 .size(size)
-                                .pointerInput(Unit) {
+                                .pointerInput(canDoubleTapSeek) {
                                     detectTapGestures(
                                         onTap = { onOpenFullscreenLyrics() },
-                                        onDoubleTap = { offset ->
-                                            if (offset.x < maxWidth.toPx() / 2) {
-                                                playerConnection.rewind()
-                                                seekDirection = "-${playerConnection.seekIncrementMs / 1000}s"
-                                                showSeekEffect = true
-                                            } else {
-                                                playerConnection.fastForward()
-                                                seekDirection = "+${playerConnection.seekIncrementMs / 1000}s"
-                                                showSeekEffect = true
+                                        onDoubleTap = if (canDoubleTapSeek) {
+                                            { offset ->
+                                                if (offset.x < maxWidth.toPx() / 2) {
+                                                    playerConnection.rewind()
+                                                    seekDirection = "-${playerConnection.seekIncrementMs / 1000}s"
+                                                    showSeekEffect = true
+                                                } else {
+                                                    playerConnection.fastForward()
+                                                    seekDirection = "+${playerConnection.seekIncrementMs / 1000}s"
+                                                    showSeekEffect = true
+                                                }
                                             }
-                                        }
+                                        } else null
                                     )
                                 }
                                 .SwipeGesture(
@@ -2719,20 +2762,22 @@ private fun PlayerV1Artwork(
                                     if (showVideoOverlay) Color.Black
                                     else MaterialTheme.colorScheme.surfaceVariant
                                 )
-                                .pointerInput(Unit) {
+                                .pointerInput(canDoubleTapSeek) {
                                     detectTapGestures(
                                         onTap = { onOpenFullscreenLyrics() },
-                                        onDoubleTap = { offset ->
-                                            if (offset.x < maxWidth.toPx() / 2) {
-                                                playerConnection.rewind()
-                                                seekDirection = "-${playerConnection.seekIncrementMs / 1000}s"
-                                                showSeekEffect = true
-                                            } else {
-                                                playerConnection.fastForward()
-                                                seekDirection = "+${playerConnection.seekIncrementMs / 1000}s"
-                                                showSeekEffect = true
+                                        onDoubleTap = if (canDoubleTapSeek) {
+                                            { offset ->
+                                                if (offset.x < maxWidth.toPx() / 2) {
+                                                    playerConnection.rewind()
+                                                    seekDirection = "-${playerConnection.seekIncrementMs / 1000}s"
+                                                    showSeekEffect = true
+                                                } else {
+                                                    playerConnection.fastForward()
+                                                    seekDirection = "+${playerConnection.seekIncrementMs / 1000}s"
+                                                    showSeekEffect = true
+                                                }
                                             }
-                                        }
+                                        } else null
                                     )
                                 }
                                 .SwipeGesture(

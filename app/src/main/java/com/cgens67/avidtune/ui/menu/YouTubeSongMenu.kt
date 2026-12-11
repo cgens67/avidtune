@@ -99,6 +99,10 @@ fun YouTubeSongMenu(
     val bottomSheetPageState = LocalBottomSheetPageState.current
     val librarySong by database.song(song.id).collectAsState(initial = null)
     val download by LocalDownloadUtil.current.getDownload(song.id).collectAsState(initial = null)
+    val isLivePlayback by playerConnection.isLivePlayback.collectAsState()
+    val currentLiveMetadata by playerConnection.mediaMetadata.collectAsState()
+    val isLiveStream = playerConnection.service.isMediaLive(song.id) ||
+        (isLivePlayback && currentLiveMetadata?.id == song.id)
     val coroutineScope = rememberCoroutineScope()
     val initialArtists =
         remember(song.artists, song.album) {
@@ -258,7 +262,8 @@ fun YouTubeSongMenu(
         subtitle =
             joinByBullet(
                 displayArtists.joinToString { it.name },
-                song.duration?.let { makeTimeString(it * 1000L) },
+                song.duration?.let { makeTimeString(it * 1000L) }
+                    ?: if (isLiveStream) stringResource(R.string.live_badge) else null,
             ),
         thumbnailContent = {
             AsyncImage(
@@ -468,101 +473,103 @@ fun YouTubeSongMenu(
             )
         }
 
-        item { Spacer(modifier = Modifier.height(12.dp)) }
+        if (!isLiveStream) {
+            item { Spacer(modifier = Modifier.height(12.dp)) }
 
-        // Grupo: Descarga
-        item {
-            MenuGroup(
-                items = listOf(
-                    when (download?.state) {
-                        androidx.media3.exoplayer.offline.Download.STATE_COMPLETED -> {
-                            MenuItemData(
-                                title = { Text(text = stringResource(R.string.remove_download)) },
-                                icon = {
-                                    Icon(
-                                        painter = painterResource(R.drawable.offline),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                },
-                                onClick = {
-                                    DownloadService.sendRemoveDownload(
-                                        context,
-                                        ExoDownloadService::class.java,
-                                        song.id,
-                                        false,
-                                    )
-                                }
-                            )
-                        }
-
-                        androidx.media3.exoplayer.offline.Download.STATE_QUEUED,
-                        androidx.media3.exoplayer.offline.Download.STATE_DOWNLOADING -> {
-                            MenuItemData(
-                                title = { Text(text = stringResource(R.string.downloading)) },
-                                icon = {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(24.dp),
-                                        strokeWidth = 2.dp
-                                    )
-                                },
-                                onClick = {
-                                    DownloadService.sendRemoveDownload(
-                                        context,
-                                        ExoDownloadService::class.java,
-                                        song.id,
-                                        false,
-                                    )
-                                }
-                            )
-                        }
-
-                        else -> {
-                            MenuItemData(
-                                title = { Text(text = stringResource(R.string.download)) },
-                                icon = {
-                                    Icon(
-                                        painter = painterResource(R.drawable.download),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                },
-                                onClick = {
-                                    database.transaction {
-                                        insert(song.toMediaMetadata())
+            // Grupo: Descarga
+            item {
+                MenuGroup(
+                    items = listOf(
+                        when (download?.state) {
+                            androidx.media3.exoplayer.offline.Download.STATE_COMPLETED -> {
+                                MenuItemData(
+                                    title = { Text(text = stringResource(R.string.remove_download)) },
+                                    icon = {
+                                        Icon(
+                                            painter = painterResource(R.drawable.offline),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    },
+                                    onClick = {
+                                        DownloadService.sendRemoveDownload(
+                                            context,
+                                            ExoDownloadService::class.java,
+                                            song.id,
+                                            false,
+                                        )
                                     }
-                                    val downloadRequest =
-                                        DownloadRequest
-                                            .Builder(song.id, song.id.toUri())
-                                            .setCustomCacheKey(song.id)
-                                            .setData(song.title.toByteArray())
-                                            .build()
-                                    DownloadService.sendAddDownload(
-                                        context,
-                                        ExoDownloadService::class.java,
-                                        downloadRequest,
-                                        false,
-                                    )
-                                }
-                            )
-                        }
-                    },
-                    MenuItemData(
-                        title = { Text(text = stringResource(R.string.export_to_device)) },
-                        icon = {
-                            Icon(
-                                painter = painterResource(R.drawable.download),
-                                contentDescription = null,
-                                modifier = Modifier.size(24.dp)
-                            )
+                                )
+                            }
+
+                            androidx.media3.exoplayer.offline.Download.STATE_QUEUED,
+                            androidx.media3.exoplayer.offline.Download.STATE_DOWNLOADING -> {
+                                MenuItemData(
+                                    title = { Text(text = stringResource(R.string.downloading)) },
+                                    icon = {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(24.dp),
+                                            strokeWidth = 2.dp
+                                        )
+                                    },
+                                    onClick = {
+                                        DownloadService.sendRemoveDownload(
+                                            context,
+                                            ExoDownloadService::class.java,
+                                            song.id,
+                                            false,
+                                        )
+                                    }
+                                )
+                            }
+
+                            else -> {
+                                MenuItemData(
+                                    title = { Text(text = stringResource(R.string.download)) },
+                                    icon = {
+                                        Icon(
+                                            painter = painterResource(R.drawable.download),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    },
+                                    onClick = {
+                                        database.transaction {
+                                            insert(song.toMediaMetadata())
+                                        }
+                                        val downloadRequest =
+                                            DownloadRequest
+                                                .Builder(song.id, song.id.toUri())
+                                                .setCustomCacheKey(song.id)
+                                                .setData(song.title.toByteArray())
+                                                .build()
+                                        DownloadService.sendAddDownload(
+                                            context,
+                                            ExoDownloadService::class.java,
+                                            downloadRequest,
+                                            false,
+                                        )
+                                    }
+                                )
+                            }
                         },
-                        onClick = {
-                            audioExportManager.openSingleExport(song.toMediaMetadata().toSong())
-                            onDismiss()
-                        }
+                        MenuItemData(
+                            title = { Text(text = stringResource(R.string.export_to_device)) },
+                            icon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.download),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            },
+                            onClick = {
+                                audioExportManager.openSingleExport(song.toMediaMetadata().toSong())
+                                onDismiss()
+                            }
+                        )
                     )
                 )
-            )
+            }
         }
 
         item { Spacer(modifier = Modifier.height(12.dp)) }

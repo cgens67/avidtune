@@ -28,7 +28,8 @@ object YouTubeUrlParser {
             Regex("""(?:https?://)?(?:www\.)?(?:music\.)?youtube\.com/watch\?.*v=([a-zA-Z0-9_-]{11})"""),
             Regex("""(?:https?://)?(?:www\.)?(?:music\.)?youtube\.com/watch\?v=([a-zA-Z0-9_-]{11})"""),
             Regex("""(?:https?://)?youtu\.be/([a-zA-Z0-9_-]{11})"""),
-            Regex("""(?:https?://)?(?:www\.)?youtube\.com/shorts/([a-zA-Z0-9_-]{11})"""),
+            Regex("""(?:https?://)?(?:www\.)?(?:music\.)?youtube\.com/shorts/([a-zA-Z0-9_-]{11})"""),
+            Regex("""(?:https?://)?(?:www\.)?(?:music\.)?youtube\.com/live/([a-zA-Z0-9_-]{11})"""),
         )
 
     private val PLAYLIST_URL_PATTERN =

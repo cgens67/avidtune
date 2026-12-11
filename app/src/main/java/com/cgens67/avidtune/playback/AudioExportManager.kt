@@ -168,7 +168,21 @@ class AudioExportManager @Inject constructor(
     @Volatile
     private var lastNotificationSongId: String? = null
 
+    private fun isKnownLivestream(songId: String): Boolean {
+        return MusicService.instance?.isMediaLive(songId) == true
+    }
+
     fun openSingleExport(song: Song) {
+        if (isKnownLivestream(song.id)) {
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                android.widget.Toast.makeText(
+                    context,
+                    R.string.livestream_export_unsupported,
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
+            }
+            return
+        }
         _singleTasks.update { current ->
             if (current.containsKey(song.id)) current
             else current + (song.id to SingleExportTaskState(
@@ -332,6 +346,17 @@ class AudioExportManager @Inject constructor(
 
         val job = scope.launch {
             try {
+                val dbFormat = runCatching { database.format(song.id).first() }.getOrNull()
+                if (isKnownLivestream(song.id) || dbFormat?.mimeType.equals("application/x-mpegURL", ignoreCase = true)) {
+                    val errorMsg = context.getString(R.string.livestream_export_unsupported)
+                    _singleTasks.update { current ->
+                        current + (song.id to (current[song.id] ?: SingleExportTaskState(song)).copy(
+                            state = ExportState.ERROR,
+                            errorMessage = errorMsg,
+                        ))
+                    }
+                    return@launch
+                }
                 val cachedOutcome = AudioExportHelper.tryExportFromLocalCache(
                     context = context,
                     database = database,

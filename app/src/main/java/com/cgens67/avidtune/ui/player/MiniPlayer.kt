@@ -108,6 +108,7 @@ import com.cgens67.avidtune.extensions.metadata
 import com.cgens67.avidtune.models.MediaMetadata
 import com.cgens67.avidtune.models.toMediaMetadata
 import com.cgens67.avidtune.playback.PlayerConnection
+import com.cgens67.avidtune.ui.component.LiveStatusBadge
 import com.cgens67.avidtune.ui.screens.settings.DarkMode
 import com.cgens67.avidtune.utils.makeTimeString
 import com.cgens67.avidtune.utils.rememberEnumPreference
@@ -202,6 +203,7 @@ fun MiniPlayer(
     )
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
     val isPlaying by playerConnection.isPlaying.collectAsState()
+    val isLive by playerConnection.isLivePlayback.collectAsState()
     val currentSong by playerConnection.currentSong.collectAsState(initial = null)
     val rawMediaMetadata = mediaMetadata ?: playerConnection.player.currentMediaItem?.metadata ?: playerConnection.player.currentMetadata
     val currentSongMetadata = currentSong?.toMediaMetadata()
@@ -281,7 +283,8 @@ fun MiniPlayer(
                     pureBlack = pureBlack,
                     playerBackground = playerBackground,
                     isLiveMesh = playerBackground == PlayerBackgroundStyle.LIVE_MESH,
-                    isExplicit = isExplicit
+                    isExplicit = isExplicit,
+                    isLive = isLive,
                 )
             }
             MiniPlayerStyle.MODERN -> {
@@ -293,7 +296,8 @@ fun MiniPlayer(
                     pureBlack = pureBlack,
                     playerBackground = playerBackground,
                     isLiveMesh = playerBackground == PlayerBackgroundStyle.LIVE_MESH,
-                    isExplicit = isExplicit
+                    isExplicit = isExplicit,
+                    isLive = isLive,
                 )
             }
             MiniPlayerStyle.VINYL_DISC -> {
@@ -304,7 +308,8 @@ fun MiniPlayer(
                     playerConnection = playerConnection,
                     pureBlack = pureBlack,
                     isLiveMesh = playerBackground == PlayerBackgroundStyle.LIVE_MESH,
-                    isExplicit = isExplicit
+                    isExplicit = isExplicit,
+                    isLive = isLive,
                 )
             }
             MiniPlayerStyle.DOCKED_BAR -> {
@@ -315,7 +320,8 @@ fun MiniPlayer(
                     playerConnection = playerConnection,
                     pureBlack = pureBlack,
                     isLiveMesh = playerBackground == PlayerBackgroundStyle.LIVE_MESH,
-                    isExplicit = isExplicit
+                    isExplicit = isExplicit,
+                    isLive = isLive,
                 )
             }
             MiniPlayerStyle.COMPACT_CAPSULE -> {
@@ -326,7 +332,8 @@ fun MiniPlayer(
                     playerConnection = playerConnection,
                     pureBlack = pureBlack,
                     isLiveMesh = playerBackground == PlayerBackgroundStyle.LIVE_MESH,
-                    isExplicit = isExplicit
+                    isExplicit = isExplicit,
+                    isLive = isLive,
                 )
             }
             else -> {
@@ -380,7 +387,8 @@ fun MiniPlayer(
                         duration = duration,
                         playerConnection = playerConnection,
                         isLiveMesh = playerBackground == PlayerBackgroundStyle.LIVE_MESH,
-                        isExplicit = isExplicit
+                        isExplicit = isExplicit,
+                        isLive = isLive,
                     )
                 }
             }
@@ -398,7 +406,8 @@ fun ModernMiniPlayerContent(
     pureBlack: Boolean,
     playerBackground: PlayerBackgroundStyle,
     isLiveMesh: Boolean,
-    isExplicit: Boolean = false
+    isExplicit: Boolean = false,
+    isLive: Boolean = false,
 ) {
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
     val currentSong by playerConnection.currentSong.collectAsState(initial = null)
@@ -509,6 +518,14 @@ fun ModernMiniPlayerContent(
                         horizontalArrangement = Arrangement.Start,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        if (isLive) {
+                            LiveStatusBadge(
+                                isPlaying = isPlaying,
+                                contentColor = onSurfaceColor.copy(alpha = 0.9f),
+                                compact = true,
+                                modifier = Modifier.padding(end = 6.dp)
+                            )
+                        }
                         MiniPlayerExplicitIcon(
                             isExplicit = isExplicit || metadata.explicit,
                             mediaId = metadata.id,
@@ -562,7 +579,13 @@ fun ModernMiniPlayerContent(
                     }
             ) {
                 androidx.compose.material3.CircularProgressIndicator(
-                    progress = { if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f },
+                    progress = {
+                        when {
+                            isLive && duration <= 0L -> 1f
+                            duration > 0L -> (position.toFloat() / duration).coerceIn(0f, 1f)
+                            else -> 0f
+                        }
+                    },
                     modifier = Modifier.fillMaxSize(),
                     color = primaryColor,
                     trackColor = outlineColor.copy(alpha = 0.2f),
@@ -597,7 +620,8 @@ fun AppleMiniPlayerContent(
     pureBlack: Boolean,
     playerBackground: PlayerBackgroundStyle,
     isLiveMesh: Boolean,
-    isExplicit: Boolean = false
+    isExplicit: Boolean = false,
+    isLive: Boolean = false,
 ) {
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
     val currentSong by playerConnection.currentSong.collectAsState(initial = null)
@@ -670,7 +694,11 @@ fun AppleMiniPlayerContent(
                 .height(3.dp)
                 .align(Alignment.BottomCenter)
                 .drawWithContent {
-                    val progress = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
+                    val progress = when {
+                        isLive && duration <= 0L -> 1f
+                        duration > 0L -> (position.toFloat() / duration).coerceIn(0f, 1f)
+                        else -> 0f
+                    }
                     val trackColor = outlineColor.copy(alpha = 0.2f)
                     drawRect(trackColor)
                     drawRect(primaryColor, size = Size(size.width * progress, size.height))
@@ -720,6 +748,14 @@ fun AppleMiniPlayerContent(
                         horizontalArrangement = Arrangement.Start,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        if (isLive) {
+                            LiveStatusBadge(
+                                isPlaying = isPlaying,
+                                contentColor = onSurfaceColor.copy(alpha = 0.9f),
+                                compact = true,
+                                modifier = Modifier.padding(end = 6.dp)
+                            )
+                        }
                         MiniPlayerExplicitIcon(
                             isExplicit = isExplicit || metadata.explicit,
                             mediaId = metadata.id,
@@ -857,6 +893,7 @@ fun VinylMiniPlayerContent(
     pureBlack: Boolean,
     isLiveMesh: Boolean,
     isExplicit: Boolean = false,
+    isLive: Boolean = false,
 ) {
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
     val currentSong by playerConnection.currentSong.collectAsState(initial = null)
@@ -882,7 +919,11 @@ fun VinylMiniPlayerContent(
     val onSurfaceColor = if (isLiveMesh) Color.White else MaterialTheme.colorScheme.onSurface
     val secondaryColor = if (isLiveMesh) Color.White.copy(alpha = 0.72f) else MaterialTheme.colorScheme.onSurfaceVariant
     val borderColor = if (isLiveMesh) Color.White.copy(alpha = 0.16f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-    val progress = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
+    val progress = when {
+        isLive && duration <= 0L -> 1f
+        duration > 0L -> (position.toFloat() / duration).coerceIn(0f, 1f)
+        else -> 0f
+    }
 
     val vinylAngle = remember { Animatable(0f) }
     LaunchedEffect(isPlaying) {
@@ -997,6 +1038,14 @@ fun VinylMiniPlayerContent(
                         modifier = Modifier.basicMarquee(iterations = 1, initialDelayMillis = 2500, velocity = 30.dp)
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (isLive) {
+                            LiveStatusBadge(
+                                isPlaying = isPlaying,
+                                contentColor = onSurfaceColor.copy(alpha = 0.9f),
+                                compact = true,
+                                modifier = Modifier.padding(end = 6.dp)
+                            )
+                        }
                         MiniPlayerExplicitIcon(
                             isExplicit = isExplicit || metadata.explicit,
                             mediaId = metadata.id,
@@ -1095,6 +1144,7 @@ fun DockedBarMiniPlayerContent(
     pureBlack: Boolean,
     isLiveMesh: Boolean,
     isExplicit: Boolean = false,
+    isLive: Boolean = false,
 ) {
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
     val currentSong by playerConnection.currentSong.collectAsState(initial = null)
@@ -1120,7 +1170,11 @@ fun DockedBarMiniPlayerContent(
     val primaryColor = if (isLiveMesh) Color.White else MaterialTheme.colorScheme.primary
     val onSurfaceColor = if (isLiveMesh) Color.White else MaterialTheme.colorScheme.onSurface
     val secondaryColor = if (isLiveMesh) Color.White.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant
-    val progress = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
+    val progress = when {
+        isLive && duration <= 0L -> 1f
+        duration > 0L -> (position.toFloat() / duration).coerceIn(0f, 1f)
+        else -> 0f
+    }
 
     Box(
         modifier = Modifier
@@ -1194,6 +1248,14 @@ fun DockedBarMiniPlayerContent(
                         modifier = Modifier.basicMarquee(iterations = 1, initialDelayMillis = 2500, velocity = 30.dp)
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (isLive) {
+                            LiveStatusBadge(
+                                isPlaying = isPlaying,
+                                contentColor = onSurfaceColor.copy(alpha = 0.9f),
+                                compact = true,
+                                modifier = Modifier.padding(end = 6.dp)
+                            )
+                        }
                         MiniPlayerExplicitIcon(
                             isExplicit = isExplicit || metadata.explicit,
                             mediaId = metadata.id,
@@ -1201,7 +1263,7 @@ fun DockedBarMiniPlayerContent(
                             modifier = Modifier.padding(end = 4.dp).size(13.dp)
                         )
                         val artistText = metadata.artists.joinToString { it.name }.takeIf { it.isNotBlank() }
-                        val timeText = if (duration > 0L) {
+                        val timeText = if (!isLive && duration > 0L) {
                             "${makeTimeString(position)} / ${makeTimeString(duration)}"
                         } else null
                         val subtitle = listOfNotNull(artistText, timeText).joinToString(" • ")
@@ -1308,6 +1370,7 @@ fun CompactCapsuleMiniPlayerContent(
     pureBlack: Boolean,
     isLiveMesh: Boolean,
     isExplicit: Boolean = false,
+    isLive: Boolean = false,
 ) {
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
     val currentSong by playerConnection.currentSong.collectAsState(initial = null)
@@ -1332,7 +1395,11 @@ fun CompactCapsuleMiniPlayerContent(
     val onPrimaryColor = if (isLiveMesh) Color.Black else MaterialTheme.colorScheme.onPrimary
     val onSurfaceColor = if (isLiveMesh) Color.White else MaterialTheme.colorScheme.onSurface
     val secondaryColor = if (isLiveMesh) Color.White.copy(alpha = 0.72f) else MaterialTheme.colorScheme.onSurfaceVariant
-    val progress = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
+    val progress = when {
+        isLive && duration <= 0L -> 1f
+        duration > 0L -> (position.toFloat() / duration).coerceIn(0f, 1f)
+        else -> 0f
+    }
 
     Box(
         modifier = Modifier
@@ -1401,6 +1468,14 @@ fun CompactCapsuleMiniPlayerContent(
                         modifier = Modifier.basicMarquee(iterations = 1, initialDelayMillis = 2500, velocity = 30.dp)
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (isLive) {
+                            LiveStatusBadge(
+                                isPlaying = isPlaying,
+                                contentColor = onSurfaceColor.copy(alpha = 0.9f),
+                                compact = true,
+                                modifier = Modifier.padding(end = 6.dp)
+                            )
+                        }
                         MiniPlayerExplicitIcon(
                             isExplicit = isExplicit || metadata.explicit,
                             mediaId = metadata.id,
@@ -1617,7 +1692,9 @@ fun RowScope.MiniPlayerInfo(
     mediaMetadata: MediaMetadata,
     isExplicit: Boolean = mediaMetadata.explicit,
     primaryTextColor: Color = MaterialTheme.colorScheme.onSurface,
-    secondaryTextColor: Color = MaterialTheme.colorScheme.onSurfaceVariant
+    secondaryTextColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    isLive: Boolean = false,
+    isPlaying: Boolean = true,
 ) {
     Column(
         modifier = Modifier
@@ -1644,6 +1721,14 @@ fun RowScope.MiniPlayerInfo(
             horizontalArrangement = Arrangement.Start,
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (isLive) {
+                LiveStatusBadge(
+                    isPlaying = isPlaying,
+                    contentColor = primaryTextColor.copy(alpha = 0.9f),
+                    compact = true,
+                    modifier = Modifier.padding(end = 6.dp)
+                )
+            }
             MiniPlayerExplicitIcon(
                 isExplicit = isExplicit,
                 mediaId = mediaMetadata.id,
@@ -1678,7 +1763,8 @@ private fun MiniPlayerArtwork(
     duration: Long,
     isLoading: Boolean,
     modifier: Modifier = Modifier,
-    isLiveMesh: Boolean = false
+    isLiveMesh: Boolean = false,
+    isLive: Boolean = false,
 ) {
     val progressColor = if (isLiveMesh) Color.White else MaterialTheme.colorScheme.primary
     val progressTrackColor = if (isLiveMesh) Color.White.copy(alpha = 0.2f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.18f)
@@ -1696,7 +1782,13 @@ private fun MiniPlayerArtwork(
             )
         } else {
             CircularWavyProgressIndicator(
-                progress = { if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f },
+                progress = {
+                    when {
+                        isLive && duration <= 0L -> 1f
+                        duration > 0L -> (position.toFloat() / duration).coerceIn(0f, 1f)
+                        else -> 0f
+                    }
+                },
                 modifier = Modifier.fillMaxSize(),
                 color = progressColor,
                 trackColor = progressTrackColor
@@ -1857,7 +1949,8 @@ fun NewMiniPlayerContent(
     duration: Long,
     playerConnection: PlayerConnection,
     isLiveMesh: Boolean = false,
-    isExplicit: Boolean = false
+    isExplicit: Boolean = false,
+    isLive: Boolean = false,
 ) {
     val isPlaying by playerConnection.isPlaying.collectAsState()
     val playbackState by playerConnection.playbackState.collectAsState()
@@ -1889,7 +1982,8 @@ fun NewMiniPlayerContent(
             position = position,
             duration = duration,
             isLoading = isLoading,
-            isLiveMesh = isLiveMesh
+            isLiveMesh = isLiveMesh,
+            isLive = isLive,
         )
 
         Spacer(modifier = Modifier.width(5.dp))
@@ -1899,7 +1993,9 @@ fun NewMiniPlayerContent(
                 mediaMetadata = it,
                 isExplicit = isExplicit || it.explicit,
                 primaryTextColor = primaryTextColor,
-                secondaryTextColor = secondaryTextColor
+                secondaryTextColor = secondaryTextColor,
+                isLive = isLive,
+                isPlaying = isPlaying,
             )
         } ?: Spacer(Modifier.weight(1f))
 

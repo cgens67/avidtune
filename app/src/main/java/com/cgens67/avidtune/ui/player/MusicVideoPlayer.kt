@@ -533,6 +533,7 @@ object MusicVideoEngine {
     private fun wantedVideoId(): String? {
         val item = controller?.currentMediaItem ?: return null
         val id = item.mediaId.takeIf { it.isNotBlank() } ?: return null
+        if (com.cgens67.avidtune.playback.MusicService.instance?.isMediaLive(id) == true) return null
         val meta = item.metadata
         val isVideo = meta?.isVideo == true || _detectedVideoIds.value[id] == true
         if (!_videoPlaybackEnabled.value || !isVideo) return null

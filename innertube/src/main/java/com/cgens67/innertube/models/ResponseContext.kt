@@ -4,8 +4,8 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class ResponseContext(
-    val visitorData: String?,
-    val serviceTrackingParams: List<ServiceTrackingParam>?,
+    val visitorData: String? = null,
+    val serviceTrackingParams: List<ServiceTrackingParam>? = null,
 ) {
     @Serializable
     data class ServiceTrackingParam(

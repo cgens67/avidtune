@@ -129,6 +129,7 @@ import com.cgens67.avidtune.extensions.metadata
 import com.cgens67.avidtune.models.MediaMetadata
 import com.cgens67.avidtune.ui.component.AppConfig
 import com.cgens67.avidtune.ui.component.BottomSheetState
+import com.cgens67.avidtune.ui.component.LiveStatusBadge
 import com.cgens67.avidtune.ui.component.LocalBottomSheetPageState
 import com.cgens67.avidtune.ui.component.LocalMenuState
 import com.cgens67.avidtune.ui.menu.PlayerMenu
@@ -255,6 +256,8 @@ fun PlayerV3(
 
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
     val isPlaying by playerConnection.isPlaying.collectAsState()
+    val isLivePlayback by playerConnection.isLivePlayback.collectAsState()
+    val isLiveDvrSeekable by playerConnection.isLiveDvrSeekable.collectAsState()
     val playbackState by playerConnection.playbackState.collectAsState()
     val error by playerConnection.error.collectAsState()
     val currentSong by playerConnection.currentSong.collectAsState(initial = null)
@@ -332,7 +335,12 @@ fun PlayerV3(
     }
 
     val currentDisplayPos = scrubbedPosition ?: position
-    val progressFraction = if (duration > 0) (currentDisplayPos.toFloat() / duration).coerceIn(0f, 1f) else 0f
+    val isUnboundedLive = isLivePlayback && (duration <= 0L || !isLiveDvrSeekable)
+    val progressFraction = when {
+        isUnboundedLive -> 1f
+        duration > 0 -> (currentDisplayPos.toFloat() / duration).coerceIn(0f, 1f)
+        else -> 0f
+    }
     val volumeFraction = if (isMuted) 0f else playerVolume.coerceIn(0f, 1f)
 
     val adaptivePrimary = when (playerBackground) {
@@ -409,14 +417,18 @@ fun PlayerV3(
                         onSwipePrevious = { if (canSkipPrevious) playerConnection.seekToPrevious() },
                         onSwipeNext = { if (canSkipNext) playerConnection.seekToNext() },
                         onDoubleTapRewind = {
-                            playerConnection.rewind()
-                            seekDirectionText = "-${playerConnection.seekIncrementMs / 1000}s"
-                            showSeekFeedback = true
+                            if (!isLivePlayback || isLiveDvrSeekable) {
+                                playerConnection.rewind()
+                                seekDirectionText = "-${playerConnection.seekIncrementMs / 1000}s"
+                                showSeekFeedback = true
+                            }
                         },
                         onDoubleTapForward = {
-                            playerConnection.fastForward()
-                            seekDirectionText = "+${playerConnection.seekIncrementMs / 1000}s"
-                            showSeekFeedback = true
+                            if (!isLivePlayback || isLiveDvrSeekable) {
+                                playerConnection.fastForward()
+                                seekDirectionText = "+${playerConnection.seekIncrementMs / 1000}s"
+                                showSeekFeedback = true
+                            }
                         },
                         onOpenFullscreenVideo = onOpenFullscreenVideo,
                         onOpenVideoQuality = onOpenVideoQuality,
@@ -541,8 +553,10 @@ fun PlayerV3(
                     tankFillColor = tankFillColor,
                     playbackState = playbackState,
                     isPlaying = isPlaying,
+                    isLive = isLivePlayback,
+                    isUnboundedLive = isUnboundedLive,
                     onSeekFraction = { frac ->
-                        if (duration > 0) scrubbedPosition = (frac * duration).toLong()
+                        if (!isUnboundedLive && duration > 0) scrubbedPosition = (frac * duration).toLong()
                     },
                     onSeekRelease = {
                         scrubbedPosition?.let {
@@ -551,6 +565,7 @@ fun PlayerV3(
                         }
                         scrubbedPosition = null
                     },
+                    onSeekToLiveEdge = playerConnection::seekToLiveEdge,
                     onVolumeChange = { playerConnection.setVolume(it) },
                     onPlayPauseToggle = {
                         if (playbackState == Player.STATE_ENDED) {
@@ -681,14 +696,18 @@ fun PlayerV3(
                         onSwipePrevious = { if (canSkipPrevious) playerConnection.seekToPrevious() },
                         onSwipeNext = { if (canSkipNext) playerConnection.seekToNext() },
                         onDoubleTapRewind = {
-                            playerConnection.rewind()
-                            seekDirectionText = "-${playerConnection.seekIncrementMs / 1000}s"
-                            showSeekFeedback = true
+                            if (!isLivePlayback || isLiveDvrSeekable) {
+                                playerConnection.rewind()
+                                seekDirectionText = "-${playerConnection.seekIncrementMs / 1000}s"
+                                showSeekFeedback = true
+                            }
                         },
                         onDoubleTapForward = {
-                            playerConnection.fastForward()
-                            seekDirectionText = "+${playerConnection.seekIncrementMs / 1000}s"
-                            showSeekFeedback = true
+                            if (!isLivePlayback || isLiveDvrSeekable) {
+                                playerConnection.fastForward()
+                                seekDirectionText = "+${playerConnection.seekIncrementMs / 1000}s"
+                                showSeekFeedback = true
+                            }
                         },
                         onOpenFullscreenVideo = onOpenFullscreenVideo,
                         onOpenVideoQuality = onOpenVideoQuality,
@@ -753,8 +772,10 @@ fun PlayerV3(
                 tankFillColor = tankFillColor,
                 playbackState = playbackState,
                 isPlaying = isPlaying,
+                isLive = isLivePlayback,
+                isUnboundedLive = isUnboundedLive,
                 onSeekFraction = { frac ->
-                    if (duration > 0) scrubbedPosition = (frac * duration).toLong()
+                    if (!isUnboundedLive && duration > 0) scrubbedPosition = (frac * duration).toLong()
                 },
                 onSeekRelease = {
                     scrubbedPosition?.let {
@@ -763,6 +784,7 @@ fun PlayerV3(
                     }
                     scrubbedPosition = null
                 },
+                onSeekToLiveEdge = playerConnection::seekToLiveEdge,
                 onVolumeChange = { playerConnection.setVolume(it) },
                 onPlayPauseToggle = {
                     if (playbackState == Player.STATE_ENDED) {
@@ -1181,8 +1203,11 @@ private fun TanksAndPlayRow(
     tankFillColor: Color,
     playbackState: Int,
     isPlaying: Boolean,
+    isLive: Boolean = false,
+    isUnboundedLive: Boolean = false,
     onSeekFraction: (Float) -> Unit,
     onSeekRelease: () -> Unit,
+    onSeekToLiveEdge: () -> Unit = {},
     onVolumeChange: (Float) -> Unit,
     onPlayPauseToggle: () -> Unit,
     modifier: Modifier = Modifier
@@ -1194,11 +1219,15 @@ private fun TanksAndPlayRow(
     ) {
         // 1. Left Progress Tank
         VerticalTankSlider(
-            label = makeTimeString(currentDisplayPos),
+            label = if (isLive && duration <= 0L) stringResource(R.string.live_badge) else makeTimeString(currentDisplayPos),
             progressFraction = progressFraction,
             fillColor = tankFillColor,
             containerColor = adaptiveSurface,
             adaptivePrimary = adaptivePrimary,
+            enabled = !isUnboundedLive && duration > 0L,
+            isLive = isLive,
+            isPlaying = isPlaying,
+            onTap = if (isLive) onSeekToLiveEdge else null,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight(),
@@ -1233,7 +1262,8 @@ private fun TanksAndPlayRow(
             modifier = Modifier
                 .fillMaxHeight()
                 .aspectRatio(1f)
-                .pointerInput(duration) {
+                .pointerInput(duration, isUnboundedLive) {
+                    if (isUnboundedLive || duration <= 0L) return@pointerInput
                     fun calculateFrac(pos: Offset): Float {
                         val cx = size.width / 2f
                         val cy = size.height / 2f
@@ -1472,6 +1502,10 @@ private fun VerticalTankSlider(
     containerColor: Color,
     adaptivePrimary: Color,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    isLive: Boolean = false,
+    isPlaying: Boolean = true,
+    onTap: (() -> Unit)? = null,
     onDragFraction: (Float) -> Unit,
     onRelease: () -> Unit
 ) {
@@ -1498,28 +1532,37 @@ private fun VerticalTankSlider(
         modifier = modifier
             .clip(RoundedCornerShape(26.dp))
             .background(containerColor)
-            .pointerInput(Unit) {
-                detectVerticalDragGestures(
-                    onDragStart = { offset ->
-                        val h = size.height.toFloat()
-                        val frac = (1f - (offset.y / h)).coerceIn(0f, 1f)
-                        onDragFraction(frac)
-                    },
-                    onVerticalDrag = { change, _ ->
-                        val h = size.height.toFloat()
-                        val frac = (1f - (change.position.y / h)).coerceIn(0f, 1f)
-                        onDragFraction(frac)
-                    },
-                    onDragEnd = { onRelease() },
-                    onDragCancel = { onRelease() }
-                )
-            }
-            .pointerInput(Unit) {
-                detectTapGestures { offset ->
-                    val h = size.height.toFloat()
-                    val frac = (1f - (offset.y / h)).coerceIn(0f, 1f)
-                    onDragFraction(frac)
-                    onRelease()
+            .let { base ->
+                if (enabled) {
+                    base
+                        .pointerInput(Unit) {
+                            detectVerticalDragGestures(
+                                onDragStart = { offset ->
+                                    val h = size.height.toFloat()
+                                    val frac = (1f - (offset.y / h)).coerceIn(0f, 1f)
+                                    onDragFraction(frac)
+                                },
+                                onVerticalDrag = { change, _ ->
+                                    val h = size.height.toFloat()
+                                    val frac = (1f - (change.position.y / h)).coerceIn(0f, 1f)
+                                    onDragFraction(frac)
+                                },
+                                onDragEnd = { onRelease() },
+                                onDragCancel = { onRelease() }
+                            )
+                        }
+                        .pointerInput(Unit) {
+                            detectTapGestures { offset ->
+                                val h = size.height.toFloat()
+                                val frac = (1f - (offset.y / h)).coerceIn(0f, 1f)
+                                onDragFraction(frac)
+                                onRelease()
+                            }
+                        }
+                } else if (onTap != null) {
+                    base.clickable(onClick = onTap)
+                } else {
+                    base
                 }
             }
     ) {
@@ -1533,15 +1576,27 @@ private fun VerticalTankSlider(
             )
         }
 
-        Text(
-            text = label,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = animatedTextColor,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = 16.dp)
-        )
+        if (isLive) {
+            LiveStatusBadge(
+                isPlaying = isPlaying,
+                contentColor = animatedTextColor,
+                containerColor = Color.Transparent,
+                compact = true,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 14.dp)
+            )
+        } else {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = animatedTextColor,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 16.dp)
+            )
+        }
     }
 }

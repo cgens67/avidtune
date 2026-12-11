@@ -2022,4 +2022,10 @@
     <!-- Lyrics Prompt Settings -->
     <string name="show_lyrics_translate_prompt">Lyrics translation prompts</string>
     <string name="show_lyrics_translate_prompt_desc">Suggest translating lyrics or converting Chinese script automatically</string>
+
+    <!-- Livestream Playback -->
+    <string name="streaming_live">Streaming live</string>
+    <string name="jump_to_live">Jump to live edge</string>
+    <string name="livestream_download_unsupported">Livestreams cannot be downloaded</string>
+    <string name="livestream_export_unsupported">Livestreams cannot be exported</string>
 </resources>

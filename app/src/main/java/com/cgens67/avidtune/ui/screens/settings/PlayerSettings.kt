@@ -847,6 +847,7 @@ private fun NerdStatsSection(playerConnection: PlayerConnection?) {
     val currentFormat by playerConnection.currentFormat.collectAsState(initial = null)
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
     val playbackClient by playerConnection.currentPlaybackClient.collectAsState()
+    val isLivePlayback by playerConnection.isLivePlayback.collectAsState()
     val player = playerConnection.player
 
     var bufferPercentage by remember { mutableIntStateOf(0) }
@@ -945,11 +946,16 @@ private fun NerdStatsSection(playerConnection: PlayerConnection?) {
                         valueColor = MaterialTheme.colorScheme.primary
                     )
 
+                    val isHlsLive = isLivePlayback || currentFormat?.mimeType.equals("application/x-mpegURL", ignoreCase = true)
                     NerdStatChip(
                         icon = R.drawable.graphic_eq,
                         label = stringResource(R.string.codec),
-                        value = currentFormat?.mimeType?.substringAfter("/")?.uppercase()
-                            ?: stringResource(R.string.unknown),
+                        value = if (isHlsLive) {
+                            "HLS (${stringResource(R.string.live_badge)})"
+                        } else {
+                            currentFormat?.mimeType?.substringAfter("/")?.uppercase()
+                                ?: stringResource(R.string.unknown)
+                        },
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -983,10 +989,14 @@ private fun NerdStatsSection(playerConnection: PlayerConnection?) {
                         NerdStatChip(
                             icon = R.drawable.storage,
                             label = stringResource(R.string.size),
-                            value = currentFormat?.contentLength?.let {
-                                if (it > 0) stringResource(R.string.format_mb, String.format(Locale.US, "%.2f", it / 1024.0 / 1024.0))
-                                else stringResource(R.string.unknown)
-                            } ?: stringResource(R.string.unknown),
+                            value = if (isLivePlayback) {
+                                stringResource(R.string.streaming_live)
+                            } else {
+                                currentFormat?.contentLength?.let {
+                                    if (it > 0) stringResource(R.string.format_mb, String.format(Locale.US, "%.2f", it / 1024.0 / 1024.0))
+                                    else stringResource(R.string.unknown)
+                                } ?: stringResource(R.string.unknown)
+                            },
                             modifier = Modifier.weight(1f)
                         )
 
