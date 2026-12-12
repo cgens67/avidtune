@@ -227,30 +227,13 @@ fun ThumbnailCornerRadiusBottomSheet(
     )
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
-    // Consumes ALL vertical overscroll to prevent the sheet from dragging and snapping back
     val nestedScrollConnection = remember {
         object : NestedScrollConnection {
             override fun onPostScroll(
                 consumed: Offset,
                 available: Offset,
                 source: NestedScrollSource
-            ): Offset {
-                return Offset(0f, available.y)
-            }
-        }
-    }
-    
-    // Disables snap back when swiping far ends in the horizontal LazyRow
-    val horizontalNestedScrollConnection = remember {
-        object : NestedScrollConnection {
-            override fun onPostScroll(
-                consumed: Offset,
-                available: Offset,
-                source: NestedScrollSource
-            ): Offset {
-                return Offset(available.x, 0f)
-            }
+            ): Offset = Offset(0f, available.y)
         }
     }
 
@@ -408,9 +391,7 @@ fun ThumbnailCornerRadiusBottomSheet(
                 
                 LazyRow(
                     state = presetsListState,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .nestedScroll(horizontalNestedScrollConnection), // Consumes horizontal bounds
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(horizontal = 24.dp)
                 ) {

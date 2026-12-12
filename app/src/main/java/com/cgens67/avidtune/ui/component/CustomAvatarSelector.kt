@@ -480,6 +480,15 @@ private fun DiceBearAvatarDialog(
     currentSelection: AvatarSelection
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val nestedScrollConnection = remember {
+        object : NestedScrollConnection {
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource
+            ): Offset = Offset(0f, available.y)
+        }
+    }
 
     var selectedStyle by remember { mutableStateOf(DiceBearStyle.SHAPES) }
     var avatarUrls by remember { mutableStateOf(DiceBearGenerator.getPresetAvatars(selectedStyle)) }
@@ -492,19 +501,6 @@ private fun DiceBearAvatarDialog(
         isLoading = true
         avatarUrls = DiceBearGenerator.getPresetAvatars(selectedStyle)
         isLoading = false
-    }
-
-    // Consumes overscroll
-    val nestedScrollConnection = remember {
-        object : NestedScrollConnection {
-            override fun onPostScroll(
-                consumed: Offset,
-                available: Offset,
-                source: NestedScrollSource
-            ): Offset {
-                return Offset(0f, available.y)
-            }
-        }
     }
 
     // BottomSheet principal
@@ -522,7 +518,6 @@ private fun DiceBearAvatarDialog(
                         stiffness = Spring.StiffnessMediumLow
                     )
                 )
-                .nestedScroll(nestedScrollConnection)
                 .navigationBarsPadding()
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -587,7 +582,9 @@ private fun DiceBearAvatarDialog(
                     contentPadding = PaddingValues(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxHeight(0.7f)
+                    modifier = Modifier
+                        .fillMaxHeight(0.7f)
+                        .nestedScroll(nestedScrollConnection)
                 ) {
                     items(avatarUrls) { url ->
                         Card(

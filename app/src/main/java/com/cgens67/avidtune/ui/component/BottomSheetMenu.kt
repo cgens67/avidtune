@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.Stable
@@ -63,11 +64,23 @@ fun BottomSheetMenu(
     val focusManager = LocalFocusManager.current
 
     if (state.isVisible) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val nestedScrollConnection = remember {
+            object : NestedScrollConnection {
+                override fun onPostScroll(
+                    consumed: Offset,
+                    available: Offset,
+                    source: NestedScrollSource
+                ): Offset = Offset(0f, available.y)
+            }
+        }
+
         ModalBottomSheet(
             onDismissRequest = {
                 focusManager.clearFocus()
                 state.isVisible = false
             },
+            sheetState = sheetState,
             containerColor = background,
             contentColor = MaterialTheme.colorScheme.onSurface,
             contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
@@ -82,19 +95,6 @@ fun BottomSheetMenu(
             },
             modifier = modifier.fillMaxHeight()
         ) {
-            // Consumes ALL vertical overscroll (both up and down) to prevent the sheet from dragging and snapping back
-            val nestedScrollConnection = remember {
-                object : NestedScrollConnection {
-                    override fun onPostScroll(
-                        consumed: Offset,
-                        available: Offset,
-                        source: NestedScrollSource
-                    ): Offset {
-                        return Offset(0f, available.y)
-                    }
-                }
-            }
-
             Column(
                 modifier = Modifier
                     .fillMaxWidth()

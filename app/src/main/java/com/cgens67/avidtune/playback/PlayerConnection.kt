@@ -294,7 +294,7 @@ class PlayerConnection(
         } else null
         val isLive = window?.isLive == true || service.isCurrentMediaLive.value || service.isMediaLive(mediaId)
         _isLivePlayback.value = isLive
-        _isLiveDvrSeekable.value = isLive && window?.isDynamic == true && target.duration > 0L
+        _isLiveDvrSeekable.value = false
     }
 
     private fun initializeStates(target: Player = activePlayer) {

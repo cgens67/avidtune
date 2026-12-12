@@ -188,6 +188,9 @@ import com.cgens67.avidtune.constants.CONTENT_TYPE_ARTIST
 import com.cgens67.avidtune.constants.CONTENT_TYPE_HEADER
 import com.cgens67.avidtune.constants.CONTENT_TYPE_PLAYLIST
 import com.cgens67.avidtune.constants.CONTENT_TYPE_SONG
+import com.cgens67.avidtune.constants.CachedSongSortDescendingKey
+import com.cgens67.avidtune.constants.CachedSongSortType
+import com.cgens67.avidtune.constants.CachedSongSortTypeKey
 import com.cgens67.avidtune.constants.ChipSortTypeKey
 import com.cgens67.avidtune.constants.CoverResolution
 import com.cgens67.avidtune.constants.CoverResolutionKey
@@ -2957,6 +2960,14 @@ fun CachePlaylistScreen(
         key = CoverResolutionKey,
         defaultValue = CoverResolution.RES_1080
     )
+    val (sortType, onSortTypeChange) = rememberEnumPreference(
+        key = CachedSongSortTypeKey,
+        defaultValue = CachedSongSortType.TIME_ENTERED
+    )
+    val (sortDescending, onSortDescendingChange) = rememberPreference(
+        key = CachedSongSortDescendingKey,
+        defaultValue = true
+    )
 
     LaunchedEffect(Unit) {
         viewModel.refreshCachedSongs()
@@ -3120,15 +3131,24 @@ fun CachePlaylistScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 24.dp, vertical = 8.dp),
+                            .padding(horizontal = 24.dp, vertical = 4.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = stringResource(R.string.songs),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
+                        SortHeader(
+                            sortType = sortType,
+                            sortDescending = sortDescending,
+                            onSortTypeChange = onSortTypeChange,
+                            onSortDescendingChange = onSortDescendingChange,
+                            sortTypeText = { type ->
+                                when (type) {
+                                    CachedSongSortType.TIME_ENTERED -> R.string.sort_by_time_entered
+                                    CachedSongSortType.NAME -> R.string.sort_by_name
+                                    CachedSongSortType.ARTIST -> R.string.sort_by_artist
+                                    CachedSongSortType.ALBUM -> R.string.sort_by_album
+                                }
+                            },
+                            modifier = Modifier.testTag("cache_sort_header")
                         )
                         Surface(
                             shape = RoundedCornerShape(10.dp),

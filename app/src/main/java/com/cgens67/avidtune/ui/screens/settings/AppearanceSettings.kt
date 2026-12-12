@@ -51,6 +51,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SheetState
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
@@ -968,9 +969,18 @@ fun AppFontBottomSheet(
     selectedFont: AppFont,
     onFontSelected: (AppFont) -> Unit,
     onDismiss: () -> Unit,
-    sheetState: androidx.compose.material3.SheetState
+    sheetState: SheetState
 ) {
     val coroutineScope = rememberCoroutineScope()
+    val nestedScrollConnection = remember {
+        object : NestedScrollConnection {
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource
+            ): Offset = Offset(0f, available.y)
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -997,7 +1007,9 @@ fun AppFontBottomSheet(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
             LazyColumn(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .nestedScroll(nestedScrollConnection),
                 contentPadding = PaddingValues(vertical = 8.dp)
             ) {
                 val fonts = AppFont.entries.toList()
@@ -1061,16 +1073,13 @@ fun ReorderCanvasProvidersBottomSheet(
     }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val coroutineScope = rememberCoroutineScope()
-
     val nestedScrollConnection = remember {
         object : NestedScrollConnection {
             override fun onPostScroll(
                 consumed: Offset,
                 available: Offset,
                 source: NestedScrollSource
-            ): Offset {
-                return Offset(0f, available.y)
-            }
+            ): Offset = Offset(0f, available.y)
         }
     }
 
@@ -1083,7 +1092,6 @@ fun ReorderCanvasProvidersBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .nestedScroll(nestedScrollConnection)
                 .windowInsetsPadding(WindowInsets.navigationBars)
                 .padding(bottom = 16.dp)
         ) {
@@ -1138,6 +1146,7 @@ fun ReorderCanvasProvidersBottomSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 400.dp)
+                    .nestedScroll(nestedScrollConnection)
             ) {
                 items(list, key = { it }) { item ->
                     ReorderableItem(reorderableState, key = item) { isDragging ->

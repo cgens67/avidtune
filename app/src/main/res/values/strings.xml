@@ -125,6 +125,9 @@
     <string name="sort_by_length">Length</string>
     <string name="sort_by_play_time">Play time</string>
     <string name="sort_by_custom">Custom order</string>
+    <string name="sort_by_time_entered">Time entered</string>
+    <string name="sort_by_album">Album</string>
+    <string name="sort_by_size">Size</string>
 
     <!-- Dialog -->
     <string name="mime_type">MIME type</string>

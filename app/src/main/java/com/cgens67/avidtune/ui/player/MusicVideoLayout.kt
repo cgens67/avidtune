@@ -78,11 +78,13 @@ import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import com.cgens67.avidtune.ui.component.LiveStatusBadge
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -109,6 +111,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
@@ -387,6 +392,8 @@ internal fun FullscreenVideoPlayer(
         val raw = playerConnection.player.duration
         mutableLongStateOf(if (raw == C.TIME_UNSET || raw < 0L) 0L else raw)
     }
+    val isLivePlayback by playerConnection.isLivePlayback.collectAsState()
+    val isLiveDvrSeekable by playerConnection.isLiveDvrSeekable.collectAsState()
     var sliderPosition by remember { mutableStateOf<Long?>(null) }
 
     LaunchedEffect(active, controlsShown, playbackState, isPlaying, sliderPosition == null) {
@@ -478,11 +485,11 @@ internal fun FullscreenVideoPlayer(
                     }
                 }
             }
-            .pointerInput(Unit) {
+            .pointerInput(isLivePlayback, isLiveDvrSeekable) {
                 detectTapGestures(
                     onTap = { controlsShown = !controlsShown },
                     onDoubleTap = { offset ->
-                        if (!playerConnection.isGuestPlaybackRestricted) {
+                        if (!playerConnection.isGuestPlaybackRestricted && !isLivePlayback) {
                             val isLeft = offset.x < size.width / 2f
                             if (isLeft) {
                                 playerConnection.rewind()
@@ -704,7 +711,7 @@ internal fun FullscreenVideoPlayer(
                             .fillMaxWidth(),
                         contentAlignment = Alignment.Center,
                     ) {
-                        val showSeekPair = maxWidth >= 380.dp && !playerConnection.isGuestPlaybackRestricted
+                        val showSeekPair = maxWidth >= 380.dp && !playerConnection.isGuestPlaybackRestricted && !isLivePlayback
                         val heroInteraction = remember { MutableInteractionSource() }
                         val isHeroPressed by heroInteraction.collectIsPressedAsState()
 
@@ -1092,81 +1099,97 @@ internal fun FullscreenVideoPlayer(
                         }
                     }
 
+                    val isUnboundedLive = isLivePlayback
                     val maxRange = if (duration <= 0L) 0f else duration.toFloat()
                     val displayPos = (sliderPosition ?: position).toFloat().coerceIn(0f, if (maxRange > 0f) maxRange else 1f)
-                    val sponsorFractions = remember(currentSkipSegments, duration, sponsorBlockEnabled) {
-                        if (!sponsorBlockEnabled || duration <= 0L) emptyList()
+                    val sponsorFractions = remember(currentSkipSegments, duration, sponsorBlockEnabled, isLivePlayback) {
+                        if (isLivePlayback || !sponsorBlockEnabled || duration <= 0L) emptyList()
                         else currentSkipSegments.map { (startMs, endMs) ->
                             (startMs.toFloat() / duration).coerceIn(0f, 1f) to (endMs.toFloat() / duration).coerceIn(0f, 1f)
                         }
                     }
 
-                    val trackInteraction = remember { MutableInteractionSource() }
-                    val isTrackDragged by trackInteraction.collectIsDraggedAsState()
-                    val isTrackPressed by trackInteraction.collectIsPressedAsState()
-                    val isTrackActive = isTrackDragged || isTrackPressed
-
-                    val trackHeight by animateDpAsState(
-                        targetValue = if (isTrackActive) 12.dp else 6.dp,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessMedium,
-                        ),
-                        label = "videoTrackHeight",
-                    )
-
-                    val thumbWidth by animateDpAsState(
-                        targetValue = if (isTrackActive) 6.dp else 4.dp,
-                        animationSpec = spring(stiffness = Spring.StiffnessMedium),
-                        label = "videoThumbWidth",
-                    )
-                    val thumbHeight by animateDpAsState(
-                        targetValue = if (isTrackActive) 26.dp else 20.dp,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessMedium,
-                        ),
-                        label = "videoThumbHeight",
-                    )
-
-                    Slider(
-                        value = displayPos,
-                        valueRange = 0f..maxRange,
-                        enabled = !playerConnection.isGuestPlaybackRestricted && maxRange > 0f,
-                        onValueChange = { sliderPosition = it.toLong() },
-                        onValueChangeFinished = {
-                            sliderPosition?.let { pos ->
-                                playerConnection.seekTo(pos)
-                                position = pos
-                            }
-                            sliderPosition = null
-                        },
-                        interactionSource = trackInteraction,
-                        thumb = {
-                            Box(
-                                modifier = Modifier
-                                    .padding(horizontal = 2.dp)
-                                    .size(width = thumbWidth, height = thumbHeight)
-                                    .background(
-                                        color = MaterialTheme.colorScheme.primaryContainer,
-                                        shape = CircleShape,
-                                    )
+                    if (isUnboundedLive) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(32.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            LinearWavyProgressIndicator(
+                                modifier = Modifier.fillMaxWidth(),
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                trackColor = Color.White.copy(alpha = 0.28f),
                             )
-                        },
-                        track = { sliderState ->
-                            PlayerSliderTrack(
-                                sliderState = sliderState,
-                                trackHeight = trackHeight,
-                                colors = SliderDefaults.colors(
-                                    activeTrackColor = Color.White,
-                                    inactiveTrackColor = Color.White.copy(alpha = 0.28f),
-                                    thumbColor = MaterialTheme.colorScheme.primaryContainer,
-                                ),
-                                sponsorSegments = sponsorFractions,
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                        }
+                    } else {
+                        val trackInteraction = remember { MutableInteractionSource() }
+                        val isTrackDragged by trackInteraction.collectIsDraggedAsState()
+                        val isTrackPressed by trackInteraction.collectIsPressedAsState()
+                        val isTrackActive = isTrackDragged || isTrackPressed
+
+                        val trackHeight by animateDpAsState(
+                            targetValue = if (isTrackActive) 12.dp else 6.dp,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMedium,
+                            ),
+                            label = "videoTrackHeight",
+                        )
+
+                        val thumbWidth by animateDpAsState(
+                            targetValue = if (isTrackActive) 6.dp else 4.dp,
+                            animationSpec = spring(stiffness = Spring.StiffnessMedium),
+                            label = "videoThumbWidth",
+                        )
+                        val thumbHeight by animateDpAsState(
+                            targetValue = if (isTrackActive) 26.dp else 20.dp,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMedium,
+                            ),
+                            label = "videoThumbHeight",
+                        )
+
+                        Slider(
+                            value = displayPos,
+                            valueRange = 0f..maxRange,
+                            enabled = !playerConnection.isGuestPlaybackRestricted && maxRange > 0f,
+                            onValueChange = { sliderPosition = it.toLong() },
+                            onValueChangeFinished = {
+                                sliderPosition?.let { pos ->
+                                    playerConnection.seekTo(pos)
+                                    position = pos
+                                }
+                                sliderPosition = null
+                            },
+                            interactionSource = trackInteraction,
+                            thumb = {
+                                Box(
+                                    modifier = Modifier
+                                        .padding(horizontal = 2.dp)
+                                        .size(width = thumbWidth, height = thumbHeight)
+                                        .background(
+                                            color = MaterialTheme.colorScheme.primaryContainer,
+                                            shape = CircleShape,
+                                        )
+                                )
+                            },
+                            track = { sliderState ->
+                                PlayerSliderTrack(
+                                    sliderState = sliderState,
+                                    trackHeight = trackHeight,
+                                    colors = SliderDefaults.colors(
+                                        activeTrackColor = Color.White,
+                                        inactiveTrackColor = Color.White.copy(alpha = 0.28f),
+                                        thumbColor = MaterialTheme.colorScheme.primaryContainer,
+                                    ),
+                                    sponsorSegments = sponsorFractions,
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
 
                     Row(
                         modifier = Modifier
@@ -1181,7 +1204,11 @@ internal fun FullscreenVideoPlayer(
                             border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
                         ) {
                             Text(
-                                text = makeTimeString(sliderPosition ?: position),
+                                text = if (isLivePlayback) {
+                                    stringResource(R.string.streaming_live)
+                                } else {
+                                    makeTimeString(sliderPosition ?: position)
+                                },
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     fontFeatureSettings = "tnum",
                                     fontWeight = FontWeight.SemiBold,
@@ -1191,7 +1218,13 @@ internal fun FullscreenVideoPlayer(
                             )
                         }
 
-                        if (duration > 0L) {
+                        if (isLivePlayback) {
+                            LiveStatusBadge(
+                                isPlaying = isPlaying,
+                                contentColor = MaterialTheme.colorScheme.primaryContainer,
+                                onClick = { playerConnection.seekToLiveEdge() },
+                            )
+                        } else if (duration > 0L) {
                             Surface(
                                 shape = CircleShape,
                                 color = Color.White.copy(alpha = 0.14f),
@@ -1510,6 +1543,15 @@ internal fun VideoQualitySheet(onDismiss: () -> Unit) {
     val quality by MusicVideoEngine.quality.collectAsState()
     val selected = quality.selected()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val nestedScrollConnection = remember {
+        object : NestedScrollConnection {
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource
+            ): Offset = Offset(0f, available.y)
+        }
+    }
     val scope = rememberCoroutineScope()
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -1581,6 +1623,7 @@ internal fun VideoQualitySheet(onDismiss: () -> Unit) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .nestedScroll(nestedScrollConnection)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {

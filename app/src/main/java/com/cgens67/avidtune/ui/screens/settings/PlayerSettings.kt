@@ -44,12 +44,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.toShape
@@ -636,16 +636,13 @@ fun ReorderPlaybackClientsBottomSheet(
     }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val coroutineScope = rememberCoroutineScope()
-
     val nestedScrollConnection = remember {
         object : NestedScrollConnection {
             override fun onPostScroll(
                 consumed: Offset,
                 available: Offset,
                 source: NestedScrollSource
-            ): Offset {
-                return Offset(0f, available.y)
-            }
+            ): Offset = Offset(0f, available.y)
         }
     }
 
@@ -658,7 +655,6 @@ fun ReorderPlaybackClientsBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .nestedScroll(nestedScrollConnection)
                 .windowInsetsPadding(WindowInsets.navigationBars)
         ) {
             Row(
@@ -710,6 +706,7 @@ fun ReorderPlaybackClientsBottomSheet(
                     .fillMaxWidth()
                     .weight(1f, fill = false)
                     .heightIn(max = 500.dp)
+                    .nestedScroll(nestedScrollConnection)
             ) {
                 items(list, key = { it }) { item ->
                     ReorderableItem(reorderableState, key = item) { isDragging ->

@@ -40,15 +40,18 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -1277,7 +1280,38 @@ class MainActivity : ComponentActivity() {
                                         val isSearchRoute =
                                             navBackStackEntry?.destination?.route?.startsWith("search/") == true
 
-                                        if (active || isSearchRoute) {
+                                        androidx.compose.animation.AnimatedVisibility(
+                                            visible = active || isSearchRoute,
+                                            enter = fadeIn(animationSpec = tween(220)) +
+                                                    expandVertically(
+                                                        animationSpec = spring(
+                                                            dampingRatio = Spring.DampingRatioNoBouncy,
+                                                            stiffness = Spring.StiffnessMediumLow
+                                                        ),
+                                                        expandFrom = Alignment.Top
+                                                    ) +
+                                                    scaleIn(
+                                                        initialScale = 0.96f,
+                                                        transformOrigin = TransformOrigin(0.5f, 0f),
+                                                        animationSpec = spring(
+                                                            dampingRatio = Spring.DampingRatioNoBouncy,
+                                                            stiffness = Spring.StiffnessMediumLow
+                                                        )
+                                                    ),
+                                            exit = fadeOut(animationSpec = tween(180)) +
+                                                   shrinkVertically(
+                                                       animationSpec = tween(180),
+                                                       shrinkTowards = Alignment.Top
+                                                   ) +
+                                                   scaleOut(
+                                                       targetScale = 0.96f,
+                                                       transformOrigin = TransformOrigin(0.5f, 0f),
+                                                       animationSpec = tween(180)
+                                                   ),
+                                            modifier = Modifier
+                                                .align(Alignment.TopCenter)
+                                                .fillMaxWidth()
+                                        ) {
                                             TopSearch(
                                                 query = query,
                                                 onQueryChange = onQueryChange,
@@ -1379,7 +1413,6 @@ class MainActivity : ComponentActivity() {
                                                 },
                                                 modifier = Modifier
                                                     .focusRequester(searchBarFocusRequester)
-                                                    .align(Alignment.TopCenter)
                                                     .fillMaxWidth(),
                                                 focusRequester = searchBarFocusRequester
                                             ) {

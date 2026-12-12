@@ -895,16 +895,13 @@ fun ReorderDescriptionProvidersBottomSheet(
     }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val coroutineScope = rememberCoroutineScope()
-
     val nestedScrollConnection = remember {
         object : NestedScrollConnection {
             override fun onPostScroll(
                 consumed: Offset,
                 available: Offset,
                 source: NestedScrollSource
-            ): Offset {
-                return Offset(0f, available.y)
-            }
+            ): Offset = Offset(0f, available.y)
         }
     }
 
@@ -917,7 +914,6 @@ fun ReorderDescriptionProvidersBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .nestedScroll(nestedScrollConnection)
                 .windowInsetsPadding(WindowInsets.navigationBars)
         ) {
             Row(
@@ -964,6 +960,7 @@ fun ReorderDescriptionProvidersBottomSheet(
                     .fillMaxWidth()
                     .weight(1f, fill = false)
                     .heightIn(max = 500.dp)
+                    .nestedScroll(nestedScrollConnection)
             ) {
                 items(list, key = { it }) { item ->
                     ReorderableItem(reorderableState, key = item) { isDragging ->
@@ -1131,6 +1128,15 @@ fun RomanizationLanguagesBottomSheet(
     val lazyListState = rememberLazyListState()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val coroutineScope = rememberCoroutineScope()
+    val nestedScrollConnection = remember {
+        object : NestedScrollConnection {
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource
+            ): Offset = Offset(0f, available.y)
+        }
+    }
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     val maxSheetHeight = (configuration.screenHeightDp * if (isLandscape) 0.85f else 0.78f).dp
@@ -1150,18 +1156,6 @@ fun RomanizationLanguagesBottomSheet(
         }
     }
 
-    val nestedScrollConnection = remember {
-        object : NestedScrollConnection {
-            override fun onPostScroll(
-                consumed: Offset,
-                available: Offset,
-                source: NestedScrollSource
-            ): Offset {
-                return Offset(0f, available.y)
-            }
-        }
-    }
-
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -1173,7 +1167,6 @@ fun RomanizationLanguagesBottomSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = maxSheetHeight)
-                .nestedScroll(nestedScrollConnection)
                 .windowInsetsPadding(WindowInsets.navigationBars)
                 .imePadding()
                 .padding(horizontal = 20.dp)
@@ -1354,6 +1347,7 @@ fun RomanizationLanguagesBottomSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f, fill = false)
+                        .nestedScroll(nestedScrollConnection)
                 ) {
                     if (isLandscape) {
                         items(
@@ -1591,16 +1585,13 @@ fun ReorderLyricsProvidersBottomSheet(
     }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val coroutineScope = rememberCoroutineScope()
-
     val nestedScrollConnection = remember {
         object : NestedScrollConnection {
             override fun onPostScroll(
                 consumed: Offset,
                 available: Offset,
                 source: NestedScrollSource
-            ): Offset {
-                return Offset(0f, available.y)
-            }
+            ): Offset = Offset(0f, available.y)
         }
     }
 
@@ -1613,7 +1604,6 @@ fun ReorderLyricsProvidersBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .nestedScroll(nestedScrollConnection)
                 .windowInsetsPadding(WindowInsets.navigationBars)
         ) {
             Row(
@@ -1660,6 +1650,7 @@ fun ReorderLyricsProvidersBottomSheet(
                     .fillMaxWidth()
                     .weight(1f, fill = false)
                     .heightIn(max = 500.dp)
+                    .nestedScroll(nestedScrollConnection)
             ) {
                 items(list, key = { it }) { item ->
                     ReorderableItem(reorderableState, key = item) { isDragging ->

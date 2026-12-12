@@ -90,6 +90,9 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -335,7 +338,7 @@ fun PlayerV3(
     }
 
     val currentDisplayPos = scrubbedPosition ?: position
-    val isUnboundedLive = isLivePlayback && (duration <= 0L || !isLiveDvrSeekable)
+    val isUnboundedLive = isLivePlayback
     val progressFraction = when {
         isUnboundedLive -> 0f
         duration > 0 -> (currentDisplayPos.toFloat() / duration).coerceIn(0f, 1f)
@@ -819,6 +822,15 @@ fun PlayerV3(
     }
 
     if (showQueueSheet) {
+        val queueSheetNestedScrollConnection = remember {
+            object : NestedScrollConnection {
+                override fun onPostScroll(
+                    consumed: Offset,
+                    available: Offset,
+                    source: NestedScrollSource
+                ): Offset = Offset(0f, available.y)
+            }
+        }
         ModalBottomSheet(
             onDismissRequest = { showQueueSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -831,7 +843,9 @@ fun PlayerV3(
                 navController = navController,
                 playerBottomSheetState = state,
                 useThemeColors = true,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .fillMaxSize()
+                    .nestedScroll(queueSheetNestedScrollConnection)
             )
         }
     }
@@ -1219,7 +1233,7 @@ private fun TanksAndPlayRow(
     ) {
         // 1. Left Progress Tank
         VerticalTankSlider(
-            label = if (isLive && duration <= 0L) stringResource(R.string.live_badge) else makeTimeString(currentDisplayPos),
+            label = if (isLive) stringResource(R.string.live_badge) else makeTimeString(currentDisplayPos),
             progressFraction = progressFraction,
             fillColor = tankFillColor,
             containerColor = adaptiveSurface,
@@ -1321,6 +1335,16 @@ private fun TanksAndPlayRow(
                     wavelength = 24.dp,
                     waveSpeed = if (isPlaying) 20.dp else 0.dp,
                     amplitude = { if (isUserDragging) 0.35f else 0.85f },
+                    gapSize = 0.dp
+                )
+            } else {
+                CircularWavyProgressIndicator(
+                    modifier = Modifier.fillMaxSize(),
+                    color = tankFillColor,
+                    trackColor = adaptiveSurface,
+                    stroke = Stroke(width = wavyStrokePx, cap = StrokeCap.Round),
+                    trackStroke = Stroke(width = wavyStrokePx, cap = StrokeCap.Round),
+                    wavelength = 24.dp,
                     gapSize = 0.dp
                 )
             }

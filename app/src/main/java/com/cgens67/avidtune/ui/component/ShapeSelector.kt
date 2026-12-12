@@ -93,9 +93,7 @@ fun MiniPlayerShapeBottomSheet(
                 consumed: Offset,
                 available: Offset,
                 source: NestedScrollSource
-            ): Offset {
-                return Offset(0f, available.y)
-            }
+            ): Offset = Offset(0f, available.y)
         }
     }
 
@@ -109,7 +107,6 @@ fun MiniPlayerShapeBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .nestedScroll(nestedScrollConnection)
                 .navigationBarsPadding()
                 .padding(bottom = 32.dp)
         ) {
@@ -144,6 +141,7 @@ fun MiniPlayerShapeBottomSheet(
                 modifier = Modifier
                     .padding(horizontal = 24.dp)
                     .heightIn(max = 400.dp)
+                    .nestedScroll(nestedScrollConnection)
             ) {
                 items(availableShapes) { shapeOption ->
                     SmallButtonShapeItem(

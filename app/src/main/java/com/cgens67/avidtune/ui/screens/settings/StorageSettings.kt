@@ -56,9 +56,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -69,8 +69,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -111,19 +113,25 @@ import com.cgens67.avidtune.constants.MaxImageCacheSizeKey
 import com.cgens67.avidtune.constants.MaxSongCacheSizeKey
 import com.cgens67.avidtune.constants.ThumbnailCornerRadius
 import com.cgens67.avidtune.db.entities.Song
+import com.cgens67.avidtune.extensions.reversed
 import com.cgens67.avidtune.extensions.tryOrNull
 import com.cgens67.avidtune.ui.component.IconButton as AppIconButton
 import com.cgens67.avidtune.ui.component.ListPreference
 import com.cgens67.avidtune.ui.component.LocalHighlightedSettingKey
+import com.cgens67.avidtune.ui.component.SortHeader
 import com.cgens67.avidtune.ui.component.highlightSetting
 import com.cgens67.avidtune.ui.utils.backToMain
 import com.cgens67.avidtune.utils.rememberPreference
 import com.cgens67.avidtune.viewmodels.HistoryViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.text.Collator
+import java.util.Locale
 import kotlin.math.atan2
 import kotlin.math.sqrt
 
@@ -1100,6 +1108,14 @@ private fun LegendRow(
     }
 }
 
+private enum class StorageCacheSortType {
+    TIME_ENTERED,
+    ARTIST,
+    ALBUM,
+    NAME,
+    SIZE,
+}
+
 @Composable
 private fun CachedSongsBottomSheet(
     playerCache: androidx.media3.datasource.cache.Cache,
@@ -1107,45 +1123,118 @@ private fun CachedSongsBottomSheet(
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val coroutineScope = rememberCoroutineScope()
-    val events by viewModel.events.collectAsState()
-
-    val cachedSongIds = remember(playerCache) {
-        playerCache.keys.map { it.toString() }.toSet()
-    }
-
-    val cachedSongs = remember(events, cachedSongIds) {
-        events.values.flatten()
-            .map { it.song }
-            .distinctBy { it.id }
-            .filter { it.id in cachedSongIds }
-    }
-
-    val cachedSongsWithSize = remember(cachedSongs, playerCache) {
-        cachedSongs.mapNotNull { song ->
-            val size = tryOrNull {
-                playerCache.getCachedBytes(song.id, 0, Long.MAX_VALUE)
-            } ?: 0L
-
-            if (size > 0) {
-                CachedSongInfo(song = song, size = size)
-            } else null
-        }.sortedByDescending { it.size }
-    }
-
-    var displayedSongs by remember { mutableStateOf(cachedSongsWithSize) }
-
-    LaunchedEffect(cachedSongsWithSize) {
-        displayedSongs = cachedSongsWithSize
-    }
-
     val nestedScrollConnection = remember {
         object : NestedScrollConnection {
             override fun onPostScroll(
                 consumed: Offset,
                 available: Offset,
-                source: NestedScrollSource,
+                source: NestedScrollSource
             ): Offset = Offset(0f, available.y)
+        }
+    }
+    val coroutineScope = rememberCoroutineScope()
+
+    var sortType by remember { mutableStateOf(StorageCacheSortType.TIME_ENTERED) }
+    var sortDescending by remember { mutableStateOf(true) }
+    var refreshTrigger by remember { mutableIntStateOf(0) }
+    var clearedAll by remember { mutableStateOf(false) }
+
+    val cacheMetaMap by produceState<Map<String, Pair<Long, Long>>>(
+        initialValue = emptyMap(),
+        key1 = playerCache,
+        key2 = refreshTrigger,
+    ) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                playerCache.keys.mapNotNull { key ->
+                    val id = key.toString()
+                    val size = tryOrNull {
+                        playerCache.getCachedBytes(id, 0, Long.MAX_VALUE)
+                    } ?: 0L
+                    if (size > 0L) {
+                        val lastTouch = tryOrNull {
+                            playerCache.getCachedSpans(id).maxOfOrNull { it.lastTouchTimestamp }
+                        } ?: 0L
+                        id to (size to lastTouch)
+                    } else null
+                }.toMap()
+            }.getOrDefault(emptyMap())
+        }
+    }
+
+    val dbSongs by remember(cacheMetaMap) {
+        val ids = cacheMetaMap.keys.toList()
+        if (ids.isEmpty()) {
+            flowOf(emptyList())
+        } else {
+            val chunks = ids.chunked(500)
+            if (chunks.size == 1) {
+                viewModel.database.songsByIds(chunks.first())
+            } else {
+                combine(chunks.map { viewModel.database.songsByIds(it) }) { lists ->
+                    lists.flatMap { it }
+                }
+            }
+        }
+    }.collectAsState(initial = emptyList())
+
+    val displayedSongs = remember(dbSongs, cacheMetaMap, sortType, sortDescending, clearedAll) {
+        if (clearedAll) return@remember emptyList()
+        val collator = Collator.getInstance(Locale.getDefault()).apply {
+            strength = Collator.PRIMARY
+        }
+        val items = dbSongs.mapNotNull { song ->
+            val meta = cacheMetaMap[song.id] ?: return@mapNotNull null
+            CachedSongInfo(song = song, size = meta.first, enteredAt = meta.second)
+        }
+        when (sortType) {
+            StorageCacheSortType.TIME_ENTERED ->
+                items.sortedWith(
+                    compareBy<CachedSongInfo> { it.enteredAt }
+                        .thenBy(collator) { it.song.song.title }
+                        .thenBy { it.song.id }
+                ).reversed(sortDescending)
+
+            StorageCacheSortType.NAME ->
+                items.sortedWith(
+                    compareBy<CachedSongInfo, String>(collator) { it.song.song.title }
+                        .thenBy(collator) { it.song.artists.joinToString(", ") { a -> a.name } }
+                        .thenBy { it.song.id }
+                ).reversed(sortDescending)
+
+            StorageCacheSortType.ARTIST ->
+                items.sortedWith(
+                    compareBy<CachedSongInfo, String>(collator) { it.song.artists.joinToString(", ") { a -> a.name } }
+                        .thenBy(collator) { it.song.album?.title ?: it.song.song.albumName.orEmpty() }
+                        .thenBy(collator) { it.song.song.title }
+                        .thenBy { it.song.id }
+                ).reversed(sortDescending)
+
+            StorageCacheSortType.ALBUM -> {
+                val withAlbum = items.filter { !(it.song.album?.title ?: it.song.song.albumName).isNullOrBlank() }
+                    .sortedWith(
+                        compareBy<CachedSongInfo, String>(collator) { it.song.album?.title ?: it.song.song.albumName.orEmpty() }
+                            .thenBy(collator) { it.song.artists.joinToString(", ") { a -> a.name } }
+                            .thenBy(collator) { it.song.song.title }
+                            .thenBy { it.song.id }
+                    )
+                    .reversed(sortDescending)
+                val withoutAlbum = items.filter { (it.song.album?.title ?: it.song.song.albumName).isNullOrBlank() }
+                    .sortedWith(
+                        compareBy<CachedSongInfo, String>(collator) { it.song.artists.joinToString(", ") { a -> a.name } }
+                            .thenBy(collator) { it.song.song.title }
+                            .thenBy { it.song.id }
+                    )
+                    .reversed(sortDescending)
+                withAlbum + withoutAlbum
+            }
+
+            StorageCacheSortType.SIZE ->
+                items.sortedWith(
+                    compareBy<CachedSongInfo> { it.size }
+                        .thenBy(collator) { it.song.song.title }
+                        .thenBy { it.song.id }
+                ).reversed(sortDescending)
         }
     }
 
@@ -1172,13 +1261,12 @@ private fun CachedSongsBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .nestedScroll(nestedScrollConnection)
                 .padding(horizontal = 16.dp),
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 16.dp),
+                    .padding(bottom = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -1208,7 +1296,8 @@ private fun CachedSongsBottomSheet(
                                         tryOrNull { playerCache.removeResource(key) }
                                     }
                                     withContext(Dispatchers.Main) {
-                                        displayedSongs = emptyList()
+                                        clearedAll = true
+                                        refreshTrigger++
                                     }
                                 } catch (e: Exception) {
                                     e.printStackTrace()
@@ -1220,6 +1309,7 @@ private fun CachedSongsBottomSheet(
                             containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.75f),
                             contentColor = MaterialTheme.colorScheme.onErrorContainer,
                         ),
+                        modifier = Modifier.testTag("clear_all_cached_songs_button"),
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.delete),
@@ -1229,8 +1319,33 @@ private fun CachedSongsBottomSheet(
                 }
             }
 
+            if (displayedSongs.isNotEmpty()) {
+                SortHeader(
+                    sortType = sortType,
+                    sortDescending = sortDescending,
+                    onSortTypeChange = { sortType = it },
+                    onSortDescendingChange = { sortDescending = it },
+                    sortTypeText = { type ->
+                        when (type) {
+                            StorageCacheSortType.TIME_ENTERED -> R.string.sort_by_time_entered
+                            StorageCacheSortType.ARTIST -> R.string.sort_by_artist
+                            StorageCacheSortType.ALBUM -> R.string.sort_by_album
+                            StorageCacheSortType.NAME -> R.string.sort_by_name
+                            StorageCacheSortType.SIZE -> R.string.sort_by_size
+                        }
+                    },
+                    modifier = Modifier
+                        .padding(bottom = 8.dp)
+                        .testTag("storage_cache_sort_header"),
+                )
+            } else {
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+
             LazyColumn(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .nestedScroll(nestedScrollConnection),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(displayedSongs, key = { it.song.id }) { songInfo ->
@@ -1248,9 +1363,7 @@ private fun CachedSongsBottomSheet(
                                     }
 
                                     withContext(Dispatchers.Main) {
-                                        displayedSongs = displayedSongs.filter {
-                                            it.song.id != songInfo.song.id
-                                        }
+                                        refreshTrigger++
                                     }
                                 } catch (e: Exception) {
                                     e.printStackTrace()
@@ -1273,6 +1386,14 @@ private fun CachedSongItem(
     songInfo: CachedSongInfo,
     onDeleteClick: () -> Unit,
 ) {
+    val artistsText = songInfo.song.artists.joinToString(", ") { it.name }
+    val albumTitle = songInfo.song.album?.title ?: songInfo.song.song.albumName
+    val subtitleText = if (!albumTitle.isNullOrBlank()) {
+        if (artistsText.isNotBlank()) "$artistsText • $albumTitle" else albumTitle
+    } else {
+        artistsText
+    }
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -1305,13 +1426,17 @@ private fun CachedSongItem(
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    text = songInfo.song.artists.joinToString(", ") { it.name },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
+                if (subtitleText.isNotBlank()) {
+                    Text(
+                        text = subtitleText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 Text(
                     text = formatStorageSize(songInfo.size),
                     style = MaterialTheme.typography.bodySmall,
@@ -1340,6 +1465,7 @@ private fun CachedSongItem(
 private data class CachedSongInfo(
     val song: Song,
     val size: Long,
+    val enteredAt: Long,
 )
 
 private fun formatStorageSize(bytes: Long): String {

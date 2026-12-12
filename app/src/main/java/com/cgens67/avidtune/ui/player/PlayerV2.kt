@@ -32,6 +32,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderColors
@@ -377,8 +378,22 @@ fun PlayerV2Slider(
 ) {
     var scrubbedValue by remember { mutableStateOf<Float?>(null) }
     val hasValidDuration = duration != C.TIME_UNSET && duration > 0L
-    val isUnboundedLive = isLive && (!hasValidDuration || !isSeekable)
-    if (isUnboundedLive) return
+    val isUnboundedLive = isLive
+    if (isUnboundedLive) {
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .height(32.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            LinearWavyProgressIndicator(
+                modifier = Modifier.fillMaxWidth(),
+                color = adaptivePrimary,
+                trackColor = adaptivePrimary.copy(alpha = 0.25f),
+            )
+        }
+        return
+    }
     val maxRange = if (!hasValidDuration) 0f else duration.toFloat()
     val displayValue = (scrubbedValue ?: currentPos.toFloat()).coerceIn(0f, if (maxRange > 0f) maxRange else 1f)
     val canDrag = !isListenTogetherGuest && hasValidDuration
@@ -1627,7 +1642,7 @@ private fun PlayerV2Landscape(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = if (isLive && duration <= 0L) {
+                                text = if (isLive) {
                                     stringResource(R.string.streaming_live)
                                 } else {
                                     makeTimeString(currentPos)
@@ -2015,7 +2030,7 @@ private fun PlayerV2Landscape(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = if (isLive && duration <= 0L) {
+                                text = if (isLive) {
                                     stringResource(R.string.streaming_live)
                                 } else {
                                     makeTimeString(currentPos)
@@ -2898,7 +2913,7 @@ private fun PlayerV2Portrait(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = if (isLive && duration <= 0L) {
+                                text = if (isLive) {
                                     stringResource(R.string.streaming_live)
                                 } else {
                                     makeTimeString(currentPos)

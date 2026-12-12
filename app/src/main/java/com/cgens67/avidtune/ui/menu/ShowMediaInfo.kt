@@ -99,13 +99,6 @@ fun ColumnScope.ShowMediaInfo(videoId: String, onClose: () -> Unit) {
         Toast.makeText(ctx, R.string.copied, Toast.LENGTH_SHORT).show()
     }
 
-    val nestedScrollConnection = remember {
-        object : NestedScrollConnection {
-            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource) =
-                Offset(0f, available.y)
-        }
-    }
-
     val displayTitle = song?.title ?: mediaInfo?.title ?: videoId
     val albumTitle = (song?.album?.title ?: song?.song?.albumName)?.trim()
     val albumId = song?.song?.albumId ?: song?.album?.id
@@ -126,6 +119,16 @@ fun ColumnScope.ShowMediaInfo(videoId: String, onClose: () -> Unit) {
         ?: stringResource(R.string.unknown)
     val displayThumbnail = song?.thumbnailUrl ?: mediaInfo?.authorThumbnail
     val integerFormatter = remember { NumberFormat.getIntegerInstance() }
+
+    val nestedScrollConnection = remember {
+        object : NestedScrollConnection {
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource
+            ): Offset = Offset(0f, available.y)
+        }
+    }
 
     LazyColumn(
         modifier = Modifier

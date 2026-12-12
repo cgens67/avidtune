@@ -79,6 +79,7 @@ fun Thumbnail(
     val queueTitle by playerConnection.queueTitle.collectAsState()
 
     val swipeThumbnail by rememberPreference(SwipeThumbnailKey, true)
+    val isLivePlayback by playerConnection.isLivePlayback.collectAsState()
     val canSkipPrevious by playerConnection.canSkipPrevious.collectAsState()
     val canSkipNext by playerConnection.canSkipNext.collectAsState()
 
@@ -213,20 +214,22 @@ fun Thumbnail(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .pointerInput(Unit) {
+                            .pointerInput(isLivePlayback) {
                                 detectTapGestures(
                                     onTap = { onOpenFullscreenLyrics() },
-                                    onDoubleTap = { offset ->
-                                        if (offset.x < maxWidth.toPx() / 2) {
-                                            playerConnection.rewind()
-                                            seekDirection = "-${playerConnection.seekIncrementMs / 1000}s"
-                                            showSeekEffect = true
-                                        } else {
-                                            playerConnection.fastForward()
-                                            seekDirection = "+${playerConnection.seekIncrementMs / 1000}s"
-                                            showSeekEffect = true
+                                    onDoubleTap = if (!isLivePlayback) {
+                                        { offset ->
+                                            if (offset.x < maxWidth.toPx() / 2) {
+                                                playerConnection.rewind()
+                                                seekDirection = "-${playerConnection.seekIncrementMs / 1000}s"
+                                                showSeekEffect = true
+                                            } else {
+                                                playerConnection.fastForward()
+                                                seekDirection = "+${playerConnection.seekIncrementMs / 1000}s"
+                                                showSeekEffect = true
+                                            }
                                         }
-                                    }
+                                    } else null
                                 )
                             }
                             .SwipeGesture(

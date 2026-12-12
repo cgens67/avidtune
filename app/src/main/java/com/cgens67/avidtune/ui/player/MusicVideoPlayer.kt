@@ -71,6 +71,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
@@ -84,6 +85,7 @@ import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import com.cgens67.avidtune.R
 import com.cgens67.avidtune.extensions.metadata
@@ -187,6 +189,8 @@ object MusicVideoEngine {
         "WEB",
     )
 
+    private val LIVE_VIDEO_CLIENT_CHAIN = (YTPlayerUtils.LIVE_PREFERRED_CLIENTS + VIDEO_CLIENT_CHAIN).distinct()
+
     data class VideoStream(
         val videoId: String,
         val url: String,
@@ -196,6 +200,14 @@ object MusicVideoEngine {
         val headers: Map<String, String>,
         val heights: List<Int>,
         val profileId: String,
+        val isHls: Boolean = false,
+    ) {
+        val aspect: Float get() = if (height > 0) width.toFloat() / height else 0f
+    }
+
+    private data class HlsVideoVariant(
+        val width: Int,
+        val height: Int,
     ) {
         val aspect: Float get() = if (height > 0) width.toFloat() / height else 0f
     }
@@ -219,6 +231,8 @@ object MusicVideoEngine {
     private var loadedId: String? = null
     private var loadedProfile: String? = null
     private var loadedUrl: String? = null
+    private var loadedIsHls: Boolean = false
+    private var loadedIsLive: Boolean = false
     private var loadedCap = 0
     private var videoCache: SimpleCache? = null
     private var loadJob: Job? = null
@@ -353,6 +367,68 @@ object MusicVideoEngine {
         rememberVideoId(videoId, isVideo)
     }
 
+    fun onLiveStreamResolved(
+        videoId: String,
+        hlsUrl: String,
+        clientName: String?,
+        musicVideoType: String? = null,
+    ) {
+        if (videoId.isBlank() || hlsUrl.isBlank()) return
+        if (musicVideoType == MUSIC_VIDEO_TYPE_ATV) {
+            rememberVideoId(videoId, false)
+            return
+        }
+        val normalizedClient = clientName?.substringBefore(" (")?.trim()?.uppercase()?.takeIf { it.isNotBlank() }
+        val client = normalizedClient?.let { YTPlayerUtils.getClientForName(it) } ?: YouTubeClient.IOS
+        val headers = mediaHeadersForClient(client)
+        scope.launch(Dispatchers.IO) {
+            val variants = fetchHlsVideoVariants(hlsUrl, headers)
+            val videoVariants = variants.filter { it.aspect >= MIN_VIDEO_ASPECT }
+            if (videoVariants.isNotEmpty()) {
+                val cap = capFor(videoId)
+                val heights = videoVariants.map { it.height }.distinct().sortedDescending()
+                val targetHeight = heights.filter { it <= cap }.maxOrNull() ?: heights.minOrNull() ?: videoVariants.first().height
+                val bestVariant = videoVariants.firstOrNull { it.height == targetHeight } ?: videoVariants.first()
+                val stream = VideoStream(
+                    videoId = videoId,
+                    url = hlsUrl,
+                    width = bestVariant.width,
+                    height = bestVariant.height,
+                    mimeType = MimeTypes.APPLICATION_M3U8,
+                    headers = headers,
+                    heights = heights,
+                    profileId = normalizedClient ?: "HLS_LIVE",
+                    isHls = true,
+                )
+                withContext(Dispatchers.Main) {
+                    streams[videoId] = Triple(stream, cap, System.currentTimeMillis())
+                    _noPictureIds.update { it - videoId }
+                }
+                rememberVideoId(videoId, true)
+                return@launch
+            }
+
+            if (_detectedVideoIds.value[videoId] != null) return@launch
+            val skipClients = normalizedClient?.let(::setOf) ?: emptySet()
+            val cap = capFor(videoId)
+            when (val fallbackRes = resolveVideoStream(videoId, cap, skipClients)) {
+                is VideoResolution.Found -> {
+                    if (fallbackRes.stream.aspect >= MIN_VIDEO_ASPECT) {
+                        withContext(Dispatchers.Main) {
+                            streams[videoId] = Triple(fallbackRes.stream, cap, System.currentTimeMillis())
+                            _noPictureIds.update { it - videoId }
+                        }
+                        rememberVideoId(videoId, true)
+                    } else {
+                        rememberVideoId(videoId, false)
+                    }
+                }
+                VideoResolution.NoVideoTrack -> rememberVideoId(videoId, false)
+                VideoResolution.TransientFailure -> Unit
+            }
+        }
+    }
+
     fun rememberVideoId(videoId: String, isVideo: Boolean) {
         if (videoId.isBlank()) return
         val prev = _detectedVideoIds.value[videoId]
@@ -423,6 +499,21 @@ object MusicVideoEngine {
         }?.apply()
         _quality.value = _quality.value.copy(held = height)
         val id = loadedId ?: wantedVideoId() ?: return
+        val newCap = capFor(id)
+        if (loadedIsHls && player != null) {
+            loadedCap = newCap
+            player?.let { exo ->
+                exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
+                    .setMaxVideoSize(Int.MAX_VALUE, newCap)
+                    .build()
+            }
+            streams[id]?.let { (stream, _, at) ->
+                val active = stream.heights.filter { it <= newCap }.maxOrNull() ?: stream.heights.minOrNull()
+                streams[id] = Triple(stream, newCap, at)
+                _quality.value = _quality.value.copy(heights = stream.heights, activeHeight = active ?: _quality.value.activeHeight)
+            }
+            return
+        }
         clearTransientFailure(id)
         streams.remove(id)
         load(id)
@@ -533,7 +624,6 @@ object MusicVideoEngine {
     private fun wantedVideoId(): String? {
         val item = controller?.currentMediaItem ?: return null
         val id = item.mediaId.takeIf { it.isNotBlank() } ?: return null
-        if (com.cgens67.avidtune.playback.MusicService.instance?.isMediaLive(id) == true) return null
         val meta = item.metadata
         val isVideo = meta?.isVideo == true || _detectedVideoIds.value[id] == true
         if (!_videoPlaybackEnabled.value || !isVideo) return null
@@ -637,27 +727,49 @@ object MusicVideoEngine {
             val exo = player ?: return@launch
             val upstream = OkHttpDataSource.Factory(streamHttpClient)
                 .setDefaultRequestProperties(stream.headers)
-            val chunkedFactory = ChunkedDataSource.Factory(upstream, CHUNK_BYTES, ::onChunkRefused)
-            val mediaFactory = appContext?.let { ctx ->
-                CacheDataSource.Factory()
-                    .setCache(ensureVideoCache(ctx))
-                    .setUpstreamDataSourceFactory(chunkedFactory)
-                    .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
-            } ?: chunkedFactory
-            val cacheKey = "${stream.videoId}_${stream.height}_${stream.mimeType.substringBefore(";")}"
-            val mediaItem = MediaItem.Builder()
-                .setUri(stream.url)
-                .setCustomCacheKey(cacheKey)
-                .build()
-            val source = ProgressiveMediaSource.Factory(mediaFactory)
-                .createMediaSource(mediaItem)
+            val isLiveTrack = stream.isHls ||
+                com.cgens67.avidtune.playback.MusicService.instance?.isMediaLive(videoId) == true
 
             if (stream.aspect > 0f) _aspect.value = stream.aspect
             _quality.value = _quality.value.copy(heights = stream.heights, activeHeight = stream.height)
             loadedProfile = stream.profileId
             loadedUrl = stream.url
-            val start = controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
-            exo.setMediaSource(source, start + seekLeadMs)
+            loadedIsHls = stream.isHls
+            loadedIsLive = isLiveTrack
+
+            if (stream.isHls) {
+                exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
+                    .setMaxVideoSize(Int.MAX_VALUE, cap)
+                    .build()
+                val hlsMediaItem = MediaItem.Builder()
+                    .setUri(stream.url)
+                    .setMimeType(MimeTypes.APPLICATION_M3U8)
+                    .build()
+                val source = HlsMediaSource.Factory(upstream)
+                    .setAllowChunklessPreparation(true)
+                    .createMediaSource(hlsMediaItem)
+                exo.setMediaSource(source)
+            } else {
+                exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
+                    .clearVideoSizeConstraints()
+                    .build()
+                val chunkedFactory = ChunkedDataSource.Factory(upstream, CHUNK_BYTES, ::onChunkRefused)
+                val mediaFactory = appContext?.let { ctx ->
+                    CacheDataSource.Factory()
+                        .setCache(ensureVideoCache(ctx))
+                        .setUpstreamDataSourceFactory(chunkedFactory)
+                        .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+                } ?: chunkedFactory
+                val cacheKey = "${stream.videoId}_${stream.height}_${stream.mimeType.substringBefore(";")}"
+                val mediaItem = MediaItem.Builder()
+                    .setUri(stream.url)
+                    .setCustomCacheKey(cacheKey)
+                    .build()
+                val source = ProgressiveMediaSource.Factory(mediaFactory)
+                    .createMediaSource(mediaItem)
+                val start = controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
+                exo.setMediaSource(source, start + seekLeadMs)
+            }
             exo.playWhenReady = controller?.isPlaying == true
             exo.prepare()
             lastSeekAt = System.currentTimeMillis()
@@ -673,7 +785,6 @@ object MusicVideoEngine {
         if (nextIdx == C.INDEX_UNSET || nextIdx !in 0 until audio.mediaItemCount) return
         val nextItem = audio.getMediaItemAt(nextIdx)
         val nextId = nextItem.mediaId.takeIf { it.isNotBlank() } ?: return
-        if (com.cgens67.avidtune.playback.MusicService.instance?.isMediaLive(nextId) == true) return
         if (nextId == loadedId || nextId in _noPictureIds.value || nextId in _audioOnlyTracks.value) return
         val meta = nextItem.metadata
         val isVideo = meta?.isVideo == true || _detectedVideoIds.value[nextId] == true
@@ -721,6 +832,8 @@ object MusicVideoEngine {
         loadedId = null
         loadedProfile = null
         loadedUrl = null
+        loadedIsHls = false
+        loadedIsLive = false
         _shownVideoId.value = null
         _frameOn.value = null
         _quality.value = _quality.value.copy(heights = emptyList(), activeHeight = null)
@@ -747,18 +860,27 @@ object MusicVideoEngine {
         val exo = player ?: return
         if (loadedId == null || exo.playbackState == Player.STATE_IDLE || exo.playbackState == Player.STATE_ENDED) return
         val speed = audio.playbackParameters.speed
-        val audioPos = audio.currentPosition
-        val now = System.currentTimeMillis()
+        val isLive = loadedIsHls || loadedIsLive || audio.isCurrentMediaItemLive
         if (!audio.isPlaying) {
             exo.playWhenReady = false
             setSpeed(exo, speed)
-            if (abs(exo.currentPosition - audioPos) > 80L && now - lastSeekAt > 120L) seek(exo, audioPos)
+            if (!isLive) {
+                val audioPos = audio.currentPosition
+                val now = System.currentTimeMillis()
+                if (abs(exo.currentPosition - audioPos) > 80L && now - lastSeekAt > 120L) seek(exo, audioPos)
+            }
             syncJob?.cancel()
             syncJob = null
             return
         }
         exo.playWhenReady = true
         if (exo.playbackState == Player.STATE_BUFFERING) return
+        if (isLive) {
+            setSpeed(exo, speed)
+            return
+        }
+        val audioPos = audio.currentPosition
+        val now = System.currentTimeMillis()
         val drift = exo.currentPosition - audioPos
         if (abs(drift) > SEEK_DRIFT_MS) {
             if (now - lastSeekAt > SEEK_COOLDOWN_MS) seek(exo, audioPos + seekLeadMs)
@@ -786,11 +908,14 @@ object MusicVideoEngine {
         skipClients: Set<String>,
     ): VideoResolution {
         val isLoggedIn = YouTube.cookie != null
+        val isLiveKnown = com.cgens67.avidtune.playback.MusicService.instance?.isMediaLive(videoId) == true
+        val clientChain = if (isLiveKnown) LIVE_VIDEO_CLIENT_CHAIN else VIDEO_CLIENT_CHAIN
         val signatureTimestamp = NewPipeUtils.getSignatureTimestamp(videoId).getOrNull()
         var cachedPoToken: String? = null
         var poTokenFetched = false
+        var sawLiveSquareOnly = false
 
-        for (clientKey in VIDEO_CLIENT_CHAIN) {
+        for (clientKey in clientChain) {
             if (clientKey in skipClients) continue
             val client = YTPlayerUtils.AVAILABLE_CLIENTS[clientKey] ?: continue
             if (client.loginRequired && !isLoggedIn) continue
@@ -821,6 +946,42 @@ object MusicVideoEngine {
                 return VideoResolution.NoVideoTrack
             }
 
+            val headers = mediaHeadersForClient(client)
+            val isLiveStream = isLiveKnown ||
+                playerRes.isActiveLiveStream ||
+                playerRes.isLiveMetadata ||
+                !playerRes.streamingData?.hlsManifestUrl.isNullOrBlank()
+
+            val hlsManifestUrl = playerRes.streamingData?.hlsManifestUrl?.takeIf { it.isNotBlank() }
+            if (isLiveStream && hlsManifestUrl != null) {
+                val allVariants = fetchHlsVideoVariants(hlsManifestUrl, headers)
+                val videoVariants = allVariants.filter { it.aspect >= MIN_VIDEO_ASPECT }
+                if (videoVariants.isNotEmpty()) {
+                    val heights = videoVariants.map { it.height }.distinct().sortedDescending()
+                    val targetHeight = heights.filter { it <= maxHeight }.maxOrNull()
+                        ?: heights.minOrNull()
+                        ?: videoVariants.first().height
+                    val chosenVariant = videoVariants.firstOrNull { it.height == targetHeight } ?: videoVariants.first()
+                    Timber.tag(TAG).i("Resolved live HLS video $videoId ${chosenVariant.width}x${chosenVariant.height} via $clientKey")
+                    return VideoResolution.Found(
+                        VideoStream(
+                            videoId = videoId,
+                            url = hlsManifestUrl,
+                            width = chosenVariant.width,
+                            height = chosenVariant.height,
+                            mimeType = MimeTypes.APPLICATION_M3U8,
+                            headers = headers,
+                            heights = heights,
+                            profileId = clientKey,
+                            isHls = true,
+                        )
+                    )
+                } else if (allVariants.isNotEmpty()) {
+                    sawLiveSquareOnly = true
+                }
+                if (isLiveKnown) continue
+            }
+
             val adaptiveVideos = playerRes.streamingData?.adaptiveFormats.orEmpty()
                 .filter { it.isPlayableVideo() }
             val muxedVideos = playerRes.streamingData?.formats.orEmpty()
@@ -835,7 +996,6 @@ object MusicVideoEngine {
             val h = chosen.height ?: 0
             if (h <= 0 || w <= 0) continue
 
-            val headers = mediaHeadersForClient(client)
             if (probeVideoUrl(url, headers)) {
                 Timber.tag(TAG).i("Resolved video $videoId ${w}x$h (${chosen.mimeType}) via $clientKey")
                 return VideoResolution.Found(
@@ -848,34 +1008,97 @@ object MusicVideoEngine {
                         headers = headers,
                         heights = heights,
                         profileId = clientKey,
+                        isHls = YTPlayerUtils.isHlsUrl(url) || isLiveUrl(url),
                     )
                 )
             }
         }
 
+        if (sawLiveSquareOnly) {
+            return VideoResolution.NoVideoTrack
+        }
+
         // Fallback to Piped / Invidious if direct YouTube clients fail
-        val fallback = AlternativeStreamClient.getVideoStreamData(videoId, maxHeight)
-        if (fallback != null && fallback.clientName !in skipClients) {
-            return VideoResolution.Found(
-                VideoStream(
-                    videoId = videoId,
-                    url = fallback.streamUrl,
-                    width = fallback.width,
-                    height = fallback.height,
-                    mimeType = fallback.mimeType,
-                    headers = mapOf("User-Agent" to YouTubeClient.USER_AGENT_WEB),
-                    heights = fallback.availableHeights,
-                    profileId = fallback.clientName,
+        if (!isLiveKnown) {
+            val fallback = AlternativeStreamClient.getVideoStreamData(videoId, maxHeight)
+            if (fallback != null && fallback.clientName !in skipClients) {
+                return VideoResolution.Found(
+                    VideoStream(
+                        videoId = videoId,
+                        url = fallback.streamUrl,
+                        width = fallback.width,
+                        height = fallback.height,
+                        mimeType = fallback.mimeType,
+                        headers = mapOf("User-Agent" to YouTubeClient.USER_AGENT_WEB),
+                        heights = fallback.availableHeights,
+                        profileId = fallback.clientName,
+                    )
                 )
-            )
+            }
         }
 
         return VideoResolution.TransientFailure
     }
 
+    private suspend fun fetchHlsVideoVariants(
+        hlsUrl: String,
+        headers: Map<String, String>,
+    ): List<HlsVideoVariant> {
+        val builder = Request.Builder().url(hlsUrl)
+        headers.forEach { (k, v) -> builder.header(k, v) }
+        return suspendCancellableCoroutine { cont ->
+            val call = probeClient.newCall(builder.build())
+            cont.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    if (cont.isActive) {
+                        Timber.tag(TAG).w("HLS manifest probe failed: ${e.message}")
+                        cont.resume(emptyList())
+                    }
+                }
+
+                override fun onResponse(call: Call, response: Response) {
+                    val variants = try {
+                        response.use { res ->
+                            if (!res.isSuccessful) {
+                                emptyList()
+                            } else {
+                                val bodyText = res.body?.string().orEmpty()
+                                parseHlsVideoVariants(bodyText)
+                            }
+                        }
+                    } catch (e: Exception) {
+                        Timber.tag(TAG).w("HLS manifest parse failed: ${e.message}")
+                        emptyList()
+                    }
+                    if (cont.isActive) cont.resume(variants)
+                }
+            })
+        }
+    }
+
+    private fun parseHlsVideoVariants(playlist: String): List<HlsVideoVariant> {
+        if (playlist.isBlank()) return emptyList()
+        val variants = ArrayList<HlsVideoVariant>()
+        val resolutionRegex = Regex("""RESOLUTION=(\d+)x(\d+)""")
+        playlist.lineSequence().forEach { line ->
+            if (line.startsWith("#EXT-X-STREAM-INF:", ignoreCase = true)) {
+                val match = resolutionRegex.find(line)
+                if (match != null) {
+                    val w = match.groupValues[1].toIntOrNull() ?: 0
+                    val h = match.groupValues[2].toIntOrNull() ?: 0
+                    if (w > 0 && h > 0) {
+                        variants += HlsVideoVariant(width = w, height = h)
+                    }
+                }
+            }
+        }
+        return variants.distinctBy { it.height }
+    }
+
     private fun PlayerResponse.StreamingData.Format.isPlayableVideo(): Boolean {
         val u = url ?: return false
-        if (u.isBlank() || isLiveUrl(u)) return false
+        if (u.isBlank()) return false
         val w = width ?: return false
         val h = height ?: return false
         if (w <= 0 || h <= 0) return false
@@ -1051,6 +1274,14 @@ object MusicVideoEngine {
         override fun onPlayerError(error: PlaybackException) {
             val id = loadedId ?: return
             Timber.tag(TAG).w("Video playback failed at ${loadedCap}p (${error.errorCodeName}) for $id")
+            if ((loadedIsHls || loadedIsLive) && error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
+                player?.let { exo ->
+                    exo.seekToDefaultPosition()
+                    exo.prepare()
+                    exo.playWhenReady = controller?.isPlaying == true
+                    return
+                }
+            }
             streams.remove(id)
             val profile = loadedProfile
             if (profile != null) {
@@ -1096,12 +1327,7 @@ internal fun rememberShowsMusicVideo(mediaMetadata: MediaMetadata?): Boolean {
     val detected by MusicVideoEngine.detectedVideoIds.collectAsState()
     val noPic by MusicVideoEngine.noPictureIds.collectAsState()
     val audioOnly by MusicVideoEngine.audioOnlyTracks.collectAsState()
-    val playerConnection = com.cgens67.avidtune.LocalPlayerConnection.current
-    val isLivePlayback by (playerConnection?.isLivePlayback?.collectAsState() ?: remember { mutableStateOf(false) })
     val id = mediaMetadata?.id ?: return false
-    val isLive = isLivePlayback ||
-        com.cgens67.avidtune.playback.MusicService.instance?.isMediaLive(id) == true
-    if (isLive) return false
     val isVideo = mediaMetadata.isVideo || detected[id] == true
     return enabled && isVideo && id !in noPic && id !in audioOnly
 }

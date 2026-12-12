@@ -75,6 +75,7 @@ import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -1559,8 +1560,23 @@ fun PlayerSliderV4(
     isSeekable: Boolean = true,
 ) {
     val hasValidDuration = duration != C.TIME_UNSET && duration > 0L
-    val isUnboundedLive = isLive && (!hasValidDuration || !isSeekable)
-    if (isUnboundedLive) return
+    val isUnboundedLive = isLive
+    if (isUnboundedLive) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = horizontalPadding)
+                .height(32.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            LinearWavyProgressIndicator(
+                modifier = Modifier.fillMaxWidth(),
+                color = textBackgroundColor,
+                trackColor = textBackgroundColor.copy(alpha = 0.25f),
+            )
+        }
+        return
+    }
     val sliderEnabled = hasValidDuration
     val effectiveValue = (sliderPosition ?: position).toFloat()
     val effectiveRange = 0f..(if (hasValidDuration) duration.toFloat() else 0f)
@@ -1693,7 +1709,7 @@ fun PlayerTimeLabelV4(
             .padding(horizontal = horizontalPadding + 2.dp),
     ) {
         Text(
-            text = if (isLive && (duration == C.TIME_UNSET || duration <= 0L)) {
+            text = if (isLive) {
                 stringResource(R.string.streaming_live)
             } else {
                 makeTimeString(sliderPosition ?: position)

@@ -176,6 +176,8 @@ val ArtistSongSortTypeKey = stringPreferencesKey("artistSongSortType")
 val ArtistSongSortDescendingKey = booleanPreferencesKey("artistSongSortDescending")
 val MixSortTypeKey = stringPreferencesKey("mixSortType")
 val MixSortDescendingKey = booleanPreferencesKey("albumSortDescending")
+val CachedSongSortTypeKey = stringPreferencesKey("cachedSongSortType")
+val CachedSongSortDescendingKey = booleanPreferencesKey("cachedSongSortDescending")
 
 val SongFilterKey = stringPreferencesKey("songFilter")
 val ArtistFilterKey = stringPreferencesKey("artistFilter")
@@ -299,6 +301,13 @@ enum class AutoPlaylistSongSortType {
     NAME,
     ARTIST,
     PLAY_TIME,
+}
+
+enum class CachedSongSortType {
+    TIME_ENTERED,
+    NAME,
+    ARTIST,
+    ALBUM,
 }
 
 enum class ArtistSortType {
