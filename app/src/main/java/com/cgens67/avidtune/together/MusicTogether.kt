@@ -2983,7 +2983,7 @@ private fun HostRoomSettingsModalSheet(
     onAllowChatChange: (Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberModalBottomSheetState()
     val nestedScrollConnection = remember {
         object : NestedScrollConnection {
             override fun onPostScroll(

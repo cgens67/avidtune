@@ -2466,7 +2466,6 @@ fun UpdateDownloadDialog(
     var downloadedApkUri by remember { mutableStateOf<Uri?>(null) }
     val downloadScope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(
-        skipPartiallyExpanded = true,
         confirmValueChange = { downloadStatus != DownloadStatus.DOWNLOADING }
     )
 

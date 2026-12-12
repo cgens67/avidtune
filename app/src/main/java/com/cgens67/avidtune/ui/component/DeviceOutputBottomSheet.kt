@@ -82,7 +82,7 @@ fun DeviceOutputBottomSheet(
     val status by controller.ecosystemStatus.collectAsState()
     val castRoutes by controller.castRoutes.collectAsState()
     val audioOutputs by controller.audioOutputs.collectAsState()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberModalBottomSheetState()
     val nestedScrollConnection = remember {
         object : NestedScrollConnection {
             override fun onPostScroll(

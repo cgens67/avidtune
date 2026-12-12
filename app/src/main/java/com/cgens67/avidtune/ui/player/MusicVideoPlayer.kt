@@ -201,6 +201,7 @@ object MusicVideoEngine {
         val heights: List<Int>,
         val profileId: String,
         val isHls: Boolean = false,
+        val isLive: Boolean = false,
     ) {
         val aspect: Float get() = if (height > 0) width.toFloat() / height else 0f
     }
@@ -399,6 +400,7 @@ object MusicVideoEngine {
                     heights = heights,
                     profileId = normalizedClient ?: "HLS_LIVE",
                     isHls = true,
+                    isLive = true,
                 )
                 withContext(Dispatchers.Main) {
                     streams[videoId] = Triple(stream, cap, System.currentTimeMillis())
@@ -727,7 +729,7 @@ object MusicVideoEngine {
             val exo = player ?: return@launch
             val upstream = OkHttpDataSource.Factory(streamHttpClient)
                 .setDefaultRequestProperties(stream.headers)
-            val isLiveTrack = stream.isHls ||
+            val isLiveTrack = stream.isLive ||
                 com.cgens67.avidtune.playback.MusicService.instance?.isMediaLive(videoId) == true
 
             if (stream.aspect > 0f) _aspect.value = stream.aspect
@@ -748,7 +750,12 @@ object MusicVideoEngine {
                 val source = HlsMediaSource.Factory(upstream)
                     .setAllowChunklessPreparation(true)
                     .createMediaSource(hlsMediaItem)
-                exo.setMediaSource(source)
+                if (isLiveTrack) {
+                    exo.setMediaSource(source)
+                } else {
+                    val start = controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
+                    exo.setMediaSource(source, start + seekLeadMs)
+                }
             } else {
                 exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
                     .clearVideoSizeConstraints()
@@ -860,7 +867,7 @@ object MusicVideoEngine {
         val exo = player ?: return
         if (loadedId == null || exo.playbackState == Player.STATE_IDLE || exo.playbackState == Player.STATE_ENDED) return
         val speed = audio.playbackParameters.speed
-        val isLive = loadedIsHls || loadedIsLive || audio.isCurrentMediaItemLive
+        val isLive = loadedIsLive || audio.isCurrentMediaItemLive
         if (!audio.isPlaying) {
             exo.playWhenReady = false
             setSpeed(exo, speed)
@@ -949,8 +956,7 @@ object MusicVideoEngine {
             val headers = mediaHeadersForClient(client)
             val isLiveStream = isLiveKnown ||
                 playerRes.isActiveLiveStream ||
-                playerRes.isLiveMetadata ||
-                !playerRes.streamingData?.hlsManifestUrl.isNullOrBlank()
+                playerRes.isLiveMetadata
 
             val hlsManifestUrl = playerRes.streamingData?.hlsManifestUrl?.takeIf { it.isNotBlank() }
             if (isLiveStream && hlsManifestUrl != null) {
@@ -974,6 +980,7 @@ object MusicVideoEngine {
                             heights = heights,
                             profileId = clientKey,
                             isHls = true,
+                            isLive = true,
                         )
                     )
                 } else if (allVariants.isNotEmpty()) {
@@ -1008,7 +1015,8 @@ object MusicVideoEngine {
                         headers = headers,
                         heights = heights,
                         profileId = clientKey,
-                        isHls = YTPlayerUtils.isHlsUrl(url) || isLiveUrl(url),
+                        isHls = YTPlayerUtils.isHlsUrl(url),
+                        isLive = isLiveStream,
                     )
                 )
             }
@@ -1103,12 +1111,6 @@ object MusicVideoEngine {
         val h = height ?: return false
         if (w <= 0 || h <= 0) return false
         return mimeType.startsWith("video/", ignoreCase = true)
-    }
-
-    private fun isLiveUrl(url: String): Boolean {
-        val parsed = url.toHttpUrlOrNull() ?: return false
-        return parsed.queryParameter("live") == "1" ||
-            parsed.queryParameter("source") == "yt_live_broadcast"
     }
 
     private fun selectBestVideoFormat(
@@ -1264,17 +1266,20 @@ object MusicVideoEngine {
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
-            if (playbackState == Player.STATE_READY && seekStartedAt > 0L) {
-                val took = System.currentTimeMillis() - seekStartedAt
-                seekLeadMs = ((seekLeadMs + took) / 2).coerceIn(0L, 350L)
-                seekStartedAt = 0L
+            if (playbackState == Player.STATE_READY) {
+                if (seekStartedAt > 0L) {
+                    val took = System.currentTimeMillis() - seekStartedAt
+                    seekLeadMs = ((seekLeadMs + took) / 2).coerceIn(0L, 350L)
+                    seekStartedAt = 0L
+                }
+                sync()
             }
         }
 
         override fun onPlayerError(error: PlaybackException) {
             val id = loadedId ?: return
             Timber.tag(TAG).w("Video playback failed at ${loadedCap}p (${error.errorCodeName}) for $id")
-            if ((loadedIsHls || loadedIsLive) && error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
+            if (loadedIsLive && error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
                 player?.let { exo ->
                     exo.seekToDefaultPosition()
                     exo.prepare()

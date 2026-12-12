@@ -260,7 +260,7 @@ fun CustomThemeBottomSheet(
     val currentColor = Color(red / 255f, green / 255f, blue / 255f)
     val hexString = String.format("#%06X", (0xFFFFFF and currentColor.toArgb()))
 
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberModalBottomSheetState()
     val coroutineScope = rememberCoroutineScope()
 
     ModalBottomSheet(

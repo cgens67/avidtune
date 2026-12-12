@@ -1122,7 +1122,7 @@ private fun CachedSongsBottomSheet(
     viewModel: HistoryViewModel,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberModalBottomSheetState()
     val nestedScrollConnection = remember {
         object : NestedScrollConnection {
             override fun onPostScroll(

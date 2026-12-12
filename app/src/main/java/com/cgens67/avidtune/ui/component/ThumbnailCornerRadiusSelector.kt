@@ -226,7 +226,7 @@ fun ThumbnailCornerRadiusBottomSheet(
         label = "radiusAnimation"
     )
 
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberModalBottomSheetState()
     val nestedScrollConnection = remember {
         object : NestedScrollConnection {
             override fun onPostScroll(

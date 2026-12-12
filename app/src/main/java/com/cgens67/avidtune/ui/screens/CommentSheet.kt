@@ -1178,7 +1178,7 @@ fun CommentSheet(
     }
 
     menuComment?.let { comment ->
-        val actionSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val actionSheetState = rememberModalBottomSheetState()
         val isOwn = commentViewModel.checkIsOwnComment(
             comment,
             currentUserName,

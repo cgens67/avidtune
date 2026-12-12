@@ -41,7 +41,7 @@ import java.util.Locale
 
 @Composable
 fun MediaInfoBottomSheet(videoId: String, onDismiss: () -> Unit) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberModalBottomSheetState()
     val scope = rememberCoroutineScope()
 
     ModalBottomSheet(

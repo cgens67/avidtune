@@ -634,7 +634,7 @@ fun ReorderPlaybackClientsBottomSheet(
         val item = list.removeAt(from.index)
         list.add(to.index, item)
     }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberModalBottomSheetState()
     val coroutineScope = rememberCoroutineScope()
     val nestedScrollConnection = remember {
         object : NestedScrollConnection {

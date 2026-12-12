@@ -235,7 +235,7 @@ fun ExportAudioBottomSheet(
 
     var isDismissing by remember { mutableStateOf(false) }
 
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberModalBottomSheetState()
     val nestedScrollConnection = remember {
         object : NestedScrollConnection {
             override fun onPostScroll(

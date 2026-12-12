@@ -54,7 +54,7 @@ fun BottomSheetPage(
     val focusManager = LocalFocusManager.current
 
     if (state.isVisible) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val sheetState = rememberModalBottomSheetState()
         val nestedScrollConnection = remember {
             object : NestedScrollConnection {
                 override fun onPostScroll(

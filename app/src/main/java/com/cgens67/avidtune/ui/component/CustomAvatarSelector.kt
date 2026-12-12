@@ -479,7 +479,7 @@ private fun DiceBearAvatarDialog(
     onAvatarSelected: (String) -> Unit,
     currentSelection: AvatarSelection
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberModalBottomSheetState()
     val nestedScrollConnection = remember {
         object : NestedScrollConnection {
             override fun onPostScroll(

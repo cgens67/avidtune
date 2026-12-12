@@ -74,7 +74,7 @@ fun MiniPlayerShapeBottomSheet(
     selectedShape: String,
     onShapeSelected: (String) -> Unit,
     onDismiss: () -> Unit,
-    sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    sheetState: SheetState = rememberModalBottomSheetState()
 ) {
     val availableShapes = remember {
         listOf(
@@ -245,7 +245,7 @@ fun MiniPlayerShapeSelectorButton(
     modifier: Modifier = Modifier
 ) {
     var showBottomSheet by remember { mutableStateOf(false) }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberModalBottomSheetState()
     
     val (miniPlayerShape, onMiniPlayerShapeChange) = rememberPreference(
         MiniPlayerThumbnailShapeKey,

@@ -1542,7 +1542,7 @@ private fun VideoQualityBox(
 internal fun VideoQualitySheet(onDismiss: () -> Unit) {
     val quality by MusicVideoEngine.quality.collectAsState()
     val selected = quality.selected()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberModalBottomSheetState()
     val nestedScrollConnection = remember {
         object : NestedScrollConnection {
             override fun onPostScroll(
