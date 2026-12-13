@@ -130,7 +130,7 @@ fun BatchExportBottomSheet(
 
     var isDismissing by remember { mutableStateOf(false) }
 
-    val sheetState = rememberModalBottomSheetState()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val nestedScrollConnection = remember {
         object : NestedScrollConnection {
             override fun onPostScroll(

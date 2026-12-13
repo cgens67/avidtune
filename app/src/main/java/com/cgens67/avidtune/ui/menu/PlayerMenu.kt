@@ -1254,7 +1254,7 @@ fun TempoPitchBottomSheet(onDismiss: () -> Unit) {
             PlaybackParameters(tempo, pitch)
     }
 
-    val sheetState = rememberModalBottomSheetState()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     val dismissWithAnimation = {
         coroutineScope.launch {

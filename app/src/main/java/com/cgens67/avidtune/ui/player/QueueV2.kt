@@ -31,10 +31,10 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
-import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberSwipeToDismissBoxState
+import com.cgens67.avidtune.ui.component.SafeSwipeToDismissBox
+import com.cgens67.avidtune.ui.component.rememberSafeSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -412,7 +412,7 @@ fun QueueV2(
                     ) {
                         val isActive = window.uid == currentPlayingUid
 
-                        val dismissBoxState = rememberSwipeToDismissBoxState(
+                        val dismissBoxState = rememberSafeSwipeToDismissBoxState(
                             positionalThreshold = { totalDistance -> totalDistance }
                         )
                         var processedDismiss by remember { mutableStateOf(false) }
@@ -490,7 +490,7 @@ fun QueueV2(
                         if (isQueueEffectivelyLocked) {
                             content()
                         } else {
-                            SwipeToDismissBox(
+                            SafeSwipeToDismissBox(
                                 state = dismissBoxState,
                                 backgroundContent = {
                                     val color by animateColorAsState(

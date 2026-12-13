@@ -347,7 +347,7 @@ fun Queue(
                         ReorderableItem(state = reorderableState, key = itemKey(window)) {
                             val currentItem by rememberUpdatedState(window)
                             val isActive = index == currentWindowIndex
-                            val dismissBoxState = rememberSwipeToDismissBoxState(positionalThreshold = { it })
+                            val dismissBoxState = rememberSafeSwipeToDismissBoxState(positionalThreshold = { it })
                             var processedDismiss by remember { mutableStateOf(false) }
 
                             LaunchedEffect(dismissBoxState.currentValue) {
@@ -437,7 +437,7 @@ fun Queue(
                                 }
                             }
 
-                            if (locked) content() else SwipeToDismissBox(state = dismissBoxState, backgroundContent = {}) { content() }
+                            if (locked) content() else SafeSwipeToDismissBox(state = dismissBoxState, backgroundContent = {}) { content() }
                         }
                     }
 

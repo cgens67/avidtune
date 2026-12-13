@@ -81,7 +81,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -91,7 +90,8 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
-import androidx.compose.material3.rememberSwipeToDismissBoxState
+import com.cgens67.avidtune.ui.component.SafeSwipeToDismissBox
+import com.cgens67.avidtune.ui.component.rememberSafeSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -626,7 +626,7 @@ fun HistoryScreen(
                             isSelected = isSelected
                         )
 
-                        val dismissBoxState = rememberSwipeToDismissBoxState(
+                        val dismissBoxState = rememberSafeSwipeToDismissBoxState(
                             positionalThreshold = { it * 0.45f }
                         )
                         var processedDismiss by remember(eventWithSong.event.id, gen) { mutableStateOf(false) }
@@ -724,7 +724,7 @@ fun HistoryScreen(
                             if (selection) {
                                 cardContent()
                             } else {
-                                SwipeToDismissBox(
+                                SafeSwipeToDismissBox(
                                     state = dismissBoxState,
                                     enableDismissFromStartToEnd = false,
                                     backgroundContent = {

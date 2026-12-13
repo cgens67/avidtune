@@ -893,7 +893,7 @@ fun ReorderDescriptionProvidersBottomSheet(
         val item = list.removeAt(from.index)
         list.add(to.index, item)
     }
-    val sheetState = rememberModalBottomSheetState()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val coroutineScope = rememberCoroutineScope()
     val nestedScrollConnection = remember {
         object : NestedScrollConnection {
@@ -1583,7 +1583,7 @@ fun ReorderLyricsProvidersBottomSheet(
         val item = list.removeAt(from.index)
         list.add(to.index, item)
     }
-    val sheetState = rememberModalBottomSheetState()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val coroutineScope = rememberCoroutineScope()
     val nestedScrollConnection = remember {
         object : NestedScrollConnection {
