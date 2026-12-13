@@ -211,7 +211,13 @@ class App : Application(), ImageLoaderFactory {
             .diskCache(
                 DiskCache.Builder()
                     .directory(cacheDir.resolve("coil"))
-                    .maxSizeBytes((cacheSize ?: 512) * 1024 * 1024L)
+                    .maxSizeBytes(
+                        when {
+                            cacheSize == null -> 512L * 1024L * 1024L
+                            cacheSize < 0 -> 2048L * 1024L * 1024L
+                            else -> cacheSize.toLong() * 1024L * 1024L
+                        }
+                    )
                     .build()
             )
             .build()

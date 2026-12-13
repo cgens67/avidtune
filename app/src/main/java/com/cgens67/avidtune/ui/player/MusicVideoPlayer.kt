@@ -81,6 +81,7 @@ import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
+import androidx.media3.datasource.cache.NoOpCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
@@ -88,11 +89,14 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import com.cgens67.avidtune.R
+import com.cgens67.avidtune.constants.MaxVideoCacheSizeKey
 import com.cgens67.avidtune.extensions.metadata
 import com.cgens67.avidtune.models.MediaMetadata
 import com.cgens67.avidtune.playback.AlternativeStreamClient
 import com.cgens67.avidtune.playback.ChunkedDataSource
 import com.cgens67.avidtune.utils.YTPlayerUtils
+import com.cgens67.avidtune.utils.dataStore
+import com.cgens67.avidtune.utils.get
 import com.cgens67.avidtune.utils.potoken.PoTokenGenerator
 import com.cgens67.innertube.YouTube
 import com.cgens67.innertube.models.WatchEndpoint.WatchEndpointMusicSupportedConfigs.WatchEndpointMusicConfig.Companion.MUSIC_VIDEO_TYPE_ATV
@@ -190,6 +194,15 @@ object MusicVideoEngine {
     )
 
     private val LIVE_VIDEO_CLIENT_CHAIN = (YTPlayerUtils.LIVE_PREFERRED_CLIENTS + VIDEO_CLIENT_CHAIN).distinct()
+
+    data class VideoCacheEntry(
+        val cacheKey: String,
+        val videoId: String,
+        val height: Int?,
+        val mimeType: String,
+        val sizeBytes: Long,
+        val lastTouchMs: Long,
+    )
 
     data class VideoStream(
         val videoId: String,
@@ -588,12 +601,120 @@ object MusicVideoEngine {
     private fun top(): TextureView? =
         surfaces.lastOrNull { s -> surfaces.none { it.priority > s.priority } }?.view
 
-    private fun ensureVideoCache(context: Context): SimpleCache = videoCache ?: synchronized(this) {
-        videoCache ?: SimpleCache(
-            context.applicationContext.cacheDir.resolve("music_video_cache"),
-            LeastRecentlyUsedCacheEvictor(128L * 1024 * 1024),
-            StandaloneDatabaseProvider(context.applicationContext),
-        ).also { videoCache = it }
+    private fun videoCacheDir(context: Context) =
+        context.applicationContext.cacheDir.resolve("music_video_cache")
+
+    fun getVideoCacheMaxSizeMb(context: Context): Int =
+        context.applicationContext.dataStore[MaxVideoCacheSizeKey] ?: 128
+
+    private fun ensureVideoCache(context: Context): SimpleCache? {
+        val maxMb = getVideoCacheMaxSizeMb(context)
+        if (maxMb == 0) return null
+        return videoCache ?: synchronized(this) {
+            val recheckedMaxMb = getVideoCacheMaxSizeMb(context)
+            if (recheckedMaxMb == 0) return null
+            val evictor = if (recheckedMaxMb < 0) {
+                NoOpCacheEvictor()
+            } else {
+                LeastRecentlyUsedCacheEvictor(recheckedMaxMb.toLong() * 1024L * 1024L)
+            }
+            videoCache ?: SimpleCache(
+                videoCacheDir(context),
+                evictor,
+                StandaloneDatabaseProvider(context.applicationContext),
+            ).also { videoCache = it }
+        }
+    }
+
+    fun getVideoCacheSizeBytes(context: Context): Long {
+        val existing = videoCache
+        if (existing != null) {
+            return runCatching { existing.cacheSpace }.getOrDefault(0L)
+        }
+        val dir = videoCacheDir(context)
+        if (!dir.exists()) return 0L
+        val opened = if (getVideoCacheMaxSizeMb(context) != 0) runCatching { ensureVideoCache(context) }.getOrNull() else null
+        if (opened != null) {
+            return runCatching { opened.cacheSpace }.getOrDefault(0L)
+        }
+        return dir.walkTopDown().filter { it.isFile && it.name.endsWith(".v3.exo") }.sumOf { it.length() }
+    }
+
+    fun getVideoCacheEntries(context: Context): List<VideoCacheEntry> {
+        val dir = videoCacheDir(context)
+        val cache = videoCache ?: if (dir.exists() && getVideoCacheMaxSizeMb(context) != 0) {
+            runCatching { ensureVideoCache(context) }.getOrNull()
+        } else {
+            null
+        } ?: return emptyList()
+
+        return runCatching {
+            cache.keys.mapNotNull { rawKey ->
+                val size = runCatching { cache.getCachedBytes(rawKey, 0L, Long.MAX_VALUE) }.getOrDefault(0L)
+                if (size <= 0L) return@mapNotNull null
+                val parts = rawKey.split("_")
+                val videoId = if (parts.size >= 3) {
+                    parts.dropLast(2).joinToString("_")
+                } else {
+                    rawKey.substringBefore("_")
+                }
+                val height = if (parts.size >= 3) parts[parts.size - 2].toIntOrNull() else null
+                val mime = if (parts.size >= 3) parts.last() else ""
+                val lastTouch = runCatching {
+                    cache.getCachedSpans(rawKey).maxOfOrNull { it.lastTouchTimestamp }
+                }.getOrNull() ?: 0L
+                VideoCacheEntry(
+                    cacheKey = rawKey,
+                    videoId = videoId,
+                    height = height,
+                    mimeType = mime,
+                    sizeBytes = size,
+                    lastTouchMs = lastTouch,
+                )
+            }.sortedByDescending { it.lastTouchMs }
+        }.getOrDefault(emptyList())
+    }
+
+    fun removeVideoCacheEntry(context: Context, cacheKey: String) {
+        val cache = videoCache ?: if (videoCacheDir(context).exists() && getVideoCacheMaxSizeMb(context) != 0) {
+            runCatching { ensureVideoCache(context) }.getOrNull()
+        } else {
+            null
+        }
+        cache?.let {
+            runCatching { it.removeResource(cacheKey) }
+        }
+    }
+
+    fun clearVideoCache(context: Context) {
+        val dir = videoCacheDir(context)
+        val existing = videoCache ?: if (dir.exists() && getVideoCacheMaxSizeMb(context) != 0) {
+            runCatching { ensureVideoCache(context) }.getOrNull()
+        } else {
+            null
+        }
+        if (existing != null) {
+            runCatching {
+                existing.keys.toList().forEach { key ->
+                    runCatching { existing.removeResource(key) }
+                }
+            }
+        } else if (dir.exists()) {
+            dir.deleteRecursively()
+        }
+    }
+
+    fun onVideoCacheLimitChanged(context: Context) {
+        val newLimit = getVideoCacheMaxSizeMb(context)
+        if (newLimit == 0) {
+            clearVideoCache(context)
+        }
+        if (loadedId == null && (player == null || player?.playbackState == Player.STATE_IDLE || player?.playbackState == Player.STATE_ENDED)) {
+            synchronized(this) {
+                runCatching { videoCache?.release() }
+                videoCache = null
+            }
+        }
     }
 
     private fun ensurePlayer(context: Context): ExoPlayer = player ?: ExoPlayer.Builder(context)
@@ -761,9 +882,10 @@ object MusicVideoEngine {
                     .clearVideoSizeConstraints()
                     .build()
                 val chunkedFactory = ChunkedDataSource.Factory(upstream, CHUNK_BYTES, ::onChunkRefused)
-                val mediaFactory = appContext?.let { ctx ->
+                val videoCacheInstance = appContext?.let { ensureVideoCache(it) }
+                val mediaFactory = videoCacheInstance?.let { cache ->
                     CacheDataSource.Factory()
-                        .setCache(ensureVideoCache(ctx))
+                        .setCache(cache)
                         .setUpstreamDataSourceFactory(chunkedFactory)
                         .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
                 } ?: chunkedFactory

@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
@@ -64,13 +65,17 @@ fun BottomSheetMenu(
 
     if (state.isVisible) {
         val sheetState = rememberModalBottomSheetState()
-        val nestedScrollConnection = remember {
+        val nestedScrollConnection = remember(sheetState) {
             object : NestedScrollConnection {
                 override fun onPostScroll(
                     consumed: Offset,
                     available: Offset,
                     source: NestedScrollSource
-                ): Offset = Offset(0f, available.y)
+                ): Offset = if (available.y > 0f && sheetState.currentValue == SheetValue.Expanded) {
+                    Offset(0f, available.y)
+                } else {
+                    Offset.Zero
+                }
             }
         }
 

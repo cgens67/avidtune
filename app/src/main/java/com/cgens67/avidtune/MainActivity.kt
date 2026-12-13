@@ -220,9 +220,9 @@ import com.cgens67.avidtune.ui.component.LocalMenuState
 import com.cgens67.avidtune.ui.component.Lyrics
 import com.cgens67.avidtune.ui.component.SwitchPreference
 import com.cgens67.avidtune.ui.component.TopSearch
-import com.cgens67.avidtune.ui.component.floatingToolbarBackdrop
 import com.cgens67.avidtune.ui.component.rememberBottomSheetState
-import com.cgens67.avidtune.ui.component.rememberFloatingToolbarBackdropState
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.cgens67.avidtune.ui.component.shimmer.ShimmerTheme
 import com.cgens67.avidtune.ui.menu.YouTubeSongMenu
 import com.cgens67.avidtune.ui.player.BottomSheetPlayer
@@ -936,7 +936,11 @@ class MainActivity : ComponentActivity() {
                     val configuration = LocalConfiguration.current
                     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
                     val shouldShowBottomNav = !isLandscape
-                    val backdropState = rememberFloatingToolbarBackdropState()
+                    val surfaceColorForBackdrop = MaterialTheme.colorScheme.surface
+                    val backdropState = rememberLayerBackdrop {
+                        drawRect(surfaceColorForBackdrop)
+                        drawContent()
+                    }
                     val showLandscapeNavRail by remember(isLandscape, shouldShowNavigationBar, showFullscreenLyrics) {
                         derivedStateOf {
                             isLandscape && shouldShowNavigationBar &&
@@ -1646,7 +1650,7 @@ class MainActivity : ComponentActivity() {
                                     Box(
                                         modifier = Modifier
                                             .fillMaxSize()
-                                            .floatingToolbarBackdrop(backdropState)
+                                            .layerBackdrop(backdropState)
                                             .background(MaterialTheme.colorScheme.surface),
                                     ) {
                                         NavHost(

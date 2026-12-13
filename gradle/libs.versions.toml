@@ -31,6 +31,7 @@ innertubex = "v0.11.0"
 desugaring = "2.1.5"
 glyphmind = "0.1.0"
 jump3r = "1.0.5"
+backdrop = "2.0.2"
 
 [libraries]
 annotation = { module = "androidx.annotation:annotation", version.ref = "annotation" }
@@ -119,6 +120,7 @@ constraintlayout = { group = "androidx.constraintlayout", name = "constraintlayo
 itextg = { group = "com.itextpdf", name = "itextg", version.ref = "itextg" }
 mpandroidchart = { group = "com.github.PhilJay", name = "MPAndroidChart", version.ref = "mpandroidchart" }
 jump3r = { group = "de.sciss", name = "jump3r", version.ref = "jump3r" }
+backdrop = { group = "io.github.kyant0", name = "backdrop", version.ref = "backdrop" }
 
 [plugins]
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }

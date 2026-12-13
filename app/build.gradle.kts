@@ -178,4 +178,5 @@ dependencies {
 
     implementation(libs.timber)
     implementation(libs.jump3r)
+    implementation(libs.backdrop)
 }

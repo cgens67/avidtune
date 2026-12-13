@@ -128,6 +128,8 @@ val StopMusicOnTaskClearKey = booleanPreferencesKey("stopMusicOnTaskClear")
 
 val MaxImageCacheSizeKey = intPreferencesKey("maxImageCacheSize")
 val MaxSongCacheSizeKey = intPreferencesKey("maxSongCacheSize")
+val MaxVideoCacheSizeKey = intPreferencesKey("maxVideoCacheSize")
+val CacheOnlyOnWifiKey = booleanPreferencesKey("cacheOnlyOnWifi")
 
 val DisableLoadMoreWhenRepeatAllKey = booleanPreferencesKey("disableLoadMoreWhenRepeatAll")
 val ScrobbleDelayPercentKey = floatPreferencesKey("scrobbleDelayPercent")

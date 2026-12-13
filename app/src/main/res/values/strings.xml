@@ -2031,4 +2031,57 @@
     <string name="jump_to_live">Jump to live edge</string>
     <string name="livestream_download_unsupported">Livestreams cannot be downloaded</string>
     <string name="livestream_export_unsupported">Livestreams cannot be exported</string>
+
+    <!-- Enhanced Storage & Cache Visibility -->
+    <string name="music_video_cache">Music video cache</string>
+    <string name="storage_inspect">Inspect</string>
+    <string name="storage_cache_behavior">Cache behavior &amp; rules</string>
+    <string name="storage_cache_only_wifi">Cache tracks only on Wi-Fi</string>
+    <string name="storage_cache_only_wifi_desc">Skip background audio caching while on metered cellular connections</string>
+    <string name="storage_cache_limit_restart_note">Changes apply immediately when idle or on next stream</string>
+    <string name="storage_desc_downloads">Complete offline songs saved by you. Clearing removes all offline downloads; your library likes and playlists stay intact.</string>
+    <string name="storage_desc_song_cache">Audio segments stored automatically for smoother replays and instant scrubbing. Safe to clear anytime.</string>
+    <string name="storage_desc_video_cache">Buffered music video clips kept for faster replays and scrubbing. Clearing removes video files only.</string>
+    <string name="storage_desc_image_cache">Album artwork, artist portraits, and thumbnails cached locally for fast scrolling. Clearing re-fetches artwork as needed.</string>
+    <string name="storage_desc_update_files">Installer APK packages saved by the in-app updater. Safe to delete once updated.</string>
+    <string name="storage_count_songs">%1$d songs</string>
+    <string name="storage_count_videos">%1$d videos</string>
+    <string name="storage_count_images">%1$d images</string>
+    <string name="storage_count_files">%1$d files</string>
+    <string name="storage_disabled">Disabled</string>
+    <string name="storage_sheet_downloaded_title">Downloaded songs</string>
+    <string name="storage_sheet_videos_title">Cached music videos</string>
+    <string name="storage_sheet_images_title">Cached artwork preview</string>
+    <string name="storage_sheet_images_subtitle">Showing thumbnails currently saved in disk cache</string>
+    <string name="storage_sheet_updates_title">Update installer files</string>
+    <string name="storage_sheet_empty_downloads">No downloaded songs stored yet</string>
+    <string name="storage_sheet_empty_videos">No cached music videos stored yet</string>
+    <string name="storage_sheet_empty_images">No cached images found on disk</string>
+    <string name="storage_sheet_empty_updates">No APK installer files found</string>
+    <string name="storage_remove_item">Remove</string>
+    <string name="storage_video_resolution_tag">%1$dp • %2$s</string>
+
+    <!-- Local Files Playback -->
+    <string name="local_files">Local files</string>
+    <string name="local_files_subtitle">Device audio &amp; video</string>
+    <string name="local_files_filter_all">All</string>
+    <string name="local_files_filter_audio">Audio</string>
+    <string name="local_files_filter_video">Videos</string>
+    <string name="local_files_add_files">Add files</string>
+    <string name="local_files_pick_videos">Pick videos</string>
+    <string name="local_files_scan_audio">Scan audio</string>
+    <string name="local_files_empty_title">No local media added</string>
+    <string name="local_files_empty_subtitle">Pick audio or video files from your device, or scan local music without changing library playlists.</string>
+    <string name="local_files_empty_filtered">No matching files in this filter</string>
+    <string name="local_files_video_badge">VIDEO</string>
+    <string name="local_files_audio_badge">AUDIO</string>
+    <string name="local_files_play_next">Play next</string>
+    <string name="local_files_add_to_queue">Add to queue</string>
+    <string name="local_files_remove_from_list">Remove from list</string>
+    <string name="local_files_scan_done">Scanned device audio files</string>
+    <string name="local_files_permission_denied">Audio permission was denied. You can still use Add files or Pick videos.</string>
+    <string name="local_files_count_summary">%1$d audio • %2$d video</string>
+    <string name="local_video_player_close">Close video player</string>
+    <string name="local_video_playback_speed">Speed %1$sx</string>
+    <string name="local_video_error">Unable to play this local video file</string>
 </resources>

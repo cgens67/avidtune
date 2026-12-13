@@ -54,7 +54,7 @@ import androidx.compose.ui.unit.sp
 fun NewActionButton(
     icon: @Composable () -> Unit,
     text: String,
-    onClick: @Composable () -> Unit,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     backgroundColor: Color = MaterialTheme.colorScheme.surfaceVariant,
@@ -91,15 +91,6 @@ fun NewActionButton(
         label = "actionButtonScale"
     )
 
-    var performAction by remember { mutableStateOf(false) }
-
-    if (performAction) {
-        onClick()
-        LaunchedEffect(Unit) {
-            performAction = false
-        }
-    }
-
     val shape = RoundedCornerShape(cornerRadius)
 
     Card(
@@ -112,8 +103,9 @@ fun NewActionButton(
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
-                indication = ripple()
-            ) { performAction = true },
+                indication = ripple(),
+                onClick = onClick
+            ),
         colors = CardDefaults.cardColors(
             containerColor = animatedBackground
         ),
@@ -200,11 +192,12 @@ fun NewActionGrid(
     val rows = actions.chunked(columns)
 
     Column(
-        modifier = modifier,
+        modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         rows.forEach { row ->
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 row.forEach { action ->
@@ -232,7 +225,7 @@ fun NewActionGrid(
 data class NewAction(
     val icon: @Composable () -> Unit,
     val text: String,
-    val onClick: @Composable () -> Unit,
+    val onClick: () -> Unit,
     val enabled: Boolean = true,
     val backgroundColor: Color = Color.Unspecified,
     val contentColor: Color = Color.Unspecified

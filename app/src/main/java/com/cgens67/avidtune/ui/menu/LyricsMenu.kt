@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -72,12 +73,12 @@ import com.cgens67.avidtune.viewmodels.LyricsMenuViewModel
 @SuppressLint("LocalContextGetResourceValueCall")
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun LyricsMenu(
+fun ColumnScope.LyricsMenu(
     lyricsEntity: LyricsEntity?,
     mediaMetadata: MediaMetadata,
     onDismiss: () -> Unit,
     onLyricsUpdated: () -> Unit = {},
-    viewModel: LyricsMenuViewModel = hiltViewModel(),
+    viewModel: LyricsMenuViewModel = hiltViewModel(key = mediaMetadata.id),
     isTranslated: Boolean = false,
     onTranslateClick: () -> Unit = {},
     isRomanized: Boolean = false,
@@ -498,6 +499,9 @@ fun LyricsMenu(
     Spacer(modifier = Modifier.height(12.dp))
 
     LazyColumn(
+        modifier = Modifier
+            .fillMaxWidth()
+            .weight(1f, fill = false),
         contentPadding = PaddingValues(
             start = 0.dp,
             top = 0.dp,

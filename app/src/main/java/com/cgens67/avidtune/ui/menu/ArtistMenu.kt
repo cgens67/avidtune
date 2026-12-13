@@ -2,10 +2,12 @@ package com.cgens67.avidtune.ui.menu
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -44,7 +46,7 @@ import kotlinx.coroutines.withContext
 
 @SuppressLint("CoroutineCreationDuringComposition")
 @Composable
-fun ArtistMenu(
+fun ColumnScope.ArtistMenu(
     originalArtist: Artist,
     coroutineScope: CoroutineScope,
     onDismiss: () -> Unit,
@@ -82,6 +84,9 @@ fun ArtistMenu(
     Spacer(modifier = Modifier.height(12.dp))
 
     LazyColumn(
+        modifier = Modifier
+            .fillMaxWidth()
+            .weight(1f, fill = false),
         contentPadding = PaddingValues(
             start = 0.dp,
             top = 0.dp,

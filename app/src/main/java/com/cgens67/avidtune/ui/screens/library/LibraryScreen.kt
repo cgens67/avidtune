@@ -296,6 +296,7 @@ fun LibraryScreen(navController: NavController) {
                     selected
                 }
             },
+            onOpenLocalFiles = { navController.navigate("local_media") },
             modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
         )
     }
@@ -351,6 +352,7 @@ fun LibraryScreen(navController: NavController) {
 private fun LibraryFilterPillStrip(
     currentFilter: LibraryFilter,
     onSelectFilter: (LibraryFilter) -> Unit,
+    onOpenLocalFiles: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberScrollState()
@@ -434,6 +436,33 @@ private fun LibraryFilterPillStrip(
                 }
             }
         }
+
+        Surface(
+            onClick = onOpenLocalFiles,
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag("library_filter_local_files")
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.storage),
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = stringResource(R.string.local_files),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
     }
 }
 
@@ -447,6 +476,7 @@ private fun LibraryPinnedBentoGrid(
     onDownloadedClick: () -> Unit,
     onTopClick: () -> Unit,
     onCachedClick: () -> Unit,
+    onLocalFilesClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -505,6 +535,17 @@ private fun LibraryPinnedBentoGrid(
                     .clip(RoundedCornerShape(24.dp))
                     .clickable(onClick = onCachedClick)
             )
+            LibraryPinnedCollectionTile(
+                title = stringResource(R.string.local_files),
+                subtitle = stringResource(R.string.local_files_subtitle),
+                iconRes = R.drawable.storage,
+                accentColor = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(24.dp))
+                    .clickable(onClick = onLocalFilesClick)
+                    .testTag("library_local_files_card")
+            )
         }
     } else {
         Column(
@@ -561,6 +602,17 @@ private fun LibraryPinnedBentoGrid(
                         .clickable(onClick = onCachedClick)
                 )
             }
+            LibraryPinnedCollectionTile(
+                title = stringResource(R.string.local_files),
+                subtitle = stringResource(R.string.local_files_subtitle),
+                iconRes = R.drawable.storage,
+                accentColor = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(24.dp))
+                    .clickable(onClick = onLocalFilesClick)
+                    .testTag("library_local_files_card")
+            )
         }
     }
 }
@@ -1159,6 +1211,7 @@ fun LibraryMixScreen(
                             onDownloadedClick = { navController.navigate("auto_playlist/downloaded") },
                             onTopClick = { navController.navigate("top_playlist/$topSize") },
                             onCachedClick = { navController.navigate("cache_playlist/cached") },
+                            onLocalFilesClick = { navController.navigate("local_media") },
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
                         )
                     }
@@ -1319,6 +1372,7 @@ fun LibraryMixScreen(
                             onDownloadedClick = { navController.navigate("auto_playlist/downloaded") },
                             onTopClick = { navController.navigate("top_playlist/$topSize") },
                             onCachedClick = { navController.navigate("cache_playlist/cached") },
+                            onLocalFilesClick = { navController.navigate("local_media") },
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
                         )
                     }
@@ -1561,6 +1615,7 @@ fun LibraryPlaylistsScreen(
                             onDownloadedClick = { navController.navigate("auto_playlist/downloaded") },
                             onTopClick = { navController.navigate("top_playlist/$topSize") },
                             onCachedClick = { navController.navigate("cache_playlist/cached") },
+                            onLocalFilesClick = { navController.navigate("local_media") },
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
                         )
                     }
@@ -1627,6 +1682,7 @@ fun LibraryPlaylistsScreen(
                             onDownloadedClick = { navController.navigate("auto_playlist/downloaded") },
                             onTopClick = { navController.navigate("top_playlist/$topSize") },
                             onCachedClick = { navController.navigate("cache_playlist/cached") },
+                            onLocalFilesClick = { navController.navigate("local_media") },
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
                         )
                     }

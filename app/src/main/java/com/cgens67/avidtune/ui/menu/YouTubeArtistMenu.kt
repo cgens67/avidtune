@@ -1,10 +1,12 @@
 package com.cgens67.avidtune.ui.menu
 
 import android.content.Intent
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -38,7 +40,7 @@ import com.cgens67.avidtune.ui.component.NewActionGrid
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun YouTubeArtistMenu(
+fun ColumnScope.YouTubeArtistMenu(
     artist: ArtistItem,
     onDismiss: () -> Unit,
 ) {
@@ -59,6 +61,9 @@ fun YouTubeArtistMenu(
     Spacer(modifier = Modifier.height(12.dp))
 
     LazyColumn(
+        modifier = Modifier
+            .fillMaxWidth()
+            .weight(1f, fill = false),
         contentPadding = PaddingValues(
             start = 0.dp,
             top = 0.dp,

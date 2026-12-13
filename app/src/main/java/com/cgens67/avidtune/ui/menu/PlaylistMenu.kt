@@ -1,10 +1,12 @@
 package com.cgens67.avidtune.ui.menu
 
 import android.content.Intent
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -67,7 +69,7 @@ import java.time.LocalDateTime
 
 
 @Composable
-fun PlaylistMenu(
+fun ColumnScope.PlaylistMenu(
     playlist: Playlist,
     coroutineScope: CoroutineScope,
     onDismiss: () -> Unit,
@@ -288,6 +290,9 @@ fun PlaylistMenu(
     Spacer(modifier = Modifier.height(12.dp))
 
     LazyColumn(
+        modifier = Modifier
+            .fillMaxWidth()
+            .weight(1f, fill = false),
         contentPadding = PaddingValues(
             start = 0.dp,
             top = 0.dp,

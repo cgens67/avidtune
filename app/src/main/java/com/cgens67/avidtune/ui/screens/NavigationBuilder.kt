@@ -27,6 +27,7 @@ import com.cgens67.avidtune.ui.screens.artist.ArtistScreen
 import com.cgens67.avidtune.ui.screens.artist.ArtistSongsScreen
 import com.cgens67.avidtune.ui.screens.library.CachePlaylistScreen
 import com.cgens67.avidtune.ui.screens.library.LibraryScreen
+import com.cgens67.avidtune.ui.screens.library.LocalMediaScreen
 import com.cgens67.avidtune.ui.screens.playlist.AutoPlaylistScreen
 import com.cgens67.avidtune.ui.screens.playlist.LocalPlaylistScreen
 import com.cgens67.avidtune.ui.screens.playlist.OnlinePlaylistScreen
@@ -376,6 +377,9 @@ fun NavGraphBuilder.navigationBuilder(
     }
     composable("ongoing_downloads") {
         OngoingDownloadsScreen(navController, scrollBehavior)
+    }
+    composable("local_media") {
+        LocalMediaScreen(navController, scrollBehavior)
     }
     composable(
         route = "settings/privacy?highlight={highlight}",

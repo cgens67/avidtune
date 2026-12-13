@@ -27,7 +27,6 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.asPaddingValues
@@ -37,8 +36,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -50,20 +47,16 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -72,26 +65,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -100,40 +89,45 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.media3.exoplayer.offline.Download
+import androidx.media3.exoplayer.offline.DownloadService
 import androidx.navigation.NavController
 import coil.annotation.ExperimentalCoilApi
-import coil.compose.AsyncImage
 import coil.imageLoader
 import com.cgens67.avidtune.LocalAudioExportManager
 import com.cgens67.avidtune.LocalDownloadUtil
 import com.cgens67.avidtune.LocalPlayerAwareWindowInsets
 import com.cgens67.avidtune.LocalPlayerConnection
 import com.cgens67.avidtune.R
+import com.cgens67.avidtune.constants.CacheOnlyOnWifiKey
 import com.cgens67.avidtune.constants.MaxImageCacheSizeKey
 import com.cgens67.avidtune.constants.MaxSongCacheSizeKey
-import com.cgens67.avidtune.constants.ThumbnailCornerRadius
-import com.cgens67.avidtune.db.entities.Song
-import com.cgens67.avidtune.extensions.reversed
+import com.cgens67.avidtune.constants.MaxVideoCacheSizeKey
 import com.cgens67.avidtune.extensions.tryOrNull
+import com.cgens67.avidtune.playback.ExoDownloadService
 import com.cgens67.avidtune.ui.component.IconButton as AppIconButton
 import com.cgens67.avidtune.ui.component.ListPreference
 import com.cgens67.avidtune.ui.component.LocalHighlightedSettingKey
-import com.cgens67.avidtune.ui.component.SortHeader
+import com.cgens67.avidtune.ui.component.SwitchPreference
 import com.cgens67.avidtune.ui.component.highlightSetting
+import com.cgens67.avidtune.ui.player.MusicVideoEngine
 import com.cgens67.avidtune.ui.utils.backToMain
 import com.cgens67.avidtune.utils.rememberPreference
 import com.cgens67.avidtune.viewmodels.HistoryViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.text.Collator
-import java.util.Locale
 import kotlin.math.atan2
 import kotlin.math.sqrt
+
+private enum class StorageInspectSheet {
+    DOWNLOADS,
+    SONGS,
+    VIDEOS,
+    IMAGES,
+    UPDATES,
+}
 
 @Composable
 fun StorageSettings(
@@ -175,229 +169,395 @@ fun StorageSettings(
     )
     val (maxSongCacheSize, onMaxSongCacheSizeChange) = rememberPreference(
         key = MaxSongCacheSizeKey,
-        defaultValue = -1,
+        defaultValue = 1024,
+    )
+    val (maxVideoCacheSize, onMaxVideoCacheSizeChange) = rememberPreference(
+        key = MaxVideoCacheSizeKey,
+        defaultValue = 128,
+    )
+    val (cacheOnlyOnWifi, onCacheOnlyOnWifiChange) = rememberPreference(
+        key = CacheOnlyOnWifiKey,
+        defaultValue = false,
     )
 
     var imageCacheSize by remember { mutableLongStateOf(imageDiskCache?.size ?: 0L) }
+    var imageCacheCount by remember { mutableIntStateOf(0) }
     var playerCacheSize by remember { mutableLongStateOf(tryOrNull { playerCache.cacheSpace } ?: 0L) }
+    var playerCacheCount by remember { mutableIntStateOf(0) }
+    var videoCacheSize by remember { mutableLongStateOf(0L) }
+    var videoCacheCount by remember { mutableIntStateOf(0) }
     var downloadCacheSize by remember { mutableLongStateOf(tryOrNull { downloadCache.cacheSpace } ?: 0L) }
+    var downloadCacheCount by remember { mutableIntStateOf(0) }
     var apkCacheSize by remember { mutableLongStateOf(0L) }
+    var apkCacheCount by remember { mutableIntStateOf(0) }
 
-    var showCachedSongsSheet by remember { mutableStateOf(false) }
+    var activeInspectSheet by remember { mutableStateOf<StorageInspectSheet?>(null) }
 
-    LaunchedEffect(imageDiskCache) {
+    LaunchedEffect(imageDiskCache, playerCache, downloadCache) {
         while (isActive) {
-            imageCacheSize = imageDiskCache?.size ?: 0L
-            delay(500)
-        }
-    }
-    LaunchedEffect(playerCache) {
-        while (isActive) {
-            playerCacheSize = tryOrNull { playerCache.cacheSpace } ?: 0L
-            delay(500)
-        }
-    }
-    LaunchedEffect(downloadCache) {
-        while (isActive) {
-            downloadCacheSize = tryOrNull { downloadCache.cacheSpace } ?: 0L
-            delay(500)
-        }
-    }
-    LaunchedEffect(Unit) {
-        while (isActive) {
-            val downloadDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
-            apkCacheSize = downloadDir?.listFiles { file -> file.extension == "apk" }?.sumOf { it.length() } ?: 0L
-            delay(500)
+            withContext(Dispatchers.IO) {
+                val imgSize = imageDiskCache?.size ?: 0L
+                val imgFiles = context.cacheDir.resolve("coil")
+                    .listFiles { f -> f.isFile && f.name.endsWith(".1") && f.length() > 0L }?.size ?: 0
+                val pSize = tryOrNull { playerCache.cacheSpace } ?: 0L
+                val pCount = tryOrNull { playerCache.keys.size } ?: 0
+                val vSize = tryOrNull { MusicVideoEngine.getVideoCacheSizeBytes(context) } ?: 0L
+                val vCount = tryOrNull { MusicVideoEngine.getVideoCacheEntries(context).size } ?: 0
+                val dSize = tryOrNull { downloadCache.cacheSpace } ?: 0L
+                val dCount = tryOrNull { downloadCache.keys.size } ?: 0
+                val downloadDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+                val apks = downloadDir?.listFiles { file -> file.isFile && file.extension.equals("apk", ignoreCase = true) }
+                val aSize = apks?.sumOf { it.length() } ?: 0L
+                val aCount = apks?.size ?: 0
+
+                withContext(Dispatchers.Main) {
+                    imageCacheSize = imgSize
+                    imageCacheCount = imgFiles
+                    playerCacheSize = pSize
+                    playerCacheCount = pCount
+                    videoCacheSize = vSize
+                    videoCacheCount = vCount
+                    downloadCacheSize = dSize
+                    downloadCacheCount = dCount
+                    apkCacheSize = aSize
+                    apkCacheCount = aCount
+                }
+            }
+            delay(700)
         }
     }
 
-    val totalUsedBytes = downloadCacheSize + playerCacheSize + imageCacheSize + apkCacheSize
+    val totalUsedBytes = downloadCacheSize + playerCacheSize + videoCacheSize + imageCacheSize + apkCacheSize
+    val videoAccentColor = lerp(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary, 0.52f)
 
     CompositionLocalProvider(LocalHighlightedSettingKey provides highlightKey) {
         Scaffold(
             modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = stringResource(R.string.storage),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                    )
-                },
-                navigationIcon = {
-                    AppIconButton(
-                        onClick = navController::navigateUp,
-                        onLongClick = navController::backToMain,
-                        modifier = Modifier.testTag("storage_back_button"),
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = stringResource(R.string.storage),
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    },
+                    navigationIcon = {
+                        AppIconButton(
+                            onClick = navController::navigateUp,
+                            onLongClick = navController::backToMain,
+                            modifier = Modifier.testTag("storage_back_button"),
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.arrow_back),
+                                contentDescription = stringResource(R.string.back),
+                            )
+                        }
+                    },
+                    scrollBehavior = scrollBehavior,
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.96f),
+                    ),
+                )
+            },
+            containerColor = MaterialTheme.colorScheme.background,
+        ) { paddingValues ->
+            val bottomPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding() + 24.dp
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = paddingValues.calculateTopPadding() + 8.dp,
+                        bottom = bottomPadding,
+                    ),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                OngoingDownloadsEntryCard(
+                    activeCount = activeTransfersCount,
+                    pausedCount = pausedTransfersCount,
+                    onClick = { navController.navigate("ongoing_downloads") },
+                )
+
+                StorageDashboardCard(
+                    totalUsedBytes = totalUsedBytes,
+                    downloadCacheSize = downloadCacheSize,
+                    downloadCount = downloadCacheCount,
+                    playerCacheSize = playerCacheSize,
+                    playerCount = playerCacheCount,
+                    videoCacheSize = videoCacheSize,
+                    videoCount = videoCacheCount,
+                    imageCacheSize = imageCacheSize,
+                    imageCount = imageCacheCount,
+                    apkCacheSize = apkCacheSize,
+                    apkCount = apkCacheCount,
+                    videoAccentColor = videoAccentColor,
+                    onLegendClick = { activeInspectSheet = it },
+                )
+
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(28.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    ),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(vertical = 8.dp),
                     ) {
-                        Icon(
-                            painter = painterResource(R.drawable.arrow_back),
-                            contentDescription = stringResource(R.string.back),
+                        Text(
+                            text = stringResource(R.string.storage_cache_behavior),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                        )
+                        SwitchPreference(
+                            modifier = Modifier.testTag("storage_cache_only_wifi_switch"),
+                            title = { Text(stringResource(R.string.storage_cache_only_wifi)) },
+                            description = stringResource(R.string.storage_cache_only_wifi_desc),
+                            icon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.wifi_proxy),
+                                    contentDescription = null,
+                                )
+                            },
+                            checked = cacheOnlyOnWifi,
+                            onCheckedChange = onCacheOnlyOnWifiChange,
+                        )
+                        Text(
+                            text = stringResource(R.string.storage_cache_limit_restart_note),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                         )
                     }
-                },
-                scrollBehavior = scrollBehavior,
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.96f),
-                ),
-            )
-        },
-        containerColor = MaterialTheme.colorScheme.background,
-    ) { paddingValues ->
-        val bottomPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding() + 24.dp
+                }
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = paddingValues.calculateTopPadding() + 8.dp,
-                    bottom = bottomPadding,
-                ),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            OngoingDownloadsEntryCard(
-                activeCount = activeTransfersCount,
-                pausedCount = pausedTransfersCount,
-                onClick = { navController.navigate("ongoing_downloads") },
-            )
+                Text(
+                    text = stringResource(R.string.manage_storage_categories),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 6.dp, top = 4.dp),
+                )
 
-            StorageDashboardCard(
-                totalUsedBytes = totalUsedBytes,
-                downloadCacheSize = downloadCacheSize,
-                playerCacheSize = playerCacheSize,
-                imageCacheSize = imageCacheSize,
-                apkCacheSize = apkCacheSize,
-            )
-
-            Text(
-                text = stringResource(R.string.manage_storage_categories),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 6.dp, top = 4.dp),
-            )
-
-            ExpressiveStorageCategoryCard(
-                modifier = Modifier.highlightSetting("downloaded_songs", cornerRadius = 28.dp),
-                title = stringResource(R.string.downloaded_songs),
-                icon = R.drawable.download,
-                usedSize = downloadCacheSize,
-                maxSize = null,
-                accentColor = MaterialTheme.colorScheme.primary,
-                testTagPrefix = "storage_downloads",
-                onClearClick = {
-                    coroutineScope.launch(Dispatchers.IO) {
-                        try {
-                            downloadCache.keys.toList().forEach { key ->
-                                tryOrNull { downloadCache.removeResource(key) }
+                ExpressiveStorageCategoryCard(
+                    modifier = Modifier.highlightSetting("downloaded_songs", cornerRadius = 28.dp),
+                    title = stringResource(R.string.downloaded_songs),
+                    description = stringResource(R.string.storage_desc_downloads),
+                    itemCountText = stringResource(R.string.storage_count_songs, downloadCacheCount),
+                    icon = R.drawable.download,
+                    usedSize = downloadCacheSize,
+                    maxSize = null,
+                    accentColor = MaterialTheme.colorScheme.primary,
+                    testTagPrefix = "storage_downloads",
+                    onManageClick = { activeInspectSheet = StorageInspectSheet.DOWNLOADS },
+                    onClearClick = {
+                        coroutineScope.launch(Dispatchers.IO) {
+                            try {
+                                downloadCache.keys.toList().forEach { key ->
+                                    tryOrNull {
+                                        DownloadService.sendRemoveDownload(
+                                            context,
+                                            ExoDownloadService::class.java,
+                                            key,
+                                            false,
+                                        )
+                                    }
+                                    tryOrNull { downloadCache.removeResource(key) }
+                                }
+                            } catch (e: Exception) {
+                                e.printStackTrace()
                             }
-                        } catch (e: Exception) {
-                            e.printStackTrace()
                         }
-                    }
-                },
-            )
+                    },
+                )
 
-            ExpressiveStorageCategoryCard(
-                modifier = Modifier.highlightSetting("song_cache", cornerRadius = 28.dp),
-                title = stringResource(R.string.song_cache),
-                icon = R.drawable.music_note,
-                usedSize = playerCacheSize,
-                maxSize = if (maxSongCacheSize == -1) -1L else maxSongCacheSize * 1024L * 1024L,
-                accentColor = MaterialTheme.colorScheme.secondary,
-                testTagPrefix = "storage_song_cache",
-                onManageClick = { showCachedSongsSheet = true },
-                onClearClick = {
-                    coroutineScope.launch(Dispatchers.IO) {
-                        try {
-                            playerCache.keys.toList().forEach { key ->
-                                tryOrNull { playerCache.removeResource(key) }
+                ExpressiveStorageCategoryCard(
+                    modifier = Modifier.highlightSetting("song_cache", cornerRadius = 28.dp),
+                    title = stringResource(R.string.song_cache),
+                    description = stringResource(R.string.storage_desc_song_cache),
+                    itemCountText = stringResource(R.string.storage_count_songs, playerCacheCount),
+                    icon = R.drawable.music_note,
+                    usedSize = playerCacheSize,
+                    maxSize = when (maxSongCacheSize) {
+                        -1 -> -1L
+                        0 -> 0L
+                        else -> maxSongCacheSize.toLong() * 1024L * 1024L
+                    },
+                    accentColor = MaterialTheme.colorScheme.secondary,
+                    testTagPrefix = "storage_song_cache",
+                    onManageClick = { activeInspectSheet = StorageInspectSheet.SONGS },
+                    onClearClick = {
+                        coroutineScope.launch(Dispatchers.IO) {
+                            try {
+                                playerCache.keys.toList().forEach { key ->
+                                    tryOrNull { playerCache.removeResource(key) }
+                                }
+                            } catch (e: Exception) {
+                                e.printStackTrace()
                             }
-                        } catch (e: Exception) {
-                            e.printStackTrace()
                         }
-                    }
-                },
-                limitSelectionContent = {
-                    ListPreference(
-                        modifier = Modifier.highlightSetting("max_cache_size"),
-                        title = { Text(stringResource(R.string.max_cache_size)) },
-                        selectedValue = maxSongCacheSize,
-                        values = listOf(-1, 128, 256, 512, 1024, 2048, 4096, 8192),
-                        valueText = {
-                            if (it == -1) stringResource(R.string.unlimited)
-                            else formatStorageSize(it * 1024L * 1024L)
-                        },
-                        onValueSelected = onMaxSongCacheSizeChange,
-                    )
-                },
-            )
+                    },
+                    limitSelectionContent = {
+                        ListPreference(
+                            modifier = Modifier.highlightSetting("max_cache_size"),
+                            title = { Text(stringResource(R.string.max_song_cache_size)) },
+                            selectedValue = maxSongCacheSize,
+                            values = listOf(-1, 0, 128, 256, 512, 1024, 2048, 4096, 8192),
+                            valueText = {
+                                when (it) {
+                                    -1 -> stringResource(R.string.unlimited)
+                                    0 -> stringResource(R.string.storage_disabled)
+                                    else -> formatStorageSize(it.toLong() * 1024L * 1024L)
+                                }
+                            },
+                            onValueSelected = onMaxSongCacheSizeChange,
+                        )
+                    },
+                )
 
-            ExpressiveStorageCategoryCard(
-                modifier = Modifier.highlightSetting("image_cache", cornerRadius = 28.dp),
-                title = stringResource(R.string.image_cache),
-                icon = R.drawable.image,
-                usedSize = imageCacheSize,
-                maxSize = if (maxImageCacheSize == -1) -1L else maxImageCacheSize * 1024L * 1024L,
-                accentColor = MaterialTheme.colorScheme.tertiary,
-                testTagPrefix = "storage_image_cache",
-                onClearClick = {
-                    coroutineScope.launch(Dispatchers.IO) {
-                        try {
-                            imageDiskCache?.clear()
-                        } catch (e: Exception) {
-                            e.printStackTrace()
+                ExpressiveStorageCategoryCard(
+                    modifier = Modifier.highlightSetting("video_cache", cornerRadius = 28.dp),
+                    title = stringResource(R.string.music_video_cache),
+                    description = stringResource(R.string.storage_desc_video_cache),
+                    itemCountText = stringResource(R.string.storage_count_videos, videoCacheCount),
+                    icon = R.drawable.slow_motion_video,
+                    usedSize = videoCacheSize,
+                    maxSize = when (maxVideoCacheSize) {
+                        -1 -> -1L
+                        0 -> 0L
+                        else -> maxVideoCacheSize.toLong() * 1024L * 1024L
+                    },
+                    accentColor = videoAccentColor,
+                    testTagPrefix = "storage_video_cache",
+                    onManageClick = { activeInspectSheet = StorageInspectSheet.VIDEOS },
+                    onClearClick = {
+                        coroutineScope.launch(Dispatchers.IO) {
+                            MusicVideoEngine.clearVideoCache(context)
                         }
-                    }
-                },
-                limitSelectionContent = {
-                    ListPreference(
-                        title = { Text(stringResource(R.string.max_cache_size)) },
-                        selectedValue = maxImageCacheSize,
-                        values = listOf(-1, 128, 256, 512, 1024, 2048, 4096, 8192),
-                        valueText = {
-                            if (it == -1) stringResource(R.string.unlimited)
-                            else formatStorageSize(it * 1024L * 1024L)
-                        },
-                        onValueSelected = onMaxImageCacheSizeChange,
-                    )
-                },
-            )
+                    },
+                    limitSelectionContent = {
+                        ListPreference(
+                            title = { Text(stringResource(R.string.max_cache_size)) },
+                            selectedValue = maxVideoCacheSize,
+                            values = listOf(-1, 0, 64, 128, 256, 512, 1024, 2048),
+                            valueText = {
+                                when (it) {
+                                    -1 -> stringResource(R.string.unlimited)
+                                    0 -> stringResource(R.string.storage_disabled)
+                                    else -> formatStorageSize(it.toLong() * 1024L * 1024L)
+                                }
+                            },
+                            onValueSelected = { newLimit ->
+                                onMaxVideoCacheSizeChange(newLimit)
+                                coroutineScope.launch(Dispatchers.IO) {
+                                    MusicVideoEngine.onVideoCacheLimitChanged(context)
+                                }
+                            },
+                        )
+                    },
+                )
 
-            ExpressiveStorageCategoryCard(
-                modifier = Modifier.highlightSetting("update_files", cornerRadius = 28.dp),
-                title = stringResource(R.string.update_files),
-                icon = R.drawable.update,
-                usedSize = apkCacheSize,
-                maxSize = null,
-                accentColor = MaterialTheme.colorScheme.error,
-                testTagPrefix = "storage_update_files",
-                onClearClick = {
-                    coroutineScope.launch(Dispatchers.IO) {
-                        try {
-                            val downloadDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
-                            downloadDir?.listFiles { file -> file.extension == "apk" }?.forEach { it.delete() }
-                        } catch (e: Exception) {
-                            e.printStackTrace()
+                ExpressiveStorageCategoryCard(
+                    modifier = Modifier.highlightSetting("image_cache", cornerRadius = 28.dp),
+                    title = stringResource(R.string.image_cache),
+                    description = stringResource(R.string.storage_desc_image_cache),
+                    itemCountText = stringResource(R.string.storage_count_images, imageCacheCount),
+                    icon = R.drawable.image,
+                    usedSize = imageCacheSize,
+                    maxSize = when (maxImageCacheSize) {
+                        -1 -> -1L
+                        0 -> 0L
+                        else -> maxImageCacheSize.toLong() * 1024L * 1024L
+                    },
+                    accentColor = MaterialTheme.colorScheme.tertiary,
+                    testTagPrefix = "storage_image_cache",
+                    onManageClick = { activeInspectSheet = StorageInspectSheet.IMAGES },
+                    onClearClick = {
+                        coroutineScope.launch(Dispatchers.IO) {
+                            try {
+                                imageDiskCache?.clear()
+                            } catch (e: Exception) {
+                                e.printStackTrace()
+                            }
                         }
-                    }
-                },
-            )
-        }
+                    },
+                    limitSelectionContent = {
+                        ListPreference(
+                            title = { Text(stringResource(R.string.max_image_cache_size)) },
+                            selectedValue = maxImageCacheSize,
+                            values = listOf(-1, 0, 128, 256, 512, 1024, 2048, 4096),
+                            valueText = {
+                                when (it) {
+                                    -1 -> stringResource(R.string.unlimited)
+                                    0 -> stringResource(R.string.storage_disabled)
+                                    else -> formatStorageSize(it.toLong() * 1024L * 1024L)
+                                }
+                            },
+                            onValueSelected = onMaxImageCacheSizeChange,
+                        )
+                    },
+                )
+
+                ExpressiveStorageCategoryCard(
+                    modifier = Modifier.highlightSetting("update_files", cornerRadius = 28.dp),
+                    title = stringResource(R.string.update_files),
+                    description = stringResource(R.string.storage_desc_update_files),
+                    itemCountText = stringResource(R.string.storage_count_files, apkCacheCount),
+                    icon = R.drawable.update,
+                    usedSize = apkCacheSize,
+                    maxSize = null,
+                    accentColor = MaterialTheme.colorScheme.error,
+                    testTagPrefix = "storage_update_files",
+                    onManageClick = { activeInspectSheet = StorageInspectSheet.UPDATES },
+                    onClearClick = {
+                        coroutineScope.launch(Dispatchers.IO) {
+                            try {
+                                val downloadDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+                                downloadDir?.listFiles { file ->
+                                    file.isFile && file.extension.equals("apk", ignoreCase = true)
+                                }?.forEach { it.delete() }
+                            } catch (e: Exception) {
+                                e.printStackTrace()
+                            }
+                        }
+                    },
+                )
+            }
         }
     }
 
-    if (showCachedSongsSheet) {
-        CachedSongsBottomSheet(
+    when (activeInspectSheet) {
+        StorageInspectSheet.DOWNLOADS -> DownloadedSongsBottomSheet(
+            downloadCache = downloadCache,
+            downloadsMap = downloadsMap,
+            viewModel = viewModel,
+            onDismiss = { activeInspectSheet = null },
+        )
+        StorageInspectSheet.SONGS -> CachedSongsBottomSheet(
             playerCache = playerCache,
             viewModel = viewModel,
-            onDismiss = { showCachedSongsSheet = false },
+            onDismiss = { activeInspectSheet = null },
         )
+        StorageInspectSheet.VIDEOS -> CachedVideosBottomSheet(
+            viewModel = viewModel,
+            onDismiss = { activeInspectSheet = null },
+        )
+        StorageInspectSheet.IMAGES -> ImageCacheGalleryBottomSheet(
+            imageDiskCache = imageDiskCache,
+            onDismiss = { activeInspectSheet = null },
+        )
+        StorageInspectSheet.UPDATES -> UpdateFilesBottomSheet(
+            onDismiss = { activeInspectSheet = null },
+        )
+        null -> Unit
     }
 }
 
@@ -562,9 +722,17 @@ private fun OngoingDownloadsEntryCard(
 private fun StorageDashboardCard(
     totalUsedBytes: Long,
     downloadCacheSize: Long,
+    downloadCount: Int,
     playerCacheSize: Long,
+    playerCount: Int,
+    videoCacheSize: Long,
+    videoCount: Int,
     imageCacheSize: Long,
+    imageCount: Int,
     apkCacheSize: Long,
+    apkCount: Int,
+    videoAccentColor: Color,
+    onLegendClick: (StorageInspectSheet) -> Unit,
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -590,8 +758,10 @@ private fun StorageDashboardCard(
                     AnimatedDonutChart(
                         downloadSize = downloadCacheSize,
                         songCacheSize = playerCacheSize,
+                        videoCacheSize = videoCacheSize,
                         imageCacheSize = imageCacheSize,
                         apkCacheSize = apkCacheSize,
+                        videoAccentColor = videoAccentColor,
                     )
                 }
 
@@ -628,31 +798,58 @@ private fun StorageDashboardCard(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.padding(vertical = 6.dp),
                 ) {
                     LegendRow(
                         label = stringResource(R.string.downloaded_songs),
+                        countLabel = stringResource(R.string.storage_count_songs, downloadCount),
                         size = downloadCacheSize,
                         color = MaterialTheme.colorScheme.primary,
+                        onClick = { onLegendClick(StorageInspectSheet.DOWNLOADS) },
                     )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 14.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                    )
                     LegendRow(
                         label = stringResource(R.string.song_cache),
+                        countLabel = stringResource(R.string.storage_count_songs, playerCount),
                         size = playerCacheSize,
                         color = MaterialTheme.colorScheme.secondary,
+                        onClick = { onLegendClick(StorageInspectSheet.SONGS) },
                     )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 14.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                    )
+                    LegendRow(
+                        label = stringResource(R.string.music_video_cache),
+                        countLabel = stringResource(R.string.storage_count_videos, videoCount),
+                        size = videoCacheSize,
+                        color = videoAccentColor,
+                        onClick = { onLegendClick(StorageInspectSheet.VIDEOS) },
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 14.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                    )
                     LegendRow(
                         label = stringResource(R.string.image_cache),
+                        countLabel = stringResource(R.string.storage_count_images, imageCount),
                         size = imageCacheSize,
                         color = MaterialTheme.colorScheme.tertiary,
+                        onClick = { onLegendClick(StorageInspectSheet.IMAGES) },
                     )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 14.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                    )
                     LegendRow(
                         label = stringResource(R.string.update_files),
+                        countLabel = stringResource(R.string.storage_count_files, apkCount),
                         size = apkCacheSize,
                         color = MaterialTheme.colorScheme.error,
+                        onClick = { onLegendClick(StorageInspectSheet.UPDATES) },
                     )
                 }
             }
@@ -663,16 +860,19 @@ private fun StorageDashboardCard(
 @Composable
 private fun ExpressiveStorageCategoryCard(
     title: String,
+    description: String,
+    itemCountText: String,
     icon: Int,
     usedSize: Long,
     maxSize: Long?,
     accentColor: Color,
     testTagPrefix: String,
     onClearClick: () -> Unit,
-    onManageClick: (() -> Unit)? = null,
+    onManageClick: () -> Unit,
     limitSelectionContent: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    val isDisabled = maxSize == 0L
     val hasFiniteLimit = maxSize != null && maxSize > 0L
     val targetFraction = if (hasFiniteLimit) {
         (usedSize.toFloat() / maxSize!!.toFloat()).coerceIn(0f, 1f)
@@ -693,7 +893,7 @@ private fun ExpressiveStorageCategoryCard(
     ) {
         Column(
             modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -722,28 +922,55 @@ private fun ExpressiveStorageCategoryCard(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = if (hasFiniteLimit) {
-                            stringResource(R.string.limit_info, formatStorageSize(usedSize), formatStorageSize(maxSize!!))
-                        } else {
-                            formatStorageSize(usedSize)
+                        text = when {
+                            isDisabled -> stringResource(R.string.storage_disabled)
+                            hasFiniteLimit -> stringResource(
+                                R.string.limit_info,
+                                formatStorageSize(usedSize),
+                                formatStorageSize(maxSize!!),
+                            )
+                            else -> formatStorageSize(usedSize)
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
 
-                Surface(
-                    shape = CircleShape,
-                    color = accentColor.copy(alpha = 0.12f),
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = accentColor.copy(alpha = 0.12f),
+                    ) {
+                        Text(
+                            text = formatStorageSize(usedSize),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = accentColor,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
                     Text(
-                        text = formatStorageSize(usedSize),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = accentColor,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        text = itemCountText,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                )
             }
 
             if (hasFiniteLimit) {
@@ -769,41 +996,35 @@ private fun ExpressiveStorageCategoryCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
             ) {
-                if (onManageClick != null) {
-                    FilledTonalButton(
-                        onClick = onManageClick,
-                        shapes = ButtonDefaults.shapes(
-                            shape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 6.dp, bottomEnd = 6.dp),
-                            pressedShape = RoundedCornerShape(12.dp),
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("${testTagPrefix}_manage"),
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.settings),
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.manage),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
+                FilledTonalButton(
+                    onClick = onManageClick,
+                    shapes = ButtonDefaults.shapes(
+                        shape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 6.dp, bottomEnd = 6.dp),
+                        pressedShape = RoundedCornerShape(12.dp),
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("${testTagPrefix}_manage"),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.visibility),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.storage_inspect),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        fontWeight = FontWeight.SemiBold,
+                    )
                 }
 
                 FilledTonalButton(
                     onClick = onClearClick,
                     shapes = ButtonDefaults.shapes(
-                        shape = if (onManageClick != null) {
-                            RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 20.dp, bottomEnd = 20.dp)
-                        } else {
-                            CircleShape
-                        },
+                        shape = RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 20.dp, bottomEnd = 20.dp),
                         pressedShape = RoundedCornerShape(12.dp),
                     ),
                     colors = ButtonDefaults.filledTonalButtonColors(
@@ -837,59 +1058,33 @@ private fun ExpressiveStorageCategoryCard(
 private fun AnimatedDonutChart(
     downloadSize: Long,
     songCacheSize: Long,
+    videoCacheSize: Long,
     imageCacheSize: Long,
     apkCacheSize: Long,
+    videoAccentColor: Color,
     modifier: Modifier = Modifier,
 ) {
-    var selectedSegmentIndex by remember { mutableStateOf(-1) }
+    var selectedSegmentIndex by remember { mutableIntStateOf(-1) }
 
-    val total = downloadSize + songCacheSize + imageCacheSize + apkCacheSize
+    val total = downloadSize + songCacheSize + videoCacheSize + imageCacheSize + apkCacheSize
     val dTarget = if (total > 0L) downloadSize.toFloat() / total else 0f
     val sTarget = if (total > 0L) songCacheSize.toFloat() / total else 0f
+    val vTarget = if (total > 0L) videoCacheSize.toFloat() / total else 0f
     val iTarget = if (total > 0L) imageCacheSize.toFloat() / total else 0f
     val aTarget = if (total > 0L) apkCacheSize.toFloat() / total else 0f
 
-    val dWeight by animateFloatAsState(
-        targetValue = dTarget,
-        animationSpec = tween(1200, easing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1.0f)),
-        label = "dWeight",
-    )
-    val sWeight by animateFloatAsState(
-        targetValue = sTarget,
-        animationSpec = tween(1200, easing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1.0f)),
-        label = "sWeight",
-    )
-    val iWeight by animateFloatAsState(
-        targetValue = iTarget,
-        animationSpec = tween(1200, easing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1.0f)),
-        label = "iWeight",
-    )
-    val aWeight by animateFloatAsState(
-        targetValue = aTarget,
-        animationSpec = tween(1200, easing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1.0f)),
-        label = "aWeight",
-    )
+    val easing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1.0f)
+    val dWeight by animateFloatAsState(dTarget, tween(1200, easing = easing), label = "dWeight")
+    val sWeight by animateFloatAsState(sTarget, tween(1200, easing = easing), label = "sWeight")
+    val vWeight by animateFloatAsState(vTarget, tween(1200, easing = easing), label = "vWeight")
+    val iWeight by animateFloatAsState(iTarget, tween(1200, easing = easing), label = "iWeight")
+    val aWeight by animateFloatAsState(aTarget, tween(1200, easing = easing), label = "aWeight")
 
-    val dStroke by animateFloatAsState(
-        targetValue = if (selectedSegmentIndex == 0) 22f else 14f,
-        animationSpec = tween(350, easing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1.0f)),
-        label = "dStroke",
-    )
-    val sStroke by animateFloatAsState(
-        targetValue = if (selectedSegmentIndex == 1) 22f else 14f,
-        animationSpec = tween(350, easing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1.0f)),
-        label = "sStroke",
-    )
-    val iStroke by animateFloatAsState(
-        targetValue = if (selectedSegmentIndex == 2) 22f else 14f,
-        animationSpec = tween(350, easing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1.0f)),
-        label = "iStroke",
-    )
-    val aStroke by animateFloatAsState(
-        targetValue = if (selectedSegmentIndex == 3) 22f else 14f,
-        animationSpec = tween(350, easing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1.0f)),
-        label = "aStroke",
-    )
+    val dStroke by animateFloatAsState(if (selectedSegmentIndex == 0) 22f else 14f, tween(350, easing = easing), label = "dStroke")
+    val sStroke by animateFloatAsState(if (selectedSegmentIndex == 1) 22f else 14f, tween(350, easing = easing), label = "sStroke")
+    val vStroke by animateFloatAsState(if (selectedSegmentIndex == 2) 22f else 14f, tween(350, easing = easing), label = "vStroke")
+    val iStroke by animateFloatAsState(if (selectedSegmentIndex == 3) 22f else 14f, tween(350, easing = easing), label = "iStroke")
+    val aStroke by animateFloatAsState(if (selectedSegmentIndex == 4) 22f else 14f, tween(350, easing = easing), label = "aStroke")
 
     var animationPlayed by remember { mutableStateOf(false) }
     val sweepProgress by animateFloatAsState(
@@ -923,22 +1118,24 @@ private fun AnimatedDonutChart(
     val primaryColor = MaterialTheme.colorScheme.primary
     val secondaryColor = MaterialTheme.colorScheme.secondary
     val tertiaryColor = MaterialTheme.colorScheme.tertiary
-    val quaternaryColor = MaterialTheme.colorScheme.error
+    val errorColor = MaterialTheme.colorScheme.error
     val outlineVariantColor = MaterialTheme.colorScheme.outlineVariant
     val onSurfaceColor = MaterialTheme.colorScheme.onSurface
 
     val centerText = when (selectedSegmentIndex) {
         0 -> stringResource(R.string.downloaded_songs)
         1 -> stringResource(R.string.song_cache)
-        2 -> stringResource(R.string.image_cache)
-        3 -> stringResource(R.string.update_files)
+        2 -> stringResource(R.string.music_video_cache)
+        3 -> stringResource(R.string.image_cache)
+        4 -> stringResource(R.string.update_files)
         else -> stringResource(R.string.storage_used)
     }
     val centerValue = when (selectedSegmentIndex) {
         0 -> formatStorageSize(downloadSize)
         1 -> formatStorageSize(songCacheSize)
-        2 -> formatStorageSize(imageCacheSize)
-        3 -> formatStorageSize(apkCacheSize)
+        2 -> formatStorageSize(videoCacheSize)
+        3 -> formatStorageSize(imageCacheSize)
+        4 -> formatStorageSize(apkCacheSize)
         else -> formatStorageSize(total)
     }
 
@@ -949,7 +1146,7 @@ private fun AnimatedDonutChart(
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
-                .pointerInput(rotationAngle, dWeight, sWeight, iWeight, aWeight) {
+                .pointerInput(rotationAngle, dWeight, sWeight, vWeight, iWeight, aWeight) {
                     detectTapGestures { offset ->
                         val centerX = size.width / 2f
                         val centerY = size.height / 2f
@@ -965,17 +1162,18 @@ private fun AnimatedDonutChart(
                             val angle = (rawAngle + 360f) % 360f
                             val adjustedAngle = (angle - rotationAngle % 360f + 360f) % 360f
 
-                            val totalW = dWeight + sWeight + iWeight + aWeight
+                            val totalW = dWeight + sWeight + vWeight + iWeight + aWeight
                             if (totalW > 0f) {
                                 val activeSegments = listOf(
-                                    Triple(0, dWeight, dStroke),
-                                    Triple(1, sWeight, sStroke),
-                                    Triple(2, iWeight, iStroke),
-                                    Triple(3, aWeight, aStroke),
+                                    0 to dWeight,
+                                    1 to sWeight,
+                                    2 to vWeight,
+                                    3 to iWeight,
+                                    4 to aWeight,
                                 ).filter { it.second > 0f }
 
                                 val numSegments = activeSegments.size
-                                val gapAngle = if (numSegments > 1) 14f else 0f
+                                val gapAngle = if (numSegments > 1) 12f else 0f
                                 val availableSweep = 360f - (numSegments * gapAngle)
 
                                 var currentAngle = 0f
@@ -1000,7 +1198,7 @@ private fun AnimatedDonutChart(
                     }
                 },
         ) {
-            val totalW = dWeight + sWeight + iWeight + aWeight
+            val totalW = dWeight + sWeight + vWeight + iWeight + aWeight
 
             if (totalW == 0f) {
                 drawArc(
@@ -1014,12 +1212,13 @@ private fun AnimatedDonutChart(
                 val activeSegments = listOf(
                     Triple(primaryColor, dWeight, dStroke),
                     Triple(secondaryColor, sWeight, sStroke),
+                    Triple(videoAccentColor, vWeight, vStroke),
                     Triple(tertiaryColor, iWeight, iStroke),
-                    Triple(quaternaryColor, aWeight, aStroke),
+                    Triple(errorColor, aWeight, aStroke),
                 ).filter { it.second > 0f }
 
                 val numSegments = activeSegments.size
-                val gapAngle = if (numSegments > 1) 14f else 0f
+                val gapAngle = if (numSegments > 1) 12f else 0f
                 val availableSweep = 360f - (numSegments * gapAngle)
 
                 var currentAngle = rotationAngle
@@ -1061,8 +1260,9 @@ private fun AnimatedDonutChart(
                 color = when (selectedSegmentIndex) {
                     0 -> primaryColor
                     1 -> secondaryColor
-                    2 -> tertiaryColor
-                    3 -> quaternaryColor
+                    2 -> videoAccentColor
+                    3 -> tertiaryColor
+                    4 -> errorColor
                     else -> onSurfaceColor
                 },
                 maxLines = 1,
@@ -1075,17 +1275,23 @@ private fun AnimatedDonutChart(
 @Composable
 private fun LegendRow(
     label: String,
+    countLabel: String,
     size: Long,
     color: Color,
+    onClick: () -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.weight(1f),
         ) {
             Box(
                 modifier = Modifier
@@ -1097,392 +1303,32 @@ private fun LegendRow(
                 text = label,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = "($countLabel)",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
             )
         }
-        Text(
-            text = formatStorageSize(size),
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-private enum class StorageCacheSortType {
-    TIME_ENTERED,
-    ARTIST,
-    ALBUM,
-    NAME,
-    SIZE,
-}
-
-@Composable
-private fun CachedSongsBottomSheet(
-    playerCache: androidx.media3.datasource.cache.Cache,
-    viewModel: HistoryViewModel,
-    onDismiss: () -> Unit,
-) {
-    val sheetState = rememberModalBottomSheetState()
-    val nestedScrollConnection = remember {
-        object : NestedScrollConnection {
-            override fun onPostScroll(
-                consumed: Offset,
-                available: Offset,
-                source: NestedScrollSource
-            ): Offset = Offset(0f, available.y)
-        }
-    }
-    val coroutineScope = rememberCoroutineScope()
-
-    var sortType by remember { mutableStateOf(StorageCacheSortType.TIME_ENTERED) }
-    var sortDescending by remember { mutableStateOf(true) }
-    var refreshTrigger by remember { mutableIntStateOf(0) }
-    var clearedAll by remember { mutableStateOf(false) }
-
-    val cacheMetaMap by produceState<Map<String, Pair<Long, Long>>>(
-        initialValue = emptyMap(),
-        key1 = playerCache,
-        key2 = refreshTrigger,
-    ) {
-        value = withContext(Dispatchers.IO) {
-            runCatching {
-                playerCache.keys.mapNotNull { key ->
-                    val id = key.toString()
-                    val size = tryOrNull {
-                        playerCache.getCachedBytes(id, 0, Long.MAX_VALUE)
-                    } ?: 0L
-                    if (size > 0L) {
-                        val lastTouch = tryOrNull {
-                            playerCache.getCachedSpans(id).maxOfOrNull { it.lastTouchTimestamp }
-                        } ?: 0L
-                        id to (size to lastTouch)
-                    } else null
-                }.toMap()
-            }.getOrDefault(emptyMap())
-        }
-    }
-
-    val dbSongs by remember(cacheMetaMap) {
-        val ids = cacheMetaMap.keys.toList()
-        if (ids.isEmpty()) {
-            flowOf(emptyList())
-        } else {
-            val chunks = ids.chunked(500)
-            if (chunks.size == 1) {
-                viewModel.database.songsByIds(chunks.first())
-            } else {
-                combine(chunks.map { viewModel.database.songsByIds(it) }) { lists ->
-                    lists.flatMap { it }
-                }
-            }
-        }
-    }.collectAsState(initial = emptyList())
-
-    val displayedSongs = remember(dbSongs, cacheMetaMap, sortType, sortDescending, clearedAll) {
-        if (clearedAll) return@remember emptyList()
-        val collator = Collator.getInstance(Locale.getDefault()).apply {
-            strength = Collator.PRIMARY
-        }
-        val items = dbSongs.mapNotNull { song ->
-            val meta = cacheMetaMap[song.id] ?: return@mapNotNull null
-            CachedSongInfo(song = song, size = meta.first, enteredAt = meta.second)
-        }
-        when (sortType) {
-            StorageCacheSortType.TIME_ENTERED ->
-                items.sortedWith(
-                    compareBy<CachedSongInfo> { it.enteredAt }
-                        .thenBy(collator) { it.song.song.title }
-                        .thenBy { it.song.id }
-                ).reversed(sortDescending)
-
-            StorageCacheSortType.NAME ->
-                items.sortedWith(
-                    compareBy<CachedSongInfo, String>(collator) { it.song.song.title }
-                        .thenBy(collator) { it.song.artists.joinToString(", ") { a -> a.name } }
-                        .thenBy { it.song.id }
-                ).reversed(sortDescending)
-
-            StorageCacheSortType.ARTIST ->
-                items.sortedWith(
-                    compareBy<CachedSongInfo, String>(collator) { it.song.artists.joinToString(", ") { a -> a.name } }
-                        .thenBy(collator) { it.song.album?.title ?: it.song.song.albumName.orEmpty() }
-                        .thenBy(collator) { it.song.song.title }
-                        .thenBy { it.song.id }
-                ).reversed(sortDescending)
-
-            StorageCacheSortType.ALBUM -> {
-                val withAlbum = items.filter { !(it.song.album?.title ?: it.song.song.albumName).isNullOrBlank() }
-                    .sortedWith(
-                        compareBy<CachedSongInfo, String>(collator) { it.song.album?.title ?: it.song.song.albumName.orEmpty() }
-                            .thenBy(collator) { it.song.artists.joinToString(", ") { a -> a.name } }
-                            .thenBy(collator) { it.song.song.title }
-                            .thenBy { it.song.id }
-                    )
-                    .reversed(sortDescending)
-                val withoutAlbum = items.filter { (it.song.album?.title ?: it.song.song.albumName).isNullOrBlank() }
-                    .sortedWith(
-                        compareBy<CachedSongInfo, String>(collator) { it.song.artists.joinToString(", ") { a -> a.name } }
-                            .thenBy(collator) { it.song.song.title }
-                            .thenBy { it.song.id }
-                    )
-                    .reversed(sortDescending)
-                withAlbum + withoutAlbum
-            }
-
-            StorageCacheSortType.SIZE ->
-                items.sortedWith(
-                    compareBy<CachedSongInfo> { it.size }
-                        .thenBy(collator) { it.song.song.title }
-                        .thenBy { it.song.id }
-                ).reversed(sortDescending)
-        }
-    }
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        dragHandle = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .width(32.dp)
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)),
-                )
-            }
-        },
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column {
-                    Text(
-                        text = stringResource(R.string.cached_playlist),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = pluralStringResource(
-                            R.plurals.n_song,
-                            displayedSongs.size,
-                            displayedSongs.size,
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-
-                if (displayedSongs.isNotEmpty()) {
-                    FilledTonalIconButton(
-                        onClick = {
-                            coroutineScope.launch(Dispatchers.IO) {
-                                try {
-                                    playerCache.keys.toList().forEach { key ->
-                                        tryOrNull { playerCache.removeResource(key) }
-                                    }
-                                    withContext(Dispatchers.Main) {
-                                        clearedAll = true
-                                        refreshTrigger++
-                                    }
-                                } catch (e: Exception) {
-                                    e.printStackTrace()
-                                }
-                            }
-                        },
-                        shapes = IconButtonDefaults.shapes(),
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.75f),
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                        ),
-                        modifier = Modifier.testTag("clear_all_cached_songs_button"),
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.delete),
-                            contentDescription = stringResource(R.string.clear_all_downloads),
-                        )
-                    }
-                }
-            }
-
-            if (displayedSongs.isNotEmpty()) {
-                SortHeader(
-                    sortType = sortType,
-                    sortDescending = sortDescending,
-                    onSortTypeChange = { sortType = it },
-                    onSortDescendingChange = { sortDescending = it },
-                    sortTypeText = { type ->
-                        when (type) {
-                            StorageCacheSortType.TIME_ENTERED -> R.string.sort_by_time_entered
-                            StorageCacheSortType.ARTIST -> R.string.sort_by_artist
-                            StorageCacheSortType.ALBUM -> R.string.sort_by_album
-                            StorageCacheSortType.NAME -> R.string.sort_by_name
-                            StorageCacheSortType.SIZE -> R.string.sort_by_size
-                        }
-                    },
-                    modifier = Modifier
-                        .padding(bottom = 8.dp)
-                        .testTag("storage_cache_sort_header"),
-                )
-            } else {
-                Spacer(modifier = Modifier.height(12.dp))
-            }
-
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .nestedScroll(nestedScrollConnection),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(displayedSongs, key = { it.song.id }) { songInfo ->
-                    CachedSongItem(
-                        songInfo = songInfo,
-                        onDeleteClick = {
-                            coroutineScope.launch(Dispatchers.IO) {
-                                try {
-                                    val keysToRemove = playerCache.keys.filter { key ->
-                                        key.contains(songInfo.song.id)
-                                    }
-
-                                    keysToRemove.forEach { key ->
-                                        tryOrNull { playerCache.removeResource(key) }
-                                    }
-
-                                    withContext(Dispatchers.Main) {
-                                        refreshTrigger++
-                                    }
-                                } catch (e: Exception) {
-                                    e.printStackTrace()
-                                }
-                            }
-                        },
-                    )
-                }
-
-                item {
-                    Spacer(modifier = Modifier.height(16.dp))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CachedSongItem(
-    songInfo: CachedSongInfo,
-    onDeleteClick: () -> Unit,
-) {
-    val artistsText = songInfo.song.artists.joinToString(", ") { it.name }
-    val albumTitle = songInfo.song.album?.title ?: songInfo.song.song.albumName
-    val subtitleText = if (!albumTitle.isNullOrBlank()) {
-        if (artistsText.isNotBlank()) "$artistsText • $albumTitle" else albumTitle
-    } else {
-        artistsText
-    }
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-    ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            AsyncImage(
-                model = songInfo.song.thumbnailUrl,
-                contentDescription = null,
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(ThumbnailCornerRadius)),
+            Text(
+                text = formatStorageSize(size),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Text(
-                    text = songInfo.song.title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (subtitleText.isNotBlank()) {
-                    Text(
-                        text = subtitleText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Text(
-                    text = formatStorageSize(songInfo.size),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                )
-            }
-
-            FilledTonalIconButton(
-                onClick = onDeleteClick,
-                shapes = IconButtonDefaults.shapes(),
-                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f),
-                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                ),
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.delete),
-                    contentDescription = stringResource(R.string.clear_song_cache),
-                    modifier = Modifier.size(20.dp),
-                )
-            }
+            Icon(
+                painter = painterResource(R.drawable.chevron_right),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp),
+            )
         }
-    }
-}
-
-private data class CachedSongInfo(
-    val song: Song,
-    val size: Long,
-    val enteredAt: Long,
-)
-
-private fun formatStorageSize(bytes: Long): String {
-    if (bytes <= 0) return "0 B"
-    val units = arrayOf("B", "KB", "MB", "GB", "TB")
-    var size = bytes.toDouble()
-    var unitIndex = 0
-    while (size >= 1024 && unitIndex < units.size - 1) {
-        size /= 1024
-        unitIndex++
-    }
-
-    return if (unitIndex == 0) {
-        "$bytes B"
-    } else {
-        val formattedSize = String.format(java.util.Locale.US, "%.2f", size)
-        val cleanSize = formattedSize.trimEnd('0').trimEnd('.')
-        "$cleanSize ${units[unitIndex]}"
     }
 }

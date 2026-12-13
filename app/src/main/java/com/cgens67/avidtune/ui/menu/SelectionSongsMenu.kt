@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -89,7 +90,7 @@ import java.time.LocalDateTime
 
 @SuppressLint("MutableCollectionMutableState")
 @Composable
-fun SelectionMediaMetadataMenu(
+fun ColumnScope.SelectionMediaMetadataMenu(
     songSelection: List<MediaMetadata>,
     currentItems: List<Timeline.Window> = emptyList(),
     onDismiss: () -> Unit,
@@ -290,6 +291,9 @@ fun SelectionMediaMetadataMenu(
     Spacer(modifier = Modifier.height(8.dp))
 
     LazyColumn(
+        modifier = Modifier
+            .fillMaxWidth()
+            .weight(1f, fill = false),
         contentPadding = PaddingValues(
             start = 0.dp,
             top = 0.dp,
@@ -633,7 +637,7 @@ fun SelectionMediaMetadataMenu(
 
 @SuppressLint("MutableCollectionMutableState")
 @Composable
-fun SelectionSongMenu(
+fun ColumnScope.SelectionSongMenu(
     songSelection: List<Song>,
     onDismiss: () -> Unit,
     clearAction: () -> Unit,
@@ -830,6 +834,9 @@ fun SelectionSongMenu(
     Spacer(modifier = Modifier.height(8.dp))
 
     LazyColumn(
+        modifier = Modifier
+            .fillMaxWidth()
+            .weight(1f, fill = false),
         contentPadding = PaddingValues(
             start = 0.dp,
             top = 0.dp,

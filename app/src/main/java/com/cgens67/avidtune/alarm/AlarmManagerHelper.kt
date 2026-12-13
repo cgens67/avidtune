@@ -107,15 +107,30 @@ object AlarmManagerHelper {
 
             if (alarm.isEnabled) {
                 val nowMs = System.currentTimeMillis()
-                val triggerTime = getNextAlarmTime(alarm.hour, alarm.minute, alarm.days, fromTimeMs = nowMs, dateMillis = alarm.dateMillis)
-                if (alarm.dateMillis == null || triggerTime > nowMs - 60_000L) {
-                    scheduleExactOrFallback(context, alarmManager, triggerTime, mainIntent)
+                val isDateInPast = alarm.dateMillis != null && alarm.dateMillis < todayUtcStartMillis(nowMs)
+                if (!isDateInPast) {
+                    val triggerTime = getNextAlarmTime(alarm.hour, alarm.minute, alarm.days, fromTimeMs = nowMs, dateMillis = alarm.dateMillis)
+                    if (alarm.dateMillis == null || triggerTime >= nowMs - 5_000L) {
+                        scheduleExactOrFallback(context, alarmManager, triggerTime, mainIntent)
+                    }
                 }
             } else {
                 alarmManager.cancel(createAlarmPendingIntent(context, alarm.id, isSnooze = true))
                 clearSnoozedUntil(context, alarm.id)
             }
         }
+    }
+
+    fun todayUtcStartMillis(nowMs: Long = System.currentTimeMillis()): Long {
+        val localNow = Calendar.getInstance().apply { timeInMillis = nowMs }
+        return Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+            clear()
+            set(
+                localNow.get(Calendar.YEAR),
+                localNow.get(Calendar.MONTH),
+                localNow.get(Calendar.DAY_OF_MONTH),
+            )
+        }.timeInMillis
     }
 
     @SuppressLint("ScheduleExactAlarm")

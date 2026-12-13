@@ -1479,29 +1479,38 @@ fun EditAlarmScreen(
     var showSearchSheet by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
-    val todayUtcMillis = remember {
+    val (todayUtcMillis, currentYear) = remember {
         val localNow = Calendar.getInstance()
-        Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+        val year = localNow.get(Calendar.YEAR)
+        val utcMillis = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
             clear()
             set(
-                localNow.get(Calendar.YEAR),
+                year,
                 localNow.get(Calendar.MONTH),
                 localNow.get(Calendar.DAY_OF_MONTH)
             )
         }.timeInMillis
+        utcMillis to year
     }
     val datePickerState = rememberDatePickerState(
-        initialSelectedDateMillis = currentAlarm.dateMillis ?: todayUtcMillis
+        initialSelectedDateMillis = (currentAlarm.dateMillis ?: todayUtcMillis).coerceAtLeast(todayUtcMillis),
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long): Boolean = utcTimeMillis >= todayUtcMillis
+            override fun isSelectableYear(year: Int): Boolean = year >= currentYear
+        }
     )
 
     if (showDatePicker) {
+        val canConfirmDate = datePickerState.selectedDateMillis?.let { it >= todayUtcMillis } == true
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
                 TextButton(
+                    enabled = canConfirmDate,
                     onClick = {
-                        showDatePicker = false
-                        datePickerState.selectedDateMillis?.let { pickedMillis ->
+                        val pickedMillis = datePickerState.selectedDateMillis
+                        if (pickedMillis != null && pickedMillis >= todayUtcMillis) {
+                            showDatePicker = false
                             currentAlarm = currentAlarm.copy(dateMillis = pickedMillis, days = emptySet())
                         }
                     }

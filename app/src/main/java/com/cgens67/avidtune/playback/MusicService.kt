@@ -77,6 +77,7 @@ import com.cgens67.avidtune.constants.AudioQualityKey
 import com.cgens67.avidtune.constants.AutoLoadMoreKey
 import com.cgens67.avidtune.constants.AutoResumeOnCarConnectKey
 import com.cgens67.avidtune.constants.AutoSkipNextOnErrorKey
+import com.cgens67.avidtune.constants.CacheOnlyOnWifiKey
 import com.cgens67.avidtune.constants.CoverResolution
 import com.cgens67.avidtune.constants.CoverResolutionKey
 import com.cgens67.avidtune.constants.DisableLoadMoreWhenRepeatAllKey
@@ -976,6 +977,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         }
 
     private suspend fun recoverSong(mediaId: String, playbackData: YTPlayerUtils.PlaybackData? = null) {
+        if (mediaId.startsWith("local:") || mediaId.startsWith("content://") || mediaId.startsWith("file://")) return
         val song = database.song(mediaId).first()
         val mediaMetadata = withContext(Dispatchers.Main) {
             player.findNextMediaItemById(mediaId)?.metadata
@@ -1727,19 +1729,25 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         }
     }
 
+    private fun isCacheBlockedByWifiPreference(): Boolean =
+        dataStore.get(CacheOnlyOnWifiKey, false) &&
+            runCatching { connectivityManager.isActiveNetworkMetered }.getOrDefault(false)
+
     private fun scheduleCompleteActiveTrackCache(mediaId: String, streamUrl: String) {
         if (mediaId.isBlank() || streamUrl.isBlank()) return
+        if (mediaId.startsWith("local:") || mediaId.startsWith("content://") || mediaId.startsWith("file://")) return
         if (mediaId != activeMediaId) return
         if (activeCachingMediaId == mediaId && activeTrackCacheJob?.isActive == true) return
         if (isMediaLive(mediaId) || YTPlayerUtils.isHlsUrl(streamUrl)) return
         if ((dataStore[MaxSongCacheSizeKey] ?: 1024) == 0) return
+        if (isCacheBlockedByWifiPreference()) return
 
         activeTrackCacheJob?.cancel()
         activeCachingMediaId = mediaId
         activeTrackCacheJob = scope.launch(Dispatchers.IO) {
             try {
                 delay(1_800L)
-                if (mediaId != activeMediaId || !isNetworkConnected.value || isMediaLive(mediaId)) {
+                if (mediaId != activeMediaId || !isNetworkConnected.value || isMediaLive(mediaId) || isCacheBlockedByWifiPreference()) {
                     return@launch
                 }
                 if (!::playerCacheDataSourceFactory.isInitialized) return@launch
@@ -1796,11 +1804,13 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             val nextItem = player.getMediaItemAt(nextIdx)
             val nextId = nextItem.mediaId
             if (nextId.isBlank() || nextId == activeMediaId) return@launch
+            if (nextId.startsWith("local:") || nextId.startsWith("content://") || nextId.startsWith("file://")) return@launch
             preloadArtworkForNotification(
                 nextItem.mediaMetadata.artworkUri?.toString()
                     ?: nextItem.metadata?.thumbnailUrl
             )
             if (isMediaLive(nextId)) return@launch
+            if (isCacheBlockedByWifiPreference()) return@launch
             YTPlayerUtils.rememberTrackMetadata(nextItem.metadata)
 
             withContext(Dispatchers.IO) {
@@ -1959,6 +1969,9 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     }
 
     private suspend fun resolveStreamKindForMediaSource(mediaId: String): ResolvedStreamKind {
+        if (mediaId.startsWith("local:") || mediaId.startsWith("content://") || mediaId.startsWith("file://")) {
+            return ResolvedStreamKind.Progressive
+        }
         val downloadContentLength = runCatching {
             ContentMetadata.getContentLength(downloadCache.getContentMetadata(mediaId))
         }.getOrDefault(0L)
@@ -2129,8 +2142,14 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         return ResolvingDataSource.Factory(createCacheDataSource()) { dataSpec ->
             val mediaId = dataSpec.key ?: error("No media id")
 
-            if (dataSpec.uri.scheme == "http" || dataSpec.uri.scheme == "https") {
+            if (dataSpec.uri.scheme == "http" || dataSpec.uri.scheme == "https" || dataSpec.uri.scheme == "content" || dataSpec.uri.scheme == "file") {
                 return@Factory dataSpec
+            }
+            if (mediaId.startsWith("local:")) {
+                return@Factory dataSpec.withUri(mediaId.removePrefix("local:").toUri())
+            }
+            if (mediaId.startsWith("content://") || mediaId.startsWith("file://")) {
+                return@Factory dataSpec.withUri(mediaId.toUri())
             }
 
             val downloadContentLength = ContentMetadata.getContentLength(downloadCache.getContentMetadata(mediaId))
@@ -2210,7 +2229,10 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             }
             val PauseRemoteListenHistoryKey = booleanPreferencesKey("pauseRemoteListenHistory")
             val hasAuthCookie = !YouTube.cookie.isNullOrBlank()
-            if (hasAuthCookie && mediaItem.mediaId.isNotBlank() && !dataStore.get(PauseRemoteListenHistoryKey, false)) {
+            val isLocalItem = mediaItem.mediaId.startsWith("local:") ||
+                mediaItem.mediaId.startsWith("content://") ||
+                mediaItem.mediaId.startsWith("file://")
+            if (!isLocalItem && hasAuthCookie && mediaItem.mediaId.isNotBlank() && !dataStore.get(PauseRemoteListenHistoryKey, false)) {
                 CoroutineScope(Dispatchers.IO).launch {
                     val cpn = (1..16).map { "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_".random() }.joinToString("")
                     YouTube.registerPlayback(

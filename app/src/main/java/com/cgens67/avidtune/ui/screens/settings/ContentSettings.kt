@@ -1126,15 +1126,19 @@ fun RomanizationLanguagesBottomSheet(
     var selectedMap by remember(languages) { mutableStateOf(languages) }
     var searchQuery by remember { mutableStateOf("") }
     val lazyListState = rememberLazyListState()
-    val sheetState = rememberModalBottomSheetState()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val coroutineScope = rememberCoroutineScope()
-    val nestedScrollConnection = remember {
+    val nestedScrollConnection = remember(sheetState) {
         object : NestedScrollConnection {
             override fun onPostScroll(
                 consumed: Offset,
                 available: Offset,
                 source: NestedScrollSource
-            ): Offset = Offset(0f, available.y)
+            ): Offset = if (available.y > 0f && sheetState.currentValue == androidx.compose.material3.SheetValue.Expanded) {
+                Offset(0f, available.y)
+            } else {
+                Offset.Zero
+            }
         }
     }
     val configuration = LocalConfiguration.current
