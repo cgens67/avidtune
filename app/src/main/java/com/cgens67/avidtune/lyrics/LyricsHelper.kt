@@ -4,6 +4,9 @@ import android.content.Context
 import android.util.LruCache
 import com.cgens67.avidtune.constants.LyricsProviderOrderKey
 import com.cgens67.avidtune.db.entities.LyricsEntity.Companion.LYRICS_NOT_FOUND
+import com.cgens67.avidtune.local.LocalAudioTagReader
+import com.cgens67.avidtune.local.isLocalMediaId
+import com.cgens67.avidtune.local.unwrapLocalMediaUri
 import com.cgens67.avidtune.models.MediaMetadata
 import com.cgens67.avidtune.utils.dataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -56,6 +59,17 @@ constructor(
         if (cached != null) {
             return cached
         }
+
+        unwrapLocalMediaUri(mediaMetadata.id)?.let { localUri ->
+            val embedded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                com.cgens67.avidtune.local.LocalAudioTagReader.extractEmbeddedLyrics(context, localUri)
+            }
+            if (!embedded.isNullOrBlank()) {
+                val result = LyricsResult("Embedded", embedded)
+                cache.put(mediaMetadata.id, listOf(result))
+                return result
+            }
+        }
         
         val lyricsProviders = getOrderedProviders()
         
@@ -101,16 +115,32 @@ constructor(
         duration: Int,
         callback: (LyricsResult) -> Unit,
     ) {
-        val cacheKey = "$songArtists-$songTitle".replace(" ", "")
+        val cacheKey = if (com.cgens67.avidtune.local.isLocalMediaId(mediaId)) {
+            mediaId
+        } else {
+            "$songArtists-$songTitle".replace(" ", "")
+        }
         cache.get(cacheKey)?.let { results ->
             results.forEach {
                 callback(it)
             }
             return
         }
-        
-        val lyricsProviders = getOrderedProviders()
+
         val allResult = Collections.synchronizedList(mutableListOf<LyricsResult>())
+
+        unwrapLocalMediaUri(mediaId)?.let { localUri ->
+            val embedded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                com.cgens67.avidtune.local.LocalAudioTagReader.extractEmbeddedLyrics(context, localUri)
+            }
+            if (!embedded.isNullOrBlank()) {
+                val result = LyricsResult("Embedded", embedded)
+                allResult += result
+                callback(result)
+            }
+        }
+
+        val lyricsProviders = getOrderedProviders()
         
         lyricsProviders.forEach { provider ->
             if (provider.isEnabled(context)) {

@@ -128,7 +128,7 @@ fun NewReleaseScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = stringResource(R.string.new_release_albums),
+                        text = stringResource(R.string.new_releases),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                     )
@@ -190,6 +190,7 @@ fun NewReleaseScreen(
                         NewReleasesHeroCard(
                             totalCount = allReleases.size,
                             visibleCount = filteredAlbums.size,
+                            selectedTypes = selectedTypes,
                             typeCounts = typeCounts,
                         )
 
@@ -354,6 +355,7 @@ fun NewReleaseScreen(
 private fun NewReleasesHeroCard(
     totalCount: Int,
     visibleCount: Int,
+    selectedTypes: Set<AlbumType>,
     typeCounts: Map<AlbumType, Int>,
 ) {
     Card(
@@ -389,10 +391,25 @@ private fun NewReleasesHeroCard(
                 }
 
                 Column(modifier = Modifier.weight(1f)) {
-                    val countTitle = if (totalCount > 0) {
-                        pluralStringResource(R.plurals.n_album, visibleCount, visibleCount)
-                    } else {
-                        stringResource(R.string.new_release_albums)
+                    val countTitle = when {
+                        totalCount == 0 -> stringResource(R.string.new_releases)
+                        selectedTypes.size == 1 -> when (selectedTypes.first()) {
+                            AlbumType.EP -> pluralStringResource(R.plurals.n_ep, visibleCount, visibleCount)
+                            AlbumType.SINGLE -> pluralStringResource(R.plurals.n_single, visibleCount, visibleCount)
+                            AlbumType.ALBUM -> pluralStringResource(R.plurals.n_album, visibleCount, visibleCount)
+                        }
+                        else -> {
+                            val nonZeroTypes = AlbumType.entries.filter { (typeCounts[it] ?: 0) > 0 }
+                            if (nonZeroTypes.size == 1 && selectedTypes.isEmpty()) {
+                                when (nonZeroTypes.first()) {
+                                    AlbumType.EP -> pluralStringResource(R.plurals.n_ep, visibleCount, visibleCount)
+                                    AlbumType.SINGLE -> pluralStringResource(R.plurals.n_single, visibleCount, visibleCount)
+                                    AlbumType.ALBUM -> pluralStringResource(R.plurals.n_album, visibleCount, visibleCount)
+                                }
+                            } else {
+                                pluralStringResource(R.plurals.n_release, visibleCount, visibleCount)
+                            }
+                        }
                     }
                     AnimatedContent(
                         targetState = countTitle,

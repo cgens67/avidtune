@@ -176,6 +176,15 @@
     <plurals name="n_album">
         <item quantity="other">%d 张专辑</item>
     </plurals>
+    <plurals name="n_release">
+        <item quantity="other">%d 项发行</item>
+    </plurals>
+    <plurals name="n_ep">
+        <item quantity="other">%d 张EP</item>
+    </plurals>
+    <plurals name="n_single">
+        <item quantity="other">%d 首单曲</item>
+    </plurals>
     <plurals name="n_playlist">
         <item quantity="other">%d 个播放列表</item>
     </plurals>
@@ -2077,4 +2086,28 @@
     <string name="local_video_rewind">快退 10 秒</string>
     <string name="local_video_forward">快进 10 秒</string>
     <string name="local_video_error">无法播放此本地视频文件</string>
+    <string name="local_liked_title">喜欢的本地文件</string>
+    <string name="local_liked_empty">暂无喜爱的本地歌曲</string>
+    <string name="local_liked_empty_desc">点击任意本地歌曲上的爱心图标，即可将其保存在此收藏中。</string>
+    <string name="local_album_tracks">本地专辑</string>
+    <string name="local_artist_tracks">本地艺人</string>
+    <string name="local_artist_albums">专辑</string>
+    <string name="local_files_video_discovery_title">查找此设备上的视频</string>
+    <string name="local_files_video_discovery_desc">除非您关联文件夹或手动选择视频，否则 Android 会限制后台视频扫描。关联一次电影或下载文件夹，即可自动包含其中的所有视频。</string>
+    <string name="local_files_album_artist">专辑艺人</string>
+    <string name="local_files_composer">作曲</string>
+    <string name="local_files_genre">流派</string>
+    <string name="local_files_track_number">音轨</string>
+    <string name="local_files_disc_number">唱片编号</string>
+    <string name="local_files_file_name">文件名</string>
+    <string name="local_files_folder_label">文件夹</string>
+    <string name="local_files_audio_codec">音频编解码器</string>
+    <string name="local_files_video_codec">视频编解码器</string>
+    <string name="local_files_resolution">分辨率</string>
+    <string name="local_files_frame_rate">帧率</string>
+    <string name="local_files_channels">声道</string>
+    <string name="local_files_embedded_lyrics">内嵌歌词</string>
+    <string name="local_files_details">文件详情</string>
+    <string name="local_files_album_unknown">未找到此专辑的本地曲目</string>
+    <string name="local_files_artist_unknown">未找到此艺人的本地曲目</string>
 </resources>

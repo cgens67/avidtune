@@ -216,6 +216,10 @@ fun MiniPlayer(
 
     LaunchedEffect(currentMediaId, currentAlbumId, rawMediaMetadata?.explicit, currentSongMetadata?.explicit) {
         val id = currentMediaId ?: return@LaunchedEffect
+        if (id.isBlank() || com.cgens67.avidtune.local.isLocalMediaId(id)) {
+            fetchedExplicit = rawMediaMetadata?.explicit == true || currentSongMetadata?.explicit == true
+            return@LaunchedEffect
+        }
         if (rawMediaMetadata?.explicit == true || currentSongMetadata?.explicit == true) {
             miniPlayerExplicitStatusCache[id] = true
             fetchedExplicit = true
@@ -233,7 +237,9 @@ fun MiniPlayer(
                 return@withContext true
             }
 
-            val fromAlbum = currentAlbumId?.takeIf { it.isNotBlank() }?.let { albumId ->
+            val fromAlbum = currentAlbumId?.takeIf {
+                it.isNotBlank() && !com.cgens67.avidtune.local.isLocalMediaId(it)
+            }?.let { albumId ->
                 YouTube.album(albumId).getOrNull()?.songs?.find { it.id == id }?.explicit
             }
             if (fromAlbum == true) {

@@ -75,6 +75,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
@@ -156,9 +157,11 @@ object MusicVideoEngine {
     private const val TAG = "MusicVideoEngine"
 
     private const val SEEK_DRIFT_MS = 1_000L
+    private const val LIVE_SEEK_DRIFT_MS = 1_500L
     private const val IGNORE_DRIFT_MS = 120L
     private const val SYNC_EVERY_MS = 750L
     private const val SEEK_COOLDOWN_MS = 2_500L
+    private const val LIVE_SEEK_COOLDOWN_MS = 4_000L
     private const val RELEASE_GRACE_MS = 2_000L
     private const val SKIP_DEBOUNCE_MS = 180L
     private const val CHUNK_BYTES = 1L * 1024 * 1024
@@ -256,6 +259,7 @@ object MusicVideoEngine {
     private var lastSeekAt = 0L
     private var seekStartedAt = 0L
     private var seekLeadMs = 200L
+    private var pendingLiveInitialAlign = false
 
     private val streams = LinkedHashMap<String, Triple<VideoStream, Int, Long>>()
     private val refused = HashMap<String, MutableSet<String>>()
@@ -859,6 +863,7 @@ object MusicVideoEngine {
             loadedUrl = stream.url
             loadedIsHls = stream.isHls
             loadedIsLive = isLiveTrack
+            pendingLiveInitialAlign = isLiveTrack
 
             if (stream.isHls) {
                 exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
@@ -963,6 +968,7 @@ object MusicVideoEngine {
         loadedUrl = null
         loadedIsHls = false
         loadedIsLive = false
+        pendingLiveInitialAlign = false
         _shownVideoId.value = null
         _frameOn.value = null
         _quality.value = _quality.value.copy(heights = emptyList(), activeHeight = null)
@@ -1004,12 +1010,35 @@ object MusicVideoEngine {
         }
         exo.playWhenReady = true
         if (exo.playbackState == Player.STATE_BUFFERING) return
+        val now = System.currentTimeMillis()
         if (isLive) {
-            setSpeed(exo, speed)
+            val liveDrift = computeLiveDriftMs(audio, exo)
+            if (liveDrift == null) {
+                setSpeed(exo, speed)
+                return
+            }
+            if (pendingLiveInitialAlign) {
+                pendingLiveInitialAlign = false
+                if (abs(liveDrift) > 250L) {
+                    seek(exo, clampLiveTarget(exo, exo.currentPosition - liveDrift))
+                    return
+                }
+            }
+            if (abs(liveDrift) > LIVE_SEEK_DRIFT_MS) {
+                if (now - lastSeekAt > LIVE_SEEK_COOLDOWN_MS) {
+                    seek(exo, clampLiveTarget(exo, exo.currentPosition - liveDrift))
+                }
+                return
+            }
+            val nudge = if (abs(liveDrift) > IGNORE_DRIFT_MS) {
+                (-liveDrift / 1800f).coerceIn(-0.06f, 0.06f)
+            } else {
+                0f
+            }
+            setSpeed(exo, speed * (1f + nudge))
             return
         }
         val audioPos = audio.currentPosition
-        val now = System.currentTimeMillis()
         val drift = exo.currentPosition - audioPos
         if (abs(drift) > SEEK_DRIFT_MS) {
             if (now - lastSeekAt > SEEK_COOLDOWN_MS) seek(exo, audioPos + seekLeadMs)
@@ -1019,6 +1048,52 @@ object MusicVideoEngine {
         setSpeed(exo, speed * (1f + nudge))
     }
 
+    private fun computeLiveDriftMs(audio: Player, exo: ExoPlayer): Long? {
+        val audioTl = audio.currentTimeline
+        val videoTl = exo.currentTimeline
+        val audioIdx = audio.currentMediaItemIndex
+        val videoIdx = exo.currentMediaItemIndex
+        if (audioTl.isEmpty || videoTl.isEmpty ||
+            audioIdx !in 0 until audioTl.windowCount ||
+            videoIdx !in 0 until videoTl.windowCount
+        ) {
+            return null
+        }
+        val audioWindow = audioTl.getWindow(audioIdx, Timeline.Window())
+        val videoWindow = videoTl.getWindow(videoIdx, Timeline.Window())
+        if (!audioWindow.isLive || !videoWindow.isLive) return null
+
+        val aStart = audioWindow.windowStartTimeMs
+        val vStart = videoWindow.windowStartTimeMs
+        if (aStart != C.TIME_UNSET && vStart != C.TIME_UNSET) {
+            val audioEpoch = aStart + audio.currentPosition
+            val videoEpoch = vStart + exo.currentPosition
+            return videoEpoch - audioEpoch
+        }
+
+        val aOffset = audio.currentLiveOffset
+        val vOffset = exo.currentLiveOffset
+        if (aOffset != C.TIME_UNSET && vOffset != C.TIME_UNSET) {
+            return aOffset - vOffset
+        }
+        return null
+    }
+
+    private fun clampLiveTarget(exo: ExoPlayer, rawTargetMs: Long): Long {
+        val tl = exo.currentTimeline
+        val idx = exo.currentMediaItemIndex
+        val maxPos = if (!tl.isEmpty && idx in 0 until tl.windowCount) {
+            tl.getWindow(idx, Timeline.Window()).durationMs.takeIf { it != C.TIME_UNSET && it > 0L }
+        } else {
+            null
+        }
+        return if (maxPos != null) {
+            rawTargetMs.coerceIn(0L, (maxPos - 250L).coerceAtLeast(0L))
+        } else {
+            rawTargetMs.coerceAtLeast(0L)
+        }
+    }
+
     private fun seek(exo: ExoPlayer, positionMs: Long) {
         lastSeekAt = System.currentTimeMillis()
         seekStartedAt = lastSeekAt
@@ -1026,7 +1101,7 @@ object MusicVideoEngine {
     }
 
     private fun setSpeed(exo: ExoPlayer, speed: Float) {
-        if (abs(exo.playbackParameters.speed - speed) > 0.02f) {
+        if (abs(exo.playbackParameters.speed - speed) > 0.01f) {
             exo.playbackParameters = PlaybackParameters(speed)
         }
     }

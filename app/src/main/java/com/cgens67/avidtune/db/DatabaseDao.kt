@@ -60,19 +60,19 @@ import java.util.Locale
 @Dao
 interface DatabaseDao {
     @Transaction
-    @Query("SELECT * FROM song WHERE inLibrary IS NOT NULL ORDER BY rowId")
+    @Query("SELECT * FROM song WHERE inLibrary IS NOT NULL AND id NOT LIKE 'local:%' AND id NOT LIKE 'content://%' AND id NOT LIKE 'file://%' ORDER BY rowId")
     fun songsByRowIdAsc(): Flow<List<Song>>
 
     @Transaction
-    @Query("SELECT * FROM song WHERE inLibrary IS NOT NULL ORDER BY inLibrary")
+    @Query("SELECT * FROM song WHERE inLibrary IS NOT NULL AND id NOT LIKE 'local:%' AND id NOT LIKE 'content://%' AND id NOT LIKE 'file://%' ORDER BY inLibrary")
     fun songsByCreateDateAsc(): Flow<List<Song>>
 
     @Transaction
-    @Query("SELECT * FROM song WHERE inLibrary IS NOT NULL ORDER BY title")
+    @Query("SELECT * FROM song WHERE inLibrary IS NOT NULL AND id NOT LIKE 'local:%' AND id NOT LIKE 'content://%' AND id NOT LIKE 'file://%' ORDER BY title")
     fun songsByNameAsc(): Flow<List<Song>>
 
     @Transaction
-    @Query("SELECT * FROM song WHERE inLibrary IS NOT NULL ORDER BY totalPlayTime")
+    @Query("SELECT * FROM song WHERE inLibrary IS NOT NULL AND id NOT LIKE 'local:%' AND id NOT LIKE 'content://%' AND id NOT LIKE 'file://%' ORDER BY totalPlayTime")
     fun songsByPlayTimeAsc(): Flow<List<Song>>
 
     fun songs(
@@ -112,19 +112,19 @@ interface DatabaseDao {
     }.map { it.reversed(descending) }
 
     @Transaction
-    @Query("SELECT * FROM song WHERE liked ORDER BY rowId")
+    @Query("SELECT * FROM song WHERE liked AND id NOT LIKE 'local:%' AND id NOT LIKE 'content://%' AND id NOT LIKE 'file://%' ORDER BY rowId")
     fun likedSongsByRowIdAsc(): Flow<List<Song>>
 
     @Transaction
-    @Query("SELECT * FROM song WHERE liked ORDER BY likedDate")
+    @Query("SELECT * FROM song WHERE liked AND id NOT LIKE 'local:%' AND id NOT LIKE 'content://%' AND id NOT LIKE 'file://%' ORDER BY likedDate")
     fun likedSongsByCreateDateAsc(): Flow<List<Song>>
 
     @Transaction
-    @Query("SELECT * FROM song WHERE liked ORDER BY title")
+    @Query("SELECT * FROM song WHERE liked AND id NOT LIKE 'local:%' AND id NOT LIKE 'content://%' AND id NOT LIKE 'file://%' ORDER BY title")
     fun likedSongsByNameAsc(): Flow<List<Song>>
 
     @Transaction
-    @Query("SELECT * FROM song WHERE liked ORDER BY totalPlayTime")
+    @Query("SELECT * FROM song WHERE liked AND id NOT LIKE 'local:%' AND id NOT LIKE 'content://%' AND id NOT LIKE 'file://%' ORDER BY totalPlayTime")
     fun likedSongsByPlayTimeAsc(): Flow<List<Song>>
 
     fun likedSongs(
@@ -164,8 +164,11 @@ interface DatabaseDao {
     }.map { it.reversed(descending) }
 
     @Transaction
-    @Query("SELECT COUNT(1) FROM song WHERE liked")
+    @Query("SELECT COUNT(1) FROM song WHERE liked AND id NOT LIKE 'local:%' AND id NOT LIKE 'content://%' AND id NOT LIKE 'file://%'")
     fun likedSongsCount(): Flow<Int>
+
+    @Query("SELECT id FROM song WHERE liked AND (id LIKE 'local:%' OR id LIKE 'content://%' OR id LIKE 'file://%') ORDER BY likedDate DESC")
+    fun likedLocalSongIds(): Flow<List<String>>
 
     @Transaction
     @Query("SELECT song.* FROM song JOIN song_album_map ON song.id = song_album_map.songId WHERE song_album_map.albumId = :albumId")

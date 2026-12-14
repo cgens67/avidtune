@@ -1642,6 +1642,15 @@
     <plurals name="n_album">
         <item quantity="other">%d 枚のアルバム</item>
     </plurals>
+    <plurals name="n_release">
+        <item quantity="other">%d 件のリリース</item>
+    </plurals>
+    <plurals name="n_ep">
+        <item quantity="other">%d 件のEP</item>
+    </plurals>
+    <plurals name="n_single">
+        <item quantity="other">%d 件のシングル</item>
+    </plurals>
     <plurals name="n_playlist">
         <item quantity="other">%d 件のプレイリスト</item>
     </plurals>
@@ -1856,4 +1865,28 @@
     <string name="local_video_rewind">10秒戻す</string>
     <string name="local_video_forward">10秒進める</string>
     <string name="local_video_error">このローカル動画ファイルを再生できません</string>
+    <string name="local_liked_title">お気に入りのローカルファイル</string>
+    <string name="local_liked_empty">お気に入りのローカル曲はまだありません</string>
+    <string name="local_liked_empty_desc">ローカル曲のハートアイコンをタップすると、このコレクションに保存されます。</string>
+    <string name="local_album_tracks">ローカルアルバム</string>
+    <string name="local_artist_tracks">ローカルアーティスト</string>
+    <string name="local_artist_albums">アルバム</string>
+    <string name="local_files_video_discovery_title">端末内の動画を検索</string>
+    <string name="local_files_video_discovery_desc">Android ではフォルダをリンクするか動画を選択しない限りバックグラウンドスキャンが制限されます。映画やダウンロードフォルダを一度リンクすると、中の動画が自動で読み込まれます。</string>
+    <string name="local_files_album_artist">アルバムアーティスト</string>
+    <string name="local_files_composer">作曲者</string>
+    <string name="local_files_genre">ジャンル</string>
+    <string name="local_files_track_number">トラック</string>
+    <string name="local_files_disc_number">ディスク</string>
+    <string name="local_files_file_name">ファイル名</string>
+    <string name="local_files_folder_label">フォルダ</string>
+    <string name="local_files_audio_codec">音声コーデック</string>
+    <string name="local_files_video_codec">動画コーデック</string>
+    <string name="local_files_resolution">解像度</string>
+    <string name="local_files_frame_rate">フレームレート</string>
+    <string name="local_files_channels">チャンネル</string>
+    <string name="local_files_embedded_lyrics">埋め込み歌詞</string>
+    <string name="local_files_details">ファイル詳細</string>
+    <string name="local_files_album_unknown">このアルバムのローカル曲は見つかりませんでした</string>
+    <string name="local_files_artist_unknown">このアーティストのローカル曲は見つかりませんでした</string>
 </resources>

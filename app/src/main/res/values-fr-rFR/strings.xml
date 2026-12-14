@@ -181,6 +181,18 @@
         <item quantity="one">%d album</item>
         <item quantity="other">%d albums</item>
     </plurals>
+    <plurals name="n_release">
+        <item quantity="one">%d sortie</item>
+        <item quantity="other">%d sorties</item>
+    </plurals>
+    <plurals name="n_ep">
+        <item quantity="one">%d EP</item>
+        <item quantity="other">%d EP</item>
+    </plurals>
+    <plurals name="n_single">
+        <item quantity="one">%d single</item>
+        <item quantity="other">%d singles</item>
+    </plurals>
     <plurals name="n_playlist">
         <item quantity="one">%d playlist</item>
         <item quantity="other">%d playlists</item>
@@ -2094,4 +2106,28 @@
     <string name="local_video_rewind">Reculer de 10 secondes</string>
     <string name="local_video_forward">Avancer de 10 secondes</string>
     <string name="local_video_error">Impossible de lire ce fichier vidéo local</string>
+    <string name="local_liked_title">Fichiers locaux aimés</string>
+    <string name="local_liked_empty">Aucun titre local aimé pour l\'instant</string>
+    <string name="local_liked_empty_desc">Appuyez sur l\'icône de cœur d\'un titre local pour le conserver dans cette collection.</string>
+    <string name="local_album_tracks">Album local</string>
+    <string name="local_artist_tracks">Artiste local</string>
+    <string name="local_artist_albums">Albums</string>
+    <string name="local_files_video_discovery_title">Trouver des vidéos sur cet appareil</string>
+    <string name="local_files_video_discovery_desc">Android restreint la recherche de vidéos en arrière-plan à moins de lier un dossier ou de sélectionner des vidéos. Liez Films ou Téléchargements une fois pour inclure automatiquement toutes les vidéos qui s\'y trouvent.</string>
+    <string name="local_files_album_artist">Artiste de l\'album</string>
+    <string name="local_files_composer">Compositeur</string>
+    <string name="local_files_genre">Genre</string>
+    <string name="local_files_track_number">Piste</string>
+    <string name="local_files_disc_number">Disque</string>
+    <string name="local_files_file_name">Nom du fichier</string>
+    <string name="local_files_folder_label">Dossier</string>
+    <string name="local_files_audio_codec">Codec audio</string>
+    <string name="local_files_video_codec">Codec vidéo</string>
+    <string name="local_files_resolution">Résolution</string>
+    <string name="local_files_frame_rate">Fréquence d\'images</string>
+    <string name="local_files_channels">Canaux</string>
+    <string name="local_files_embedded_lyrics">Paroles intégrées</string>
+    <string name="local_files_details">Détails du fichier</string>
+    <string name="local_files_album_unknown">Aucune piste locale trouvée pour cet album</string>
+    <string name="local_files_artist_unknown">Aucune piste locale trouvée pour cet artiste</string>
 </resources>

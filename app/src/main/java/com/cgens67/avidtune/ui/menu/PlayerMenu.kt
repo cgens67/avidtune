@@ -428,7 +428,13 @@ fun ColumnScope.PlayerMenu(
                             .fillParentMaxWidth()
                             .height(ListItemHeight)
                             .clickable {
-                                navController.navigate("artist/${artist.id}")
+                                if (com.cgens67.avidtune.local.isLocalMediaId(mediaMetadata.id)) {
+                                    if (artist.name.isNotBlank()) {
+                                        navController.navigate(com.cgens67.avidtune.local.localArtistRoute(artist.name))
+                                    }
+                                } else if (!artist.id.isNullOrBlank()) {
+                                    navController.navigate("artist/${artist.id}")
+                                }
                                 showSelectArtistDialog = false
                                 playerBottomSheetState.collapseSoft()
                                 onDismiss()
@@ -751,9 +757,18 @@ fun ColumnScope.PlayerMenu(
                                 },
                                 onClick = {
                                     if (artists.size == 1) {
-                                        navController.navigate("artist/${artists[0].id}")
-                                        playerBottomSheetState.collapseSoft()
-                                        onDismiss()
+                                        val single = artists[0]
+                                        if (com.cgens67.avidtune.local.isLocalMediaId(mediaMetadata.id)) {
+                                            if (single.name.isNotBlank()) {
+                                                navController.navigate(com.cgens67.avidtune.local.localArtistRoute(single.name))
+                                                playerBottomSheetState.collapseSoft()
+                                                onDismiss()
+                                            }
+                                        } else if (!single.id.isNullOrBlank()) {
+                                            navController.navigate("artist/${single.id}")
+                                            playerBottomSheetState.collapseSoft()
+                                            onDismiss()
+                                        }
                                     } else {
                                         showSelectArtistDialog = true
                                     }
@@ -761,13 +776,18 @@ fun ColumnScope.PlayerMenu(
                             )
                         )
                     }
-                    if (mediaMetadata.album != null) {
+                    val albumMeta = mediaMetadata.album
+                    val canOpenAlbum = albumMeta != null && (
+                        (com.cgens67.avidtune.local.isLocalMediaId(mediaMetadata.id) && albumMeta.title.isNotBlank()) ||
+                            albumMeta.id.isNotBlank()
+                        )
+                    if (canOpenAlbum && albumMeta != null) {
                         add(
                             MenuItemData(
                                 title = { Text(text = stringResource(R.string.view_album)) },
                                 description = {
                                     Text(
-                                        text = mediaMetadata.album.title,
+                                        text = albumMeta.title,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -780,10 +800,13 @@ fun ColumnScope.PlayerMenu(
                                     )
                                 },
                                 onClick = {
-                                    val destination = if (mediaMetadata.album.id.startsWith("MPSP")) {
-                                        "online_playlist/${mediaMetadata.album.id}"
-                                    } else {
-                                        "album/${mediaMetadata.album.id}"
+                                    val destination = when {
+                                        com.cgens67.avidtune.local.isLocalMediaId(mediaMetadata.id) ->
+                                            com.cgens67.avidtune.local.localAlbumRoute(albumMeta.title)
+                                        albumMeta.id.startsWith("MPSP") ->
+                                            "online_playlist/${albumMeta.id}"
+                                        else ->
+                                            "album/${albumMeta.id}"
                                     }
                                     navController.navigate(destination)
                                     playerBottomSheetState.collapseSoft()
@@ -1054,21 +1077,23 @@ fun ColumnScope.PlayerMenu(
                         )
                     )
 
-                    add(
-                        MenuItemData(
-                            title = { Text(text = stringResource(R.string.comments)) },
-                            icon = {
-                                Icon(
-                                    painter = painterResource(R.drawable.chat_msg),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            },
-                            onClick = {
-                                showCommentsSheet = true
-                            }
+                    if (!com.cgens67.avidtune.local.isLocalMediaId(mediaMetadata.id)) {
+                        add(
+                            MenuItemData(
+                                title = { Text(text = stringResource(R.string.comments)) },
+                                icon = {
+                                    Icon(
+                                        painter = painterResource(R.drawable.chat_msg),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                },
+                                onClick = {
+                                    showCommentsSheet = true
+                                }
+                            )
                         )
-                    )
+                    }
 
                     if (isQueueTrigger != true) {
                         add(

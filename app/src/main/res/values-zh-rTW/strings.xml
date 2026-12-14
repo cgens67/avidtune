@@ -176,6 +176,15 @@
     <plurals name="n_album">
         <item quantity="other">%d 張專輯</item>
     </plurals>
+    <plurals name="n_release">
+        <item quantity="other">%d 項發行</item>
+    </plurals>
+    <plurals name="n_ep">
+        <item quantity="other">%d 張EP</item>
+    </plurals>
+    <plurals name="n_single">
+        <item quantity="other">%d 首單曲</item>
+    </plurals>
     <plurals name="n_playlist">
         <item quantity="other">%d 個播放清單</item>
     </plurals>
@@ -2007,4 +2016,28 @@
     <string name="local_video_rewind">倒轉 10 秒</string>
     <string name="local_video_forward">快轉 10 秒</string>
     <string name="local_video_error">無法播放此本機影片檔案</string>
+    <string name="local_liked_title">喜愛的本機檔案</string>
+    <string name="local_liked_empty">尚無喜愛的本機歌曲</string>
+    <string name="local_liked_empty_desc">輕觸任何本機歌曲上的愛心圖示，即可將其保存在此收藏中。</string>
+    <string name="local_album_tracks">本機專輯</string>
+    <string name="local_artist_tracks">本機演出者</string>
+    <string name="local_artist_albums">專輯</string>
+    <string name="local_files_video_discovery_title">尋找此裝置上的影片</string>
+    <string name="local_files_video_discovery_desc">除非您連結資料夾或手動選擇影片，否則 Android 會限制背景影片掃描。連結一次電影或下載資料夾，即可自動包含其中的所有影片。</string>
+    <string name="local_files_album_artist">專輯演出者</string>
+    <string name="local_files_composer">作曲</string>
+    <string name="local_files_genre">曲風</string>
+    <string name="local_files_track_number">音軌</string>
+    <string name="local_files_disc_number">唱片編號</string>
+    <string name="local_files_file_name">檔案名稱</string>
+    <string name="local_files_folder_label">資料夾</string>
+    <string name="local_files_audio_codec">音訊轉碼器</string>
+    <string name="local_files_video_codec">影片轉碼器</string>
+    <string name="local_files_resolution">解析度</string>
+    <string name="local_files_frame_rate">影格率</string>
+    <string name="local_files_channels">聲道</string>
+    <string name="local_files_embedded_lyrics">內嵌歌詞</string>
+    <string name="local_files_details">檔案詳細資料</string>
+    <string name="local_files_album_unknown">找不到此專輯的本機曲目</string>
+    <string name="local_files_artist_unknown">找不到此演出者的本機曲目</string>
 </resources>

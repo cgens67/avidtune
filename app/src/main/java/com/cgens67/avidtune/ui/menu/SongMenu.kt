@@ -225,7 +225,13 @@ fun ColumnScope.SongMenu(
                     modifier = Modifier
                         .height(ListItemHeight)
                         .clickable {
-                            navController.navigate("artist/${artist.id}")
+                            if (com.cgens67.avidtune.local.isLocalMediaId(song.id)) {
+                                if (artist.name.isNotBlank()) {
+                                    navController.navigate(com.cgens67.avidtune.local.localArtistRoute(artist.name))
+                                }
+                            } else {
+                                navController.navigate("artist/${artist.id}")
+                            }
                             showSelectArtistDialog = false
                             onDismiss()
                         }
@@ -376,8 +382,16 @@ fun ColumnScope.SongMenu(
                                 },
                                 onClick = {
                                     if (viewableArtists.size == 1) {
-                                        navController.navigate("artist/${viewableArtists[0].id}")
-                                        onDismiss()
+                                        val single = viewableArtists[0]
+                                        if (com.cgens67.avidtune.local.isLocalMediaId(song.id)) {
+                                            if (single.name.isNotBlank()) {
+                                                navController.navigate(com.cgens67.avidtune.local.localArtistRoute(single.name))
+                                                onDismiss()
+                                            }
+                                        } else {
+                                            navController.navigate("artist/${single.id}")
+                                            onDismiss()
+                                        }
                                     } else {
                                         showSelectArtistDialog = true
                                     }
@@ -385,8 +399,10 @@ fun ColumnScope.SongMenu(
                             )
                         )
                     }
-                    val albumId = song.song.albumId
-                    if (albumId != null) {
+                    val albumId = song.song.albumId?.takeIf { it.isNotBlank() }
+                    val localAlbumTitle = (song.song.albumName ?: song.album?.title)?.trim()?.takeIf { it.isNotBlank() }
+                    val isLocal = com.cgens67.avidtune.local.isLocalMediaId(song.id)
+                    if ((isLocal && localAlbumTitle != null) || (!isLocal && albumId != null)) {
                         add(
                             MenuItemData(
                                 title = { Text(text = stringResource(R.string.view_album)) },
@@ -399,10 +415,13 @@ fun ColumnScope.SongMenu(
                                 },
                                 onClick = {
                                     onDismiss()
-                                    val destination = if (albumId.startsWith("MPSP")) {
-                                        "online_playlist/$albumId"
-                                    } else {
-                                        "album/$albumId"
+                                    val destination = when {
+                                        isLocal && localAlbumTitle != null ->
+                                            com.cgens67.avidtune.local.localAlbumRoute(localAlbumTitle)
+                                        albumId?.startsWith("MPSP") == true ->
+                                            "online_playlist/$albumId"
+                                        else ->
+                                            "album/$albumId"
                                     }
                                     navController.navigate(destination)
                                 }

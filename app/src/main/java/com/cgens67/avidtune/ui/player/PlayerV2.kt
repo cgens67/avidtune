@@ -107,8 +107,13 @@ import java.util.concurrent.ConcurrentHashMap
 
 enum class PlayerInternalState { COVER, LYRICS, QUEUE }
 
+internal sealed interface CachedEpisodeHost {
+    data object None : CachedEpisodeHost
+    data class Found(val artist: MediaMetadata.Artist) : CachedEpisodeHost
+}
+
 internal val explicitStatusCache = ConcurrentHashMap<String, Boolean>()
-internal val episodeHostCache = ConcurrentHashMap<String, MediaMetadata.Artist?>()
+internal val episodeHostCache = ConcurrentHashMap<String, CachedEpisodeHost>()
 
 private fun cleanPlayerArtists(
     artists: List<MediaMetadata.Artist>?,
@@ -148,11 +153,15 @@ internal fun rememberResolvedPlayerMetadata(
         mutableStateOf(currentMediaId?.let { explicitStatusCache[it] })
     }
     var resolvedEpisodeHost by remember(currentMediaId) {
-        mutableStateOf(currentMediaId?.let { episodeHostCache[it] })
+        mutableStateOf((currentMediaId?.let { episodeHostCache[it] } as? CachedEpisodeHost.Found)?.artist)
     }
 
     LaunchedEffect(currentMediaId, currentAlbumId, rawMediaMetadata?.explicit, currentSongMetadata?.explicit) {
         val id = currentMediaId ?: return@LaunchedEffect
+        if (id.isBlank() || com.cgens67.avidtune.local.isLocalMediaId(id)) {
+            fetchedExplicit = rawMediaMetadata?.explicit == true || currentSongMetadata?.explicit == true
+            return@LaunchedEffect
+        }
         if (rawMediaMetadata?.explicit == true || currentSongMetadata?.explicit == true) {
             explicitStatusCache[id] = true
             fetchedExplicit = true
@@ -170,7 +179,9 @@ internal fun rememberResolvedPlayerMetadata(
                 return@withContext true
             }
 
-            val fromAlbum = currentAlbumId?.takeIf { it.isNotBlank() }?.let { albumId ->
+            val fromAlbum = currentAlbumId?.takeIf {
+                it.isNotBlank() && !com.cgens67.avidtune.local.isLocalMediaId(it)
+            }?.let { albumId ->
                 YouTube.album(albumId).getOrNull()?.songs?.find { it.id == id }?.explicit
             }
             if (fromAlbum == true) {
@@ -216,6 +227,10 @@ internal fun rememberResolvedPlayerMetadata(
 
     LaunchedEffect(currentMediaId, currentAlbumId, currentAlbumTitle, rawCleanedArtists, songCleanedArtists) {
         val id = currentMediaId ?: return@LaunchedEffect
+        if (id.isBlank() || com.cgens67.avidtune.local.isLocalMediaId(id)) {
+            resolvedEpisodeHost = null
+            return@LaunchedEffect
+        }
         val isPodcastEpisode = currentAlbumId?.startsWith("MPSP") == true
         val hasValidArtists = rawCleanedArtists.any { !it.id.isNullOrBlank() && !it.id.startsWith("LA") } ||
             songCleanedArtists.any { !it.id.isNullOrBlank() && !it.id.startsWith("LA") }
@@ -224,8 +239,8 @@ internal fun rememberResolvedPlayerMetadata(
             resolvedEpisodeHost = null
             return@LaunchedEffect
         }
-        if (episodeHostCache.containsKey(id)) {
-            resolvedEpisodeHost = episodeHostCache[id]
+        episodeHostCache[id]?.let { cached ->
+            resolvedEpisodeHost = (cached as? CachedEpisodeHost.Found)?.artist
             return@LaunchedEffect
         }
         val host = withContext(Dispatchers.IO) {
@@ -258,7 +273,7 @@ internal fun rememberResolvedPlayerMetadata(
                 null
             }
         }
-        episodeHostCache[id] = host
+        episodeHostCache[id] = if (host != null) CachedEpisodeHost.Found(host) else CachedEpisodeHost.None
         resolvedEpisodeHost = host
     }
 
@@ -612,23 +627,30 @@ fun PlayerV2ArtistDisplay(
                     tag = artist.id ?: artist.name,
                     styles = linkStyles
                 ) {
-                    coroutineScope.launch {
-                        val targetId = artist.id ?: withContext(Dispatchers.IO) {
-                            database.artistByName(artist.name)?.id
+                    if (com.cgens67.avidtune.local.isLocalMediaId(mediaId)) {
+                        if (artist.name.isNotBlank()) {
+                            state.collapseSoft()
+                            navController.navigate(com.cgens67.avidtune.local.localArtistRoute(artist.name))
                         }
-                        if (!targetId.isNullOrBlank()) {
-                            state.collapseSoft()
-                            val dest = when {
-                                targetId.startsWith("MPSP") -> "online_playlist/$targetId"
-                                targetId.startsWith("MPREb_") -> "album/$targetId"
-                                else -> "artist/$targetId"
+                    } else {
+                        coroutineScope.launch {
+                            val targetId = artist.id?.takeIf { it.isNotBlank() } ?: withContext(Dispatchers.IO) {
+                                database.artistByName(artist.name)?.id
                             }
-                            navController.navigate(dest)
-                        } else if (artists.size > 1) {
-                            onShowArtistChooser(artists)
-                        } else {
-                            state.collapseSoft()
-                            navController.navigate("search/${artist.name}")
+                            if (!targetId.isNullOrBlank()) {
+                                state.collapseSoft()
+                                val dest = when {
+                                    targetId.startsWith("MPSP") -> "online_playlist/$targetId"
+                                    targetId.startsWith("MPREb_") -> "album/$targetId"
+                                    else -> "artist/$targetId"
+                                }
+                                navController.navigate(dest)
+                            } else if (artists.size > 1) {
+                                onShowArtistChooser(artists)
+                            } else {
+                                state.collapseSoft()
+                                navController.navigate("search/${artist.name}")
+                            }
                         }
                     }
                 }
@@ -652,22 +674,29 @@ fun PlayerV2ArtistDisplay(
                     if (artists.size > 1) {
                         onShowArtistChooser(artists)
                     } else if (artists.size == 1) {
-                        coroutineScope.launch {
-                            val single = artists.first()
-                            val targetId = single.id ?: withContext(Dispatchers.IO) {
-                                database.artistByName(single.name)?.id
+                        val single = artists.first()
+                        if (com.cgens67.avidtune.local.isLocalMediaId(mediaId)) {
+                            if (single.name.isNotBlank()) {
+                                state.collapseSoft()
+                                navController.navigate(com.cgens67.avidtune.local.localArtistRoute(single.name))
                             }
-                            if (!targetId.isNullOrBlank()) {
-                                state.collapseSoft()
-                                val dest = when {
-                                    targetId.startsWith("MPSP") -> "online_playlist/$targetId"
-                                    targetId.startsWith("MPREb_") -> "album/$targetId"
-                                    else -> "artist/$targetId"
+                        } else {
+                            coroutineScope.launch {
+                                val targetId = single.id?.takeIf { it.isNotBlank() } ?: withContext(Dispatchers.IO) {
+                                    database.artistByName(single.name)?.id
                                 }
-                                navController.navigate(dest)
-                            } else {
-                                state.collapseSoft()
-                                navController.navigate("search/${single.name}")
+                                if (!targetId.isNullOrBlank()) {
+                                    state.collapseSoft()
+                                    val dest = when {
+                                        targetId.startsWith("MPSP") -> "online_playlist/$targetId"
+                                        targetId.startsWith("MPREb_") -> "album/$targetId"
+                                        else -> "artist/$targetId"
+                                    }
+                                    navController.navigate(dest)
+                                } else {
+                                    state.collapseSoft()
+                                    navController.navigate("search/${single.name}")
+                                }
                             }
                         }
                     }
@@ -1181,19 +1210,25 @@ fun PlayerV2(
                         .clickable {
                             showArtistChooserDialog = false
                             state.collapseSoft()
-                            coroutineScope.launch {
-                                val targetId = artist.id ?: withContext(Dispatchers.IO) {
-                                    database.artistByName(artist.name)?.id
+                            if (com.cgens67.avidtune.local.isLocalMediaId(mediaMetadata?.id)) {
+                                if (artist.name.isNotBlank()) {
+                                    navController.navigate(com.cgens67.avidtune.local.localArtistRoute(artist.name))
                                 }
-                                if (!targetId.isNullOrBlank()) {
-                                    val dest = when {
-                                        targetId.startsWith("MPSP") -> "online_playlist/$targetId"
-                                        targetId.startsWith("MPREb_") -> "album/$targetId"
-                                        else -> "artist/$targetId"
+                            } else {
+                                coroutineScope.launch {
+                                    val targetId = artist.id?.takeIf { it.isNotBlank() } ?: withContext(Dispatchers.IO) {
+                                        database.artistByName(artist.name)?.id
                                     }
-                                    navController.navigate(dest)
-                                } else {
-                                    navController.navigate("search/${artist.name}")
+                                    if (!targetId.isNullOrBlank()) {
+                                        val dest = when {
+                                            targetId.startsWith("MPSP") -> "online_playlist/$targetId"
+                                            targetId.startsWith("MPREb_") -> "album/$targetId"
+                                            else -> "artist/$targetId"
+                                        }
+                                        navController.navigate(dest)
+                                    } else {
+                                        navController.navigate("search/${artist.name}")
+                                    }
                                 }
                             }
                         }
@@ -1591,14 +1626,22 @@ private fun PlayerV2Landscape(
                             modifier = Modifier
                                 .basicMarquee(iterations = 1, initialDelayMillis = 2000, velocity = 30.dp)
                                 .clickable {
-                                    mediaMetadata?.album?.id?.let { albumId ->
-                                        state.collapseSoft()
-                                        val dest = if (albumId.startsWith("MPSP")) {
-                                            "online_playlist/$albumId"
-                                        } else {
-                                            "album/$albumId"
+                                    if (com.cgens67.avidtune.local.isLocalMediaId(mediaMetadata?.id)) {
+                                        val localAlbumTitle = mediaMetadata?.album?.title?.takeIf { it.isNotBlank() }
+                                        if (localAlbumTitle != null) {
+                                            state.collapseSoft()
+                                            navController.navigate(com.cgens67.avidtune.local.localAlbumRoute(localAlbumTitle))
                                         }
-                                        navController.navigate(dest)
+                                    } else {
+                                        mediaMetadata?.album?.id?.takeIf { it.isNotBlank() }?.let { albumId ->
+                                            state.collapseSoft()
+                                            val dest = if (albumId.startsWith("MPSP")) {
+                                                "online_playlist/$albumId"
+                                            } else {
+                                                "album/$albumId"
+                                            }
+                                            navController.navigate(dest)
+                                        }
                                     }
                                 }
                         )
@@ -1852,7 +1895,7 @@ private fun PlayerV2Landscape(
                             )
                         }
 
-                        if (!mediaMetadata?.id.isNullOrBlank()) {
+                        if (!mediaMetadata?.id.isNullOrBlank() && !com.cgens67.avidtune.local.isLocalMediaId(mediaMetadata?.id)) {
                             IconButton(
                                 onClick = onOpenComments,
                                 modifier = Modifier.testTag("player_v2_comments_button_landscape")
@@ -2509,14 +2552,22 @@ private fun PlayerV2Portrait(
                                                 tween(durationMillis = 500, easing = FastOutSlowInEasing)
                                             }
                                         ).clickable {
-                                            mediaMetadata?.album?.id?.let { albumId ->
-                                                state.collapseSoft()
-                                                val dest = if (albumId.startsWith("MPSP")) {
-                                                    "online_playlist/$albumId"
-                                                } else {
-                                                    "album/$albumId"
+                                            if (com.cgens67.avidtune.local.isLocalMediaId(mediaMetadata?.id)) {
+                                                val localAlbumTitle = mediaMetadata?.album?.title?.takeIf { it.isNotBlank() }
+                                                if (localAlbumTitle != null) {
+                                                    state.collapseSoft()
+                                                    navController.navigate(com.cgens67.avidtune.local.localAlbumRoute(localAlbumTitle))
                                                 }
-                                                navController.navigate(dest)
+                                            } else {
+                                                mediaMetadata?.album?.id?.takeIf { it.isNotBlank() }?.let { albumId ->
+                                                    state.collapseSoft()
+                                                    val dest = if (albumId.startsWith("MPSP")) {
+                                                        "online_playlist/$albumId"
+                                                    } else {
+                                                        "album/$albumId"
+                                                    }
+                                                    navController.navigate(dest)
+                                                }
                                             }
                                         }
                                     )
@@ -3242,7 +3293,7 @@ private fun PlayerV2Portrait(
                             }
                         }
 
-                        if (!mediaMetadata?.id.isNullOrBlank()) {
+                        if (!mediaMetadata?.id.isNullOrBlank() && !com.cgens67.avidtune.local.isLocalMediaId(mediaMetadata?.id)) {
                             Box(
                                 modifier = Modifier
                                     .clip(CircleShape)

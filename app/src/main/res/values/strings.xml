@@ -183,6 +183,18 @@
         <item quantity="one">%d album</item>
         <item quantity="other">%d albums</item>
     </plurals>
+    <plurals name="n_release">
+        <item quantity="one">%d release</item>
+        <item quantity="other">%d releases</item>
+    </plurals>
+    <plurals name="n_ep">
+        <item quantity="one">%d EP</item>
+        <item quantity="other">%d EPs</item>
+    </plurals>
+    <plurals name="n_single">
+        <item quantity="one">%d single</item>
+        <item quantity="other">%d singles</item>
+    </plurals>
     <plurals name="n_playlist">
         <item quantity="one">%d playlist</item>
         <item quantity="other">%d playlists</item>
@@ -2113,4 +2125,28 @@
     <string name="local_video_rewind">Rewind 10 seconds</string>
     <string name="local_video_forward">Fast forward 10 seconds</string>
     <string name="local_video_error">Unable to play this local video file</string>
+    <string name="local_liked_title">Liked local files</string>
+    <string name="local_liked_empty">No liked local songs yet</string>
+    <string name="local_liked_empty_desc">Tap the heart icon on any local song to keep it in this collection.</string>
+    <string name="local_album_tracks">Local album</string>
+    <string name="local_artist_tracks">Local artist</string>
+    <string name="local_artist_albums">Albums</string>
+    <string name="local_files_video_discovery_title">Find videos on this device</string>
+    <string name="local_files_video_discovery_desc">Android restricts background video scanning unless you link a folder or select videos. Link Movies or Downloads once to auto-include every video inside.</string>
+    <string name="local_files_album_artist">Album artist</string>
+    <string name="local_files_composer">Composer</string>
+    <string name="local_files_genre">Genre</string>
+    <string name="local_files_track_number">Track</string>
+    <string name="local_files_disc_number">Disc</string>
+    <string name="local_files_file_name">File name</string>
+    <string name="local_files_folder_label">Folder</string>
+    <string name="local_files_audio_codec">Audio codec</string>
+    <string name="local_files_video_codec">Video codec</string>
+    <string name="local_files_resolution">Resolution</string>
+    <string name="local_files_frame_rate">Frame rate</string>
+    <string name="local_files_channels">Channels</string>
+    <string name="local_files_embedded_lyrics">Embedded lyrics</string>
+    <string name="local_files_details">File details</string>
+    <string name="local_files_album_unknown">No local tracks found for this album</string>
+    <string name="local_files_artist_unknown">No local tracks found for this artist</string>
 </resources>

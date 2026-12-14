@@ -1,6 +1,7 @@
 package com.cgens67.avidtune.ui.screens
 
 import android.annotation.SuppressLint
+import android.net.Uri
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.tween
@@ -19,6 +20,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.cgens67.avidtune.BuildConfig
+import com.cgens67.avidtune.local.LOCAL_LIKED_ROUTE
 import com.cgens67.avidtune.playback.AvidTuneEqScreen
 import com.cgens67.avidtune.playback.EqScreen
 import com.cgens67.avidtune.ui.screens.settings.ChangelogScreen
@@ -27,6 +29,9 @@ import com.cgens67.avidtune.ui.screens.artist.ArtistScreen
 import com.cgens67.avidtune.ui.screens.artist.ArtistSongsScreen
 import com.cgens67.avidtune.ui.screens.library.CachePlaylistScreen
 import com.cgens67.avidtune.ui.screens.library.LibraryScreen
+import com.cgens67.avidtune.ui.screens.library.LocalAlbumScreen
+import com.cgens67.avidtune.ui.screens.library.LocalArtistScreen
+import com.cgens67.avidtune.ui.screens.library.LocalLikedScreen
 import com.cgens67.avidtune.ui.screens.library.LocalMediaScreen
 import com.cgens67.avidtune.ui.screens.playlist.AutoPlaylistScreen
 import com.cgens67.avidtune.ui.screens.playlist.LocalPlaylistScreen
@@ -380,6 +385,39 @@ fun NavGraphBuilder.navigationBuilder(
     }
     composable("local_media") {
         LocalMediaScreen(navController, scrollBehavior)
+    }
+    composable(LOCAL_LIKED_ROUTE) {
+        LocalLikedScreen(navController, scrollBehavior)
+    }
+    composable(
+        route = "local_album/{albumName}",
+        arguments = listOf(
+            navArgument("albumName") {
+                type = NavType.StringType
+            },
+        ),
+    ) { backStackEntry ->
+        val raw = backStackEntry.arguments?.getString("albumName").orEmpty()
+        LocalAlbumScreen(
+            albumName = Uri.decode(raw),
+            navController = navController,
+            scrollBehavior = scrollBehavior,
+        )
+    }
+    composable(
+        route = "local_artist/{artistName}",
+        arguments = listOf(
+            navArgument("artistName") {
+                type = NavType.StringType
+            },
+        ),
+    ) { backStackEntry ->
+        val raw = backStackEntry.arguments?.getString("artistName").orEmpty()
+        LocalArtistScreen(
+            artistName = Uri.decode(raw),
+            navController = navController,
+            scrollBehavior = scrollBehavior,
+        )
     }
     composable(
         route = "settings/privacy?highlight={highlight}",

@@ -70,15 +70,39 @@ fun ColumnScope.ShowMediaInfo(videoId: String, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val db = LocalDatabase.current
     val player = LocalPlayerConnection.current?.player
+    val isLocal = remember(videoId) { com.cgens67.avidtune.local.isLocalMediaId(videoId) }
+    val localUri = remember(videoId) { com.cgens67.avidtune.local.unwrapLocalMediaUri(videoId) }
     val song by db.song(videoId).collectAsState(null)
     val format by db.format(videoId).collectAsState(null)
     var tab by rememberSaveable { mutableStateOf(Tab.Info) }
     var mediaInfo by remember(videoId) { mutableStateOf<MediaInfo?>(null) }
-    var isMediaInfoLoading by remember(videoId) { mutableStateOf(true) }
+    var isMediaInfoLoading by remember(videoId) { mutableStateOf(!isLocal) }
     var mediaInfoError by remember(videoId) { mutableStateOf(false) }
     var retryNonce by remember(videoId) { mutableIntStateOf(0) }
 
-    LaunchedEffect(videoId, retryNonce) {
+    var localDetails by remember(videoId) { mutableStateOf<com.cgens67.avidtune.local.LocalMediaTechnicalDetails?>(null) }
+    var localCachedItem by remember(videoId) { mutableStateOf<com.cgens67.avidtune.local.LocalMediaItem?>(null) }
+    var isLocalLoading by remember(videoId) { mutableStateOf(isLocal) }
+
+    LaunchedEffect(videoId, isLocal, retryNonce) {
+        if (isLocal) {
+            isLocalLoading = true
+            isMediaInfoLoading = false
+            mediaInfoError = false
+            withContext(Dispatchers.IO) {
+                val uri = localUri
+                val items = com.cgens67.avidtune.local.LocalMediaManager.loadItems(ctx)
+                localCachedItem = items.firstOrNull {
+                    it.playbackMediaId == videoId || it.uriString == uri?.toString()
+                }
+                if (uri != null) {
+                    localDetails = com.cgens67.avidtune.local.LocalAudioTagReader.inspectLocalMedia(ctx, uri)
+                }
+            }
+            isLocalLoading = false
+            return@LaunchedEffect
+        }
+
         isMediaInfoLoading = true
         mediaInfoError = false
         val result = withContext(Dispatchers.IO) {
@@ -93,14 +117,27 @@ fun ColumnScope.ShowMediaInfo(videoId: String, onClose: () -> Unit) {
         isMediaInfoLoading = false
     }
 
+    LaunchedEffect(isLocal, tab) {
+        if (isLocal && tab == Tab.Stats) {
+            tab = Tab.Info
+        }
+    }
+
     val copyToClip = { t: String ->
         (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
             .setPrimaryClip(ClipData.newPlainText("", t))
         Toast.makeText(ctx, R.string.copied, Toast.LENGTH_SHORT).show()
     }
 
-    val displayTitle = song?.title ?: mediaInfo?.title ?: videoId
-    val albumTitle = (song?.album?.title ?: song?.song?.albumName)?.trim()
+    val displayTitle = localDetails?.title
+        ?: localCachedItem?.title
+        ?: song?.title
+        ?: mediaInfo?.title
+        ?: videoId
+    val albumTitle = (localDetails?.album
+        ?: localCachedItem?.album?.takeIf { it.isNotBlank() }
+        ?: song?.album?.title
+        ?: song?.song?.albumName)?.trim()
     val albumId = song?.song?.albumId ?: song?.album?.id
     val cleanedSongArtists = song?.artists?.filter { artist ->
         val artistId = artist.id.takeIf { it.isNotBlank() }
@@ -114,10 +151,15 @@ fun ColumnScope.ShowMediaInfo(videoId: String, onClose: () -> Unit) {
             artist.name.trim().equals(albumTitle, ignoreCase = true)
         !isPodcastOrAlbumId && !isUnlinkedAlbumDuplicate
     }
-    val displayArtists = cleanedSongArtists?.takeIf { it.isNotEmpty() }?.joinToString { it.name }
+    val displayArtists = localDetails?.artist
+        ?: localCachedItem?.artist?.takeIf { it.isNotBlank() }
+        ?: cleanedSongArtists?.takeIf { it.isNotEmpty() }?.joinToString { it.name }
         ?: mediaInfo?.author?.takeIf { it.isNotBlank() }
         ?: stringResource(R.string.unknown)
-    val displayThumbnail = song?.thumbnailUrl ?: mediaInfo?.authorThumbnail
+    val displayThumbnail = localCachedItem?.resolvedArtworkUri
+        ?: localUri?.toString()
+        ?: song?.thumbnailUrl
+        ?: mediaInfo?.authorThumbnail
     val integerFormatter = remember { NumberFormat.getIntegerInstance() }
 
     val nestedScrollConnection = remember {
@@ -192,7 +234,7 @@ fun ColumnScope.ShowMediaInfo(videoId: String, onClose: () -> Unit) {
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = stringResource(R.string.info_title),
+                            text = stringResource(if (isLocal) R.string.local_files_details else R.string.info_title),
                             color = MaterialTheme.colorScheme.primary,
                             style = MaterialTheme.typography.labelLarge
                         )
@@ -210,7 +252,7 @@ fun ColumnScope.ShowMediaInfo(videoId: String, onClose: () -> Unit) {
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
-                        if (song == null && isMediaInfoLoading) {
+                        if ((isLocal && isLocalLoading) || (!isLocal && song == null && isMediaInfoLoading)) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -245,7 +287,14 @@ fun ColumnScope.ShowMediaInfo(videoId: String, onClose: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 FilledTonalButton(
-                    onClick = { copyToClip(videoId) },
+                    onClick = {
+                        val copyValue = if (isLocal) {
+                            localDetails?.fileName ?: localUri?.toString() ?: videoId
+                        } else {
+                            videoId
+                        }
+                        copyToClip(copyValue)
+                    },
                     modifier = Modifier
                         .weight(1f)
                         .minimumInteractiveComponentSize()
@@ -257,15 +306,40 @@ fun ColumnScope.ShowMediaInfo(videoId: String, onClose: () -> Unit) {
                 }
                 OutlinedButton(
                     onClick = {
-                        ctx.startActivity(
-                            Intent.createChooser(
-                                Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=$videoId")
-                                },
-                                null
+                        if (isLocal && localUri != null) {
+                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                val resolvedMime = localDetails?.mimeType
+                                    ?: localCachedItem?.mimeType?.takeIf { it.isNotBlank() }
+                                    ?: "audio/*"
+                                type = resolvedMime
+                                putExtra(Intent.EXTRA_STREAM, localUri)
+                                putExtra(Intent.EXTRA_TITLE, displayTitle)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            runCatching {
+                                ctx.startActivity(Intent.createChooser(shareIntent, null))
+                            }.onFailure {
+                                ctx.startActivity(
+                                    Intent.createChooser(
+                                        Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(Intent.EXTRA_TEXT, "$displayTitle — $displayArtists")
+                                        },
+                                        null
+                                    )
+                                )
+                            }
+                        } else {
+                            ctx.startActivity(
+                                Intent.createChooser(
+                                    Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=$videoId")
+                                    },
+                                    null
+                                )
                             )
-                        )
+                        }
                     },
                     modifier = Modifier
                         .weight(1f)
@@ -280,18 +354,31 @@ fun ColumnScope.ShowMediaInfo(videoId: String, onClose: () -> Unit) {
         }
 
         item {
-            val facts = listOfNotNull(
-                format?.mimeType?.substringBefore(';')?.takeIf { it.isNotBlank() }?.let { R.drawable.graphic_eq to it },
-                format?.bitrate?.takeIf { it > 0 }?.let { R.drawable.waves to "${it / 1000} Kbps" },
-                format?.contentLength?.takeIf { it > 0 }?.let { R.drawable.storage to Formatter.formatShortFileSize(ctx, it) }
-            )
-            if (facts.isNotEmpty()) {
+            val localFacts = if (isLocal) {
+                val bitrate = localDetails?.bitrateBps
+                val sampleRate = localDetails?.sampleRateHz
+                val fileSize = localDetails?.sizeBytes ?: localCachedItem?.sizeBytes?.takeIf { it > 0L }
+                val codec = localDetails?.videoCodec ?: localDetails?.audioCodec ?: localCachedItem?.formatBadge
+                listOfNotNull(
+                    codec?.takeIf { it.isNotBlank() }?.let { R.drawable.graphic_eq to it },
+                    bitrate?.takeIf { it > 0 }?.let { R.drawable.waves to "${it / 1000} Kbps" },
+                    sampleRate?.takeIf { it > 0 }?.let { R.drawable.equalizer to "$it Hz" },
+                    fileSize?.takeIf { it > 0L }?.let { R.drawable.storage to Formatter.formatShortFileSize(ctx, it) },
+                )
+            } else {
+                listOfNotNull(
+                    format?.mimeType?.substringBefore(';')?.takeIf { it.isNotBlank() }?.let { R.drawable.graphic_eq to it },
+                    format?.bitrate?.takeIf { it > 0 }?.let { R.drawable.waves to "${it / 1000} Kbps" },
+                    format?.contentLength?.takeIf { it > 0 }?.let { R.drawable.storage to Formatter.formatShortFileSize(ctx, it) }
+                )
+            }
+            if (localFacts.isNotEmpty()) {
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    facts.forEach { (i, t) ->
+                    localFacts.forEach { (i, t) ->
                         AssistChip(
                             onClick = { copyToClip(t) },
                             label = { Text(t, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -307,7 +394,7 @@ fun ColumnScope.ShowMediaInfo(videoId: String, onClose: () -> Unit) {
         }
 
         item {
-            val visTabs = Tab.entries
+            val visTabs = if (isLocal) listOf(Tab.Info, Tab.Details) else Tab.entries
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -358,49 +445,64 @@ fun ColumnScope.ShowMediaInfo(videoId: String, onClose: () -> Unit) {
                     val wait = "${stringResource(R.string.please_wait)}..."
                     when (t) {
                         Tab.Info -> {
-                            CompactInfoGrid(
-                                items = listOf(
-                                    stringResource(R.string.song_title) to (song?.title ?: mediaInfo?.title ?: unk),
+                            if (isLocal) {
+                                val tagItems = listOfNotNull(
+                                    stringResource(R.string.song_title) to displayTitle,
                                     stringResource(R.string.artists) to displayArtists,
-                                    stringResource(R.string.media_id) to videoId
-                                ),
-                                onCopy = copyToClip
-                            )
-
-                            val descriptionText = mediaInfo?.description?.trim()?.takeIf { it.isNotEmpty() }
-                            if (isMediaInfoLoading && mediaInfo == null) {
-                                PendingCard(stringResource(R.string.description), wait)
-                            } else if (mediaInfoError && mediaInfo == null) {
-                                RetryInfoCard(
-                                    title = stringResource(R.string.description),
-                                    message = stringResource(R.string.error),
-                                    onRetry = { retryNonce++ }
+                                    albumTitle?.takeIf { it.isNotBlank() }?.let {
+                                        stringResource(R.string.sort_by_album) to it
+                                    },
+                                    localDetails?.albumArtist?.takeIf { it.isNotBlank() }?.let {
+                                        stringResource(R.string.local_files_album_artist) to it
+                                    },
+                                    localDetails?.genre?.takeIf { it.isNotBlank() }?.let {
+                                        stringResource(R.string.local_files_genre) to it
+                                    },
+                                    localDetails?.year?.takeIf { it.isNotBlank() }?.let {
+                                        stringResource(R.string.sort_by_year) to it
+                                    },
+                                    localDetails?.composer?.takeIf { it.isNotBlank() }?.let {
+                                        stringResource(R.string.local_files_composer) to it
+                                    },
+                                    localDetails?.trackNumber?.takeIf { it.isNotBlank() }?.let {
+                                        stringResource(R.string.local_files_track_number) to it
+                                    },
+                                    localDetails?.discNumber?.takeIf { it.isNotBlank() }?.let {
+                                        stringResource(R.string.local_files_disc_number) to it
+                                    },
+                                    localCachedItem?.folderPath?.takeIf { it.isNotBlank() }?.let {
+                                        stringResource(R.string.local_files_folder_label) to it
+                                    },
+                                    localDetails?.fileName?.takeIf { it.isNotBlank() }?.let {
+                                        stringResource(R.string.local_files_file_name) to it
+                                    },
                                 )
-                            } else {
-                                Card(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-                                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                                ) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(16.dp),
-                                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                                CompactInfoGrid(items = tagItems, onCopy = copyToClip)
+
+                                localDetails?.embeddedLyrics?.takeIf { it.isNotBlank() }?.let { embeddedText ->
+                                    Card(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                                     ) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(16.dp),
+                                            verticalArrangement = Arrangement.spacedBy(12.dp)
                                         ) {
-                                            Text(
-                                                text = stringResource(R.string.description),
-                                                style = MaterialTheme.typography.titleMedium,
-                                                fontWeight = FontWeight.SemiBold
-                                            )
-                                            if (descriptionText != null) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = stringResource(R.string.local_files_embedded_lyrics),
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
                                                 OutlinedButton(
-                                                    onClick = { copyToClip(descriptionText) },
+                                                    onClick = { copyToClip(embeddedText) },
                                                     modifier = Modifier
                                                         .minimumInteractiveComponentSize()
                                                         .testTag("media_info_copy_description_button")
@@ -410,21 +512,85 @@ fun ColumnScope.ShowMediaInfo(videoId: String, onClose: () -> Unit) {
                                                     Text(stringResource(R.string.action_copy))
                                                 }
                                             }
-                                        }
-                                        if (descriptionText != null) {
                                             SelectionContainer {
                                                 Text(
-                                                    text = descriptionText,
+                                                    text = embeddedText,
                                                     style = MaterialTheme.typography.bodyMedium,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
                                             }
-                                        } else {
-                                            Text(
-                                                text = unk,
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
+                                        }
+                                    }
+                                }
+                            } else {
+                                CompactInfoGrid(
+                                    items = listOf(
+                                        stringResource(R.string.song_title) to (song?.title ?: mediaInfo?.title ?: unk),
+                                        stringResource(R.string.artists) to displayArtists,
+                                        stringResource(R.string.media_id) to videoId
+                                    ),
+                                    onCopy = copyToClip
+                                )
+
+                                val descriptionText = mediaInfo?.description?.trim()?.takeIf { it.isNotEmpty() }
+                                if (isMediaInfoLoading && mediaInfo == null) {
+                                    PendingCard(stringResource(R.string.description), wait)
+                                } else if (mediaInfoError && mediaInfo == null) {
+                                    RetryInfoCard(
+                                        title = stringResource(R.string.description),
+                                        message = stringResource(R.string.error),
+                                        onRetry = { retryNonce++ }
+                                    )
+                                } else {
+                                    Card(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                                    ) {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(16.dp),
+                                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = stringResource(R.string.description),
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+                                                if (descriptionText != null) {
+                                                    OutlinedButton(
+                                                        onClick = { copyToClip(descriptionText) },
+                                                        modifier = Modifier
+                                                            .minimumInteractiveComponentSize()
+                                                            .testTag("media_info_copy_description_button")
+                                                    ) {
+                                                        Icon(painterResource(R.drawable.content_copy), null)
+                                                        Spacer(Modifier.width(8.dp))
+                                                        Text(stringResource(R.string.action_copy))
+                                                    }
+                                                }
+                                            }
+                                            if (descriptionText != null) {
+                                                SelectionContainer {
+                                                    Text(
+                                                        text = descriptionText,
+                                                        style = MaterialTheme.typography.bodyMedium,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                            } else {
+                                                Text(
+                                                    text = unk,
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -432,20 +598,66 @@ fun ColumnScope.ShowMediaInfo(videoId: String, onClose: () -> Unit) {
                         }
 
                         Tab.Details -> {
-                            val det = listOfNotNull(
-                                format?.itag?.let { stringResource(R.string.itag) to it.toString() },
-                                format?.mimeType?.takeIf { it.isNotBlank() }?.let { stringResource(R.string.mime_type) to it },
-                                format?.codecs?.takeIf { it.isNotBlank() }?.let { stringResource(R.string.codecs) to it },
-                                format?.bitrate?.takeIf { it > 0 }?.let { stringResource(R.string.bitrate) to "${it / 1000} Kbps" },
-                                format?.sampleRate?.takeIf { it > 0 }?.let { stringResource(R.string.sample_rate) to "$it Hz" },
-                                format?.loudnessDb?.let {
-                                    stringResource(R.string.loudness) to String.format(Locale.US, "%s%.1f dB", if (it > 0) "+" else "", it)
-                                },
-                                player?.volume?.let { stringResource(R.string.volume) to "${(it * 100).toInt()}%" },
-                                format?.contentLength?.takeIf { it > 0 }?.let {
-                                    stringResource(R.string.file_size) to Formatter.formatShortFileSize(ctx, it)
-                                }
-                            )
+                            val det = if (isLocal) {
+                                val d = localDetails
+                                val cached = localCachedItem
+                                val durationMs = d?.durationMs
+                                    ?: cached?.durationSec?.takeIf { it > 0 }?.times(1000L)
+                                val sizeBytes = d?.sizeBytes ?: cached?.sizeBytes?.takeIf { it > 0L }
+                                val resolution = if (d?.videoWidth != null && d.videoHeight != null) {
+                                    "${d.videoWidth} × ${d.videoHeight}"
+                                } else null
+                                listOfNotNull(
+                                    (d?.mimeType ?: cached?.mimeType)?.takeIf { it.isNotBlank() }?.let {
+                                        stringResource(R.string.mime_type) to it
+                                    },
+                                    d?.audioCodec?.takeIf { it.isNotBlank() }?.let {
+                                        stringResource(R.string.local_files_audio_codec) to it
+                                    },
+                                    d?.videoCodec?.takeIf { it.isNotBlank() }?.let {
+                                        stringResource(R.string.local_files_video_codec) to it
+                                    },
+                                    resolution?.let {
+                                        stringResource(R.string.local_files_resolution) to it
+                                    },
+                                    d?.frameRate?.takeIf { it > 0 }?.let {
+                                        stringResource(R.string.local_files_frame_rate) to "$it fps"
+                                    },
+                                    d?.bitrateBps?.takeIf { it > 0 }?.let {
+                                        stringResource(R.string.bitrate) to "${it / 1000} Kbps"
+                                    },
+                                    d?.sampleRateHz?.takeIf { it > 0 }?.let {
+                                        stringResource(R.string.sample_rate) to "$it Hz"
+                                    },
+                                    d?.channelCount?.takeIf { it > 0 }?.let {
+                                        stringResource(R.string.local_files_channels) to it.toString()
+                                    },
+                                    durationMs?.takeIf { it > 0L }?.let {
+                                        stringResource(R.string.local_files_sort_duration) to com.cgens67.avidtune.utils.makeTimeString(it)
+                                    },
+                                    sizeBytes?.takeIf { it > 0L }?.let {
+                                        stringResource(R.string.file_size) to Formatter.formatShortFileSize(ctx, it)
+                                    },
+                                    player?.volume?.let {
+                                        stringResource(R.string.volume) to "${(it * 100).toInt()}%"
+                                    },
+                                )
+                            } else {
+                                listOfNotNull(
+                                    format?.itag?.let { stringResource(R.string.itag) to it.toString() },
+                                    format?.mimeType?.takeIf { it.isNotBlank() }?.let { stringResource(R.string.mime_type) to it },
+                                    format?.codecs?.takeIf { it.isNotBlank() }?.let { stringResource(R.string.codecs) to it },
+                                    format?.bitrate?.takeIf { it > 0 }?.let { stringResource(R.string.bitrate) to "${it / 1000} Kbps" },
+                                    format?.sampleRate?.takeIf { it > 0 }?.let { stringResource(R.string.sample_rate) to "$it Hz" },
+                                    format?.loudnessDb?.let {
+                                        stringResource(R.string.loudness) to String.format(Locale.US, "%s%.1f dB", if (it > 0) "+" else "", it)
+                                    },
+                                    player?.volume?.let { stringResource(R.string.volume) to "${(it * 100).toInt()}%" },
+                                    format?.contentLength?.takeIf { it > 0 }?.let {
+                                        stringResource(R.string.file_size) to Formatter.formatShortFileSize(ctx, it)
+                                    }
+                                )
+                            }
                             if (det.isEmpty()) {
                                 PendingCard(stringResource(R.string.details), wait)
                             } else {

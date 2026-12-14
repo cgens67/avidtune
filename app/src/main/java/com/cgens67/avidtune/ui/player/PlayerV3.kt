@@ -63,6 +63,7 @@ import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.Usb
+import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -137,6 +138,9 @@ import com.cgens67.avidtune.constants.PlayerBackgroundStyle
 import com.cgens67.avidtune.constants.PlayerBackgroundStyleKey
 import com.cgens67.avidtune.extensions.currentMetadata
 import com.cgens67.avidtune.extensions.metadata
+import com.cgens67.avidtune.local.isLocalMediaId
+import com.cgens67.avidtune.local.localAlbumRoute
+import com.cgens67.avidtune.local.localArtistRoute
 import com.cgens67.avidtune.models.MediaMetadata
 import com.cgens67.avidtune.playback.AudioOutputKind
 import com.cgens67.avidtune.playback.EcosystemStatusUi
@@ -603,7 +607,7 @@ fun PlayerV3(
                 .windowInsetsPadding(WindowInsets.systemBars)
                 .padding(horizontal = 20.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
+            verticalArrangement = Arrangement.Top
         ) {
             // Top Bar
             Row(
@@ -636,11 +640,11 @@ fun PlayerV3(
                     onClick = {
                         menuState.show {
                             PlayerMenu(
-                                mediaMetadata = mediaMetadata,
+                                mediaMetadata = resolvedMetadata ?: mediaMetadata,
                                 navController = navController,
                                 playerBottomSheetState = state,
                                 onShowDetailsDialog = {
-                                    mediaMetadata?.id?.let {
+                                    (resolvedMetadata ?: mediaMetadata)?.id?.let {
                                         bottomSheetPageState.show {
                                             ShowMediaInfo(it) { bottomSheetPageState.dismiss() }
                                         }
@@ -661,27 +665,35 @@ fun PlayerV3(
                 }
             }
 
+            Spacer(Modifier.height(10.dp))
+
             val showsVideo = rememberShowsMusicVideo(mediaMetadata)
             val videoAspect by MusicVideoEngine.aspect.collectAsState()
             val animatedAspect by animateFloatAsState(
-                targetValue = if (showsVideo) videoAspect.coerceAtLeast(1f) else 1f,
+                targetValue = if (showsVideo) videoAspect.coerceAtLeast(0.75f) else 1f,
                 animationSpec = tween(durationMillis = 300),
                 label = "v3PortraitAspect"
             )
 
             // Artwork Section
-            Box(
+            BoxWithConstraints(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1.25f, fill = error != null)
-                    .let { if (error == null) it.aspectRatio(animatedAspect) else it },
+                    .weight(1f)
+                    .fillMaxWidth(),
                 contentAlignment = Alignment.Center
             ) {
+                val (artWidth, artHeight) = if (error != null) {
+                    maxWidth to maxHeight
+                } else if (maxWidth / animatedAspect <= maxHeight) {
+                    maxWidth to (maxWidth / animatedAspect)
+                } else {
+                    (maxHeight * animatedAspect) to maxHeight
+                }
+
                 androidx.compose.animation.AnimatedVisibility(
                     visible = error == null,
                     enter = fadeIn(),
                     exit = fadeOut(),
-                    modifier = Modifier.fillMaxSize()
                 ) {
                     ArtworkWithGestureBox(
                         mediaMetadata = mediaMetadata,
@@ -712,7 +724,7 @@ fun PlayerV3(
                         },
                         onOpenFullscreenVideo = onOpenFullscreenVideo,
                         onOpenVideoQuality = onOpenVideoQuality,
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.size(width = artWidth, height = artHeight)
                     )
                 }
 
@@ -993,6 +1005,7 @@ private fun TitleAndSquircleActionsRow(
                 .weight(1f)
                 .padding(end = 12.dp)
         ) {
+            val isLocalTrack = isLocalMediaId(mediaMetadata?.id)
             Text(
                 text = mediaMetadata?.title ?: stringResource(R.string.unknown),
                 style = MaterialTheme.typography.titleLarge,
@@ -1006,14 +1019,22 @@ private fun TitleAndSquircleActionsRow(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = {
-                            mediaMetadata?.album?.id?.let { albumId ->
-                                state.collapseSoft()
-                                val dest = if (albumId.startsWith("MPSP")) {
-                                    "online_playlist/$albumId"
-                                } else {
-                                    "album/$albumId"
+                            if (isLocalTrack) {
+                                val localAlbumTitle = mediaMetadata?.album?.title?.takeIf { it.isNotBlank() }
+                                if (localAlbumTitle != null) {
+                                    state.collapseSoft()
+                                    navController.navigate(localAlbumRoute(localAlbumTitle))
                                 }
-                                navController.navigate(dest)
+                            } else {
+                                mediaMetadata?.album?.id?.takeIf { it.isNotBlank() }?.let { albumId ->
+                                    state.collapseSoft()
+                                    val dest = if (albumId.startsWith("MPSP")) {
+                                        "online_playlist/$albumId"
+                                    } else {
+                                        "album/$albumId"
+                                    }
+                                    navController.navigate(dest)
+                                }
                             }
                         }
                     )
@@ -1021,11 +1042,11 @@ private fun TitleAndSquircleActionsRow(
             Spacer(Modifier.height(3.dp))
 
             val artistsList = mediaMetadata?.artists.orEmpty()
-            val annotatedArtistString = remember(artistsList, adaptiveSecondary) {
+            val annotatedArtistString = remember(artistsList, adaptiveSecondary, isLocalTrack) {
                 buildAnnotatedString {
                     artistsList.forEachIndexed { index, artist ->
-                        val tag = "artist_${artist.id.orEmpty()}"
-                        pushStringAnnotation(tag = tag, annotation = artist.id.orEmpty())
+                        val annotationValue = if (isLocalTrack) artist.name else artist.id.orEmpty()
+                        pushStringAnnotation(tag = "artist_$index", annotation = annotationValue)
                         withStyle(SpanStyle(color = adaptiveSecondary, fontSize = 14.sp, fontWeight = FontWeight.Medium)) {
                             append(artist.name)
                         }
@@ -1123,34 +1144,59 @@ private fun TitleAndSquircleActionsRow(
                                     val tapPosition = clickOffset
                                     val layout = layoutResult
                                     var navigated = false
-                                    if (tapPosition != null && layout != null) {
-                                        val offset = layout.getOffsetForPosition(tapPosition)
-                                        annotatedArtistString.getStringAnnotations(offset, offset)
-                                            .firstOrNull()
-                                            ?.let { ann ->
-                                                val artistId = ann.item
-                                                if (artistId.isNotBlank()) {
-                                                    val dest = when {
-                                                        artistId.startsWith("MPSP") -> "online_playlist/$artistId"
-                                                        artistId.startsWith("MPREb_") -> "album/$artistId"
-                                                        else -> "artist/$artistId"
+                                    if (isLocalTrack) {
+                                        if (tapPosition != null && layout != null) {
+                                            val offset = layout.getOffsetForPosition(tapPosition)
+                                            annotatedArtistString.getStringAnnotations(offset, offset)
+                                                .firstOrNull()
+                                                ?.let { ann ->
+                                                    val value = ann.item.trim()
+                                                    if (value.isNotEmpty() && value != "Local file") {
+                                                        navController.navigate(localArtistRoute(value))
+                                                        state.collapseSoft()
+                                                        navigated = true
                                                     }
-                                                    navController.navigate(dest)
-                                                    state.collapseSoft()
-                                                    navigated = true
                                                 }
+                                        }
+                                        if (!navigated) {
+                                            val firstArtist = artistsList.firstOrNull {
+                                                it.name.isNotBlank() && it.name != "Local file"
+                                            }?.name
+                                            if (firstArtist != null) {
+                                                navController.navigate(localArtistRoute(firstArtist))
+                                                state.collapseSoft()
                                             }
-                                    }
-                                    if (!navigated) {
-                                        val firstId = artistsList.firstOrNull { !it.id.isNullOrBlank() }?.id
-                                        if (!firstId.isNullOrBlank()) {
-                                            val dest = when {
-                                                firstId.startsWith("MPSP") -> "online_playlist/$firstId"
-                                                firstId.startsWith("MPREb_") -> "album/$firstId"
-                                                else -> "artist/$firstId"
+                                        }
+                                    } else {
+                                        if (tapPosition != null && layout != null) {
+                                            val offset = layout.getOffsetForPosition(tapPosition)
+                                            annotatedArtistString.getStringAnnotations(offset, offset)
+                                                .firstOrNull()
+                                                ?.let { ann ->
+                                                    val artistId = ann.item
+                                                    if (artistId.isNotBlank()) {
+                                                        val dest = when {
+                                                            artistId.startsWith("MPSP") -> "online_playlist/$artistId"
+                                                            artistId.startsWith("MPREb_") -> "album/$artistId"
+                                                            else -> "artist/$artistId"
+                                                        }
+                                                        navController.navigate(dest)
+                                                        state.collapseSoft()
+                                                        navigated = true
+                                                    }
+                                                }
+                                        }
+                                        if (!navigated) {
+                                            val firstId = artistsList.firstOrNull { !it.id.isNullOrBlank() }?.id
+                                            if (!firstId.isNullOrBlank()) {
+                                                val dest = when {
+                                                    firstId.startsWith("MPSP") -> "online_playlist/$firstId"
+                                                    firstId.startsWith("MPREb_") -> "album/$firstId"
+                                                    else -> "artist/$firstId"
+                                                }
+                                                navController.navigate(dest)
+                                                state.collapseSoft()
                                             }
-                                            navController.navigate(dest)
-                                            state.collapseSoft()
                                         }
                                     }
                                 }
@@ -1379,13 +1425,15 @@ private fun PlayerV3ExpressiveBottomControls(
             )
         }
 
-        // 2. Large Expressive Transport Row: [ Prev ] [  Play/Pause  ] [ Next ]
-        Row(
+        // 2. Large Expressive Transport ButtonGroup: [ Prev ] [  Play/Pause  ] [ Next ]
+        val prevInteraction = remember { MutableInteractionSource() }
+        val playInteraction = remember { MutableInteractionSource() }
+        val nextInteraction = remember { MutableInteractionSource() }
+        ButtonGroup(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(transportHeight),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
         ) {
             SquircleExpressiveButton(
                 onClick = {
@@ -1396,8 +1444,10 @@ private fun PlayerV3ExpressiveBottomControls(
                 containerColor = sideButtonContainerColor,
                 restCornerRadius = 26.dp,
                 pressedCornerRadius = 16.dp,
+                interactionSource = prevInteraction,
                 modifier = Modifier
                     .weight(1f)
+                    .animateWidth(prevInteraction)
                     .fillMaxHeight()
                     .testTag("player_v3_prev_button"),
             ) {
@@ -1418,8 +1468,10 @@ private fun PlayerV3ExpressiveBottomControls(
                 containerColor = playButtonContainerColor,
                 restCornerRadius = 28.dp,
                 pressedCornerRadius = 18.dp,
+                interactionSource = playInteraction,
                 modifier = Modifier
                     .weight(1.32f)
+                    .animateWidth(playInteraction)
                     .fillMaxHeight()
                     .testTag("player_v3_play_pause_button"),
             ) {
@@ -1446,8 +1498,10 @@ private fun PlayerV3ExpressiveBottomControls(
                 containerColor = sideButtonContainerColor,
                 restCornerRadius = 26.dp,
                 pressedCornerRadius = 16.dp,
+                interactionSource = nextInteraction,
                 modifier = Modifier
                     .weight(1f)
+                    .animateWidth(nextInteraction)
                     .fillMaxHeight()
                     .testTag("player_v3_next_button"),
             ) {
@@ -1460,14 +1514,16 @@ private fun PlayerV3ExpressiveBottomControls(
             }
         }
 
-        // 3. Volume Pill Cluster Row: ( Mute ) [ Vol Down ] [ Vol Up ]
+        // 3. Volume Pill Cluster ButtonGroup: ( Mute ) [ Vol Down ] [ Vol Up ]
         val effectiveMuted = isMuted || playerVolume <= 0.001f
-        Row(
+        val muteInteraction = remember { MutableInteractionSource() }
+        val volDownInteraction = remember { MutableInteractionSource() }
+        val volUpInteraction = remember { MutableInteractionSource() }
+        ButtonGroup(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(volumeHeight),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
         ) {
             SquircleExpressiveButton(
                 onClick = {
@@ -1482,8 +1538,11 @@ private fun PlayerV3ExpressiveBottomControls(
                 },
                 restCornerRadius = 26.dp,
                 pressedCornerRadius = 18.dp,
+                interactionSource = muteInteraction,
                 modifier = Modifier
-                    .size(volumeHeight)
+                    .width(volumeHeight)
+                    .animateWidth(muteInteraction)
+                    .fillMaxHeight()
                     .testTag("player_v3_mute_button"),
             ) {
                 Icon(
@@ -1507,8 +1566,10 @@ private fun PlayerV3ExpressiveBottomControls(
                 containerColor = volumePillContainerColor,
                 restCornerRadius = 26.dp,
                 pressedCornerRadius = 16.dp,
+                interactionSource = volDownInteraction,
                 modifier = Modifier
                     .weight(1f)
+                    .animateWidth(volDownInteraction)
                     .fillMaxHeight()
                     .testTag("player_v3_volume_down_button"),
             ) {
@@ -1529,8 +1590,10 @@ private fun PlayerV3ExpressiveBottomControls(
                 containerColor = volumePillContainerColor,
                 restCornerRadius = 26.dp,
                 pressedCornerRadius = 16.dp,
+                interactionSource = volUpInteraction,
                 modifier = Modifier
                     .weight(1f)
+                    .animateWidth(volUpInteraction)
                     .fillMaxHeight()
                     .testTag("player_v3_volume_up_button"),
             ) {
@@ -1640,9 +1703,9 @@ private fun SquircleExpressiveButton(
     restCornerRadius: Dp,
     pressedCornerRadius: Dp,
     modifier: Modifier = Modifier,
+    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
     val cornerRadius by animateDpAsState(
@@ -1653,20 +1716,11 @@ private fun SquircleExpressiveButton(
         ),
         label = "squircleCorner",
     )
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed && enabled) 0.96f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
-        label = "squircleScale",
-    )
 
     val shape = RoundedCornerShape(cornerRadius)
 
     Box(
         modifier = modifier
-            .scale(scale)
             .clip(shape)
             .background(containerColor, shape)
             .clickable(

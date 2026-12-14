@@ -1764,14 +1764,22 @@ fun PlayerTitleSection(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
                 onClick = {
-                    mediaMetadata.album?.id?.let { albumId ->
-                        state.collapseSoft()
-                        val dest = if (albumId.startsWith("MPSP")) {
-                            "online_playlist/$albumId"
-                        } else {
-                            "album/$albumId"
+                    if (com.cgens67.avidtune.local.isLocalMediaId(mediaMetadata.id)) {
+                        val localAlbumTitle = mediaMetadata.album?.title?.takeIf { it.isNotBlank() }
+                        if (localAlbumTitle != null) {
+                            state.collapseSoft()
+                            navController.navigate(com.cgens67.avidtune.local.localAlbumRoute(localAlbumTitle))
                         }
-                        navController.navigate(dest)
+                    } else {
+                        mediaMetadata.album?.id?.takeIf { it.isNotBlank() }?.let { albumId ->
+                            state.collapseSoft()
+                            val dest = if (albumId.startsWith("MPSP")) {
+                                "online_playlist/$albumId"
+                            } else {
+                                "album/$albumId"
+                            }
+                            navController.navigate(dest)
+                        }
                     }
                 },
                 onLongClick = {
@@ -1787,8 +1795,8 @@ fun PlayerTitleSection(
     val annotatedString = remember(artistsList, secondaryTextColor) {
         buildAnnotatedString {
             artistsList.forEachIndexed { index, artist ->
-                val tag = "artist_${artist.id.orEmpty()}"
-                pushStringAnnotation(tag = tag, annotation = artist.id.orEmpty())
+                val tag = "artist_${artist.id ?: artist.name}"
+                pushStringAnnotation(tag = tag, annotation = artist.id ?: artist.name)
                 withStyle(SpanStyle(color = secondaryTextColor, fontSize = 14.sp, fontWeight = FontWeight.Medium)) {
                     append(artist.name)
                 }
@@ -1883,34 +1891,55 @@ fun PlayerTitleSection(
                             val tapPosition = clickOffset
                             val layout = layoutResult
                             var navigated = false
+                            val isLocal = com.cgens67.avidtune.local.isLocalMediaId(mediaMetadata.id)
                             if (tapPosition != null && layout != null) {
                                 val offset = layout.getOffsetForPosition(tapPosition)
                                 annotatedString.getStringAnnotations(offset, offset)
                                     .firstOrNull()
                                     ?.let { ann ->
-                                        val artistId = ann.item
-                                        if (artistId.isNotBlank()) {
-                                            val dest = when {
-                                                artistId.startsWith("MPSP") -> "online_playlist/$artistId"
-                                                artistId.startsWith("MPREb_") -> "album/$artistId"
-                                                else -> "artist/$artistId"
+                                        val value = ann.item
+                                        if (isLocal) {
+                                            if (value.isNotBlank()) {
+                                                navController.navigate(com.cgens67.avidtune.local.localArtistRoute(value))
+                                                state.collapseSoft()
+                                                navigated = true
                                             }
-                                            navController.navigate(dest)
-                                            state.collapseSoft()
-                                            navigated = true
+                                        } else {
+                                            val matchedArtist = artistsList.firstOrNull {
+                                                it.id == value || it.name == value
+                                            }
+                                            val artistId = matchedArtist?.id
+                                            if (!artistId.isNullOrBlank()) {
+                                                val dest = when {
+                                                    artistId.startsWith("MPSP") -> "online_playlist/$artistId"
+                                                    artistId.startsWith("MPREb_") -> "album/$artistId"
+                                                    else -> "artist/$artistId"
+                                                }
+                                                navController.navigate(dest)
+                                                state.collapseSoft()
+                                                navigated = true
+                                            }
                                         }
                                     }
                             }
                             if (!navigated) {
-                                val firstId = artistsList.firstOrNull { !it.id.isNullOrBlank() }?.id
-                                if (!firstId.isNullOrBlank()) {
-                                    val dest = when {
-                                        firstId.startsWith("MPSP") -> "online_playlist/$firstId"
-                                        firstId.startsWith("MPREb_") -> "album/$firstId"
-                                        else -> "artist/$firstId"
+                                if (isLocal) {
+                                    val firstArtist = artistsList.firstOrNull { it.name.isNotBlank() }?.name
+                                    if (!firstArtist.isNullOrBlank()) {
+                                        navController.navigate(com.cgens67.avidtune.local.localArtistRoute(firstArtist))
+                                        state.collapseSoft()
                                     }
-                                    navController.navigate(dest)
-                                    state.collapseSoft()
+                                } else {
+                                    val firstId = artistsList.firstOrNull { !it.id.isNullOrBlank() }?.id
+                                    if (!firstId.isNullOrBlank()) {
+                                        val dest = when {
+                                            firstId.startsWith("MPSP") -> "online_playlist/$firstId"
+                                            firstId.startsWith("MPREb_") -> "album/$firstId"
+                                            else -> "artist/$firstId"
+                                        }
+                                        navController.navigate(dest)
+                                        state.collapseSoft()
+                                    }
                                 }
                             }
                         },

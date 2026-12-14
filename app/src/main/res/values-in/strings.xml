@@ -1647,6 +1647,18 @@ sudah siap.</string>
         <item quantity="one">%d album</item>
         <item quantity="other">%d album</item>
     </plurals>
+    <plurals name="n_release">
+        <item quantity="one">%d rilisan</item>
+        <item quantity="other">%d rilisan</item>
+    </plurals>
+    <plurals name="n_ep">
+        <item quantity="one">%d EP</item>
+        <item quantity="other">%d EP</item>
+    </plurals>
+    <plurals name="n_single">
+        <item quantity="one">%d single</item>
+        <item quantity="other">%d single</item>
+    </plurals>
     <plurals name="n_playlist">
         <item quantity="one">%d daftar putar</item>
         <item quantity="other">%d daftar putar</item>
@@ -1877,4 +1889,28 @@ sudah siap.</string>
     <string name="local_video_rewind">Mundur 10 detik</string>
     <string name="local_video_forward">Maju 10 detik</string>
     <string name="local_video_error">Tidak dapat memutar file video lokal ini</string>
+    <string name="local_liked_title">File lokal yang disukai</string>
+    <string name="local_liked_empty">Belum ada lagu lokal yang disukai</string>
+    <string name="local_liked_empty_desc">Ketuk ikon hati pada lagu lokal mana pun untuk menyimpannya di koleksi ini.</string>
+    <string name="local_album_tracks">Album lokal</string>
+    <string name="local_artist_tracks">Artis lokal</string>
+    <string name="local_artist_albums">Album</string>
+    <string name="local_files_video_discovery_title">Temukan video di perangkat ini</string>
+    <string name="local_files_video_discovery_desc">Android membatasi pemindaian video di latar belakang kecuali Anda menautkan folder atau memilih video. Tautkan Movies atau Downloads sekali untuk menyertakan semua video di dalamnya secara otomatis.</string>
+    <string name="local_files_album_artist">Artis album</string>
+    <string name="local_files_composer">Komposer</string>
+    <string name="local_files_genre">Genre</string>
+    <string name="local_files_track_number">Trek</string>
+    <string name="local_files_disc_number">Disk</string>
+    <string name="local_files_file_name">Nama file</string>
+    <string name="local_files_folder_label">Folder</string>
+    <string name="local_files_audio_codec">Codec audio</string>
+    <string name="local_files_video_codec">Codec video</string>
+    <string name="local_files_resolution">Resolusi</string>
+    <string name="local_files_frame_rate">Frame rate</string>
+    <string name="local_files_channels">Saluran</string>
+    <string name="local_files_embedded_lyrics">Lirik tertanam</string>
+    <string name="local_files_details">Detail file</string>
+    <string name="local_files_album_unknown">Tidak ada trek lokal yang ditemukan untuk album ini</string>
+    <string name="local_files_artist_unknown">Tidak ada trek lokal yang ditemukan untuk artis ini</string>
 </resources>

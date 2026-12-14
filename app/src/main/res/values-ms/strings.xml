@@ -1629,6 +1629,18 @@
         <item quantity="one">%d album</item>
         <item quantity="other">%d album</item>
     </plurals>
+    <plurals name="n_release">
+        <item quantity="one">%d keluaran</item>
+        <item quantity="other">%d keluaran</item>
+    </plurals>
+    <plurals name="n_ep">
+        <item quantity="one">%d EP</item>
+        <item quantity="other">%d EP</item>
+    </plurals>
+    <plurals name="n_single">
+        <item quantity="one">%d single</item>
+        <item quantity="other">%d single</item>
+    </plurals>
     <plurals name="n_playlist">
         <item quantity="one">%d senarai main</item>
         <item quantity="other">%d senarai main</item>
@@ -1855,4 +1867,28 @@
     <string name="local_video_rewind">Undur 10 saat</string>
     <string name="local_video_forward">Maju 10 saat</string>
     <string name="local_video_error">Tidak dapat memainkan fail video setempat ini</string>
+    <string name="local_liked_title">Fail setempat yang disukai</string>
+    <string name="local_liked_empty">Belum ada lagu setempat yang disukai</string>
+    <string name="local_liked_empty_desc">Ketik ikon hati pada mana-mana lagu setempat untuk menyimpannya dalam koleksi ini.</string>
+    <string name="local_album_tracks">Album setempat</string>
+    <string name="local_artist_tracks">Artis setempat</string>
+    <string name="local_artist_albums">Album</string>
+    <string name="local_files_video_discovery_title">Cari video pada peranti ini</string>
+    <string name="local_files_video_discovery_desc">Android mengehadkan pengimbasan video latar belakang melainkan anda memautkan folder atau memilih video. Pautkan folder Filem atau Muat turun sekali untuk menyertakan setiap video di dalamnya secara automatik.</string>
+    <string name="local_files_album_artist">Artis album</string>
+    <string name="local_files_composer">Komposer</string>
+    <string name="local_files_genre">Genre</string>
+    <string name="local_files_track_number">Trek</string>
+    <string name="local_files_disc_number">Cakera</string>
+    <string name="local_files_file_name">Nama fail</string>
+    <string name="local_files_folder_label">Folder</string>
+    <string name="local_files_audio_codec">Kodek audio</string>
+    <string name="local_files_video_codec">Kodek video</string>
+    <string name="local_files_resolution">Resolusi</string>
+    <string name="local_files_frame_rate">Kadar bingkai</string>
+    <string name="local_files_channels">Saluran</string>
+    <string name="local_files_embedded_lyrics">Lirik terbenam</string>
+    <string name="local_files_details">Butiran fail</string>
+    <string name="local_files_album_unknown">Tiada trek setempat ditemui untuk album ini</string>
+    <string name="local_files_artist_unknown">Tiada trek setempat ditemui untuk artis ini</string>
 </resources>

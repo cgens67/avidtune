@@ -148,6 +148,18 @@
         <item quantity="one">%d álbum</item>
         <item quantity="other">%d álbuns</item>
     </plurals>
+    <plurals name="n_release">
+        <item quantity="one">%d lançamento</item>
+        <item quantity="other">%d lançamentos</item>
+    </plurals>
+    <plurals name="n_ep">
+        <item quantity="one">%d EP</item>
+        <item quantity="other">%d EPs</item>
+    </plurals>
+    <plurals name="n_single">
+        <item quantity="one">%d single</item>
+        <item quantity="other">%d singles</item>
+    </plurals>
     <plurals name="n_playlist">
         <item quantity="one">%d playlist</item>
         <item quantity="other">%d playlists</item>
@@ -1858,4 +1870,28 @@
     <string name="local_video_rewind">Voltar 10 segundos</string>
     <string name="local_video_forward">Avançar 10 segundos</string>
     <string name="local_video_error">Não foi possível reproduzir este arquivo de vídeo local</string>
+    <string name="local_liked_title">Arquivos locais curtidos</string>
+    <string name="local_liked_empty">Nenhuma música local curtida ainda</string>
+    <string name="local_liked_empty_desc">Toque no ícone de coração em qualquer música local para guardá-la nesta coleção.</string>
+    <string name="local_album_tracks">Álbum local</string>
+    <string name="local_artist_tracks">Artista local</string>
+    <string name="local_artist_albums">Álbuns</string>
+    <string name="local_files_video_discovery_title">Encontrar vídeos neste dispositivo</string>
+    <string name="local_files_video_discovery_desc">O Android restringe a busca de vídeos em segundo plano, a menos que você vincule uma pasta ou escolha vídeos. Vincule Filmes ou Downloads uma vez para incluir automaticamente todos os vídeos dentro.</string>
+    <string name="local_files_album_artist">Artista do álbum</string>
+    <string name="local_files_composer">Compositor</string>
+    <string name="local_files_genre">Gênero</string>
+    <string name="local_files_track_number">Faixa</string>
+    <string name="local_files_disc_number">Disco</string>
+    <string name="local_files_file_name">Nome do arquivo</string>
+    <string name="local_files_folder_label">Pasta</string>
+    <string name="local_files_audio_codec">Codec de áudio</string>
+    <string name="local_files_video_codec">Codec de vídeo</string>
+    <string name="local_files_resolution">Resolução</string>
+    <string name="local_files_frame_rate">Taxa de quadros</string>
+    <string name="local_files_channels">Canais</string>
+    <string name="local_files_embedded_lyrics">Letra incorporada</string>
+    <string name="local_files_details">Detalhes do arquivo</string>
+    <string name="local_files_album_unknown">Nenhuma faixa local encontrada para este álbum</string>
+    <string name="local_files_artist_unknown">Nenhuma faixa local encontrada para este artista</string>
 </resources>

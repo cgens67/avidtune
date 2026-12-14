@@ -50,17 +50,22 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.AudioFile
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
@@ -138,14 +143,20 @@ import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
+import com.cgens67.avidtune.LocalDatabase
 import com.cgens67.avidtune.LocalPlayerAwareWindowInsets
 import com.cgens67.avidtune.LocalPlayerConnection
 import com.cgens67.avidtune.R
+import com.cgens67.avidtune.local.LOCAL_LIKED_ROUTE
 import com.cgens67.avidtune.local.LinkedFolder
 import com.cgens67.avidtune.local.LocalMediaItem
 import com.cgens67.avidtune.local.LocalMediaManager
+import com.cgens67.avidtune.local.localAlbumRoute
+import com.cgens67.avidtune.local.localArtistRoute
 import com.cgens67.avidtune.playback.queues.ListQueue
 import com.cgens67.avidtune.ui.component.IconButton as AppIconButton
+import com.cgens67.avidtune.ui.component.LocalBottomSheetPageState
+import com.cgens67.avidtune.ui.menu.ShowMediaInfo
 import com.cgens67.avidtune.ui.screens.settings.formatStorageSize
 import com.cgens67.avidtune.ui.utils.backToMain
 import com.cgens67.avidtune.utils.makeTimeString
@@ -185,10 +196,14 @@ fun LocalMediaScreen(
     scrollBehavior: TopAppBarScrollBehavior,
 ) {
     val context = LocalContext.current
+    val database = LocalDatabase.current
     val coroutineScope = rememberCoroutineScope()
     val playerConnection = LocalPlayerConnection.current
+    val bottomSheetPageState = LocalBottomSheetPageState.current
     val currentMediaMetadata by (playerConnection?.mediaMetadata?.collectAsState()
         ?: remember { mutableStateOf(null) })
+    val likedLocalIds by database.likedLocalSongIds().collectAsState(initial = emptyList())
+    val likedIdSet = remember(likedLocalIds) { likedLocalIds.toSet() }
 
     var allItems by remember { mutableStateOf<List<LocalMediaItem>>(emptyList()) }
     var linkedFolders by remember { mutableStateOf<List<LinkedFolder>>(emptyList()) }
@@ -406,7 +421,7 @@ fun LocalMediaScreen(
                     ListQueue(
                         title = localQueueTitle,
                         items = ordered.map { LocalMediaManager.toAudioMediaItem(it) },
-                        position = index.toLong(),
+                        startIndex = index,
                     ),
                 )
             }
@@ -816,6 +831,131 @@ fun LocalMediaScreen(
                 }
             }
 
+            if (activeTab == LocalExplorerTab.ALL || activeTab == LocalExplorerTab.AUDIO) {
+                item(key = "local_liked_shortcut") {
+                    Surface(
+                        onClick = { navController.navigate(LOCAL_LIKED_ROUTE) },
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("local_files_liked_card"),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(MaterialTheme.colorScheme.errorContainer),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Favorite,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(1.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.local_liked_title),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    text = androidx.compose.ui.res.pluralStringResource(
+                                        R.plurals.n_song,
+                                        likedLocalIds.size,
+                                        likedLocalIds.size,
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.Rounded.ChevronRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (activeTab == LocalExplorerTab.VIDEO) {
+                item(key = "video_discovery_banner") {
+                    Surface(
+                        shape = RoundedCornerShape(22.dp),
+                        color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.72f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("local_files_video_discovery_card"),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.VideoFile,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                )
+                                Text(
+                                    text = stringResource(R.string.local_files_video_discovery_title),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                )
+                            }
+                            Text(
+                                text = stringResource(R.string.local_files_video_discovery_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f),
+                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Button(
+                                    onClick = {
+                                        linkFolderLauncher.launch(LocalMediaManager.createInitialFolderUri("Movies"))
+                                    },
+                                    shapes = pillShapes,
+                                    modifier = Modifier.testTag("local_files_link_movies_button"),
+                                ) {
+                                    Text(stringResource(R.string.local_files_link_folder))
+                                }
+                                FilledTonalButton(
+                                    onClick = {
+                                        pickVideosLauncher.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly),
+                                        )
+                                    },
+                                    shapes = pillShapes,
+                                    modifier = Modifier.testTag("local_files_video_pick_banner_button"),
+                                ) {
+                                    Text(stringResource(R.string.local_files_pick_videos))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             if (activeTab == LocalExplorerTab.FOLDERS && selectedFolderPath != null) {
                 item(key = "folder_breadcrumb") {
                     val folderAudio = filteredItems.filter { !it.isVideo }
@@ -1037,16 +1177,39 @@ fun LocalMediaScreen(
                     ) {
                         pair.forEach { item ->
                             val isActive = !item.isVideo && currentMediaMetadata?.id == item.playbackMediaId
+                            val isLiked = !item.isVideo && item.playbackMediaId in likedIdSet
                             ExplorerGridCard(
                                 item = item,
                                 isActive = isActive,
+                                isLiked = isLiked,
                                 onClick = { handleItemClick(item) },
+                                onToggleLike = if (!item.isVideo) {
+                                    {
+                                        coroutineScope.launch {
+                                            toggleLocalSongLike(database, item)
+                                        }
+                                    }
+                                } else null,
                                 onPlayNext = if (!item.isVideo) {
                                     { playerConnection?.playNext(LocalMediaManager.toAudioMediaItem(item)) }
                                 } else null,
                                 onAddToQueue = if (!item.isVideo) {
                                     { playerConnection?.addToQueue(listOf(LocalMediaManager.toAudioMediaItem(item))) }
                                 } else null,
+                                onViewAlbum = if (!item.isVideo && item.album.isNotBlank()) {
+                                    { navController.navigate(localAlbumRoute(item.album)) }
+                                } else null,
+                                onViewArtist = if (!item.isVideo && item.artist.isNotBlank()) {
+                                    {
+                                        val primary = splitLocalArtistTokens(item.artist).firstOrNull() ?: item.artist
+                                        navController.navigate(localArtistRoute(primary))
+                                    }
+                                } else null,
+                                onShowDetails = {
+                                    bottomSheetPageState.show {
+                                        ShowMediaInfo(item.playbackMediaId) { bottomSheetPageState.dismiss() }
+                                    }
+                                },
                                 onRemove = {
                                     coroutineScope.launch {
                                         allItems = LocalMediaManager.removeItem(context, item.uriString)
@@ -1066,16 +1229,39 @@ fun LocalMediaScreen(
                     key = { _, item -> item.uriString },
                 ) { _, item ->
                     val isActive = !item.isVideo && currentMediaMetadata?.id == item.playbackMediaId
+                    val isLiked = !item.isVideo && item.playbackMediaId in likedIdSet
                     ExplorerListRow(
                         item = item,
                         isActive = isActive,
+                        isLiked = isLiked,
                         onClick = { handleItemClick(item) },
+                        onToggleLike = if (!item.isVideo) {
+                            {
+                                coroutineScope.launch {
+                                    toggleLocalSongLike(database, item)
+                                }
+                            }
+                        } else null,
                         onPlayNext = if (!item.isVideo) {
                             { playerConnection?.playNext(LocalMediaManager.toAudioMediaItem(item)) }
                         } else null,
                         onAddToQueue = if (!item.isVideo) {
                             { playerConnection?.addToQueue(listOf(LocalMediaManager.toAudioMediaItem(item))) }
                         } else null,
+                        onViewAlbum = if (!item.isVideo && item.album.isNotBlank()) {
+                            { navController.navigate(localAlbumRoute(item.album)) }
+                        } else null,
+                        onViewArtist = if (!item.isVideo && item.artist.isNotBlank()) {
+                            {
+                                val primary = splitLocalArtistTokens(item.artist).firstOrNull() ?: item.artist
+                                navController.navigate(localArtistRoute(primary))
+                            }
+                        } else null,
+                        onShowDetails = {
+                            bottomSheetPageState.show {
+                                ShowMediaInfo(item.playbackMediaId) { bottomSheetPageState.dismiss() }
+                            }
+                        },
                         onRemove = {
                             coroutineScope.launch {
                                 allItems = LocalMediaManager.removeItem(context, item.uriString)
@@ -1185,9 +1371,14 @@ private fun ExplorerFolderRow(
 private fun ExplorerListRow(
     item: LocalMediaItem,
     isActive: Boolean,
+    isLiked: Boolean,
     onClick: () -> Unit,
+    onToggleLike: (() -> Unit)?,
     onPlayNext: (() -> Unit)?,
     onAddToQueue: (() -> Unit)?,
+    onViewAlbum: (() -> Unit)?,
+    onViewArtist: (() -> Unit)?,
+    onShowDetails: () -> Unit,
     onRemove: () -> Unit,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
@@ -1213,7 +1404,7 @@ private fun ExplorerListRow(
                 .fillMaxWidth()
                 .padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             LocalMediaThumbnailBox(
                 item = item,
@@ -1262,6 +1453,20 @@ private fun ExplorerListRow(
                 )
             }
 
+            onToggleLike?.let { toggle ->
+                IconButton(
+                    onClick = toggle,
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Icon(
+                        imageVector = if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                        contentDescription = stringResource(R.string.action_like),
+                        tint = if (isLiked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+
             Box {
                 IconButton(
                     onClick = { menuExpanded = true },
@@ -1277,6 +1482,9 @@ private fun ExplorerListRow(
                     onDismiss = { menuExpanded = false },
                     onPlayNext = onPlayNext,
                     onAddToQueue = onAddToQueue,
+                    onViewArtist = onViewArtist,
+                    onViewAlbum = onViewAlbum,
+                    onShowDetails = onShowDetails,
                     onRemove = onRemove,
                 )
             }
@@ -1288,9 +1496,14 @@ private fun ExplorerListRow(
 private fun ExplorerGridCard(
     item: LocalMediaItem,
     isActive: Boolean,
+    isLiked: Boolean,
     onClick: () -> Unit,
+    onToggleLike: (() -> Unit)?,
     onPlayNext: (() -> Unit)?,
     onAddToQueue: (() -> Unit)?,
+    onViewAlbum: (() -> Unit)?,
+    onViewArtist: (() -> Unit)?,
+    onShowDetails: () -> Unit,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -1325,6 +1538,21 @@ private fun ExplorerGridCard(
                     modifier = Modifier.fillMaxSize(),
                     cornerRadius = 14,
                 )
+                onToggleLike?.let { toggle ->
+                    IconButton(
+                        onClick = toggle,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .size(40.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                            contentDescription = stringResource(R.string.action_like),
+                            tint = if (isLiked) MaterialTheme.colorScheme.error else Color.White,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
                 if (item.durationSec > 0) {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
@@ -1386,6 +1614,9 @@ private fun ExplorerGridCard(
                         onDismiss = { menuExpanded = false },
                         onPlayNext = onPlayNext,
                         onAddToQueue = onAddToQueue,
+                        onViewArtist = onViewArtist,
+                        onViewAlbum = onViewAlbum,
+                        onShowDetails = onShowDetails,
                         onRemove = onRemove,
                     )
                 }
@@ -1444,6 +1675,9 @@ private fun LocalMediaItemDropdownMenu(
     onDismiss: () -> Unit,
     onPlayNext: (() -> Unit)?,
     onAddToQueue: (() -> Unit)?,
+    onViewArtist: (() -> Unit)?,
+    onViewAlbum: (() -> Unit)?,
+    onShowDetails: () -> Unit,
     onRemove: () -> Unit,
 ) {
     DropdownMenu(
@@ -1475,6 +1709,40 @@ private fun LocalMediaItemDropdownMenu(
                 },
             )
         }
+        onViewArtist?.let { action ->
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.view_artist)) },
+                leadingIcon = {
+                    Icon(Icons.Rounded.Person, contentDescription = null)
+                },
+                onClick = {
+                    onDismiss()
+                    action()
+                },
+            )
+        }
+        onViewAlbum?.let { action ->
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.view_album)) },
+                leadingIcon = {
+                    Icon(Icons.Rounded.Album, contentDescription = null)
+                },
+                onClick = {
+                    onDismiss()
+                    action()
+                },
+            )
+        }
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.local_files_details)) },
+            leadingIcon = {
+                Icon(Icons.Rounded.Info, contentDescription = null)
+            },
+            onClick = {
+                onDismiss()
+                onShowDetails()
+            },
+        )
         DropdownMenuItem(
             text = { Text(stringResource(R.string.local_files_remove_from_list)) },
             leadingIcon = {

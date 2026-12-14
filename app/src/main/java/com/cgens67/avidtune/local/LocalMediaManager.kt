@@ -63,6 +63,10 @@ data class LocalMediaItem(
     val dateModifiedMs: Long = 0L,
     val source: LocalMediaSource = LocalMediaSource.PICKED,
     val treeUriString: String? = null,
+    val albumArtist: String = "",
+    val genre: String = "",
+    val year: String = "",
+    val trackNumber: Int = 0,
 ) {
     val uri: Uri get() = uriString.toUri()
     val playbackMediaId: String get() = "local:$uriString"
@@ -231,7 +235,16 @@ object LocalMediaManager {
         val previous = loadItems(appContext)
         for (item in previous) {
             if (item.source == LocalMediaSource.PICKED) {
-                scannedMap.putIfAbsent(item.uriString, item)
+                val stillReadable = try {
+                    appContext.contentResolver.openAssetFileDescriptor(item.uri, "r")?.use { true } ?: false
+                } catch (_: SecurityException) {
+                    false
+                } catch (_: Exception) {
+                    true
+                }
+                if (stillReadable) {
+                    scannedMap.putIfAbsent(item.uriString, item)
+                }
             }
         }
 
@@ -239,6 +252,18 @@ object LocalMediaManager {
         saveItems(appContext, merged)
         merged
     }
+
+    fun createInitialFolderUri(folderName: String): Uri? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            runCatching {
+                DocumentsContract.buildDocumentUri(
+                    "com.android.externalstorage.documents",
+                    "primary:$folderName",
+                )
+            }.getOrNull()
+        } else {
+            null
+        }
 
     private fun queryMediaStoreAudio(context: Context): List<LocalMediaItem> {
         val discovered = mutableListOf<LocalMediaItem>()
@@ -259,6 +284,8 @@ object LocalMediaManager {
             MediaStore.Audio.Media.SIZE,
             MediaStore.Audio.Media.DATE_ADDED,
             MediaStore.Audio.Media.DATE_MODIFIED,
+            MediaStore.Audio.Media.YEAR,
+            MediaStore.Audio.Media.TRACK,
             pathColName,
         )
         val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0 OR ${MediaStore.Audio.Media.DURATION} >= 5000"
@@ -282,6 +309,8 @@ object LocalMediaManager {
                 val sizeCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.SIZE)
                 val dateAddedCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
                 val dateModCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_MODIFIED)
+                val yearCol = cursor.getColumnIndex(MediaStore.Audio.Media.YEAR)
+                val trackCol = cursor.getColumnIndex(MediaStore.Audio.Media.TRACK)
                 val pathCol = cursor.getColumnIndex(pathColName)
 
                 while (cursor.moveToNext()) {
@@ -301,6 +330,9 @@ object LocalMediaManager {
                     val size = cursor.getLong(sizeCol)
                     val dateAddedMs = cursor.getLong(dateAddedCol) * 1000L
                     val dateModMs = cursor.getLong(dateModCol) * 1000L
+                    val yearVal = if (yearCol >= 0) cursor.getInt(yearCol).takeIf { it > 0 }?.toString().orEmpty() else ""
+                    val rawTrack = if (trackCol >= 0) cursor.getInt(trackCol) else 0
+                    val trackNum = if (rawTrack > 0) rawTrack % 1000 else 0
                     val rawPath = if (pathCol >= 0) cursor.getString(pathCol).orEmpty() else ""
                     val (folderPath, folderName) = normalizeMediaFolder(rawPath, fallback = "Audio")
                     val artworkUri = if (albumId > 0L) {
@@ -325,6 +357,8 @@ object LocalMediaManager {
                         folderName = folderName,
                         dateModifiedMs = dateModMs,
                         source = LocalMediaSource.MEDIASTORE_AUDIO,
+                        year = yearVal,
+                        trackNumber = trackNum,
                     )
                 }
             }
@@ -563,6 +597,10 @@ object LocalMediaManager {
         var metaTitle = ""
         var metaArtist = ""
         var metaAlbum = ""
+        var metaAlbumArtist = ""
+        var metaGenre = ""
+        var metaYear = ""
+        var metaTrackNumber = 0
         var durationSec = -1
         var retrieverMime = ""
         var hasVideo = false
@@ -573,6 +611,11 @@ object LocalMediaManager {
             metaTitle = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE).orEmpty()
             metaArtist = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST).orEmpty()
             metaAlbum = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM).orEmpty()
+            metaAlbumArtist = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST).orEmpty()
+            metaGenre = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_GENRE).orEmpty()
+            metaYear = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_YEAR).orEmpty()
+            metaTrackNumber = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER)
+                ?.substringBefore('/')?.trim()?.toIntOrNull()?.coerceAtLeast(0) ?: 0
             retrieverMime = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_MIMETYPE).orEmpty()
             hasVideo = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO) == "yes"
             val durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
@@ -612,16 +655,25 @@ object LocalMediaManager {
             dateModifiedMs = addedAtMs,
             source = source,
             treeUriString = treeUriString,
+            albumArtist = metaAlbumArtist,
+            genre = metaGenre,
+            year = metaYear,
+            trackNumber = metaTrackNumber,
         )
     }
 
-    fun toAudioMediaItem(item: LocalMediaItem): MediaItem {
-        val artistName = item.artist.ifBlank { "Local file" }
+    fun toMediaMetadata(item: LocalMediaItem): MediaMetadata {
+        val artistNames = if (item.artist.isBlank()) {
+            listOf("Local file")
+        } else {
+            com.cgens67.innertube.pages.PageHelper.splitArtistNames(item.artist)
+                .ifEmpty { listOf(item.artist) }
+        }
         val artworkUriString = item.resolvedArtworkUri
-        val metadata = MediaMetadata(
+        return MediaMetadata(
             id = item.playbackMediaId,
             title = item.title,
-            artists = listOf(MediaMetadata.Artist(id = null, name = artistName)),
+            artists = artistNames.map { MediaMetadata.Artist(id = null, name = it) },
             duration = item.durationSec,
             thumbnailUrl = artworkUriString,
             album = item.album.takeIf { it.isNotBlank() }?.let {
@@ -629,6 +681,12 @@ object LocalMediaManager {
             },
             isVideo = false,
         )
+    }
+
+    fun toAudioMediaItem(item: LocalMediaItem): MediaItem {
+        val metadata = toMediaMetadata(item)
+        val artistDisplay = metadata.artists.joinToString(", ") { it.name }.ifBlank { "Local file" }
+        val artworkUriString = item.resolvedArtworkUri
         return MediaItem.Builder()
             .setMediaId(item.playbackMediaId)
             .setCustomCacheKey(item.playbackMediaId)
@@ -637,8 +695,8 @@ object LocalMediaManager {
             .setMediaMetadata(
                 androidx.media3.common.MediaMetadata.Builder()
                     .setTitle(item.title)
-                    .setArtist(artistName)
-                    .setSubtitle(artistName)
+                    .setArtist(artistDisplay)
+                    .setSubtitle(artistDisplay)
                     .setAlbumTitle(item.album.takeIf { it.isNotBlank() })
                     .setArtworkUri(artworkUriString.toUri())
                     .setMediaType(MEDIA_TYPE_MUSIC)

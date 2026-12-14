@@ -164,6 +164,21 @@
         <item quantity="many">%d álbumes</item>
         <item quantity="other">%d álbumes</item>
     </plurals>
+    <plurals name="n_release">
+        <item quantity="one">%d lanzamiento</item>
+        <item quantity="many">%d lanzamientos</item>
+        <item quantity="other">%d lanzamientos</item>
+    </plurals>
+    <plurals name="n_ep">
+        <item quantity="one">%d EP</item>
+        <item quantity="many">%d EPs</item>
+        <item quantity="other">%d EPs</item>
+    </plurals>
+    <plurals name="n_single">
+        <item quantity="one">%d sencillo</item>
+        <item quantity="many">%d sencillos</item>
+        <item quantity="other">%d sencillos</item>
+    </plurals>
     <plurals name="n_playlist">
         <item quantity="one">%d lista de reproducción</item>
         <item quantity="many">%d listas de reproducción</item>
@@ -1923,4 +1938,28 @@
     <string name="local_video_rewind">Retroceder 10 segundos</string>
     <string name="local_video_forward">Avanzar 10 segundos</string>
     <string name="local_video_error">No se puede reproducir este archivo de vídeo local</string>
+    <string name="local_liked_title">Archivos locales que te gustan</string>
+    <string name="local_liked_empty">Aún no hay canciones locales favoritas</string>
+    <string name="local_liked_empty_desc">Toca el icono del corazón en cualquier canción local para guardarla en esta colección.</string>
+    <string name="local_album_tracks">Álbum local</string>
+    <string name="local_artist_tracks">Artista local</string>
+    <string name="local_artist_albums">Álbumes</string>
+    <string name="local_files_video_discovery_title">Buscar vídeos en este dispositivo</string>
+    <string name="local_files_video_discovery_desc">Android restringe el escaneo de vídeos en segundo plano a menos que vincules una carpeta o selecciones vídeos. Vincula Películas o Descargas una vez para incluir automáticamente todos los vídeos que contengan.</string>
+    <string name="local_files_album_artist">Artista del álbum</string>
+    <string name="local_files_composer">Compositor</string>
+    <string name="local_files_genre">Género</string>
+    <string name="local_files_track_number">Pista</string>
+    <string name="local_files_disc_number">Disco</string>
+    <string name="local_files_file_name">Nombre de archivo</string>
+    <string name="local_files_folder_label">Carpeta</string>
+    <string name="local_files_audio_codec">Códec de audio</string>
+    <string name="local_files_video_codec">Códec de vídeo</string>
+    <string name="local_files_resolution">Resolución</string>
+    <string name="local_files_frame_rate">Frecuencia de fotogramas</string>
+    <string name="local_files_channels">Canales</string>
+    <string name="local_files_embedded_lyrics">Letra incrustada</string>
+    <string name="local_files_details">Detalles del archivo</string>
+    <string name="local_files_album_unknown">No se encontraron pistas locales para este álbum</string>
+    <string name="local_files_artist_unknown">No se encontraron pistas locales para este artista</string>
 </resources>
