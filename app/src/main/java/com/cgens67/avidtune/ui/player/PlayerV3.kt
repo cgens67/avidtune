@@ -8,12 +8,10 @@ package com.cgens67.avidtune.ui.player
 
 import android.content.res.Configuration
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
@@ -22,15 +20,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -51,19 +45,33 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularWavyProgressIndicator
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.automirrored.rounded.VolumeDown
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.BluetoothAudio
+import androidx.compose.material.icons.rounded.CastConnected
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.Smartphone
+import androidx.compose.material.icons.rounded.Speaker
+import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.material.icons.rounded.Usb
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -87,9 +95,8 @@ import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -97,17 +104,18 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -130,11 +138,15 @@ import com.cgens67.avidtune.constants.PlayerBackgroundStyleKey
 import com.cgens67.avidtune.extensions.currentMetadata
 import com.cgens67.avidtune.extensions.metadata
 import com.cgens67.avidtune.models.MediaMetadata
+import com.cgens67.avidtune.playback.AudioOutputKind
+import com.cgens67.avidtune.playback.EcosystemStatusUi
 import com.cgens67.avidtune.ui.component.AppConfig
 import com.cgens67.avidtune.ui.component.BottomSheetState
+import com.cgens67.avidtune.ui.component.DeviceOutputBottomSheet
 import com.cgens67.avidtune.ui.component.LiveStatusBadge
 import com.cgens67.avidtune.ui.component.LocalBottomSheetPageState
 import com.cgens67.avidtune.ui.component.LocalMenuState
+import com.cgens67.avidtune.ui.component.WavyPlayerSlider
 import com.cgens67.avidtune.ui.menu.PlayerMenu
 import com.cgens67.avidtune.ui.menu.ShowMediaInfo
 import com.cgens67.avidtune.ui.screens.settings.DarkMode
@@ -143,10 +155,6 @@ import com.cgens67.avidtune.utils.makeTimeString
 import com.cgens67.avidtune.utils.rememberEnumPreference
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
-import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.atan2
-import kotlin.math.sqrt
 
 fun Morph.toComposePath(progress: Float, path: Path = Path()): Path {
     var first = true
@@ -271,13 +279,13 @@ fun PlayerV3(
         currentSong = currentSong
     )
 
-    val repeatMode by playerConnection.repeatMode.collectAsState()
     val shuffleModeEnabled by playerConnection.shuffleModeEnabled.collectAsState()
     val canSkipPrevious by playerConnection.canSkipPrevious.collectAsState()
     val canSkipNext by playerConnection.canSkipNext.collectAsState()
 
     val playerVolume by playerConnection.service.playerVolume.collectAsState()
     val isMuted by playerConnection.isMuted.collectAsState()
+    val ecosystemStatus by playerConnection.service.multiDeviceController.ecosystemStatus.collectAsState()
 
     val isSystemDark = isSystemInDarkTheme()
     val darkTheme by rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.AUTO)
@@ -339,12 +347,6 @@ fun PlayerV3(
 
     val currentDisplayPos = scrubbedPosition ?: position
     val isUnboundedLive = isLivePlayback
-    val progressFraction = when {
-        isUnboundedLive -> 0f
-        duration > 0 -> (currentDisplayPos.toFloat() / duration).coerceIn(0f, 1f)
-        else -> 0f
-    }
-    val volumeFraction = if (isMuted) 0f else playerVolume.coerceIn(0f, 1f)
 
     val adaptivePrimary = when (playerBackground) {
         PlayerBackgroundStyle.DEFAULT -> if (isDarkTheme) Color.White else MaterialTheme.colorScheme.onSurface
@@ -360,12 +362,8 @@ fun PlayerV3(
         else -> Color.White.copy(alpha = 0.22f)
     }
 
-    val tankFillColor = when (playerBackground) {
-        PlayerBackgroundStyle.DEFAULT -> if (isDarkTheme) Color.White else MaterialTheme.colorScheme.onSurface
-        else -> Color.White
-    }
-
     var showQueueSheet by remember { mutableStateOf(false) }
+    var showDeviceOutputSheet by remember { mutableStateOf(false) }
 
     if (isLandscape) {
         Row(
@@ -535,33 +533,38 @@ fun PlayerV3(
                     adaptiveSecondary = adaptiveSecondary,
                     adaptiveSurface = adaptiveSurface,
                     isLiked = isLiked,
+                    shuffleModeEnabled = shuffleModeEnabled,
                     onToggleLike = { playerConnection.toggleLike() },
+                    onToggleShuffle = { playerConnection.toggleShuffle() },
                     onOpenFullscreenLyrics = onOpenFullscreenLyrics,
-                    onOpenQueue = { showQueueSheet = true },
                     navController = navController,
                     state = state
                 )
 
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(10.dp))
 
-                TanksAndPlayRow(
-                    currentDisplayPos = currentDisplayPos,
-                    progressFraction = progressFraction,
-                    volumeFraction = volumeFraction,
-                    isMuted = isMuted,
-                    playerVolume = playerVolume,
-                    duration = duration,
+                PlayerV3ExpressiveBottomControls(
+                    playerBackground = playerBackground,
+                    isDarkTheme = isDarkTheme,
                     adaptivePrimary = adaptivePrimary,
+                    adaptiveSecondary = adaptiveSecondary,
                     adaptiveSurface = adaptiveSurface,
-                    tankFillColor = tankFillColor,
-                    playbackState = playbackState,
+                    currentDisplayPos = currentDisplayPos,
+                    duration = duration,
                     isPlaying = isPlaying,
                     isLive = isLivePlayback,
                     isUnboundedLive = isUnboundedLive,
-                    onSeekFraction = { frac ->
-                        if (!isUnboundedLive && duration > 0) scrubbedPosition = (frac * duration).toLong()
+                    playbackState = playbackState,
+                    canSkipPrevious = canSkipPrevious,
+                    canSkipNext = canSkipNext,
+                    isMuted = isMuted,
+                    playerVolume = playerVolume,
+                    ecosystemStatus = ecosystemStatus,
+                    compact = true,
+                    onSeekChange = { newPos ->
+                        if (!isUnboundedLive && duration > 0) scrubbedPosition = newPos
                     },
-                    onSeekRelease = {
+                    onSeekFinish = {
                         scrubbedPosition?.let {
                             playerConnection.player.seekTo(it)
                             position = it
@@ -569,7 +572,7 @@ fun PlayerV3(
                         scrubbedPosition = null
                     },
                     onSeekToLiveEdge = playerConnection::seekToLiveEdge,
-                    onVolumeChange = { playerConnection.setVolume(it) },
+                    onSkipPrevious = { playerConnection.seekToPrevious() },
                     onPlayPauseToggle = {
                         if (playbackState == Player.STATE_ENDED) {
                             playerConnection.player.seekTo(0, 0)
@@ -578,23 +581,18 @@ fun PlayerV3(
                             playerConnection.togglePlayPause()
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().height(160.dp)
-                )
-
-                Spacer(Modifier.height(14.dp))
-
-                BottomPillControlsRow(
-                    adaptiveSurface = adaptiveSurface,
-                    adaptivePrimary = adaptivePrimary,
-                    adaptiveSecondary = adaptiveSecondary,
-                    shuffleModeEnabled = shuffleModeEnabled,
-                    repeatMode = repeatMode,
-                    canSkipPrevious = canSkipPrevious,
-                    canSkipNext = canSkipNext,
-                    onToggleShuffle = { playerConnection.toggleShuffle() },
-                    onSkipPrevious = { playerConnection.seekToPrevious() },
                     onSkipNext = { playerConnection.seekToNext() },
-                    onToggleRepeat = { playerConnection.toggleReplayMode() }
+                    onToggleMute = { playerConnection.toggleMute() },
+                    onVolumeStepDown = {
+                        val base = if (isMuted) 0f else playerVolume
+                        playerConnection.setVolume((base - 0.1f).coerceIn(0f, 1f))
+                    },
+                    onVolumeStepUp = {
+                        val base = if (isMuted) 0f else playerVolume
+                        playerConnection.setVolume((base + 0.1f).coerceIn(0f, 1f))
+                    },
+                    onOpenDeviceOutput = { showDeviceOutputSheet = true },
+                    onOpenQueue = { showQueueSheet = true },
                 )
             }
         }
@@ -746,41 +744,45 @@ fun PlayerV3(
 
             Spacer(Modifier.height(10.dp))
 
-            // Title and 3 Squircles
+            // Title and Squircles
             TitleAndSquircleActionsRow(
                 mediaMetadata = resolvedMetadata ?: mediaMetadata,
                 adaptivePrimary = adaptivePrimary,
                 adaptiveSecondary = adaptiveSecondary,
                 adaptiveSurface = adaptiveSurface,
                 isLiked = isLiked,
+                shuffleModeEnabled = shuffleModeEnabled,
                 onToggleLike = { playerConnection.toggleLike() },
+                onToggleShuffle = { playerConnection.toggleShuffle() },
                 onOpenFullscreenLyrics = onOpenFullscreenLyrics,
-                onOpenQueue = { showQueueSheet = true },
                 navController = navController,
                 state = state
             )
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(12.dp))
 
-            // Middle Row: Left Progress Tank | Center Play/Pause | Right Volume Tank
-            TanksAndPlayRow(
-                currentDisplayPos = currentDisplayPos,
-                progressFraction = progressFraction,
-                volumeFraction = volumeFraction,
-                isMuted = isMuted,
-                playerVolume = playerVolume,
-                duration = duration,
+            PlayerV3ExpressiveBottomControls(
+                playerBackground = playerBackground,
+                isDarkTheme = isDarkTheme,
                 adaptivePrimary = adaptivePrimary,
+                adaptiveSecondary = adaptiveSecondary,
                 adaptiveSurface = adaptiveSurface,
-                tankFillColor = tankFillColor,
-                playbackState = playbackState,
+                currentDisplayPos = currentDisplayPos,
+                duration = duration,
                 isPlaying = isPlaying,
                 isLive = isLivePlayback,
                 isUnboundedLive = isUnboundedLive,
-                onSeekFraction = { frac ->
-                    if (!isUnboundedLive && duration > 0) scrubbedPosition = (frac * duration).toLong()
+                playbackState = playbackState,
+                canSkipPrevious = canSkipPrevious,
+                canSkipNext = canSkipNext,
+                isMuted = isMuted,
+                playerVolume = playerVolume,
+                ecosystemStatus = ecosystemStatus,
+                compact = false,
+                onSeekChange = { newPos ->
+                    if (!isUnboundedLive && duration > 0) scrubbedPosition = newPos
                 },
-                onSeekRelease = {
+                onSeekFinish = {
                     scrubbedPosition?.let {
                         playerConnection.player.seekTo(it)
                         position = it
@@ -788,7 +790,7 @@ fun PlayerV3(
                     scrubbedPosition = null
                 },
                 onSeekToLiveEdge = playerConnection::seekToLiveEdge,
-                onVolumeChange = { playerConnection.setVolume(it) },
+                onSkipPrevious = { playerConnection.seekToPrevious() },
                 onPlayPauseToggle = {
                     if (playbackState == Player.STATE_ENDED) {
                         playerConnection.player.seekTo(0, 0)
@@ -797,28 +799,33 @@ fun PlayerV3(
                         playerConnection.togglePlayPause()
                     }
                 },
-                modifier = Modifier.fillMaxWidth().height(180.dp)
-            )
-
-            Spacer(Modifier.height(16.dp))
-
-            // Bottom Dual Pills
-            BottomPillControlsRow(
-                adaptiveSurface = adaptiveSurface,
-                adaptivePrimary = adaptivePrimary,
-                adaptiveSecondary = adaptiveSecondary,
-                shuffleModeEnabled = shuffleModeEnabled,
-                repeatMode = repeatMode,
-                canSkipPrevious = canSkipPrevious,
-                canSkipNext = canSkipNext,
-                onToggleShuffle = { playerConnection.toggleShuffle() },
-                onSkipPrevious = { playerConnection.seekToPrevious() },
                 onSkipNext = { playerConnection.seekToNext() },
-                onToggleRepeat = { playerConnection.toggleReplayMode() }
+                onToggleMute = { playerConnection.toggleMute() },
+                onVolumeStepDown = {
+                    val base = if (isMuted) 0f else playerVolume
+                    playerConnection.setVolume((base - 0.1f).coerceIn(0f, 1f))
+                },
+                onVolumeStepUp = {
+                    val base = if (isMuted) 0f else playerVolume
+                    playerConnection.setVolume((base + 0.1f).coerceIn(0f, 1f))
+                },
+                onOpenDeviceOutput = { showDeviceOutputSheet = true },
+                onOpenQueue = { showQueueSheet = true },
             )
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(6.dp))
         }
+    }
+
+    if (showDeviceOutputSheet) {
+        DeviceOutputBottomSheet(
+            onDismiss = { showDeviceOutputSheet = false },
+            onOpenSettings = {
+                showDeviceOutputSheet = false
+                state.collapseSoft()
+                navController.navigate("settings/player")
+            },
+        )
     }
 
     if (showQueueSheet) {
@@ -969,9 +976,10 @@ private fun TitleAndSquircleActionsRow(
     adaptiveSecondary: Color,
     adaptiveSurface: Color,
     isLiked: Boolean,
+    shuffleModeEnabled: Boolean,
     onToggleLike: () -> Unit,
+    onToggleShuffle: () -> Unit,
     onOpenFullscreenLyrics: () -> Unit,
-    onOpenQueue: () -> Unit,
     navController: NavController,
     state: BottomSheetState
 ) {
@@ -1185,18 +1193,18 @@ private fun TitleAndSquircleActionsRow(
                 )
             }
 
-            // 3. Queue Button
+            // 3. Shuffle Button
             MorphingSurface(
-                onClick = onOpenQueue,
+                onClick = onToggleShuffle,
                 startShape = MaterialShapes.Square,
                 endShape = MaterialShapes.Circle,
-                containerColor = adaptiveSurface,
+                containerColor = if (shuffleModeEnabled) MaterialTheme.colorScheme.primaryContainer else adaptiveSurface,
                 modifier = Modifier.size(44.dp)
             ) {
                 Icon(
-                    painter = painterResource(R.drawable.queue_music),
-                    contentDescription = stringResource(R.string.queue),
-                    tint = adaptivePrimary,
+                    painter = painterResource(R.drawable.shuffle),
+                    contentDescription = stringResource(R.string.shuffle),
+                    tint = if (shuffleModeEnabled) MaterialTheme.colorScheme.onPrimaryContainer else adaptivePrimary,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -1205,156 +1213,215 @@ private fun TitleAndSquircleActionsRow(
 }
 
 @Composable
-private fun TanksAndPlayRow(
+private fun PlayerV3ExpressiveBottomControls(
+    playerBackground: PlayerBackgroundStyle,
+    isDarkTheme: Boolean,
+    adaptivePrimary: Color,
+    adaptiveSecondary: Color,
+    adaptiveSurface: Color,
     currentDisplayPos: Long,
-    progressFraction: Float,
-    volumeFraction: Float,
+    duration: Long,
+    isPlaying: Boolean,
+    isLive: Boolean,
+    isUnboundedLive: Boolean,
+    playbackState: Int,
+    canSkipPrevious: Boolean,
+    canSkipNext: Boolean,
     isMuted: Boolean,
     playerVolume: Float,
-    duration: Long,
-    adaptivePrimary: Color,
-    adaptiveSurface: Color,
-    tankFillColor: Color,
-    playbackState: Int,
-    isPlaying: Boolean,
-    isLive: Boolean = false,
-    isUnboundedLive: Boolean = false,
-    onSeekFraction: (Float) -> Unit,
-    onSeekRelease: () -> Unit,
-    onSeekToLiveEdge: () -> Unit = {},
-    onVolumeChange: (Float) -> Unit,
+    ecosystemStatus: EcosystemStatusUi,
+    compact: Boolean,
+    onSeekChange: (Long) -> Unit,
+    onSeekFinish: () -> Unit,
+    onSeekToLiveEdge: () -> Unit,
+    onSkipPrevious: () -> Unit,
     onPlayPauseToggle: () -> Unit,
-    modifier: Modifier = Modifier
+    onSkipNext: () -> Unit,
+    onToggleMute: () -> Unit,
+    onVolumeStepDown: () -> Unit,
+    onVolumeStepUp: () -> Unit,
+    onOpenDeviceOutput: () -> Unit,
+    onOpenQueue: () -> Unit,
 ) {
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+    val haptic = LocalHapticFeedback.current
+    val isDefaultStyle = playerBackground == PlayerBackgroundStyle.DEFAULT
+
+    val activeTrackColor = if (isDefaultStyle) {
+        MaterialTheme.colorScheme.onSurface
+    } else {
+        Color.White
+    }
+    val inactiveTrackColor = if (isDefaultStyle) {
+        MaterialTheme.colorScheme.surfaceVariant
+    } else {
+        Color.White.copy(alpha = 0.28f)
+    }
+
+    val sideButtonContainerColor = if (isDefaultStyle) {
+        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f)
+    } else {
+        Color.White.copy(alpha = 0.18f)
+    }
+    val sideButtonContentColor = if (isDefaultStyle) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        Color.White
+    }
+
+    val playButtonContainerColor = if (isDefaultStyle) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        Color.White
+    }
+    val playButtonContentColor = if (isDefaultStyle) {
+        MaterialTheme.colorScheme.onPrimary
+    } else {
+        Color(0xFF141414)
+    }
+
+    val volumePillContainerColor = if (isDefaultStyle) {
+        if (isDarkTheme) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest
+    } else {
+        Color.White.copy(alpha = 0.16f)
+    }
+    val volumePillContentColor = if (isDefaultStyle) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        Color.White
+    }
+
+    val footerChipContainerColor = if (isDefaultStyle) {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    } else {
+        Color.White.copy(alpha = 0.16f)
+    }
+    val footerChipContentColor = if (isDefaultStyle) {
+        MaterialTheme.colorScheme.onSurface
+    } else {
+        Color.White
+    }
+
+    val transportHeight = if (compact) 68.dp else 78.dp
+    val volumeHeight = if (compact) 48.dp else 52.dp
+    val sectionGap = if (compact) 12.dp else 16.dp
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(sectionGap),
     ) {
-        // 1. Left Progress Tank
-        VerticalTankSlider(
-            label = if (isLive) stringResource(R.string.live_badge) else makeTimeString(currentDisplayPos),
-            progressFraction = progressFraction,
-            fillColor = tankFillColor,
-            containerColor = adaptiveSurface,
-            adaptivePrimary = adaptivePrimary,
-            enabled = !isUnboundedLive && duration > 0L,
-            isLive = isLive,
-            isPlaying = isPlaying,
-            onTap = if (isLive) onSeekToLiveEdge else null,
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight(),
-            onDragFraction = onSeekFraction,
-            onRelease = onSeekRelease
-        )
-
-        Spacer(Modifier.width(14.dp))
-
-        // 2. Center: Circle with Smooth Wavy Circular Progress & Cookie Play/Pause
-        val density = LocalDensity.current
-        val wavyStrokeWidth = 10.dp
-        val wavyStrokePx = with(density) { wavyStrokeWidth.toPx() }
-        val centerBtnRadiusPx = with(density) { 46.dp.toPx() }
-
-        var isUserDragging by remember { mutableStateOf(false) }
-
-        val animatedProgress by animateFloatAsState(
-            targetValue = progressFraction,
-            animationSpec = if (isUserDragging) {
-                snap()
-            } else {
-                spring(
-                    dampingRatio = 0.85f,
-                    stiffness = Spring.StiffnessMediumLow
-                )
-            },
-            label = "animatedProgress"
-        )
-
-        Box(
-            modifier = Modifier
-                .fillMaxHeight()
-                .aspectRatio(1f)
-                .pointerInput(duration, isUnboundedLive) {
-                    if (isUnboundedLive || duration <= 0L) return@pointerInput
-                    fun calculateFrac(pos: Offset): Float {
-                        val cx = size.width / 2f
-                        val cy = size.height / 2f
-                        val dx = pos.x - cx
-                        val dy = pos.y - cy
-                        var angleRad = atan2(dy.toDouble(), dx.toDouble()) + (PI / 2)
-                        if (angleRad < 0) angleRad += 2 * PI
-                        return (angleRad / (2 * PI)).toFloat().coerceIn(0f, 1f)
-                    }
-
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        val cx = size.width / 2f
-                        val cy = size.height / 2f
-                        val dx = down.position.x - cx
-                        val dy = down.position.y - cy
-                        val distance = sqrt(dx * dx + dy * dy)
-                        if (distance > centerBtnRadiusPx) {
-                            down.consume()
-                            isUserDragging = true
-                            onSeekFraction(calculateFrac(down.position))
-
-                            val pointerId = down.id
-                            while (true) {
-                                val event = awaitPointerEvent()
-                                val change = event.changes.firstOrNull { it.id == pointerId } ?: break
-                                if (!change.pressed) {
-                                    isUserDragging = false
-                                    onSeekRelease()
-                                    break
-                                }
-                                change.consume()
-                                onSeekFraction(calculateFrac(change.position))
-                            }
-                        }
-                    }
-                },
-            contentAlignment = Alignment.Center
+        // 1. Wavy Progress Row: [0:00] ~~~~~~|-------- [3:45]
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(CircleShape)
-                    .background(adaptiveSurface.copy(alpha = 0.5f))
-            )
-
-            if (!isUnboundedLive) {
-                CircularWavyProgressIndicator(
-                    progress = { animatedProgress },
-                    modifier = Modifier.fillMaxSize(),
-                    color = tankFillColor,
-                    trackColor = adaptiveSurface,
-                    stroke = Stroke(width = wavyStrokePx, cap = StrokeCap.Round),
-                    trackStroke = Stroke(width = wavyStrokePx, cap = StrokeCap.Round),
-                    wavelength = 24.dp,
-                    waveSpeed = if (isPlaying) 20.dp else 0.dp,
-                    amplitude = { if (isUserDragging) 0.35f else 0.85f },
-                    gapSize = 0.dp
+            if (isLive) {
+                LiveStatusBadge(
+                    isPlaying = isPlaying,
+                    contentColor = adaptivePrimary,
+                    containerColor = adaptiveSurface,
+                    compact = true,
+                    modifier = Modifier.clickable(onClick = onSeekToLiveEdge),
                 )
             } else {
-                CircularWavyProgressIndicator(
-                    modifier = Modifier.fillMaxSize(),
-                    color = tankFillColor,
-                    trackColor = adaptiveSurface,
-                    stroke = Stroke(width = wavyStrokePx, cap = StrokeCap.Round),
-                    trackStroke = Stroke(width = wavyStrokePx, cap = StrokeCap.Round),
-                    wavelength = 24.dp,
-                    gapSize = 0.dp
+                Text(
+                    text = makeTimeString(currentDisplayPos),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = adaptiveSecondary,
                 )
             }
 
-            MorphingSurface(
-                onClick = onPlayPauseToggle,
-                startShape = MaterialShapes.Cookie6Sided,
-                endShape = MaterialShapes.Cookie4Sided,
-                containerColor = tankFillColor,
-                modifier = Modifier.size(92.dp)
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(32.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (isUnboundedLive) {
+                    LinearWavyProgressIndicator(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = activeTrackColor,
+                        trackColor = inactiveTrackColor,
+                        wavelength = 28.dp,
+                        waveSpeed = if (isPlaying) 18.dp else 0.dp,
+                    )
+                } else {
+                    val safeMax = duration.coerceAtLeast(1L).toFloat()
+                    WavyPlayerSlider(
+                        value = currentDisplayPos.toFloat().coerceIn(0f, safeMax),
+                        valueRange = 0f..safeMax,
+                        onValueChange = { onSeekChange(it.toLong()) },
+                        onValueChangeFinished = onSeekFinish,
+                        enabled = duration > 0L,
+                        isPlaying = isPlaying,
+                        trackThickness = 4.dp,
+                        wavelength = 32.dp,
+                        amplitude = 3.5.dp,
+                        thumbHeight = 24.dp,
+                        colors = SliderDefaults.colors(
+                            thumbColor = activeTrackColor,
+                            activeTrackColor = activeTrackColor,
+                            inactiveTrackColor = inactiveTrackColor,
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("player_v3_wavy_slider"),
+                    )
+                }
+            }
+
+            Text(
+                text = if (isLive) stringResource(R.string.live_badge) else makeTimeString(duration),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                color = adaptiveSecondary,
+            )
+        }
+
+        // 2. Large Expressive Transport Row: [ Prev ] [  Play/Pause  ] [ Next ]
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(transportHeight),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SquircleExpressiveButton(
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                    onSkipPrevious()
+                },
+                enabled = canSkipPrevious,
+                containerColor = sideButtonContainerColor,
+                restCornerRadius = 26.dp,
+                pressedCornerRadius = 16.dp,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .testTag("player_v3_prev_button"),
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.skip_previous),
+                    contentDescription = null,
+                    tint = if (canSkipPrevious) sideButtonContentColor else sideButtonContentColor.copy(alpha = 0.38f),
+                    modifier = Modifier.size(30.dp),
+                )
+            }
+
+            SquircleExpressiveButton(
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                    onPlayPauseToggle()
+                },
+                enabled = true,
+                containerColor = playButtonContainerColor,
+                restCornerRadius = 28.dp,
+                pressedCornerRadius = 18.dp,
+                modifier = Modifier
+                    .weight(1.32f)
+                    .fillMaxHeight()
+                    .testTag("player_v3_play_pause_button"),
             ) {
                 Icon(
                     painter = painterResource(
@@ -1365,264 +1432,250 @@ private fun TanksAndPlayRow(
                         }
                     ),
                     contentDescription = null,
-                    tint = if (tankFillColor.luminance() > 0.5f) Color.Black else Color.White,
-                    modifier = Modifier.size(40.dp)
+                    tint = playButtonContentColor,
+                    modifier = Modifier.size(34.dp),
                 )
             }
-        }
 
-        Spacer(Modifier.width(14.dp))
-
-        // 3. Right Volume Tank
-        val volumePercentage = if (isMuted) 0 else (playerVolume * 100).toInt()
-        VerticalTankSlider(
-            label = "$volumePercentage%",
-            progressFraction = volumeFraction,
-            fillColor = tankFillColor,
-            containerColor = adaptiveSurface,
-            adaptivePrimary = adaptivePrimary,
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight(),
-            onDragFraction = onVolumeChange,
-            onRelease = { }
-        )
-    }
-}
-
-@Composable
-private fun BottomPillControlsRow(
-    adaptiveSurface: Color,
-    adaptivePrimary: Color,
-    adaptiveSecondary: Color,
-    shuffleModeEnabled: Boolean,
-    repeatMode: Int,
-    canSkipPrevious: Boolean,
-    canSkipNext: Boolean,
-    onToggleShuffle: () -> Unit,
-    onSkipPrevious: () -> Unit,
-    onSkipNext: () -> Unit,
-    onToggleRepeat: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(64.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        // Left Pill: [ Shuffle | Skip Previous ]
-        Surface(
-            shape = RoundedCornerShape(32.dp),
-            color = adaptiveSurface,
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-        ) {
-            Row(
-                modifier = Modifier.fillMaxSize(),
-                verticalAlignment = Alignment.CenterVertically
+            SquircleExpressiveButton(
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                    onSkipNext()
+                },
+                enabled = canSkipNext,
+                containerColor = sideButtonContainerColor,
+                restCornerRadius = 26.dp,
+                pressedCornerRadius = 16.dp,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .testTag("player_v3_next_button"),
             ) {
-                Box(
-                    modifier = Modifier
-                        .weight(0.42f)
-                        .fillMaxHeight()
-                        .clickable { onToggleShuffle() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.shuffle),
-                        contentDescription = stringResource(R.string.shuffle),
-                        tint = if (shuffleModeEnabled) MaterialTheme.colorScheme.primary else adaptiveSecondary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .width(1.dp)
-                        .height(24.dp)
-                        .background(adaptivePrimary.copy(alpha = 0.15f))
+                Icon(
+                    painter = painterResource(R.drawable.skip_next),
+                    contentDescription = null,
+                    tint = if (canSkipNext) sideButtonContentColor else sideButtonContentColor.copy(alpha = 0.38f),
+                    modifier = Modifier.size(30.dp),
                 )
-
-                Box(
-                    modifier = Modifier
-                        .weight(0.58f)
-                        .fillMaxHeight()
-                        .clickable(enabled = canSkipPrevious) { onSkipPrevious() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.skip_previous),
-                        contentDescription = null,
-                        tint = if (canSkipPrevious) adaptivePrimary else adaptiveSecondary.copy(alpha = 0.4f),
-                        modifier = Modifier.size(26.dp)
-                    )
-                }
             }
         }
 
-        // Right Pill: [ Skip Next | Repeat ]
-        Surface(
-            shape = RoundedCornerShape(32.dp),
-            color = adaptiveSurface,
+        // 3. Volume Pill Cluster Row: ( Mute ) [ Vol Down ] [ Vol Up ]
+        val effectiveMuted = isMuted || playerVolume <= 0.001f
+        Row(
             modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
+                .fillMaxWidth()
+                .height(volumeHeight),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier.fillMaxSize(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .weight(0.58f)
-                        .fillMaxHeight()
-                        .clickable(enabled = canSkipNext) { onSkipNext() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.skip_next),
-                        contentDescription = null,
-                        tint = if (canSkipNext) adaptivePrimary else adaptiveSecondary.copy(alpha = 0.4f),
-                        modifier = Modifier.size(26.dp)
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .width(1.dp)
-                        .height(24.dp)
-                        .background(adaptivePrimary.copy(alpha = 0.15f))
-                )
-
-                Box(
-                    modifier = Modifier
-                        .weight(0.42f)
-                        .fillMaxHeight()
-                        .clickable { onToggleRepeat() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        painter = painterResource(
-                            when (repeatMode) {
-                                Player.REPEAT_MODE_ONE -> R.drawable.repeat_one
-                                else -> R.drawable.repeat
-                            }
-                        ),
-                        contentDescription = null,
-                        tint = if (repeatMode != Player.REPEAT_MODE_OFF) MaterialTheme.colorScheme.primary else adaptiveSecondary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun VerticalTankSlider(
-    label: String,
-    progressFraction: Float,
-    fillColor: Color,
-    containerColor: Color,
-    adaptivePrimary: Color,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    isLive: Boolean = false,
-    isPlaying: Boolean = true,
-    onTap: (() -> Unit)? = null,
-    onDragFraction: (Float) -> Unit,
-    onRelease: () -> Unit
-) {
-    val animatedFraction by animateFloatAsState(
-        targetValue = progressFraction.coerceIn(0f, 1f),
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "tankFraction"
-    )
-
-    val isSubmerged = animatedFraction >= 0.87f
-    val targetTextColor = if (isSubmerged) {
-        if (fillColor.luminance() > 0.5f) Color(0xFF161616) else Color.White
-    } else {
-        adaptivePrimary
-    }
-
-    val animatedTextColor by animateColorAsState(
-        targetValue = targetTextColor,
-        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
-        label = "tankTextColorAnim"
-    )
-
-    BoxWithConstraints(
-        modifier = modifier
-            .clip(RoundedCornerShape(26.dp))
-            .background(containerColor)
-            .let { base ->
-                if (enabled) {
-                    base
-                        .pointerInput(Unit) {
-                            detectVerticalDragGestures(
-                                onDragStart = { offset ->
-                                    val h = size.height.toFloat()
-                                    val frac = (1f - (offset.y / h)).coerceIn(0f, 1f)
-                                    onDragFraction(frac)
-                                },
-                                onVerticalDrag = { change, _ ->
-                                    val h = size.height.toFloat()
-                                    val frac = (1f - (change.position.y / h)).coerceIn(0f, 1f)
-                                    onDragFraction(frac)
-                                },
-                                onDragEnd = { onRelease() },
-                                onDragCancel = { onRelease() }
-                            )
-                        }
-                        .pointerInput(Unit) {
-                            detectTapGestures { offset ->
-                                val h = size.height.toFloat()
-                                val frac = (1f - (offset.y / h)).coerceIn(0f, 1f)
-                                onDragFraction(frac)
-                                onRelease()
-                            }
-                        }
-                } else if (onTap != null) {
-                    base.clickable(onClick = onTap)
+            SquircleExpressiveButton(
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                    onToggleMute()
+                },
+                enabled = true,
+                containerColor = if (effectiveMuted && isDefaultStyle) {
+                    MaterialTheme.colorScheme.primaryContainer
                 } else {
-                    base
-                }
+                    volumePillContainerColor
+                },
+                restCornerRadius = 26.dp,
+                pressedCornerRadius = 18.dp,
+                modifier = Modifier
+                    .size(volumeHeight)
+                    .testTag("player_v3_mute_button"),
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.VolumeOff,
+                    contentDescription = null,
+                    tint = if (effectiveMuted && isDefaultStyle) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        volumePillContentColor
+                    },
+                    modifier = Modifier.size(22.dp),
+                )
             }
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val fillHeight = size.height * animatedFraction
-            val topY = size.height - fillHeight
-            drawRect(
-                color = fillColor,
-                topLeft = Offset(0f, topY),
-                size = Size(size.width, fillHeight)
-            )
+
+            SquircleExpressiveButton(
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+                    onVolumeStepDown()
+                },
+                enabled = true,
+                containerColor = volumePillContainerColor,
+                restCornerRadius = 26.dp,
+                pressedCornerRadius = 16.dp,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .testTag("player_v3_volume_down_button"),
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.VolumeDown,
+                    contentDescription = null,
+                    tint = volumePillContentColor,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+
+            SquircleExpressiveButton(
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+                    onVolumeStepUp()
+                },
+                enabled = true,
+                containerColor = volumePillContainerColor,
+                restCornerRadius = 26.dp,
+                pressedCornerRadius = 16.dp,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .testTag("player_v3_volume_up_button"),
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                    contentDescription = null,
+                    tint = volumePillContentColor,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
         }
 
-        if (isLive) {
-            LiveStatusBadge(
-                isPlaying = isPlaying,
-                contentColor = animatedTextColor,
-                containerColor = Color.Transparent,
-                compact = true,
+        // 4. Bottom Endpoint Pills: [ Speaker • Output Device ]   [ ≡ Queue ]
+        val castName = ecosystemStatus.activeCastDeviceName?.takeIf { it.isNotBlank() }
+        val localOutputName = ecosystemStatus.activeOutputName?.takeIf { it.isNotBlank() }
+        val outputLabel = when {
+            ecosystemStatus.isCasting && castName != null -> castName
+            localOutputName != null -> localOutputName
+            else -> stringResource(R.string.this_device)
+        }
+        val outputIcon = when {
+            ecosystemStatus.isCasting -> Icons.Rounded.CastConnected
+            ecosystemStatus.activeOutputKind == AudioOutputKind.BLUETOOTH -> Icons.Rounded.BluetoothAudio
+            ecosystemStatus.activeOutputKind == AudioOutputKind.WIRED -> Icons.Rounded.Headphones
+            ecosystemStatus.activeOutputKind == AudioOutputKind.USB -> Icons.Rounded.Usb
+            ecosystemStatus.activeOutputKind == AudioOutputKind.HDMI -> Icons.Rounded.Tv
+            ecosystemStatus.activeOutputKind == AudioOutputKind.SPEAKER -> Icons.Rounded.Smartphone
+            else -> Icons.Rounded.Speaker
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                    onOpenDeviceOutput()
+                },
+                shape = RoundedCornerShape(14.dp),
+                color = footerChipContainerColor,
                 modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 14.dp)
-            )
-        } else {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = animatedTextColor,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 16.dp)
-            )
+                    .widthIn(max = 220.dp)
+                    .testTag("player_v3_output_pill"),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = outputIcon,
+                        contentDescription = stringResource(R.string.output_devices),
+                        tint = footerChipContentColor,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text = outputLabel,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Medium,
+                        color = footerChipContentColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            Surface(
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                    onOpenQueue()
+                },
+                shape = RoundedCornerShape(14.dp),
+                color = footerChipContainerColor,
+                modifier = Modifier.testTag("player_v3_queue_pill"),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
+                        contentDescription = stringResource(R.string.queue),
+                        tint = footerChipContentColor,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.queue),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Medium,
+                        color = footerChipContentColor,
+                        maxLines = 1,
+                    )
+                }
+            }
         }
     }
+}
+
+@Composable
+private fun SquircleExpressiveButton(
+    onClick: () -> Unit,
+    enabled: Boolean,
+    containerColor: Color,
+    restCornerRadius: Dp,
+    pressedCornerRadius: Dp,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+
+    val cornerRadius by animateDpAsState(
+        targetValue = if (isPressed && enabled) pressedCornerRadius else restCornerRadius,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "squircleCorner",
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed && enabled) 0.96f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "squircleScale",
+    )
+
+    val shape = RoundedCornerShape(cornerRadius)
+
+    Box(
+        modifier = modifier
+            .scale(scale)
+            .clip(shape)
+            .background(containerColor, shape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+        content = content,
+    )
 }

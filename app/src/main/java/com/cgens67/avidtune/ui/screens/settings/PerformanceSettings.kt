@@ -29,6 +29,7 @@ import com.cgens67.avidtune.constants.AutoLoadMoreKey
 import com.cgens67.avidtune.constants.CoverResolution
 import com.cgens67.avidtune.constants.CoverResolutionKey
 import com.cgens67.avidtune.constants.DisableBlurKey
+import com.cgens67.avidtune.constants.DisableLiquidGlassKey
 import com.cgens67.avidtune.constants.MinimalPlayerDesignKey
 import com.cgens67.avidtune.constants.SimilarContent
 import com.cgens67.avidtune.ui.component.ListDialog
@@ -57,6 +58,10 @@ fun PerformanceSettings(
     )
     val (disableBlur, onDisableBlurChange) = rememberPreference(
         key = DisableBlurKey,
+        defaultValue = false
+    )
+    val (disableLiquidGlass, onDisableLiquidGlassChange) = rememberPreference(
+        key = DisableLiquidGlassKey,
         defaultValue = false
     )
     val (animateLyrics, onAnimateLyricsChange) = rememberPreference(
@@ -158,6 +163,16 @@ fun PerformanceSettings(
                         description = stringResource(R.string.disable_blur_effects_desc),
                         checked = disableBlur,
                         onCheckedChange = onDisableBlurChange
+                    )
+                },
+                {
+                    SwitchPreference(
+                        modifier = Modifier.highlightSetting("disable_liquid_glass"),
+                        title = { Text(stringResource(R.string.disable_liquid_glass)) },
+                        icon = { Icon(painterResource(R.drawable.auto_awesome), null) },
+                        description = stringResource(R.string.disable_liquid_glass_desc),
+                        checked = disableLiquidGlass,
+                        onCheckedChange = onDisableLiquidGlassChange
                     )
                 },
                 {

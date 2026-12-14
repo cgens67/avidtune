@@ -181,6 +181,7 @@ import com.cgens67.avidtune.constants.AppTextSizeKey
 import com.cgens67.avidtune.constants.CustomThemeColorKey
 import com.cgens67.avidtune.constants.DarkModeKey
 import com.cgens67.avidtune.constants.DefaultOpenTabKey
+import com.cgens67.avidtune.constants.DisableLiquidGlassKey
 import com.cgens67.avidtune.constants.DisableScreenshotKey
 import com.cgens67.avidtune.constants.DynamicThemeKey
 import com.cgens67.avidtune.constants.LastSeenVersionCodeKey
@@ -936,10 +937,15 @@ class MainActivity : ComponentActivity() {
                     val configuration = LocalConfiguration.current
                     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
                     val shouldShowBottomNav = !isLandscape
+                    val disableLiquidGlass by rememberPreference(DisableLiquidGlassKey, defaultValue = false)
                     val surfaceColorForBackdrop = MaterialTheme.colorScheme.surface
-                    val backdropState = rememberLayerBackdrop {
-                        drawRect(surfaceColorForBackdrop)
-                        drawContent()
+                    val backdropState = if (!disableLiquidGlass && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        rememberLayerBackdrop {
+                            drawRect(surfaceColorForBackdrop)
+                            drawContent()
+                        }
+                    } else {
+                        null
                     }
                     val showLandscapeNavRail by remember(isLandscape, shouldShowNavigationBar, showFullscreenLyrics) {
                         derivedStateOf {
@@ -1650,7 +1656,7 @@ class MainActivity : ComponentActivity() {
                                     Box(
                                         modifier = Modifier
                                             .fillMaxSize()
-                                            .layerBackdrop(backdropState)
+                                            .let { mod -> if (backdropState != null) mod.layerBackdrop(backdropState) else mod }
                                             .background(MaterialTheme.colorScheme.surface),
                                     ) {
                                         NavHost(
@@ -1733,8 +1739,7 @@ class MainActivity : ComponentActivity() {
                                 }
 
                                 BottomSheetMenu(
-                                    state = LocalMenuState.current,
-                                    modifier = Modifier.align(Alignment.BottomCenter)
+                                    state = LocalMenuState.current
                                 )
 
                                 BottomSheetPage(

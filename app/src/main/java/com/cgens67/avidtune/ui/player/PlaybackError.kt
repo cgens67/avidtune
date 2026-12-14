@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -221,6 +223,10 @@ fun PlaybackError(
                 )
             }
 
+            val actionShapes = ButtonDefaults.shapes(
+                shape = CircleShape,
+                pressedShape = RoundedCornerShape(12.dp),
+            )
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
@@ -231,7 +237,7 @@ fun PlaybackError(
                     colors = ButtonDefaults.outlinedButtonColors(
                         contentColor = MaterialTheme.colorScheme.onErrorContainer,
                     ),
-                    shapes = ButtonDefaults.shapes(),
+                    shapes = actionShapes,
                     modifier = Modifier.testTag("playback_error_retry_button"),
                 ) {
                     Text(text = retryText, maxLines = 1)
@@ -251,7 +257,7 @@ fun PlaybackError(
                         containerColor = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.14f),
                         contentColor = MaterialTheme.colorScheme.onErrorContainer,
                     ),
-                    shapes = ButtonDefaults.shapes(),
+                    shapes = actionShapes,
                     modifier = Modifier.testTag("playback_error_send_log_button"),
                 ) {
                     Icon(
@@ -272,7 +278,7 @@ fun PlaybackError(
                         containerColor = MaterialTheme.colorScheme.errorContainer,
                         contentColor = MaterialTheme.colorScheme.onErrorContainer,
                     ),
-                    shapes = ButtonDefaults.shapes(),
+                    shapes = actionShapes,
                     modifier = Modifier.testTag("playback_error_copy_button"),
                 ) {
                     Icon(

@@ -724,6 +724,12 @@ private fun buildInternalItems(
             onClick = { navigateHighlighted("settings/performance", "disable_blur_effects") }
         ),
         SettingsItem(
+            icon = painterResource(R.drawable.auto_awesome),
+            title = stringResource(R.string.disable_liquid_glass),
+            keywords = listOf("disable", "liquid", "glass", "navigation", "bar", "effects", "performance"),
+            onClick = { navigateHighlighted("settings/performance", "disable_liquid_glass") }
+        ),
+        SettingsItem(
             icon = painterResource(R.drawable.lyrics),
             title = stringResource(R.string.animate_lyrics),
             keywords = listOf("animate", "lyrics", "smooth", "performance"),

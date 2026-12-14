@@ -415,7 +415,7 @@ fun StorageSettings(
                                 when (it) {
                                     -1 -> stringResource(R.string.unlimited)
                                     0 -> stringResource(R.string.storage_disabled)
-                                    else -> formatStorageSize(it.toLong() * 1024L * 1024L)
+                                    else -> formatCacheLimitOptionMb(it)
                                 }
                             },
                             onValueSelected = onMaxSongCacheSizeChange,
@@ -452,7 +452,7 @@ fun StorageSettings(
                                 when (it) {
                                     -1 -> stringResource(R.string.unlimited)
                                     0 -> stringResource(R.string.storage_disabled)
-                                    else -> formatStorageSize(it.toLong() * 1024L * 1024L)
+                                    else -> formatCacheLimitOptionMb(it)
                                 }
                             },
                             onValueSelected = { newLimit ->
@@ -498,7 +498,7 @@ fun StorageSettings(
                                 when (it) {
                                     -1 -> stringResource(R.string.unlimited)
                                     0 -> stringResource(R.string.storage_disabled)
-                                    else -> formatStorageSize(it.toLong() * 1024L * 1024L)
+                                    else -> formatCacheLimitOptionMb(it)
                                 }
                             },
                             onValueSelected = onMaxImageCacheSizeChange,

@@ -25,6 +25,7 @@ import com.cgens67.avidtune.constants.AudioQuality
 import com.cgens67.avidtune.db.MusicDatabase
 import com.cgens67.avidtune.db.entities.LyricsEntity.Companion.LYRICS_NOT_FOUND
 import com.cgens67.avidtune.db.entities.Song
+import com.cgens67.avidtune.local.LocalMediaArtworkFetcher
 import com.cgens67.avidtune.lyrics.LyricsHelper
 import com.cgens67.avidtune.models.toMediaMetadata
 import com.cgens67.avidtune.ui.component.StreamInfo
@@ -1325,19 +1326,38 @@ object AudioExportHelper {
     ): String? {
         return try {
             val dbLyrics = database.lyrics(song.id).firstOrNull()?.lyrics
-            if (!dbLyrics.isNullOrBlank() && dbLyrics != LYRICS_NOT_FOUND) {
-                return dbLyrics
-            }
+            cleanLyricsForExport(dbLyrics)?.let { return it }
+
             val fetched = withTimeoutOrNull(METADATA_FETCH_TIMEOUT_MS) {
                 lyricsHelper?.getLyrics(song.toMediaMetadata())?.lyrics
             }
-            if (!fetched.isNullOrBlank() && fetched != LYRICS_NOT_FOUND) fetched else null
+            cleanLyricsForExport(fetched)
         } catch (ce: CancellationException) {
             throw ce
         } catch (t: Throwable) {
             Timber.tag(TAG).d(t, "Could not resolve lyrics for export")
             null
         }
+    }
+
+    private fun cleanLyricsForExport(raw: String?): String? {
+        if (raw.isNullOrBlank() || raw == LYRICS_NOT_FOUND) return null
+        val cleaned = raw
+            .replace("\r\n", "\n")
+            .lineSequence()
+            .filterNot { line ->
+                val trimmed = line.trim()
+                trimmed.startsWith("[provider:", ignoreCase = true) ||
+                    trimmed.startsWith("[offset:", ignoreCase = true)
+            }
+            .map { line ->
+                // Strip inline karaoke word-timing tags (<00:12.34>) while keeping standard line [00:12.34] LRC tags
+                line.replace(Regex("""<\d{1,2}:\d{2}(?:\.\d{1,3})?>"""), "").trimEnd()
+            }
+            .joinToString("\n")
+            .replace(Regex("""\n{3,}"""), "\n\n")
+            .trim()
+        return cleaned.takeIf { it.isNotEmpty() && it != LYRICS_NOT_FOUND }
     }
 
     @OptIn(ExperimentalCoilApi::class)
@@ -1347,10 +1367,22 @@ object AudioExportHelper {
     ): ByteArray? {
         if (thumbnailUrl.isNullOrBlank()) return null
         return try {
-            val highResUrl = thumbnailUrl.resize(600, 600)
+            val parsed = thumbnailUrl.toUri()
+            val scheme = parsed.scheme?.lowercase()
+            if (scheme == "content" || scheme == "file") {
+                val localBmp = LocalMediaArtworkFetcher.decodeLocalBitmap(context, parsed)
+                if (localBmp != null) {
+                    val out = ByteArrayOutputStream()
+                    localBmp.compress(Bitmap.CompressFormat.JPEG, 90, out)
+                    localBmp.recycle()
+                    return normalizeArtworkBytes(out.toByteArray())
+                }
+            }
+
+            val candidates = buildCoverArtworkCandidates(thumbnailUrl)
             val diskCache = context.imageLoader.diskCache
             if (diskCache != null) {
-                for (cacheKey in listOf(highResUrl, thumbnailUrl).distinct()) {
+                for (cacheKey in candidates) {
                     val cachedBytes = runCatching {
                         diskCache.openSnapshot(cacheKey)?.use { snapshot ->
                             snapshot.data.toFile()
@@ -1359,29 +1391,46 @@ object AudioExportHelper {
                         }
                     }.getOrNull()
                     if (cachedBytes != null && cachedBytes.isNotEmpty()) {
-                        return normalizeArtworkBytes(cachedBytes)
+                        normalizeArtworkBytes(cachedBytes)?.let { return it }
                     }
                 }
             }
 
+            val networkCandidates = listOfNotNull(
+                thumbnailUrl.resize(1080, 1080),
+                thumbnailUrl.resize(600, 600),
+                thumbnailUrl,
+                candidates.lastOrNull(),
+            ).distinct()
+
             withTimeoutOrNull(METADATA_FETCH_TIMEOUT_MS) {
-                val req = Request.Builder()
-                    .url(highResUrl)
-                    .header("User-Agent", SPOOFED_AGENT)
-                    .build()
-                val call = downloadClient.newCall(req)
-                val cancelHandle = currentCoroutineContext()[Job]?.invokeOnCompletion {
-                    runCatching { call.cancel() }
-                }
-                try {
-                    call.execute().use { res ->
-                        if (!res.isSuccessful) return@withTimeoutOrNull null
-                        val rawBytes = res.body?.bytes() ?: return@withTimeoutOrNull null
-                        normalizeArtworkBytes(rawBytes)
+                for (candidateUrl in networkCandidates) {
+                    currentCoroutineContext().ensureActive()
+                    val req = Request.Builder()
+                        .url(candidateUrl)
+                        .header("User-Agent", SPOOFED_AGENT)
+                        .build()
+                    val call = downloadClient.newCall(req)
+                    val cancelHandle = currentCoroutineContext()[Job]?.invokeOnCompletion {
+                        runCatching { call.cancel() }
                     }
-                } finally {
-                    cancelHandle?.dispose()
+                    val bytes = try {
+                        call.execute().use { res ->
+                            if (!res.isSuccessful) null
+                            else res.body?.bytes()?.let { normalizeArtworkBytes(it) }
+                        }
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } catch (_: Throwable) {
+                        null
+                    } finally {
+                        cancelHandle?.dispose()
+                    }
+                    if (bytes != null && bytes.isNotEmpty()) {
+                        return@withTimeoutOrNull bytes
+                    }
                 }
+                null
             }
         } catch (ce: CancellationException) {
             throw ce
@@ -1391,21 +1440,52 @@ object AudioExportHelper {
         }
     }
 
-    private fun normalizeArtworkBytes(rawBytes: ByteArray): ByteArray {
-        if (rawBytes.size <= 350 * 1024 && isJpeg(rawBytes)) {
-            return rawBytes
+    private fun buildCoverArtworkCandidates(thumbnailUrl: String): List<String> {
+        val list = mutableListOf(
+            thumbnailUrl.resize(1200, 1200),
+            thumbnailUrl.resize(1080, 1080),
+            thumbnailUrl.resize(800, 800),
+            thumbnailUrl.resize(600, 600),
+            thumbnailUrl.resize(544, 544),
+            thumbnailUrl.resize(512, 512),
+            thumbnailUrl.resize(300, 300),
+            thumbnailUrl,
+        )
+        val ytMatch = Regex("""(?:i\d?\.ytimg\.com/vi(?:_webp)?/)([A-Za-z0-9_-]{6,})""")
+            .find(thumbnailUrl)
+        val videoId = ytMatch?.groupValues?.getOrNull(1)
+        if (!videoId.isNullOrBlank()) {
+            list += "https://i.ytimg.com/vi/$videoId/maxresdefault.jpg"
+            list += "https://i.ytimg.com/vi/$videoId/sddefault.jpg"
+            list += "https://i.ytimg.com/vi/$videoId/hqdefault.jpg"
         }
-        val bmp = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size) ?: return rawBytes
-        val scaled = if (bmp.width > 600 || bmp.height > 600) {
-            Bitmap.createScaledBitmap(bmp, 600, 600, true)
-        } else {
-            bmp
+        return list.distinct()
+    }
+
+    private fun normalizeArtworkBytes(rawBytes: ByteArray): ByteArray? {
+        if (rawBytes.isEmpty()) return null
+        val bmp = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size) ?: return null
+        return try {
+            if (rawBytes.size <= 350 * 1024 && isJpeg(rawBytes) && bmp.width <= 1200 && bmp.height <= 1200) {
+                rawBytes
+            } else {
+                val maxDim = 800
+                val scaled = if (bmp.width > maxDim || bmp.height > maxDim) {
+                    val scale = minOf(maxDim.toFloat() / bmp.width, maxDim.toFloat() / bmp.height)
+                    val targetW = (bmp.width * scale).toInt().coerceAtLeast(1)
+                    val targetH = (bmp.height * scale).toInt().coerceAtLeast(1)
+                    Bitmap.createScaledBitmap(bmp, targetW, targetH, true)
+                } else {
+                    bmp
+                }
+                val out = ByteArrayOutputStream()
+                scaled.compress(Bitmap.CompressFormat.JPEG, 90, out)
+                if (scaled !== bmp) scaled.recycle()
+                out.toByteArray()
+            }
+        } finally {
+            bmp.recycle()
         }
-        val out = ByteArrayOutputStream()
-        scaled.compress(Bitmap.CompressFormat.JPEG, 88, out)
-        if (scaled !== bmp) scaled.recycle()
-        bmp.recycle()
-        return out.toByteArray()
     }
 
     private fun isJpeg(bytes: ByteArray): Boolean =

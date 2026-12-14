@@ -472,13 +472,17 @@ fun ColumnScope.PlayerMenu(
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    val pillButtonShapes = ButtonDefaults.shapes(
+                        shape = CircleShape,
+                        pressedShape = RoundedCornerShape(14.dp),
+                    )
                     if (sleepTimerEnabled) {
                         TextButton(
                             onClick = {
                                 showSleepTimerDialog = false
                                 playerConnection.service.sleepTimer.clear()
                             },
-                            shapes = ButtonDefaults.shapes(),
+                            shapes = pillButtonShapes,
                         ) {
                             Text(stringResource(R.string.cancel_timer))
                         }
@@ -491,7 +495,7 @@ fun ColumnScope.PlayerMenu(
                                 playerConnection.service.sleepTimer.start(sleepTimerValue.roundToInt())
                             }
                         },
-                        shapes = ButtonDefaults.shapes(),
+                        shapes = pillButtonShapes,
                     ) {
                         Text(
                             text = if (sleepTimerEnabled)
@@ -505,7 +509,10 @@ fun ColumnScope.PlayerMenu(
             dismissButton = {
                 TextButton(
                     onClick = { showSleepTimerDialog = false },
-                    shapes = ButtonDefaults.shapes(),
+                    shapes = ButtonDefaults.shapes(
+                        shape = CircleShape,
+                        pressedShape = RoundedCornerShape(14.dp),
+                    ),
                 ) {
                     Text(stringResource(android.R.string.cancel))
                 }
@@ -555,7 +562,10 @@ fun ColumnScope.PlayerMenu(
                                 showSleepTimerDialog = false
                                 playerConnection.service.sleepTimer.start(-1)
                             },
-                            shapes = ButtonDefaults.shapes(),
+                            shapes = ButtonDefaults.shapes(
+                                shape = CircleShape,
+                                pressedShape = RoundedCornerShape(14.dp),
+                            ),
                         ) {
                             Text(stringResource(R.string.end_of_song))
                         }
@@ -1276,6 +1286,7 @@ fun TempoPitchBottomSheet(onDismiss: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 32.dp),
@@ -1395,6 +1406,11 @@ fun TempoPitchBottomSheet(onDismiss: () -> Unit) {
 
             Spacer(modifier = Modifier.height(32.dp))
 
+            val actionButtonShapes = ButtonDefaults.shapes(
+                shape = CircleShape,
+                pressedShape = RoundedCornerShape(14.dp),
+            )
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(16.dp)
@@ -1405,7 +1421,7 @@ fun TempoPitchBottomSheet(onDismiss: () -> Unit) {
                         pitch = 1f
                         updatePlaybackParameters()
                     },
-                    shapes = ButtonDefaults.shapes(),
+                    shapes = actionButtonShapes,
                     modifier = Modifier.weight(1f)
                 ) {
                     Text(stringResource(R.string.reset))
@@ -1413,7 +1429,7 @@ fun TempoPitchBottomSheet(onDismiss: () -> Unit) {
 
                 Button(
                     onClick = { dismissWithAnimation() },
-                    shapes = ButtonDefaults.shapes(),
+                    shapes = actionButtonShapes,
                     modifier = Modifier.weight(1f)
                 ) {
                     Text(stringResource(android.R.string.ok))

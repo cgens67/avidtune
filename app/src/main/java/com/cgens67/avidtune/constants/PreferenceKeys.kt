@@ -10,6 +10,7 @@ import java.time.ZoneOffset
 
 val MinimalPlayerDesignKey = booleanPreferencesKey("minimalPlayerDesign")
 val DisableBlurKey = booleanPreferencesKey("disableBlur")
+val DisableLiquidGlassKey = booleanPreferencesKey("disableLiquidGlass")
 
 val DynamicThemeKey = booleanPreferencesKey("dynamicTheme")
 val CustomThemeColorKey = stringPreferencesKey("customThemeColor")

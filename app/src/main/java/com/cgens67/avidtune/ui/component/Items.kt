@@ -7,11 +7,18 @@ import android.widget.Toast
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandIn
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -375,9 +382,7 @@ fun SongListItem(
     showSongIconPlaceholder: Boolean = false,
     isExplicit: Boolean = false,
     badges: @Composable RowScope.() -> Unit = {
-        if (isExplicit) {
-            Icon.Explicit()
-        }
+        Icon.Explicit(visible = isExplicit)
         if (showLikedIcon && song.song.liked) {
             Icon.Favorite()
         }
@@ -1396,7 +1401,7 @@ fun YouTubeListItem(
         ) {
             Icon.Favorite()
         }
-        if (item.explicit) Icon.Explicit()
+        Icon.Explicit(visible = item.explicit)
         if (item is SongItem && song?.song?.inLibrary != null) {
             Icon.Library()
         }
@@ -1515,7 +1520,7 @@ fun YouTubeGridItem(
         ) {
             Icon.Favorite()
         }
-        if (item.explicit) Icon.Explicit()
+        Icon.Explicit(visible = item.explicit)
         if (item is SongItem && song?.song?.inLibrary != null) Icon.Library()
         if (item is SongItem) {
             val downloads by LocalDownloadUtil.current.downloads.collectAsState()
@@ -2372,15 +2377,54 @@ private object Icon {
     }
 
     @Composable
-    fun Explicit() {
-        Icon(
-            painter = painterResource(R.drawable.explicit),
-            contentDescription = null,
-            modifier =
-                Modifier
-                    .size(18.dp)
-                    .padding(end = 2.dp),
-        )
+    fun Explicit(visible: Boolean = true) {
+        val transitionState = remember { MutableTransitionState(visible) }
+        LaunchedEffect(visible) {
+            transitionState.targetState = visible
+        }
+
+        AnimatedVisibility(
+            visibleState = transitionState,
+            enter = fadeIn(tween(350)) +
+                expandHorizontally(
+                    spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    ),
+                    expandFrom = Alignment.Start
+                ) +
+                scaleIn(
+                    initialScale = 0.3f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                ),
+            exit = fadeOut(tween(200)) +
+                shrinkHorizontally(
+                    spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    ),
+                    shrinkTowards = Alignment.Start
+                ) +
+                scaleOut(
+                    targetScale = 0.3f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                )
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.explicit),
+                contentDescription = null,
+                modifier =
+                    Modifier
+                        .size(18.dp)
+                        .padding(end = 2.dp),
+            )
+        }
     }
 }
 

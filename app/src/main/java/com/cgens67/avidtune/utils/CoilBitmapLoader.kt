@@ -49,6 +49,14 @@ class CoilBitmapLoader(
                 }
             }
 
+            val scheme = uri.scheme?.lowercase()
+            if (scheme == "content" || scheme == "file") {
+                val localBitmap = com.cgens67.avidtune.local.LocalMediaArtworkFetcher.decodeLocalBitmap(context, uri)
+                if (localBitmap != null) {
+                    return@future localBitmap
+                }
+            }
+
             // When offline or after a transient fetch failure on cached tracks,
             // probe Coil's cache for UI-resized artwork variants or ytimg presets.
             val fallbackCandidates = buildCachedArtCandidates(uri.toString())

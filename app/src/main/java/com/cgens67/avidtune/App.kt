@@ -188,6 +188,7 @@ class App : Application(), ImageLoaderFactory {
                 .allowHardware(Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
                 .diskCachePolicy(CachePolicy.DISABLED)
                 .components {
+                    add(com.cgens67.avidtune.local.LocalMediaArtworkFetcher.Factory(this@App))
                     if (Build.VERSION.SDK_INT >= 28) {
                         add(ImageDecoderDecoder.Factory())
                     } else {
@@ -202,6 +203,7 @@ class App : Application(), ImageLoaderFactory {
             .respectCacheHeaders(false)
             .allowHardware(Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
             .components {
+                add(com.cgens67.avidtune.local.LocalMediaArtworkFetcher.Factory(this@App))
                 if (Build.VERSION.SDK_INT >= 28) {
                     add(ImageDecoderDecoder.Factory())
                 } else {

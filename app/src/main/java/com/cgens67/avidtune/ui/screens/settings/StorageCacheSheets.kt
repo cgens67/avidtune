@@ -1220,8 +1220,8 @@ internal fun formatStorageSize(bytes: Long): String {
     val units = arrayOf("B", "KB", "MB", "GB", "TB")
     var size = bytes.toDouble()
     var unitIndex = 0
-    while (size >= 1024 && unitIndex < units.size - 1) {
-        size /= 1024
+    while (size >= 999.995 && unitIndex < units.size - 1) {
+        size /= 1000.0
         unitIndex++
     }
 
@@ -1233,3 +1233,13 @@ internal fun formatStorageSize(bytes: Long): String {
         "$cleanSize ${units[unitIndex]}"
     }
 }
+
+internal fun formatCacheLimitOptionMb(megabytes: Int): String =
+    if (megabytes >= 1024 && megabytes % 1024 == 0) {
+        "${megabytes / 1024} GB"
+    } else if (megabytes >= 1000) {
+        val gb = String.format(Locale.US, "%.2f", megabytes / 1024.0).trimEnd('0').trimEnd('.')
+        "$gb GB"
+    } else {
+        "$megabytes MB"
+    }

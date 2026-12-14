@@ -13,6 +13,7 @@ import android.media.AudioManager
 import android.media.audiofx.AudioEffect
 import android.media.audiofx.LoudnessEnhancer
 import android.net.ConnectivityManager
+import android.net.Uri
 import android.os.Binder
 import android.os.Build
 import android.util.Log
@@ -40,6 +41,7 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.CacheWriter
 import androidx.media3.datasource.cache.ContentMetadata
@@ -2139,18 +2141,55 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     }
 
     private fun createDataSourceFactory(): DataSource.Factory {
-        return ResolvingDataSource.Factory(createCacheDataSource()) { dataSpec ->
-            val mediaId = dataSpec.key ?: error("No media id")
+        val cacheFactory = createCacheDataSource()
+        val localFactory = DefaultDataSource.Factory(this)
+        val routingUpstreamFactory = DataSource.Factory {
+            val cacheDs = cacheFactory.createDataSource()
+            val localDs = localFactory.createDataSource()
+            object : DataSource {
+                private var active: DataSource = cacheDs
+                override fun addTransferListener(transferListener: TransferListener) {
+                    cacheDs.addTransferListener(transferListener)
+                    localDs.addTransferListener(transferListener)
+                }
 
-            if (dataSpec.uri.scheme == "http" || dataSpec.uri.scheme == "https" || dataSpec.uri.scheme == "content" || dataSpec.uri.scheme == "file") {
+                override fun open(dataSpec: DataSpec): Long {
+                    val scheme = dataSpec.uri.scheme?.lowercase()
+                    active = if (scheme == "content" || scheme == "file" || scheme == "android.resource") {
+                        localDs
+                    } else {
+                        cacheDs
+                    }
+                    return active.open(dataSpec)
+                }
+
+                override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
+                    active.read(buffer, offset, length)
+
+                override fun getUri(): Uri? = active.uri
+
+                override fun getResponseHeaders(): Map<String, List<String>> = active.responseHeaders
+
+                override fun close() = active.close()
+            }
+        }
+        return ResolvingDataSource.Factory(routingUpstreamFactory) { dataSpec ->
+            val scheme = dataSpec.uri.scheme?.lowercase()
+            if (scheme == "content" || scheme == "file" || scheme == "android.resource") {
                 return@Factory dataSpec
             }
-            if (mediaId.startsWith("local:")) {
-                return@Factory dataSpec.withUri(mediaId.removePrefix("local:").toUri())
+            val rawKey = dataSpec.key
+            if (rawKey != null && rawKey.startsWith("local:")) {
+                return@Factory dataSpec.withUri(rawKey.removePrefix("local:").toUri())
             }
-            if (mediaId.startsWith("content://") || mediaId.startsWith("file://")) {
-                return@Factory dataSpec.withUri(mediaId.toUri())
+            if (rawKey != null && (rawKey.startsWith("content://") || rawKey.startsWith("file://"))) {
+                return@Factory dataSpec.withUri(rawKey.toUri())
             }
+            if (scheme == "http" || scheme == "https") {
+                return@Factory dataSpec
+            }
+
+            val mediaId = rawKey ?: error("No media id")
 
             val downloadContentLength = ContentMetadata.getContentLength(downloadCache.getContentMetadata(mediaId))
             val isFullyDownloaded = downloadContentLength > 0L && downloadCache.isCached(mediaId, 0L, downloadContentLength)
