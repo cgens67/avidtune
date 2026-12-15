@@ -1609,6 +1609,7 @@ sudah siap.</string>
     <string name="comments_header">Komentar</string>
     <string name="top_comments">Teratas</string>
     <string name="newest_comments">Terbaru</string>
+    <string name="timed_comments">Penanda waktu</string>
     <string name="no_comments">Belum ada komentar</string>
     <string name="replies">Balasan</string>
     <string name="reply">Balas</string>
@@ -1841,7 +1842,7 @@ sudah siap.</string>
     <string name="storage_remove_item">Hapus</string>
     <string name="storage_video_resolution_tag">%1$dp • %2$s</string>
     <string name="local_files">File lokal</string>
-    <string name="local_files_subtitle">Audio &amp; video perangkat</string>
+    <string name="local_files_subtitle">Audio perangkat</string>
     <string name="local_files_filter_all">Semua</string>
     <string name="local_files_filter_audio">Audio</string>
     <string name="local_files_filter_video">Video</string>
@@ -1851,8 +1852,8 @@ sudah siap.</string>
     <string name="local_files_scan_audio">Pindai ulang</string>
     <string name="local_files_link_folder">Tautkan folder</string>
     <string name="local_files_unlink_folder">Lepas tautan folder</string>
-    <string name="local_files_empty_title">Belum ada media lokal yang ditemukan</string>
-    <string name="local_files_empty_subtitle">Berikan izin audio untuk memindai perpustakaan secara otomatis, tautkan folder, atau impor file audio dan video secara langsung.</string>
+    <string name="local_files_empty_title">Belum ada file audio lokal yang ditemukan</string>
+    <string name="local_files_empty_subtitle">Berikan izin audio untuk memindai perpustakaan secara otomatis, tautkan folder, atau impor file audio secara langsung.</string>
     <string name="local_files_empty_filtered">Tidak ada file yang cocok di tampilan ini</string>
     <string name="local_files_video_badge">VIDEO</string>
     <string name="local_files_audio_badge">AUDIO</string>
@@ -1865,9 +1866,9 @@ sudah siap.</string>
     <string name="local_files_scan_done">Perpustakaan diperbarui</string>
     <string name="local_files_scanning">Memindai penyimpanan perangkat…</string>
     <string name="local_files_permission_banner_title">Izinkan akses audio untuk deteksi otomatis</string>
-    <string name="local_files_permission_banner_desc">AvidTune dapat mengindeks folder musik perangkat Anda secara otomatis. Anda tetap dapat menautkan folder atau memilih video kapan saja.</string>
+    <string name="local_files_permission_banner_desc">AvidTune dapat mengindeks folder musik perangkat Anda secara otomatis. Anda tetap dapat menautkan folder atau menambah file audio kapan saja.</string>
     <string name="local_files_grant_access">Izinkan akses</string>
-    <string name="local_files_permission_denied">Izin audio ditolak. Anda tetap dapat menautkan folder atau memilih video.</string>
+    <string name="local_files_permission_denied">Izin audio ditolak. Anda tetap dapat menautkan folder atau menambah file audio.</string>
     <string name="local_files_count_summary">%1$d audio • %2$d video</string>
     <string name="local_files_explorer_stats">%1$d lagu • %2$d video • %3$d folder</string>
     <string name="local_files_folder_count">%1$d item</string>

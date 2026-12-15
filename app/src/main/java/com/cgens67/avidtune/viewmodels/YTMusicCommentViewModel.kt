@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cgens67.avidtune.ui.screens.CommentSort
 import com.cgens67.avidtune.utils.TranslationHelper
+import com.cgens67.avidtune.utils.filterAndSortTimedComments
 import com.cgens67.innertube.YouTube
 import com.cgens67.innertube.models.AccountInfo
 import com.cgens67.innertube.models.Run
@@ -185,16 +186,44 @@ class YTMusicCommentViewModel @Inject constructor() : ViewModel() {
     private var nextRepliesToken: String? = null
     private var liveSyncJob: Job? = null
 
+    private fun buildTimedCommentsSnapshot(): List<CommentThreadRenderer> {
+        val combined = (topComments + newestComments)
+            .filterNot { it.comment?.commentRenderer?.commentId in deletedCommentIds }
+            .distinctBy { it.comment?.commentRenderer?.commentId ?: it.hashCode() }
+        return filterAndSortTimedComments(combined)
+    }
+
+    private fun resolveTimedNextToken(): String? = topNextToken ?: newestNextToken
+
     fun loadComments(videoId: String, forceRefresh: Boolean = false) {
         val sameVideo = currentVideoId == videoId
         if (!forceRefresh && sameVideo && (topComments.isNotEmpty() || newestComments.isNotEmpty())) {
-            val cached = if (_selectedSort.value == CommentSort.NEWEST) newestComments else topComments
-            if (cached.isNotEmpty()) {
-                _comments.value = cached
-                nextToken = if (_selectedSort.value == CommentSort.NEWEST) newestNextToken else topNextToken
-                _hasNextPage.value = nextToken != null
-                _isLoading.value = false
-                return
+            when (_selectedSort.value) {
+                CommentSort.TIMED -> {
+                    _comments.value = buildTimedCommentsSnapshot()
+                    nextToken = resolveTimedNextToken()
+                    _hasNextPage.value = nextToken != null
+                    _isLoading.value = false
+                    return
+                }
+                CommentSort.NEWEST -> {
+                    if (newestComments.isNotEmpty()) {
+                        _comments.value = newestComments
+                        nextToken = newestNextToken
+                        _hasNextPage.value = nextToken != null
+                        _isLoading.value = false
+                        return
+                    }
+                }
+                CommentSort.TOP -> {
+                    if (topComments.isNotEmpty()) {
+                        _comments.value = topComments
+                        nextToken = topNextToken
+                        _hasNextPage.value = nextToken != null
+                        _isLoading.value = false
+                        return
+                    }
+                }
             }
         }
 
@@ -223,10 +252,18 @@ class YTMusicCommentViewModel @Inject constructor() : ViewModel() {
                 val filtered = result.comments.filterNot { it.comment?.commentRenderer?.commentId in deletedCommentIds }
                 topComments = filtered
                 topNextToken = result.nextToken
-                if (_selectedSort.value == CommentSort.TOP) {
-                    _comments.value = filtered
-                    nextToken = result.nextToken
-                    _hasNextPage.value = nextToken != null
+                when (_selectedSort.value) {
+                    CommentSort.TOP -> {
+                        _comments.value = filtered
+                        nextToken = result.nextToken
+                        _hasNextPage.value = nextToken != null
+                    }
+                    CommentSort.TIMED -> {
+                        _comments.value = buildTimedCommentsSnapshot()
+                        nextToken = resolveTimedNextToken()
+                        _hasNextPage.value = nextToken != null
+                    }
+                    CommentSort.NEWEST -> Unit
                 }
                 _totalComments.value = result.totalComments
                 topToken = result.topToken
@@ -244,23 +281,50 @@ class YTMusicCommentViewModel @Inject constructor() : ViewModel() {
         val token = nextToken ?: return
         if (_isLoadingMore.value) return
 
+        val sortAtRequest = _selectedSort.value
+        val fetchedFromTopToken = token == topNextToken
+
         _isLoadingMore.value = true
         viewModelScope.launch {
             YouTube.commentContinuation(token).onSuccess { result ->
                 val newItems = result.comments.filterNot { it.comment?.commentRenderer?.commentId in deletedCommentIds }
-                val merged = (_comments.value + newItems).distinctBy {
-                    it.comment?.commentRenderer?.commentId ?: it.hashCode()
-                }
-                _comments.value = merged
-                nextToken = result.nextToken
-                _hasNextPage.value = nextToken != null
-
-                if (_selectedSort.value == CommentSort.TOP) {
-                    topComments = merged
+                if (sortAtRequest == CommentSort.TIMED) {
+                    if (fetchedFromTopToken || token != newestNextToken) {
+                        topComments = (topComments + newItems).distinctBy {
+                            it.comment?.commentRenderer?.commentId ?: it.hashCode()
+                        }
+                        topNextToken = result.nextToken
+                    } else {
+                        newestComments = (newestComments + newItems).distinctBy {
+                            it.comment?.commentRenderer?.commentId ?: it.hashCode()
+                        }
+                        newestNextToken = result.nextToken
+                    }
+                    if (_selectedSort.value == CommentSort.TIMED) {
+                        _comments.value = buildTimedCommentsSnapshot()
+                        nextToken = resolveTimedNextToken()
+                        _hasNextPage.value = nextToken != null
+                    }
+                } else if (sortAtRequest == CommentSort.TOP) {
+                    topComments = (topComments + newItems).distinctBy {
+                        it.comment?.commentRenderer?.commentId ?: it.hashCode()
+                    }
                     topNextToken = result.nextToken
+                    if (_selectedSort.value == CommentSort.TOP) {
+                        _comments.value = topComments
+                        nextToken = result.nextToken
+                        _hasNextPage.value = nextToken != null
+                    }
                 } else {
-                    newestComments = merged
+                    newestComments = (newestComments + newItems).distinctBy {
+                        it.comment?.commentRenderer?.commentId ?: it.hashCode()
+                    }
                     newestNextToken = result.nextToken
+                    if (_selectedSort.value == CommentSort.NEWEST) {
+                        _comments.value = newestComments
+                        nextToken = result.nextToken
+                        _hasNextPage.value = nextToken != null
+                    }
                 }
 
                 if (result.totalComments != null) _totalComments.value = result.totalComments
@@ -278,54 +342,89 @@ class YTMusicCommentViewModel @Inject constructor() : ViewModel() {
 
         val videoId = currentVideoId ?: return
 
-        if (sort == CommentSort.TOP) {
-            if (topComments.isNotEmpty()) {
-                _comments.value = topComments
-                nextToken = topNextToken
-                _hasNextPage.value = nextToken != null
-                return
-            }
-            val targetToken = topToken ?: YouTube.createCommentsContinuationToken(videoId, 0)
-            _isLoading.value = true
-            viewModelScope.launch {
-                YouTube.commentContinuation(targetToken).onSuccess { result ->
-                    val filtered = result.comments.filterNot { it.comment?.commentRenderer?.commentId in deletedCommentIds }
-                    topComments = filtered
-                    topNextToken = result.nextToken
-                    _comments.value = filtered
-                    nextToken = result.nextToken
+        when (sort) {
+            CommentSort.TOP -> {
+                if (topComments.isNotEmpty()) {
+                    _comments.value = topComments
+                    nextToken = topNextToken
                     _hasNextPage.value = nextToken != null
-                    if (result.totalComments != null) _totalComments.value = result.totalComments
-                    _isLoading.value = false
-                }.onFailure { ex ->
-                    Timber.e(ex, "Failed to load top comments")
-                    _isLoading.value = false
-                    _isError.value = true
+                    return
+                }
+                val targetToken = topToken ?: YouTube.createCommentsContinuationToken(videoId, 0)
+                _isLoading.value = true
+                viewModelScope.launch {
+                    YouTube.commentContinuation(targetToken).onSuccess { result ->
+                        val filtered = result.comments.filterNot { it.comment?.commentRenderer?.commentId in deletedCommentIds }
+                        topComments = filtered
+                        topNextToken = result.nextToken
+                        if (_selectedSort.value == CommentSort.TOP) {
+                            _comments.value = filtered
+                            nextToken = result.nextToken
+                            _hasNextPage.value = nextToken != null
+                        }
+                        if (result.totalComments != null) _totalComments.value = result.totalComments
+                        _isLoading.value = false
+                    }.onFailure { ex ->
+                        Timber.e(ex, "Failed to load top comments")
+                        _isLoading.value = false
+                        _isError.value = true
+                    }
                 }
             }
-        } else {
-            if (newestComments.isNotEmpty()) {
-                _comments.value = newestComments
-                nextToken = newestNextToken
-                _hasNextPage.value = nextToken != null
-                return
-            }
-            val targetToken = newestToken ?: YouTube.createCommentsContinuationToken(videoId, 1)
-            _isLoading.value = true
-            viewModelScope.launch {
-                YouTube.commentContinuation(targetToken).onSuccess { result ->
-                    val filtered = result.comments.filterNot { it.comment?.commentRenderer?.commentId in deletedCommentIds }
-                    newestComments = filtered
-                    newestNextToken = result.nextToken
-                    _comments.value = filtered
-                    nextToken = result.nextToken
+            CommentSort.NEWEST -> {
+                if (newestComments.isNotEmpty()) {
+                    _comments.value = newestComments
+                    nextToken = newestNextToken
                     _hasNextPage.value = nextToken != null
-                    if (result.totalComments != null) _totalComments.value = result.totalComments
-                    _isLoading.value = false
-                }.onFailure { ex ->
-                    Timber.e(ex, "Failed to load newest comments")
-                    _isLoading.value = false
-                    _isError.value = true
+                    return
+                }
+                val targetToken = newestToken ?: YouTube.createCommentsContinuationToken(videoId, 1)
+                _isLoading.value = true
+                viewModelScope.launch {
+                    YouTube.commentContinuation(targetToken).onSuccess { result ->
+                        val filtered = result.comments.filterNot { it.comment?.commentRenderer?.commentId in deletedCommentIds }
+                        newestComments = filtered
+                        newestNextToken = result.nextToken
+                        if (_selectedSort.value == CommentSort.NEWEST) {
+                            _comments.value = filtered
+                            nextToken = result.nextToken
+                            _hasNextPage.value = nextToken != null
+                        }
+                        if (result.totalComments != null) _totalComments.value = result.totalComments
+                        _isLoading.value = false
+                    }.onFailure { ex ->
+                        Timber.e(ex, "Failed to load newest comments")
+                        _isLoading.value = false
+                        _isError.value = true
+                    }
+                }
+            }
+            CommentSort.TIMED -> {
+                if (topComments.isNotEmpty() || newestComments.isNotEmpty()) {
+                    _comments.value = buildTimedCommentsSnapshot()
+                    nextToken = resolveTimedNextToken()
+                    _hasNextPage.value = nextToken != null
+                    return
+                }
+                val targetToken = topToken ?: YouTube.createCommentsContinuationToken(videoId, 0)
+                _isLoading.value = true
+                viewModelScope.launch {
+                    YouTube.commentContinuation(targetToken).onSuccess { result ->
+                        val filtered = result.comments.filterNot { it.comment?.commentRenderer?.commentId in deletedCommentIds }
+                        topComments = filtered
+                        topNextToken = result.nextToken
+                        if (_selectedSort.value == CommentSort.TIMED) {
+                            _comments.value = buildTimedCommentsSnapshot()
+                            nextToken = resolveTimedNextToken()
+                            _hasNextPage.value = nextToken != null
+                        }
+                        if (result.totalComments != null) _totalComments.value = result.totalComments
+                        _isLoading.value = false
+                    }.onFailure { ex ->
+                        Timber.e(ex, "Failed to load timed comments")
+                        _isLoading.value = false
+                        _isError.value = true
+                    }
                 }
             }
         }
@@ -425,12 +524,14 @@ class YTMusicCommentViewModel @Inject constructor() : ViewModel() {
             )
         )
 
-        _comments.value = listOf(optimisticThread) + _comments.value
-        if (topComments.isNotEmpty()) {
-            topComments = listOf(optimisticThread) + topComments
-        }
+        topComments = listOf(optimisticThread) + topComments
         if (newestComments.isNotEmpty()) {
             newestComments = listOf(optimisticThread) + newestComments
+        }
+        _comments.value = if (_selectedSort.value == CommentSort.TIMED) {
+            buildTimedCommentsSnapshot()
+        } else {
+            listOf(optimisticThread) + _comments.value
         }
 
         viewModelScope.launch {
@@ -600,11 +701,19 @@ class YTMusicCommentViewModel @Inject constructor() : ViewModel() {
                             id != null && id !in existingIds && id !in deletedCommentIds
                         }
                         if (newArrivals.isNotEmpty()) {
-                            _comments.value = newArrivals + _comments.value
-                            if (_selectedSort.value == CommentSort.TOP) {
-                                topComments = newArrivals + topComments
-                            } else {
-                                newestComments = newArrivals + newestComments
+                            when (_selectedSort.value) {
+                                CommentSort.TOP -> {
+                                    topComments = newArrivals + topComments
+                                    _comments.value = newArrivals + _comments.value
+                                }
+                                CommentSort.NEWEST -> {
+                                    newestComments = newArrivals + newestComments
+                                    _comments.value = newArrivals + _comments.value
+                                }
+                                CommentSort.TIMED -> {
+                                    topComments = newArrivals + topComments
+                                    _comments.value = buildTimedCommentsSnapshot()
+                                }
                             }
                         }
                         if (result.totalComments != null && result.totalComments != _totalComments.value) {

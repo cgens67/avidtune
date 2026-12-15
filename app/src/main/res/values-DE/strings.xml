@@ -1905,6 +1905,7 @@
     <string name="comments_header">Kommentare</string>
     <string name="top_comments">Top</string>
     <string name="newest_comments">Neueste</string>
+    <string name="timed_comments">Zeitstempel</string>
     <string name="no_comments">Noch keine Kommentare</string>
     <string name="replies">Antworten</string>
     <string name="reply">Antworten</string>
@@ -2055,7 +2056,7 @@
     <string name="storage_remove_item">Entfernen</string>
     <string name="storage_video_resolution_tag">%1$dp • %2$s</string>
     <string name="local_files">Lokale Dateien</string>
-    <string name="local_files_subtitle">Audio &amp; Video vom Gerät</string>
+    <string name="local_files_subtitle">Geräte-Audio</string>
     <string name="local_files_filter_all">Alle</string>
     <string name="local_files_filter_audio">Audio</string>
     <string name="local_files_filter_video">Videos</string>
@@ -2065,8 +2066,8 @@
     <string name="local_files_scan_audio">Neu scannen</string>
     <string name="local_files_link_folder">Ordner verknüpfen</string>
     <string name="local_files_unlink_folder">Verknüpfung aufheben</string>
-    <string name="local_files_empty_title">Noch keine lokalen Medien gefunden</string>
-    <string name="local_files_empty_subtitle">Erteile Audio-Zugriff für automatische Erkennung, verknüpfe einen Ordner oder importiere Audio- und Videodateien direkt.</string>
+    <string name="local_files_empty_title">Noch keine lokalen Audiodateien gefunden</string>
+    <string name="local_files_empty_subtitle">Erteile Audio-Zugriff für automatische Erkennung, verknüpfe einen Ordner oder importiere Audiodateien direkt.</string>
     <string name="local_files_empty_filtered">Keine passenden Dateien in dieser Ansicht</string>
     <string name="local_files_video_badge">VIDEO</string>
     <string name="local_files_audio_badge">AUDIO</string>
@@ -2079,9 +2080,9 @@
     <string name="local_files_scan_done">Bibliothek aktualisiert</string>
     <string name="local_files_scanning">Gerätespeicher wird gescannt…</string>
     <string name="local_files_permission_banner_title">Audio-Zugriff für automatische Erkennung erlauben</string>
-    <string name="local_files_permission_banner_desc">AvidTune kann deine Musikordner automatisch indizieren. Du kannst auch jederzeit Ordner verknüpfen oder Videos auswählen.</string>
+    <string name="local_files_permission_banner_desc">AvidTune kann deine Musikordner automatisch indizieren. Du kannst auch jederzeit Ordner verknüpfen oder Audiodateien hinzufügen.</string>
     <string name="local_files_grant_access">Zugriff erlauben</string>
-    <string name="local_files_permission_denied">Audio-Berechtigung wurde verweigert. Du kannst weiterhin Ordner verknüpfen oder Videos auswählen.</string>
+    <string name="local_files_permission_denied">Audio-Berechtigung wurde verweigert. Du kannst weiterhin Ordner verknüpfen oder Audiodateien hinzufügen.</string>
     <string name="local_files_count_summary">%1$d Audio • %2$d Video</string>
     <string name="local_files_explorer_stats">%1$d Titel • %2$d Videos • %3$d Ordner</string>
     <string name="local_files_folder_count">%1$d Elemente</string>

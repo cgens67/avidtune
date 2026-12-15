@@ -41,7 +41,6 @@ import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.AudioFile
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Info
@@ -1215,21 +1214,16 @@ private fun LocalTrackCollectionRow(
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (isActive) {
-                        Icon(
-                            imageVector = Icons.Rounded.Equalizer,
-                            contentDescription = stringResource(R.string.local_files_playing_now),
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    } else {
-                        Text(
-                            text = trackBadge,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    Text(
+                        text = trackBadge,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (isActive) FontWeight.Bold else FontWeight.SemiBold,
+                        color = if (isActive) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    )
                 }
             } else {
                 LocalCollectionCoverBox(
@@ -1269,15 +1263,6 @@ private fun LocalTrackCollectionRow(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-            }
-
-            if (isActive && trackBadge == null) {
-                Icon(
-                    imageVector = Icons.Rounded.Equalizer,
-                    contentDescription = stringResource(R.string.local_files_playing_now),
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp),
-                )
             }
 
             IconButton(

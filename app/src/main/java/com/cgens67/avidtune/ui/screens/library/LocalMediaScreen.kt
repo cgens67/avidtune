@@ -5,12 +5,9 @@
 
 package com.cgens67.avidtune.ui.screens.library
 
-import android.view.TextureView
-import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
@@ -24,24 +21,20 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -56,7 +49,6 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CreateNewFolder
-import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Folder
@@ -70,7 +62,6 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material.icons.rounded.VideoFile
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -92,8 +83,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
@@ -102,13 +91,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -132,15 +117,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.media3.common.MediaItem
-import androidx.media3.common.PlaybackException
-import androidx.media3.common.PlaybackParameters
-import androidx.media3.common.Player
-import androidx.media3.common.VideoSize
-import androidx.media3.exoplayer.ExoPlayer
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import com.cgens67.avidtune.LocalDatabase
@@ -160,14 +136,10 @@ import com.cgens67.avidtune.ui.menu.ShowMediaInfo
 import com.cgens67.avidtune.ui.screens.settings.formatStorageSize
 import com.cgens67.avidtune.ui.utils.backToMain
 import com.cgens67.avidtune.utils.makeTimeString
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 private enum class LocalExplorerTab {
-    ALL,
     AUDIO,
-    VIDEO,
     FOLDERS,
 }
 
@@ -183,8 +155,6 @@ private data class ExplorerFolderSummary(
     val path: String,
     val name: String,
     val itemCount: Int,
-    val audioCount: Int,
-    val videoCount: Int,
     val totalBytes: Long,
     val previewArtUri: String?,
     val linkedTreeUri: String?,
@@ -213,7 +183,7 @@ fun LocalMediaScreen(
         mutableStateOf(LocalMediaManager.hasAudioReadPermission(context))
     }
 
-    var activeTab by rememberSaveable { mutableStateOf(LocalExplorerTab.ALL) }
+    var activeTab by rememberSaveable { mutableStateOf(LocalExplorerTab.AUDIO) }
     var sortBy by rememberSaveable { mutableStateOf(LocalExplorerSort.RECENT) }
     var isGridView by rememberSaveable { mutableStateOf(false) }
     var searchVisible by rememberSaveable { mutableStateOf(false) }
@@ -221,7 +191,6 @@ fun LocalMediaScreen(
     var selectedFolderPath by rememberSaveable { mutableStateOf<String?>(null) }
     var sortMenuExpanded by remember { mutableStateOf(false) }
     var addMenuExpanded by remember { mutableStateOf(false) }
-    var activeVideoItem by remember { mutableStateOf<LocalMediaItem?>(null) }
 
     val audioPermission = remember { LocalMediaManager.requiredAudioPermission() }
     val pillShapes = ButtonDefaults.shapes(
@@ -280,18 +249,6 @@ fun LocalMediaScreen(
         }
     }
 
-    val pickVideosLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickMultipleVisualMedia(),
-    ) { uris ->
-        if (uris.isNotEmpty()) {
-            coroutineScope.launch {
-                isScanning = true
-                allItems = LocalMediaManager.addPickedUris(context, uris, forceVideo = true)
-                isScanning = false
-            }
-        }
-    }
-
     LaunchedEffect(Unit) {
         val cached = LocalMediaManager.loadItems(context)
         linkedFolders = LocalMediaManager.loadLinkedFolders(context)
@@ -334,8 +291,6 @@ fun LocalMediaScreen(
                 name = items.firstOrNull()?.folderName?.ifBlank { path.substringAfterLast('/') }
                     ?: path.substringAfterLast('/'),
                 itemCount = items.size,
-                audioCount = items.count { !it.isVideo },
-                videoCount = items.count { it.isVideo },
                 totalBytes = items.sumOf { it.sizeBytes.coerceAtLeast(0L) },
                 previewArtUri = items.firstOrNull { !it.artworkUriString.isNullOrBlank() }?.resolvedArtworkUri
                     ?: items.firstOrNull()?.resolvedArtworkUri,
@@ -348,8 +303,6 @@ fun LocalMediaScreen(
                     path = linked.displayName,
                     name = linked.displayName,
                     itemCount = 0,
-                    audioCount = 0,
-                    videoCount = 0,
                     totalBytes = 0L,
                     previewArtUri = null,
                     linkedTreeUri = linked.uriString,
@@ -359,8 +312,6 @@ fun LocalMediaScreen(
         map.values.sortedWith(compareBy<ExplorerFolderSummary> { it.name.lowercase() })
     }
 
-    val audioItems = remember(allItems) { allItems.filter { !it.isVideo } }
-
     val filteredItems = remember(allItems, activeTab, selectedFolderPath, searchQuery, sortBy) {
         val base = when {
             activeTab == LocalExplorerTab.FOLDERS && selectedFolderPath != null -> {
@@ -368,8 +319,6 @@ fun LocalMediaScreen(
                     it.folderPath.ifBlank { it.folderName.ifBlank { "Device Storage" } } == selectedFolderPath
                 }
             }
-            activeTab == LocalExplorerTab.AUDIO -> allItems.filter { !it.isVideo }
-            activeTab == LocalExplorerTab.VIDEO -> allItems.filter { it.isVideo }
             else -> allItems
         }
 
@@ -413,9 +362,8 @@ fun LocalMediaScreen(
     val localQueueTitle = stringResource(R.string.local_files)
     val playAudioQueue: (List<LocalMediaItem>, Int, Boolean) -> Unit = remember(playerConnection, localQueueTitle) {
         { queueSource, startIndex, shuffle ->
-            val tracks = queueSource.filter { !it.isVideo }
-            if (tracks.isNotEmpty()) {
-                val ordered = if (shuffle) tracks.shuffled() else tracks
+            if (queueSource.isNotEmpty()) {
+                val ordered = if (shuffle) queueSource.shuffled() else queueSource
                 val index = if (shuffle) 0 else startIndex.coerceIn(0, ordered.lastIndex)
                 playerConnection?.playQueue(
                     ListQueue(
@@ -428,18 +376,11 @@ fun LocalMediaScreen(
         }
     }
 
-    val handleItemClick: (LocalMediaItem) -> Unit = remember(filteredItems, audioItems, playerConnection, playAudioQueue) {
+    val handleItemClick: (LocalMediaItem) -> Unit = remember(filteredItems, allItems, playAudioQueue) {
         { item ->
-            if (item.isVideo) {
-                if (playerConnection?.player?.isPlaying == true) {
-                    playerConnection.player.pause()
-                }
-                activeVideoItem = item
-            } else {
-                val contextTracks = filteredItems.filter { !it.isVideo }.ifEmpty { audioItems }
-                val idx = contextTracks.indexOfFirst { it.uriString == item.uriString }.coerceAtLeast(0)
-                playAudioQueue(contextTracks, idx, false)
-            }
+            val contextTracks = filteredItems.ifEmpty { allItems }
+            val idx = contextTracks.indexOfFirst { it.uriString == item.uriString }.coerceAtLeast(0)
+            playAudioQueue(contextTracks, idx, false)
         }
     }
 
@@ -617,26 +558,13 @@ fun LocalMediaScreen(
                         modifier = Modifier.testTag("local_files_link_folder_button"),
                     )
                     DropdownMenuItem(
-                        text = { Text(stringResource(R.string.local_files_pick_videos)) },
-                        leadingIcon = {
-                            Icon(Icons.Rounded.VideoFile, contentDescription = null)
-                        },
-                        onClick = {
-                            addMenuExpanded = false
-                            pickVideosLauncher.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly),
-                            )
-                        },
-                        modifier = Modifier.testTag("local_files_pick_videos_button"),
-                    )
-                    DropdownMenuItem(
                         text = { Text(stringResource(R.string.local_files_add_files)) },
                         leadingIcon = {
                             Icon(Icons.Rounded.AudioFile, contentDescription = null)
                         },
                         onClick = {
                             addMenuExpanded = false
-                            openFilesLauncher.launch(arrayOf("audio/*", "video/*"))
+                            openFilesLauncher.launch(arrayOf("audio/*"))
                         },
                         modifier = Modifier.testTag("local_files_add_button"),
                     )
@@ -730,9 +658,7 @@ fun LocalMediaScreen(
 
             item(key = "category_tabs") {
                 val tabs = listOf(
-                    Triple(LocalExplorerTab.ALL, R.string.local_files_filter_all, "local_files_filter_all"),
                     Triple(LocalExplorerTab.AUDIO, R.string.local_files_filter_audio, "local_files_filter_audio"),
-                    Triple(LocalExplorerTab.VIDEO, R.string.local_files_filter_video, "local_files_filter_video"),
                     Triple(LocalExplorerTab.FOLDERS, R.string.local_files_filter_folders, "local_files_filter_folders"),
                 )
                 Row(
@@ -831,7 +757,7 @@ fun LocalMediaScreen(
                 }
             }
 
-            if (activeTab == LocalExplorerTab.ALL || activeTab == LocalExplorerTab.AUDIO) {
+            if (activeTab == LocalExplorerTab.AUDIO) {
                 item(key = "local_liked_shortcut") {
                     Surface(
                         onClick = { navController.navigate(LOCAL_LIKED_ROUTE) },
@@ -891,74 +817,9 @@ fun LocalMediaScreen(
                 }
             }
 
-            if (activeTab == LocalExplorerTab.VIDEO) {
-                item(key = "video_discovery_banner") {
-                    Surface(
-                        shape = RoundedCornerShape(22.dp),
-                        color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.72f),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("local_files_video_discovery_card"),
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.VideoFile,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                                )
-                                Text(
-                                    text = stringResource(R.string.local_files_video_discovery_title),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                )
-                            }
-                            Text(
-                                text = stringResource(R.string.local_files_video_discovery_desc),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f),
-                            )
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Button(
-                                    onClick = {
-                                        linkFolderLauncher.launch(LocalMediaManager.createInitialFolderUri("Movies"))
-                                    },
-                                    shapes = pillShapes,
-                                    modifier = Modifier.testTag("local_files_link_movies_button"),
-                                ) {
-                                    Text(stringResource(R.string.local_files_link_folder))
-                                }
-                                FilledTonalButton(
-                                    onClick = {
-                                        pickVideosLauncher.launch(
-                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly),
-                                        )
-                                    },
-                                    shapes = pillShapes,
-                                    modifier = Modifier.testTag("local_files_video_pick_banner_button"),
-                                ) {
-                                    Text(stringResource(R.string.local_files_pick_videos))
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
             if (activeTab == LocalExplorerTab.FOLDERS && selectedFolderPath != null) {
                 item(key = "folder_breadcrumb") {
-                    val folderAudio = filteredItems.filter { !it.isVideo }
+                    val folderAudio = filteredItems
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1042,7 +903,7 @@ fun LocalMediaScreen(
                 val visiblePlayableAudio = if (activeTab == LocalExplorerTab.FOLDERS) {
                     emptyList()
                 } else {
-                    filteredItems.filter { !it.isVideo }
+                    filteredItems
                 }
                 if (visibleCount > 0 || visiblePlayableAudio.isNotEmpty()) {
                     item(key = "explorer_summary_row") {
@@ -1176,30 +1037,28 @@ fun LocalMediaScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         pair.forEach { item ->
-                            val isActive = !item.isVideo && currentMediaMetadata?.id == item.playbackMediaId
-                            val isLiked = !item.isVideo && item.playbackMediaId in likedIdSet
+                            val isActive = currentMediaMetadata?.id == item.playbackMediaId
+                            val isLiked = item.playbackMediaId in likedIdSet
                             ExplorerGridCard(
                                 item = item,
                                 isActive = isActive,
                                 isLiked = isLiked,
                                 onClick = { handleItemClick(item) },
-                                onToggleLike = if (!item.isVideo) {
-                                    {
-                                        coroutineScope.launch {
-                                            toggleLocalSongLike(database, item)
-                                        }
+                                onToggleLike = {
+                                    coroutineScope.launch {
+                                        toggleLocalSongLike(database, item)
                                     }
-                                } else null,
-                                onPlayNext = if (!item.isVideo) {
-                                    { playerConnection?.playNext(LocalMediaManager.toAudioMediaItem(item)) }
-                                } else null,
-                                onAddToQueue = if (!item.isVideo) {
-                                    { playerConnection?.addToQueue(listOf(LocalMediaManager.toAudioMediaItem(item))) }
-                                } else null,
-                                onViewAlbum = if (!item.isVideo && item.album.isNotBlank()) {
+                                },
+                                onPlayNext = {
+                                    playerConnection?.playNext(LocalMediaManager.toAudioMediaItem(item))
+                                },
+                                onAddToQueue = {
+                                    playerConnection?.addToQueue(listOf(LocalMediaManager.toAudioMediaItem(item)))
+                                },
+                                onViewAlbum = if (item.album.isNotBlank()) {
                                     { navController.navigate(localAlbumRoute(item.album)) }
                                 } else null,
-                                onViewArtist = if (!item.isVideo && item.artist.isNotBlank()) {
+                                onViewArtist = if (item.artist.isNotBlank()) {
                                     {
                                         val primary = splitLocalArtistTokens(item.artist).firstOrNull() ?: item.artist
                                         navController.navigate(localArtistRoute(primary))
@@ -1228,30 +1087,28 @@ fun LocalMediaScreen(
                     items = filteredItems,
                     key = { _, item -> item.uriString },
                 ) { _, item ->
-                    val isActive = !item.isVideo && currentMediaMetadata?.id == item.playbackMediaId
-                    val isLiked = !item.isVideo && item.playbackMediaId in likedIdSet
+                    val isActive = currentMediaMetadata?.id == item.playbackMediaId
+                    val isLiked = item.playbackMediaId in likedIdSet
                     ExplorerListRow(
                         item = item,
                         isActive = isActive,
                         isLiked = isLiked,
                         onClick = { handleItemClick(item) },
-                        onToggleLike = if (!item.isVideo) {
-                            {
-                                coroutineScope.launch {
-                                    toggleLocalSongLike(database, item)
-                                }
+                        onToggleLike = {
+                            coroutineScope.launch {
+                                toggleLocalSongLike(database, item)
                             }
-                        } else null,
-                        onPlayNext = if (!item.isVideo) {
-                            { playerConnection?.playNext(LocalMediaManager.toAudioMediaItem(item)) }
-                        } else null,
-                        onAddToQueue = if (!item.isVideo) {
-                            { playerConnection?.addToQueue(listOf(LocalMediaManager.toAudioMediaItem(item))) }
-                        } else null,
-                        onViewAlbum = if (!item.isVideo && item.album.isNotBlank()) {
+                        },
+                        onPlayNext = {
+                            playerConnection?.playNext(LocalMediaManager.toAudioMediaItem(item))
+                        },
+                        onAddToQueue = {
+                            playerConnection?.addToQueue(listOf(LocalMediaManager.toAudioMediaItem(item)))
+                        },
+                        onViewAlbum = if (item.album.isNotBlank()) {
                             { navController.navigate(localAlbumRoute(item.album)) }
                         } else null,
-                        onViewArtist = if (!item.isVideo && item.artist.isNotBlank()) {
+                        onViewArtist = if (item.artist.isNotBlank()) {
                             {
                                 val primary = splitLocalArtistTokens(item.artist).firstOrNull() ?: item.artist
                                 navController.navigate(localArtistRoute(primary))
@@ -1271,13 +1128,6 @@ fun LocalMediaScreen(
                 }
             }
         }
-    }
-
-    activeVideoItem?.let { videoItem ->
-        LocalVideoPlayerDialog(
-            item = videoItem,
-            onDismiss = { activeVideoItem = null },
-        )
     }
 }
 
@@ -1442,15 +1292,6 @@ private fun ExplorerListRow(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-            }
-
-            if (isActive) {
-                Icon(
-                    imageVector = Icons.Rounded.Equalizer,
-                    contentDescription = stringResource(R.string.local_files_playing_now),
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp),
-                )
             }
 
             onToggleLike?.let { toggle ->
@@ -1636,24 +1477,14 @@ private fun LocalMediaThumbnailBox(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(cornerRadius.dp))
-            .background(
-                if (item.isVideo) {
-                    MaterialTheme.colorScheme.tertiaryContainer
-                } else {
-                    MaterialTheme.colorScheme.secondaryContainer
-                },
-            ),
+            .background(MaterialTheme.colorScheme.secondaryContainer),
         contentAlignment = Alignment.Center,
     ) {
         if (!hasArt) {
             Icon(
-                imageVector = if (item.isVideo) Icons.Rounded.VideoFile else Icons.Rounded.AudioFile,
+                imageVector = Icons.Rounded.AudioFile,
                 contentDescription = null,
-                tint = if (item.isVideo) {
-                    MaterialTheme.colorScheme.onTertiaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSecondaryContainer
-                },
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
                 modifier = Modifier.size(24.dp),
             )
         }
@@ -1824,290 +1655,6 @@ private fun ExplorerEmptyStateCard(
                         shapes = pillShapes,
                     ) {
                         Text(stringResource(R.string.local_files_link_folder))
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun LocalVideoPlayerDialog(
-    item: LocalMediaItem,
-    onDismiss: () -> Unit,
-) {
-    val context = LocalContext.current
-    val exoPlayer = remember(item.uriString) {
-        ExoPlayer.Builder(context).build().apply {
-            setMediaItem(MediaItem.fromUri(item.uri))
-            prepare()
-            playWhenReady = true
-        }
-    }
-
-    var isPlaying by remember { mutableStateOf(true) }
-    var isBuffering by remember { mutableStateOf(true) }
-    var hasError by remember { mutableStateOf(false) }
-    var positionMs by remember { mutableLongStateOf(0L) }
-    var durationMs by remember { mutableLongStateOf(0L) }
-    var videoAspect by remember { mutableFloatStateOf(16f / 9f) }
-    var controlsVisible by remember { mutableStateOf(true) }
-    var speedIndex by remember { mutableIntStateOf(1) }
-    val speeds = remember { listOf(0.5f, 1.0f, 1.25f, 1.5f, 2.0f) }
-
-    DisposableEffect(exoPlayer) {
-        val listener = object : Player.Listener {
-            override fun onIsPlayingChanged(playing: Boolean) {
-                isPlaying = playing
-            }
-
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                isBuffering = playbackState == Player.STATE_BUFFERING
-                if (exoPlayer.duration > 0L) durationMs = exoPlayer.duration
-            }
-
-            override fun onVideoSizeChanged(videoSize: VideoSize) {
-                if (videoSize.width > 0 && videoSize.height > 0) {
-                    videoAspect = (videoSize.width.toFloat() / videoSize.height.toFloat()).coerceIn(0.35f, 3.0f)
-                }
-            }
-
-            override fun onPlayerError(error: PlaybackException) {
-                hasError = true
-            }
-        }
-        exoPlayer.addListener(listener)
-        onDispose {
-            exoPlayer.removeListener(listener)
-            exoPlayer.release()
-        }
-    }
-
-    LaunchedEffect(exoPlayer) {
-        while (isActive) {
-            positionMs = exoPlayer.currentPosition.coerceAtLeast(0L)
-            if (exoPlayer.duration > 0L) durationMs = exoPlayer.duration
-            delay(250L)
-        }
-    }
-
-    LaunchedEffect(controlsVisible, isPlaying) {
-        if (controlsVisible && isPlaying) {
-            delay(3_500L)
-            controlsVisible = false
-        }
-    }
-
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-        ),
-    ) {
-        BackHandler(onBack = onDismiss)
-
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                ) { controlsVisible = !controlsVisible },
-        ) {
-            AndroidView(
-                factory = { ctx ->
-                    TextureView(ctx).apply {
-                        layoutParams = ViewGroup.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                        )
-                        exoPlayer.setVideoTextureView(this)
-                    }
-                },
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .fillMaxWidth()
-                    .aspectRatio(videoAspect),
-            )
-
-            if (isBuffering && !hasError) {
-                CircularProgressIndicator(
-                    color = Color.White,
-                    modifier = Modifier.align(Alignment.Center),
-                )
-            }
-
-            if (hasError) {
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.local_video_error),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = Color.White,
-                        textAlign = TextAlign.Center,
-                    )
-                    FilledTonalButton(onClick = onDismiss) {
-                        Text(stringResource(R.string.close))
-                    }
-                }
-            }
-
-            AnimatedVisibility(
-                visible = controlsVisible || !isPlaying,
-                enter = fadeIn(),
-                exit = fadeOut(),
-                modifier = Modifier.matchParentSize(),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.42f))
-                        .windowInsetsPadding(WindowInsets.safeDrawing)
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .align(Alignment.TopCenter),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        IconButton(
-                            onClick = onDismiss,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("local_video_close_button"),
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.close),
-                                contentDescription = stringResource(R.string.local_video_player_close),
-                                tint = Color.White,
-                            )
-                        }
-                        Text(
-                            text = item.title,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(horizontal = 8.dp),
-                        )
-                        Surface(
-                            onClick = {
-                                speedIndex = (speedIndex + 1) % speeds.size
-                                exoPlayer.playbackParameters = PlaybackParameters(speeds[speedIndex])
-                            },
-                            shape = CircleShape,
-                            color = Color.White.copy(alpha = 0.16f),
-                        ) {
-                            Text(
-                                text = "${speeds[speedIndex]}x",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = Color.White,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            )
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.align(Alignment.Center),
-                        horizontalArrangement = Arrangement.spacedBy(24.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        IconButton(
-                            onClick = {
-                                exoPlayer.seekTo((exoPlayer.currentPosition - 10_000L).coerceAtLeast(0L))
-                            },
-                            modifier = Modifier.size(52.dp),
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.replay),
-                                contentDescription = stringResource(R.string.local_video_rewind),
-                                tint = Color.White,
-                                modifier = Modifier.size(30.dp),
-                            )
-                        }
-
-                        FilledTonalIconButton(
-                            onClick = {
-                                if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
-                            },
-                            modifier = Modifier
-                                .size(68.dp)
-                                .testTag("local_video_play_pause_button"),
-                        ) {
-                            Icon(
-                                painter = painterResource(
-                                    if (isPlaying) R.drawable.pause else R.drawable.play
-                                ),
-                                contentDescription = null,
-                                modifier = Modifier.size(34.dp),
-                            )
-                        }
-
-                        IconButton(
-                            onClick = {
-                                val target = (exoPlayer.currentPosition + 10_000L)
-                                    .let { if (durationMs > 0L) it.coerceAtMost(durationMs) else it }
-                                exoPlayer.seekTo(target)
-                            },
-                            modifier = Modifier.size(52.dp),
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.fast_forward),
-                                contentDescription = stringResource(R.string.local_video_forward),
-                                tint = Color.White,
-                                modifier = Modifier.size(30.dp),
-                            )
-                        }
-                    }
-
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .align(Alignment.BottomCenter),
-                    ) {
-                        val safeDuration = durationMs.coerceAtLeast(1L)
-                        Slider(
-                            value = (positionMs.toFloat() / safeDuration.toFloat()).coerceIn(0f, 1f),
-                            onValueChange = { fraction ->
-                                if (durationMs > 0L) {
-                                    val seekPos = (fraction * durationMs).toLong()
-                                    positionMs = seekPos
-                                    exoPlayer.seekTo(seekPos)
-                                }
-                            },
-                            colors = SliderDefaults.colors(
-                                thumbColor = Color.White,
-                                activeTrackColor = MaterialTheme.colorScheme.primary,
-                                inactiveTrackColor = Color.White.copy(alpha = 0.28f),
-                            ),
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(
-                                text = makeTimeString(positionMs),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = Color.White.copy(alpha = 0.85f),
-                            )
-                            Text(
-                                text = if (durationMs > 0L) makeTimeString(durationMs) else "--:--",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = Color.White.copy(alpha = 0.85f),
-                            )
-                        }
                     }
                 }
             }

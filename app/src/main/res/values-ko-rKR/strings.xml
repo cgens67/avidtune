@@ -1609,6 +1609,7 @@
     <string name="comments_header">댓글</string>
     <string name="top_comments">인기순</string>
     <string name="newest_comments">최신순</string>
+    <string name="timed_comments">타임스탬프</string>
     <string name="no_comments">아직 댓글이 없습니다</string>
     <string name="replies">답글</string>
     <string name="reply">답글 달기</string>
@@ -1817,7 +1818,7 @@
     <string name="storage_remove_item">제거</string>
     <string name="storage_video_resolution_tag">%1$dp • %2$s</string>
     <string name="local_files">로컬 파일</string>
-    <string name="local_files_subtitle">기기 오디오 및 동영상</string>
+    <string name="local_files_subtitle">기기 오디오</string>
     <string name="local_files_filter_all">전체</string>
     <string name="local_files_filter_audio">오디오</string>
     <string name="local_files_filter_video">동영상</string>
@@ -1827,8 +1828,8 @@
     <string name="local_files_scan_audio">다시 스캔</string>
     <string name="local_files_link_folder">폴더 연결</string>
     <string name="local_files_unlink_folder">연결 해제</string>
-    <string name="local_files_empty_title">로컬 미디어를 아직 찾지 못했습니다</string>
-    <string name="local_files_empty_subtitle">자동 스캔을 위해 오디오 권한을 허용하거나 폴더를 연결하고 오디오·동영상 파일을 직접 불러오세요.</string>
+    <string name="local_files_empty_title">로컬 오디오 파일을 아직 찾지 못했습니다</string>
+    <string name="local_files_empty_subtitle">자동 스캔을 위해 오디오 권한을 허용하거나 폴더를 연결하고 오디오 파일을 직접 불러오세요.</string>
     <string name="local_files_empty_filtered">이 보기에 일치하는 파일이 없습니다</string>
     <string name="local_files_video_badge">동영상</string>
     <string name="local_files_audio_badge">오디오</string>
@@ -1841,9 +1842,9 @@
     <string name="local_files_scan_done">라이브러리를 새로고침했습니다</string>
     <string name="local_files_scanning">기기 저장소 스캔 중…</string>
     <string name="local_files_permission_banner_title">자동 검색을 위해 오디오 액세스 허용</string>
-    <string name="local_files_permission_banner_desc">AvidTune이 기기의 음악 폴더를 자동으로 색인화할 수 있습니다. 언제든 폴더를 연결하거나 동영상을 선택할 수도 있습니다.</string>
+    <string name="local_files_permission_banner_desc">AvidTune이 기기의 음악 폴더를 자동으로 색인화할 수 있습니다. 언제든 폴더를 연결하거나 오디오 파일을 추가할 수도 있습니다.</string>
     <string name="local_files_grant_access">액세스 허용</string>
-    <string name="local_files_permission_denied">오디오 권한이 거부되었습니다. 폴더를 연결하거나 동영상을 선택할 수 있습니다.</string>
+    <string name="local_files_permission_denied">오디오 권한이 거부되었습니다. 폴더를 연결하거나 오디오 파일을 추가할 수 있습니다.</string>
     <string name="local_files_count_summary">오디오 %1$d개 • 동영상 %2$d개</string>
     <string name="local_files_explorer_stats">%1$d곡 • 동영상 %2$d개 • 폴더 %3$d개</string>
     <string name="local_files_folder_count">%1$d개 항목</string>

@@ -1,9 +1,8 @@
 <div align="center">
 
 <br/>
-<br/>
 
-<img src="https://github.com/cgens67/avidtune-assets/raw/main/Logo.png" alt="AvidTune app icon" width="200" />
+<img src="https://github.com/cgens67/avidtune-assets/raw/main/Logo.png" alt="AvidTune app icon" width="180" />
 
 # AvidTune
 
@@ -18,12 +17,15 @@
 
 <br/>
 
-[**Download**](#download) · [**Features**](#features) · [**Docs**](https://avidtune.vercel.app/docs) · [**Contributing**](#contributing) · [**Disclaimer**](#disclaimer)
+[**Features**](#features) · [**Showcase**](#showcase) · [**Download**](#download) · [**Docs**](https://avidtune.vercel.app/docs) · [**Updates**](https://t.me/avidtuneupdates) · [**Disclaimer**](#disclaimer) · [**License**](#license)
 
 </div>
 
 > [!IMPORTANT]
-> AvidTune is not affiliated with, endorsed by, or connected to YouTube or Google in any way. Use it at your own discretion.
+> **Independent Client Notice:** AvidTune is an independent, open-source third-party client and is **not** affiliated with, endorsed by, or connected to Google LLC, YouTube, YouTube Music, or Apple Music in any way. Use it at your own discretion.
+
+> [!NOTE]
+> **Regional & Fork Notice:** Stream availability and discovery features follow YouTube Music's regional catalog policies. If you distribute a modified fork of this GPLv3 project, you must comply with GPLv3 source disclosure requirements and clearly distinguish derivative builds from official AvidTune releases.
 
 ---
 
@@ -40,35 +42,81 @@
 #### Playback
 - **Search, browse, and play** songs, albums, music videos, podcast episodes, and playlists from YouTube Music.
 - **Music Video Player** — Material 3 Expressive player with quality selection, fullscreen mode, swipe gestures for volume/brightness, SponsorBlock skipping, and audio/video switching.
-- **Offline downloads & instant cache** — download songs for offline playback and start cached tracks without waiting on network checks.
+- **Offline downloads & instant cache** — download songs for offline playback and start cached tracks without waiting on network checks, with full visibility into storage categories.
 - **Audio Export to Device** — save M4A, Opus, or MP3 files in the background with embedded metadata tags, cover art, lyrics, custom filename templates, and batch export.
-- **Local music library** integration and **background playback** via Media3 foreground media session.
+- **Local Audio Library** — Material 3 Expressive explorer for device audio folders, embedded tags/lyrics, playlists, and background playback via Media3 foreground media session.
 
 #### Connectivity & Accounts
-- **YouTube Music account sync** — sign in to sync your library, playlists, liked songs, and history.
+- **YouTube Music account sync** — sign in to sync your library, playlists, liked songs, comments, and listening history.
 - **Google Cast, Android Auto & Wear OS** — unified output & Cast switcher, Android Auto queue/browsing, and watch quick actions.
 - **Music Together** — listen in sync over LAN or Worldwide relay with room chat, track requests, skip voting, and QR invites.
 - **Discord Rich Presence** integration with customizable status display.
-- **Built-in Music Alarms** — wake up to library or online tracks with fade-in, vibration, and snooze controls.
+- **Built-in Music Alarms** — wake up to library or online tracks with date scheduling, fade-in, vibration, and snooze controls.
 
     </td>
     <td width="50%" valign="top">
 
 #### Experience
-- **Material 3 Expressive UI** — dynamic artwork-driven theming, Immersive Artwork background, Custom Theme Creator, multiple player designs (`v1`, `v2`, `v3`), and customizable mini-player shapes.
+- **Material 3 Expressive UI** — dynamic artwork-driven theming, Immersive Artwork & Liquid Glass styles, Custom Theme Creator, multiple player layouts (`v1`, `v2`, `v3`), and customizable mini-player shapes.
 - **Multi-source synced lyrics** — supports `AvidLyrics`, `LyricsPlus`, `BetterLyrics`, `SimpMusic`, `LrcRed`, `Musixmatch`, `Unison`, `Paxsenix`, `BiniLyrics`, `LRCLIB`, `KuGou`, `NetEase`, `Genius`, and YouTube Subtitles.
 - **Glyphmind Romanization & Share Cards** — automatic local romanization beneath non-Latin lyrics and customizable lyric image cards.
-- **YouTube Comments** — view comments, replies, likes, timestamp links, fullscreen GIFs, and translations directly inside the player.
+- **Interactive YouTube Comments** — filter by **Top**, **Newest**, or chronological **Timed** comments, view replies, likes, clickable timestamp links, fullscreen GIFs, and translations directly inside the player.
 - **Artist Canvas & Discovery** — animated artist backgrounds (`AvidCanvas`, Apple Music), Apple Music Trending charts, News, and AvidTune Insight stats.
-- **Multi-language support** — full translations including English, Chinese (Simplified & Traditional), Spanish, French, German, Japanese, Korean, Malay, and Indonesian.
+- **Multi-language support** — full translations including English, Chinese (Simplified & Traditional), Spanish, French, German, Japanese, Korean, Malay, Indonesian, Portuguese, and more.
 
 #### Controls & Tweaks
 - **Built-in Parametric Equalizer & Effects** — multi-band EQ presets, Mega Bass, Surround, Reverb, and System Equalizer support.
 - **Tempo, pitch & audio controls** — independent or varispeed tempo/pitch adjustment, skip silence, volume normalization, and audio fading.
-- **Performance & battery options** — minimal player mode, configurable album artwork resolution, blur toggle, and reduced background overhead.
+- **Performance & battery options** — Liquid Glass toggle, minimal player mode, configurable artwork resolution, blur toggle, and reduced background overhead.
 - **AI Content Filter (`AiSList`)** and customizable YouTube client fallback priority.
-- **Nerd Stats** — real-time codec, bitrate, sample rate, buffer health, and track details.
+- **Nerd Stats** — real-time codec, bitrate, sample rate, file size, pitch, buffer health, and local audio inspection.
 
+    </td>
+  </tr>
+</table>
+
+</div>
+
+---
+
+<div align="center">
+
+<h1><a id="showcase"></a>Showcase</h1>
+
+<table>
+  <tr>
+    <td align="center" width="25%">
+      <img src="https://github.com/cgens67/avidtune-assets/blob/main/screenshots/player.jpg" alt="Player screen" width="210" />
+      <br/><sub><b>Player V1</b></sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="https://github.com/cgens67/avidtune-assets/blob/main/screenshots/player-v2.jpg" alt="Player V2 screen" width="210" />
+      <br/><sub><b>Player V2</b></sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="https://github.com/cgens67/avidtune-assets/blob/main/screenshots/lyrics.jpg" alt="Synced lyrics screen" width="210" />
+      <br/><sub><b>Synced Lyrics</b></sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="https://github.com/cgens67/avidtune-assets/blob/main/screenshots/trending.jpg" alt="Trending discovery screen" width="210" />
+      <br/><sub><b>Trending</b></sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="25%">
+      <img src="https://github.com/cgens67/avidtune-assets/blob/main/screenshots/album-screen.jpg" alt="Album screen" width="210" />
+      <br/><sub><b>Album View</b></sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="https://github.com/cgens67/avidtune-assets/blob/main/screenshots/artist-screen.jpg" alt="Artist screen" width="210" />
+      <br/><sub><b>Artist Page</b></sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="https://github.com/cgens67/avidtune-assets/blob/main/screenshots/insight.jpg" alt="Listening insights screen" width="210" />
+      <br/><sub><b>Insights</b></sub>
+    </td>
+    <td align="center" width="25%">
+      <sub>More expressive layouts inside the app</sub>
     </td>
   </tr>
 </table>
@@ -83,42 +131,24 @@
 
 <a href="https://github.com/cgens67/AvidTune/releases" target="_blank" rel="noopener noreferrer"><img src="https://cdn.jsdelivr.net/gh/JMcrafter26/badges@main/src/assets/supported/android/cozy.svg" alt="Download for Android" height="55"/></a>
 
-Grab the latest signed APK from the [Releases](https://github.com/cgens67/AvidTune/releases) page or visit the [official website](https://avidtune.vercel.app/). Sideloading requires enabling "Install unknown apps" for whichever app you download it with.
+Grab the latest signed APK from the [Releases](https://github.com/cgens67/AvidTune/releases) page or visit the [official website](https://avidtune.vercel.app/). Sideloading requires enabling **"Install unknown apps"** for the browser or file manager used to install it.
 
-For setup guides and documentation, visit the [AvidTune Docs](https://avidtune.vercel.app/docs).
- 
+For setup guides and documentation, visit the [AvidTune Docs](https://avidtune.vercel.app/docs), and follow [Telegram Updates](https://t.me/avidtuneupdates) for release announcements.
+
 </div>
- 
+
 ---
- 
-<div align="center">
- 
-<h1><a id="contributing"></a>Contributing</h1>
- 
-We welcome contributions to AvidTune. Please review our [Contributing Guide](CONTRIBUTING.md) and [Code of Conduct](CODE_OF_CONDUCT.md) before submitting a Pull Request.
- 
-[**Contributing Guide**](CONTRIBUTING.md) · [**Code of Conduct**](CODE_OF_CONDUCT.md) · [**Telegram Updates**](https://t.me/avidtuneupdates)
- 
-### Thanks to all contributors ❤
- 
-<a href="https://github.com/cgens67/AvidTune/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=cgens67/AvidTune" alt="AvidTune contributors" />
-</a>
- 
-</div>
- 
----
- 
+
 <div align="center">
 
 <h1><a id="disclaimer"></a>Disclaimer & Legal Notice</h1>
 
 AvidTune is an independent, community-driven third-party audio player and client. It is **not** associated with Google LLC, YouTube, YouTube Music, Apple Music, or any of their parent companies.
 
-* **No Media Hosting:** AvidTune does not host, upload, or store copyrighted music files. It operates strictly as an interface to scan local device storage or stream media directly from public or user-authenticated APIs.
+* **No Media Hosting:** AvidTune does not host, upload, or distribute copyrighted music files. It operates strictly as a client to scan local device audio storage or stream media directly from public or user-authenticated APIs.
 * **Fair Use & API Usage:** This software is created for personal research, educational, and fair-use purposes. The user is responsible for ensuring their usage aligns with local copyright laws and applicable Terms of Service.
 * **No Ad-Blocking Guarantee:** While AvidTune focuses on providing a clean listening environment, it does not guarantee permanent bypasses or modifications to commercial third-party platform conditions.
-* **Copyleft:** AvidTune is free software under the GPLv3. The license does not let anyone forbid others from selling or redistributing copies, but any distribution must come with the Corresponding Source under the same license.
+* **Copyleft:** AvidTune is free software under the GPLv3. Derivative distributions must retain the GPLv3 license and provide Corresponding Source under the same license.
 
 </div>
 
@@ -128,6 +158,16 @@ AvidTune is an independent, community-driven third-party audio player and client
 
 <h1><a id="license"></a>License</h1>
 
-This project is licensed under the **GNU General Public License v3.0 (GPLv3)**. See the [LICENSE](LICENSE) file for details.
+This project is licensed under the **GNU General Public License v3.0 (GPLv3)**. See the [LICENSE](LICENSE) file for full details.
+
+</div>
+
+---
+
+<div align="center">
+
+<h1><a id="acknowledgments"></a>Acknowledgments</h1>
+
+Built with Jetpack Compose, Material Design 3 Expressive, AndroidX Media3, NewPipe Extractor / InnerTube integrations, and open lyrics providers across the Android open-source music ecosystem.
 
 </div>

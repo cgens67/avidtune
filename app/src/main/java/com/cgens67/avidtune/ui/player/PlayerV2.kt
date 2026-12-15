@@ -61,6 +61,7 @@ import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
@@ -1065,6 +1066,12 @@ fun PlayerV2(
         label = "tonalPillContentColor"
     )
 
+    val queueTitle by playerConnection.queueTitle.collectAsState()
+    val originLabel = remember(queueTitle, displayMetadata?.album?.title) {
+        queueTitle?.takeIf { it.isNotBlank() }
+            ?: displayMetadata?.album?.title?.takeIf { it.isNotBlank() }
+    }
+
     if (isLandscape) {
         PlayerV2Landscape(
             state = state,
@@ -1092,6 +1099,8 @@ fun PlayerV2(
             playerVolume = playerVolume,
             sliderStyle = sliderStyle,
             playerBackground = playerBackground,
+            isDarkTheme = isDarkTheme,
+            originLabel = originLabel,
             thumbnailCornerRadius = thumbnailCornerRadius,
             coverResolution = coverResolution,
             showPlayerThumbnailShadow = showPlayerThumbnailShadow,
@@ -1151,6 +1160,8 @@ fun PlayerV2(
             playerVolume = playerVolume,
             sliderStyle = sliderStyle,
             playerBackground = playerBackground,
+            isDarkTheme = isDarkTheme,
+            originLabel = originLabel,
             thumbnailCornerRadius = thumbnailCornerRadius,
             coverResolution = coverResolution,
             showPlayerThumbnailShadow = showPlayerThumbnailShadow,
@@ -1278,6 +1289,8 @@ private fun PlayerV2Landscape(
     playerVolume: Float,
     sliderStyle: SliderStyle,
     playerBackground: PlayerBackgroundStyle,
+    isDarkTheme: Boolean,
+    originLabel: String?,
     thumbnailCornerRadius: Float,
     coverResolution: CoverResolution,
     showPlayerThumbnailShadow: Boolean,
@@ -1616,6 +1629,30 @@ private fun PlayerV2Landscape(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.Start
                     ) {
+                        if (!originLabel.isNullOrBlank()) {
+                            PlayingFromOriginCaption(
+                                originLabel = originLabel,
+                                playerBackground = playerBackground,
+                                isDarkTheme = isDarkTheme,
+                                textAlign = TextAlign.Start,
+                                onClick = {
+                                    navigateFromOriginCaption(
+                                        metadata = mediaMetadata,
+                                        state = state,
+                                        navController = navController,
+                                        onOpenQueue = {
+                                            onPlayerStateChange(
+                                                if (playerState == PlayerInternalState.QUEUE) PlayerInternalState.COVER
+                                                else PlayerInternalState.QUEUE
+                                            )
+                                        }
+                                    )
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                contentPadding = PaddingValues(vertical = 2.dp),
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                        }
                         Text(
                             text = mediaMetadata?.title ?: stringResource(R.string.unknown),
                             style = if (minimalPlayerDesign) MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold) else MaterialTheme.typography.titleLarge,
@@ -2218,6 +2255,8 @@ private fun PlayerV2Portrait(
     playerVolume: Float,
     sliderStyle: SliderStyle,
     playerBackground: PlayerBackgroundStyle,
+    isDarkTheme: Boolean,
+    originLabel: String?,
     thumbnailCornerRadius: Float,
     coverResolution: CoverResolution,
     showPlayerThumbnailShadow: Boolean,
@@ -2317,11 +2356,11 @@ private fun PlayerV2Portrait(
                 .padding(top = WindowInsets.systemBars.asPaddingValues().calculateTopPadding())
                 .padding(bottom = WindowInsets.systemBars.asPaddingValues().calculateBottomPadding())
         ) {
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 16.dp, bottom = 8.dp),
-                horizontalArrangement = Arrangement.Center
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(
                     modifier = Modifier
@@ -2331,6 +2370,29 @@ private fun PlayerV2Portrait(
                         .background(adaptivePrimary.copy(alpha = 0.3f))
                         .clickable { state.collapseSoft() }
                 )
+                if (!originLabel.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    PlayingFromOriginCaption(
+                        originLabel = originLabel,
+                        playerBackground = playerBackground,
+                        isDarkTheme = isDarkTheme,
+                        textAlign = TextAlign.Center,
+                        onClick = {
+                            navigateFromOriginCaption(
+                                metadata = mediaMetadata,
+                                state = state,
+                                navController = navController,
+                                onOpenQueue = {
+                                    onPlayerStateChange(
+                                        if (playerState == PlayerInternalState.QUEUE) PlayerInternalState.COVER
+                                        else PlayerInternalState.QUEUE
+                                    )
+                                }
+                            )
+                        },
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
+                    )
+                }
             }
 
             SharedTransitionLayout(

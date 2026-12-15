@@ -1891,6 +1891,7 @@
     <string name="comments_header">评论</string>
     <string name="top_comments">热门</string>
     <string name="newest_comments">最新</string>
+    <string name="timed_comments">时间点</string>
     <string name="no_comments">暂无评论</string>
     <string name="replies">回复</string>
     <string name="reply">回复</string>
@@ -2038,7 +2039,7 @@
     <string name="storage_remove_item">移除</string>
     <string name="storage_video_resolution_tag">%1$dp • %2$s</string>
     <string name="local_files">本地文件</string>
-    <string name="local_files_subtitle">设备音频与视频</string>
+    <string name="local_files_subtitle">设备音频</string>
     <string name="local_files_filter_all">全部</string>
     <string name="local_files_filter_audio">音频</string>
     <string name="local_files_filter_video">视频</string>
@@ -2048,8 +2049,8 @@
     <string name="local_files_scan_audio">重新扫描</string>
     <string name="local_files_link_folder">关联文件夹</string>
     <string name="local_files_unlink_folder">取消关联</string>
-    <string name="local_files_empty_title">暂未发现本地媒体</string>
-    <string name="local_files_empty_subtitle">授予音频权限以自动扫描曲库，或随时关联文件夹、直接导入音频和视频文件。</string>
+    <string name="local_files_empty_title">暂未发现本地音频文件</string>
+    <string name="local_files_empty_subtitle">授予音频权限以自动扫描曲库，或随时关联文件夹、直接导入音频文件。</string>
     <string name="local_files_empty_filtered">当前视图没有匹配的文件</string>
     <string name="local_files_video_badge">视频</string>
     <string name="local_files_audio_badge">音频</string>
@@ -2062,9 +2063,9 @@
     <string name="local_files_scan_done">媒体库已刷新</string>
     <string name="local_files_scanning">正在扫描设备存储…</string>
     <string name="local_files_permission_banner_title">允许音频访问以自动发现音乐</string>
-    <string name="local_files_permission_banner_desc">AvidTune 可自动索引您设备上的音乐文件夹。您也可以随时手动关联文件夹或选择视频。</string>
+    <string name="local_files_permission_banner_desc">AvidTune 可自动索引您设备上的音乐文件夹。您也可以随时手动关联文件夹或添加音频文件。</string>
     <string name="local_files_grant_access">允许访问</string>
-    <string name="local_files_permission_denied">音频权限已被拒绝。您仍可关联文件夹或选择视频。</string>
+    <string name="local_files_permission_denied">音频权限已被拒绝。您仍可关联文件夹或添加音频文件。</string>
     <string name="local_files_count_summary">%1$d 个音频 • %2$d 个视频</string>
     <string name="local_files_explorer_stats">%1$d 首曲目 • %2$d 个视频 • %3$d 个文件夹</string>
     <string name="local_files_folder_count">%1$d 项</string>

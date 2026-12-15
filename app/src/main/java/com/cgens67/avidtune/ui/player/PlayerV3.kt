@@ -8,6 +8,7 @@ package com.cgens67.avidtune.ui.player
 
 import android.content.res.Configuration
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -23,7 +24,9 @@ import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -33,6 +36,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -41,6 +45,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
@@ -81,6 +86,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -109,10 +115,14 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Density
@@ -159,6 +169,7 @@ import com.cgens67.avidtune.utils.makeTimeString
 import com.cgens67.avidtune.utils.rememberEnumPreference
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlin.math.roundToInt
 
 fun Morph.toComposePath(progress: Float, path: Path = Path()): Path {
     var first = true
@@ -290,6 +301,12 @@ fun PlayerV3(
     val playerVolume by playerConnection.service.playerVolume.collectAsState()
     val isMuted by playerConnection.isMuted.collectAsState()
     val ecosystemStatus by playerConnection.service.multiDeviceController.ecosystemStatus.collectAsState()
+    val currentMetadata = resolvedMetadata ?: mediaMetadata
+    val queueTitle by playerConnection.queueTitle.collectAsState()
+    val originLabel = remember(queueTitle, currentMetadata?.album?.title) {
+        queueTitle?.takeIf { it.isNotBlank() }
+            ?: currentMetadata?.album?.title?.takeIf { it.isNotBlank() }
+    }
 
     val isSystemDark = isSystemInDarkTheme()
     val darkTheme by rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.AUTO)
@@ -531,19 +548,40 @@ fun PlayerV3(
 
                 Spacer(Modifier.height(8.dp))
 
-                TitleAndSquircleActionsRow(
-                    mediaMetadata = resolvedMetadata ?: mediaMetadata,
-                    adaptivePrimary = adaptivePrimary,
-                    adaptiveSecondary = adaptiveSecondary,
-                    adaptiveSurface = adaptiveSurface,
-                    isLiked = isLiked,
-                    shuffleModeEnabled = shuffleModeEnabled,
-                    onToggleLike = { playerConnection.toggleLike() },
-                    onToggleShuffle = { playerConnection.toggleShuffle() },
-                    onOpenFullscreenLyrics = onOpenFullscreenLyrics,
-                    navController = navController,
-                    state = state
-                )
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    if (!originLabel.isNullOrBlank()) {
+                        PlayingFromOriginCaption(
+                            originLabel = originLabel,
+                            playerBackground = playerBackground,
+                            isDarkTheme = isDarkTheme,
+                            textAlign = TextAlign.Start,
+                            onClick = {
+                                navigateFromOriginCaption(
+                                    metadata = currentMetadata,
+                                    state = state,
+                                    navController = navController,
+                                    onOpenQueue = { showQueueSheet = true }
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            contentPadding = PaddingValues(vertical = 2.dp),
+                        )
+                        Spacer(Modifier.height(4.dp))
+                    }
+                    TitleAndSquircleActionsRow(
+                        mediaMetadata = currentMetadata,
+                        adaptivePrimary = adaptivePrimary,
+                        adaptiveSecondary = adaptiveSecondary,
+                        adaptiveSurface = adaptiveSurface,
+                        isLiked = isLiked,
+                        shuffleModeEnabled = shuffleModeEnabled,
+                        onToggleLike = { playerConnection.toggleLike() },
+                        onToggleShuffle = { playerConnection.toggleShuffle() },
+                        onOpenFullscreenLyrics = onOpenFullscreenLyrics,
+                        navController = navController,
+                        state = state
+                    )
+                }
 
                 Spacer(Modifier.height(10.dp))
 
@@ -587,14 +625,7 @@ fun PlayerV3(
                     },
                     onSkipNext = { playerConnection.seekToNext() },
                     onToggleMute = { playerConnection.toggleMute() },
-                    onVolumeStepDown = {
-                        val base = if (isMuted) 0f else playerVolume
-                        playerConnection.setVolume((base - 0.1f).coerceIn(0f, 1f))
-                    },
-                    onVolumeStepUp = {
-                        val base = if (isMuted) 0f else playerVolume
-                        playerConnection.setVolume((base + 0.1f).coerceIn(0f, 1f))
-                    },
+                    onVolumeChange = { volume -> playerConnection.setVolume(volume) },
                     onOpenDeviceOutput = { showDeviceOutputSheet = true },
                     onOpenQueue = { showQueueSheet = true },
                 )
@@ -663,6 +694,25 @@ fun PlayerV3(
                         modifier = Modifier.size(26.dp)
                     )
                 }
+            }
+
+            if (!originLabel.isNullOrBlank()) {
+                Spacer(Modifier.height(4.dp))
+                PlayingFromOriginCaption(
+                    originLabel = originLabel,
+                    playerBackground = playerBackground,
+                    isDarkTheme = isDarkTheme,
+                    textAlign = TextAlign.Center,
+                    onClick = {
+                        navigateFromOriginCaption(
+                            metadata = currentMetadata,
+                            state = state,
+                            navController = navController,
+                            onOpenQueue = { showQueueSheet = true }
+                        )
+                    },
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
+                )
             }
 
             Spacer(Modifier.height(10.dp))
@@ -813,14 +863,7 @@ fun PlayerV3(
                 },
                 onSkipNext = { playerConnection.seekToNext() },
                 onToggleMute = { playerConnection.toggleMute() },
-                onVolumeStepDown = {
-                    val base = if (isMuted) 0f else playerVolume
-                    playerConnection.setVolume((base - 0.1f).coerceIn(0f, 1f))
-                },
-                onVolumeStepUp = {
-                    val base = if (isMuted) 0f else playerVolume
-                    playerConnection.setVolume((base + 0.1f).coerceIn(0f, 1f))
-                },
+                onVolumeChange = { volume -> playerConnection.setVolume(volume) },
                 onOpenDeviceOutput = { showDeviceOutputSheet = true },
                 onOpenQueue = { showQueueSheet = true },
             )
@@ -1284,8 +1327,7 @@ private fun PlayerV3ExpressiveBottomControls(
     onPlayPauseToggle: () -> Unit,
     onSkipNext: () -> Unit,
     onToggleMute: () -> Unit,
-    onVolumeStepDown: () -> Unit,
-    onVolumeStepUp: () -> Unit,
+    onVolumeChange: (Float) -> Unit,
     onOpenDeviceOutput: () -> Unit,
     onOpenQueue: () -> Unit,
 ) {
@@ -1323,17 +1365,6 @@ private fun PlayerV3ExpressiveBottomControls(
         MaterialTheme.colorScheme.onPrimary
     } else {
         Color(0xFF141414)
-    }
-
-    val volumePillContainerColor = if (isDefaultStyle) {
-        if (isDarkTheme) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest
-    } else {
-        Color.White.copy(alpha = 0.16f)
-    }
-    val volumePillContentColor = if (isDefaultStyle) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        Color.White
     }
 
     val footerChipContainerColor = if (isDefaultStyle) {
@@ -1514,97 +1545,16 @@ private fun PlayerV3ExpressiveBottomControls(
             }
         }
 
-        // 3. Volume Pill Cluster ButtonGroup: ( Mute ) [ Vol Down ] [ Vol Up ]
-        val effectiveMuted = isMuted || playerVolume <= 0.001f
-        val muteInteraction = remember { MutableInteractionSource() }
-        val volDownInteraction = remember { MutableInteractionSource() }
-        val volUpInteraction = remember { MutableInteractionSource() }
-        ButtonGroup(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(volumeHeight),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            SquircleExpressiveButton(
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
-                    onToggleMute()
-                },
-                enabled = true,
-                containerColor = if (effectiveMuted && isDefaultStyle) {
-                    MaterialTheme.colorScheme.primaryContainer
-                } else {
-                    volumePillContainerColor
-                },
-                restCornerRadius = 26.dp,
-                pressedCornerRadius = 18.dp,
-                interactionSource = muteInteraction,
-                modifier = Modifier
-                    .width(volumeHeight)
-                    .animateWidth(muteInteraction)
-                    .fillMaxHeight()
-                    .testTag("player_v3_mute_button"),
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.VolumeOff,
-                    contentDescription = null,
-                    tint = if (effectiveMuted && isDefaultStyle) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        volumePillContentColor
-                    },
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-
-            SquircleExpressiveButton(
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
-                    onVolumeStepDown()
-                },
-                enabled = true,
-                containerColor = volumePillContainerColor,
-                restCornerRadius = 26.dp,
-                pressedCornerRadius = 16.dp,
-                interactionSource = volDownInteraction,
-                modifier = Modifier
-                    .weight(1f)
-                    .animateWidth(volDownInteraction)
-                    .fillMaxHeight()
-                    .testTag("player_v3_volume_down_button"),
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.VolumeDown,
-                    contentDescription = null,
-                    tint = volumePillContentColor,
-                    modifier = Modifier.size(24.dp),
-                )
-            }
-
-            SquircleExpressiveButton(
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
-                    onVolumeStepUp()
-                },
-                enabled = true,
-                containerColor = volumePillContainerColor,
-                restCornerRadius = 26.dp,
-                pressedCornerRadius = 16.dp,
-                interactionSource = volUpInteraction,
-                modifier = Modifier
-                    .weight(1f)
-                    .animateWidth(volUpInteraction)
-                    .fillMaxHeight()
-                    .testTag("player_v3_volume_up_button"),
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
-                    contentDescription = null,
-                    tint = volumePillContentColor,
-                    modifier = Modifier.size(24.dp),
-                )
-            }
-        }
+        // 3. Capsule-in-Capsule Expressive Volume Bar with right-edge mute toggle
+        PlayerV3CapsuleVolumeBar(
+            playerVolume = playerVolume,
+            isMuted = isMuted,
+            isDefaultStyle = isDefaultStyle,
+            isDarkTheme = isDarkTheme,
+            barHeight = volumeHeight,
+            onVolumeChange = onVolumeChange,
+            onToggleMute = onToggleMute,
+        )
 
         // 4. Bottom Endpoint Pills: [ Speaker • Output Device ]   [ ≡ Queue ]
         val castName = ecosystemStatus.activeCastDeviceName?.takeIf { it.isNotBlank() }
@@ -1732,4 +1682,254 @@ private fun SquircleExpressiveButton(
         contentAlignment = Alignment.Center,
         content = content,
     )
+}
+
+@Composable
+private fun PlayerV3CapsuleVolumeBar(
+    playerVolume: Float,
+    isMuted: Boolean,
+    isDefaultStyle: Boolean,
+    isDarkTheme: Boolean,
+    barHeight: Dp,
+    onVolumeChange: (Float) -> Unit,
+    onToggleMute: () -> Unit,
+) {
+    val haptic = LocalHapticFeedback.current
+    val effectiveVolume = if (isMuted) 0f else playerVolume.coerceIn(0f, 1f)
+    var scrubbedVolume by remember { mutableStateOf<Float?>(null) }
+    var isDragging by remember { mutableStateOf(false) }
+    var isTapPressing by remember { mutableStateOf(false) }
+    var lastHapticStep by remember { mutableIntStateOf(-1) }
+    var lastHapticAtEdge by remember { mutableStateOf<Boolean?>(null) }
+    var iconBounceTrigger by remember { mutableIntStateOf(0) }
+
+    val muteInteractionSource = remember { MutableInteractionSource() }
+    val isMutePressed by muteInteractionSource.collectIsPressedAsState()
+    val isInteracting = isDragging || isTapPressing || isMutePressed
+
+    val targetFill = (scrubbedVolume ?: effectiveVolume).coerceIn(0f, 1f)
+    val springFill by animateFloatAsState(
+        targetValue = targetFill,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "v3VolumeFill",
+    )
+    val visualFill = scrubbedVolume ?: springFill
+
+    val outerCorner by animateDpAsState(
+        targetValue = if (isInteracting) 18.dp else barHeight / 2f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "v3VolumeCorner",
+    )
+    val barScale by animateFloatAsState(
+        targetValue = if (isInteracting) 0.985f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "v3VolumeScale",
+    )
+
+    var iconExpanded by remember { mutableStateOf(false) }
+    LaunchedEffect(iconBounceTrigger) {
+        if (iconBounceTrigger > 0) {
+            iconExpanded = true
+            delay(110)
+            iconExpanded = false
+        }
+    }
+    val iconScale by animateFloatAsState(
+        targetValue = when {
+            isMutePressed -> 0.86f
+            iconExpanded -> 1.16f
+            else -> 1f
+        },
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "v3VolumeIconScale",
+    )
+
+    val isVisualMuted = (scrubbedVolume == null && isMuted) || visualFill <= 0.001f
+
+    val trackContainerColor = if (isDefaultStyle) {
+        if (isDarkTheme) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainerHigh
+    } else {
+        Color.White.copy(alpha = 0.16f)
+    }
+    val trackBorderColor = if (isDefaultStyle) {
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+    } else {
+        Color.White.copy(alpha = 0.24f)
+    }
+    val innerFillColor = if (isDefaultStyle) {
+        if (isMuted && scrubbedVolume == null) {
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+        } else {
+            MaterialTheme.colorScheme.primary
+        }
+    } else {
+        if (isMuted && scrubbedVolume == null) {
+            Color.White.copy(alpha = 0.35f)
+        } else {
+            Color.White
+        }
+    }
+
+    val iconTintTarget = when {
+        visualFill >= 0.85f && !(isMuted && scrubbedVolume == null) -> {
+            if (isDefaultStyle) MaterialTheme.colorScheme.onPrimary else Color(0xFF141414)
+        }
+        isDefaultStyle -> MaterialTheme.colorScheme.onSurfaceVariant
+        else -> Color.White
+    }
+    val iconTint by animateColorAsState(
+        targetValue = iconTintTarget,
+        animationSpec = tween(durationMillis = 160),
+        label = "v3VolumeIconTint",
+    )
+
+    val speakerIcon = when {
+        isVisualMuted -> Icons.AutoMirrored.Rounded.VolumeOff
+        visualFill < 0.5f -> Icons.AutoMirrored.Rounded.VolumeDown
+        else -> Icons.AutoMirrored.Rounded.VolumeUp
+    }
+
+    val outerShape = RoundedCornerShape(outerCorner)
+
+    fun triggerDragHaptics(newVol: Float) {
+        val step = (newVol * 20f).roundToInt()
+        val atEdge = newVol <= 0.01f || newVol >= 0.99f
+        if (atEdge && lastHapticAtEdge != true) {
+            haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+        } else if (step != lastHapticStep) {
+            haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+        }
+        lastHapticStep = step
+        lastHapticAtEdge = atEdge
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .height(barHeight)
+            .scale(barScale)
+            .clip(outerShape)
+            .background(trackContainerColor, outerShape)
+            .border(width = 1.dp, color = trackBorderColor, shape = outerShape)
+            .semantics {
+                progressBarRangeInfo = ProgressBarRangeInfo(
+                    current = visualFill,
+                    range = 0f..1f,
+                )
+            }
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onPress = {
+                        isTapPressing = true
+                        tryAwaitRelease()
+                        isTapPressing = false
+                    },
+                    onTap = { offset ->
+                        val width = size.width.toFloat().coerceAtLeast(1f)
+                        val newVol = (offset.x / width).coerceIn(0f, 1f)
+                        scrubbedVolume = null
+                        haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                        if (newVol <= 0.01f || newVol >= 0.99f) {
+                            iconBounceTrigger++
+                        }
+                        onVolumeChange(newVol)
+                    },
+                )
+            }
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragStart = { startOffset ->
+                        isDragging = true
+                        lastHapticStep = -1
+                        lastHapticAtEdge = null
+                        val width = size.width.toFloat().coerceAtLeast(1f)
+                        val newVol = (startOffset.x / width).coerceIn(0f, 1f)
+                        scrubbedVolume = newVol
+                        triggerDragHaptics(newVol)
+                        onVolumeChange(newVol)
+                    },
+                    onHorizontalDrag = { change, _ ->
+                        change.consume()
+                        val width = size.width.toFloat().coerceAtLeast(1f)
+                        val newVol = (change.position.x / width).coerceIn(0f, 1f)
+                        scrubbedVolume = newVol
+                        triggerDragHaptics(newVol)
+                        onVolumeChange(newVol)
+                    },
+                    onDragEnd = {
+                        isDragging = false
+                        scrubbedVolume = null
+                    },
+                    onDragCancel = {
+                        isDragging = false
+                        scrubbedVolume = null
+                    },
+                )
+            }
+            .testTag("player_v3_volume_bar"),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        // Inset inner fill capsule
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(4.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            if (visualFill > 0.001f) {
+                val fillWidth = (maxWidth * visualFill).coerceIn(0.dp, maxWidth)
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .width(fillWidth)
+                        .clip(CircleShape)
+                        .background(innerFillColor),
+                )
+            }
+        }
+
+        // Right-edge mute/unmute icon button
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .padding(end = 4.dp)
+                .size((barHeight - 8.dp).coerceAtLeast(40.dp))
+                .clip(CircleShape)
+                .clickable(
+                    interactionSource = muteInteractionSource,
+                    indication = null,
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                        iconBounceTrigger++
+                        onToggleMute()
+                    },
+                )
+                .testTag("player_v3_mute_button"),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = speakerIcon,
+                contentDescription = stringResource(
+                    if (isVisualMuted) R.string.unmute else R.string.mute
+                ),
+                tint = iconTint,
+                modifier = Modifier
+                    .size(22.dp)
+                    .scale(iconScale),
+            )
+        }
+    }
 }

@@ -33,7 +33,6 @@ import java.io.File
 @Serializable
 enum class LocalMediaSource {
     MEDIASTORE_AUDIO,
-    MEDIASTORE_VIDEO,
     SAF_FOLDER,
     PICKED,
 }
@@ -77,14 +76,13 @@ data class LocalMediaItem(
             mimeType.contains("opus", ignoreCase = true) -> "OPUS"
             mimeType.contains("mpeg", ignoreCase = true) || mimeType.contains("mp3", ignoreCase = true) -> "MP3"
             mimeType.contains("mp4", ignoreCase = true) || mimeType.contains("m4a", ignoreCase = true) ||
-                mimeType.contains("aac", ignoreCase = true) -> if (isVideo) "MP4" else "M4A"
+                mimeType.contains("aac", ignoreCase = true) -> "M4A"
             mimeType.contains("webm", ignoreCase = true) -> "WEBM"
-            mimeType.contains("matroska", ignoreCase = true) || mimeType.contains("mkv", ignoreCase = true) -> "MKV"
             mimeType.contains("ogg", ignoreCase = true) -> "OGG"
             mimeType.contains("wav", ignoreCase = true) -> "WAV"
-            mimeType.contains("quicktime", ignoreCase = true) -> "MOV"
+            mimeType.contains("amr", ignoreCase = true) -> "AMR"
             mimeType.contains("/") -> mimeType.substringAfter('/').uppercase().take(6)
-            else -> if (isVideo) "VIDEO" else "AUDIO"
+            else -> "AUDIO"
         }
 }
 
@@ -92,10 +90,12 @@ object LocalMediaManager {
     private val LocalMediaItemsKey = stringPreferencesKey("localMediaItemsJson")
     private val LocalLinkedFoldersKey = stringPreferencesKey("localLinkedFoldersJson")
     private val LocalAutoPermissionPromptedKey = booleanPreferencesKey("localAutoPermissionPrompted")
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = Json {
+        ignoreUnknownKeys = true
+        coerceInputValues = true
+    }
 
     private val AUDIO_EXTENSIONS = setOf("mp3", "m4a", "aac", "flac", "ogg", "opus", "wav", "wma", "alac", "aiff", "amr")
-    private val VIDEO_EXTENSIONS = setOf("mp4", "mkv", "webm", "mov", "avi", "m4v", "3gp", "ts")
 
     fun requiredAudioPermission(): String =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -127,6 +127,7 @@ object LocalMediaManager {
         if (raw.isBlank()) return@withContext emptyList()
         runCatching {
             json.decodeFromString<List<LocalMediaItem>>(raw)
+                .filter { !it.isVideo && !it.mimeType.startsWith("video/", ignoreCase = true) }
                 .sortedByDescending { it.addedAtMs }
         }.getOrDefault(emptyList())
     }
@@ -186,7 +187,6 @@ object LocalMediaManager {
     suspend fun addPickedUris(
         context: Context,
         uris: List<Uri>,
-        forceVideo: Boolean = false,
     ): List<LocalMediaItem> = withContext(Dispatchers.IO) {
         val appContext = context.applicationContext
         val now = System.currentTimeMillis()
@@ -200,7 +200,6 @@ object LocalMediaManager {
             extractItemFromUri(
                 context = appContext,
                 uri = uri,
-                forceVideo = forceVideo,
                 addedAtMs = now + idx,
                 folderPath = "Imported",
                 folderName = "Imported",
@@ -223,7 +222,6 @@ object LocalMediaManager {
         if (hasAudioReadPermission(appContext)) {
             queryMediaStoreAudio(appContext).forEach { scannedMap[it.uriString] = it }
         }
-        queryAccessibleMediaStoreVideos(appContext).forEach { scannedMap[it.uriString] = it }
 
         val linkedFolders = loadLinkedFolders(appContext)
         for (folder in linkedFolders) {
@@ -234,7 +232,7 @@ object LocalMediaManager {
 
         val previous = loadItems(appContext)
         for (item in previous) {
-            if (item.source == LocalMediaSource.PICKED) {
+            if (item.source == LocalMediaSource.PICKED && !item.isVideo) {
                 val stillReadable = try {
                     appContext.contentResolver.openAssetFileDescriptor(item.uri, "r")?.use { true } ?: false
                 } catch (_: SecurityException) {
@@ -368,87 +366,6 @@ object LocalMediaManager {
         return discovered
     }
 
-    private fun queryAccessibleMediaStoreVideos(context: Context): List<LocalMediaItem> {
-        val discovered = mutableListOf<LocalMediaItem>()
-        val pathColName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            MediaStore.Video.Media.RELATIVE_PATH
-        } else {
-            @Suppress("DEPRECATION")
-            MediaStore.Video.Media.DATA
-        }
-        val projection = arrayOf(
-            MediaStore.Video.Media._ID,
-            MediaStore.Video.Media.TITLE,
-            MediaStore.Video.Media.DISPLAY_NAME,
-            MediaStore.Video.Media.DURATION,
-            MediaStore.Video.Media.MIME_TYPE,
-            MediaStore.Video.Media.SIZE,
-            MediaStore.Video.Media.DATE_ADDED,
-            MediaStore.Video.Media.DATE_MODIFIED,
-            pathColName,
-        )
-        val sortOrder = "${MediaStore.Video.Media.DATE_ADDED} DESC"
-
-        runCatching {
-            context.contentResolver.query(
-                MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
-                projection,
-                null,
-                null,
-                sortOrder,
-            )?.use { cursor ->
-                val idCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media._ID)
-                val titleCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.TITLE)
-                val nameCol = cursor.getColumnIndex(MediaStore.Video.Media.DISPLAY_NAME)
-                val durationCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DURATION)
-                val mimeCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.MIME_TYPE)
-                val sizeCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.SIZE)
-                val dateAddedCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DATE_ADDED)
-                val dateModCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DATE_MODIFIED)
-                val pathCol = cursor.getColumnIndex(pathColName)
-
-                while (cursor.moveToNext()) {
-                    val id = cursor.getLong(idCol)
-                    val contentUri = ContentUris.withAppendedId(
-                        MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
-                        id,
-                    )
-                    val displayName = if (nameCol >= 0) cursor.getString(nameCol).orEmpty() else ""
-                    val rawTitle = cursor.getString(titleCol).orEmpty()
-                    val title = rawTitle.ifBlank { displayName.substringBeforeLast('.') }.ifBlank { "Video" }
-                    val durationSec = (cursor.getLong(durationCol) / 1000L).toInt().takeIf { it > 0 } ?: -1
-                    val mime = cursor.getString(mimeCol).orEmpty()
-                    val size = cursor.getLong(sizeCol)
-                    val dateAddedMs = cursor.getLong(dateAddedCol) * 1000L
-                    val dateModMs = cursor.getLong(dateModCol) * 1000L
-                    val rawPath = if (pathCol >= 0) cursor.getString(pathCol).orEmpty() else ""
-                    val (folderPath, folderName) = normalizeMediaFolder(rawPath, fallback = "Movies")
-
-                    discovered += LocalMediaItem(
-                        uriString = contentUri.toString(),
-                        title = title,
-                        artist = folderName,
-                        album = "",
-                        durationSec = durationSec,
-                        isVideo = true,
-                        mimeType = mime,
-                        sizeBytes = size,
-                        addedAtMs = if (dateAddedMs > 0L) dateAddedMs else System.currentTimeMillis(),
-                        albumId = -1L,
-                        artworkUriString = contentUri.toString(),
-                        folderPath = folderPath,
-                        folderName = folderName,
-                        dateModifiedMs = dateModMs,
-                        source = LocalMediaSource.MEDIASTORE_VIDEO,
-                    )
-                }
-            }
-        }.onFailure {
-            Timber.d(it, "Accessible video query returned none or denied")
-        }
-        return discovered
-    }
-
     private fun scanSafTreeFolder(context: Context, folder: LinkedFolder): List<LocalMediaItem> {
         val treeUri = folder.uriString.toUri()
         val rootDocId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull()
@@ -488,19 +405,17 @@ object LocalMediaManager {
                             continue
                         }
                         val ext = name.substringAfterLast('.', "").lowercase()
-                        val isVideo = mime.startsWith("video/", ignoreCase = true) || ext in VIDEO_EXTENSIONS
                         val isAudio = mime.startsWith("audio/", ignoreCase = true) || ext in AUDIO_EXTENSIONS
-                        if (!isAudio && !isVideo) continue
+                        if (!isAudio) continue
 
                         val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
                         val size = if (sizeCol >= 0) cursor.getLong(sizeCol) else 0L
                         val modMs = if (modCol >= 0) cursor.getLong(modCol) else System.currentTimeMillis()
                         val folderName = currentPath.substringAfterLast('/', folder.displayName).ifBlank { folder.displayName }
 
-                        discovered += extractItemFromUri(
+                        val extracted = extractItemFromUri(
                             context = context,
                             uri = docUri,
-                            forceVideo = isVideo,
                             addedAtMs = modMs.takeIf { it > 0L } ?: System.currentTimeMillis(),
                             folderPath = currentPath,
                             folderName = folderName,
@@ -509,20 +424,25 @@ object LocalMediaManager {
                             knownDisplayName = name,
                             knownMimeType = mime,
                             knownSizeBytes = size,
-                        ) ?: LocalMediaItem(
-                            uriString = docUri.toString(),
-                            title = name.substringBeforeLast('.').ifBlank { name },
-                            isVideo = isVideo,
-                            mimeType = mime,
-                            sizeBytes = size,
-                            addedAtMs = modMs,
-                            artworkUriString = docUri.toString(),
-                            folderPath = currentPath,
-                            folderName = folderName,
-                            dateModifiedMs = modMs,
-                            source = LocalMediaSource.SAF_FOLDER,
-                            treeUriString = folder.uriString,
                         )
+                        if (extracted != null) {
+                            discovered += extracted
+                        } else if (!mime.startsWith("video/", ignoreCase = true)) {
+                            discovered += LocalMediaItem(
+                                uriString = docUri.toString(),
+                                title = name.substringBeforeLast('.').ifBlank { name },
+                                isVideo = false,
+                                mimeType = mime,
+                                sizeBytes = size,
+                                addedAtMs = modMs,
+                                artworkUriString = docUri.toString(),
+                                folderPath = currentPath,
+                                folderName = folderName,
+                                dateModifiedMs = modMs,
+                                source = LocalMediaSource.SAF_FOLDER,
+                                treeUriString = folder.uriString,
+                            )
+                        }
                     }
                 }
             }.onFailure {
@@ -560,7 +480,6 @@ object LocalMediaManager {
     private fun extractItemFromUri(
         context: Context,
         uri: Uri,
-        forceVideo: Boolean,
         addedAtMs: Long,
         folderPath: String = "",
         folderName: String = "",
@@ -593,6 +512,9 @@ object LocalMediaManager {
 
         val resolverMime = knownMimeType.ifBlank {
             runCatching { context.contentResolver.getType(uri) }.getOrNull().orEmpty()
+        }
+        if (resolverMime.startsWith("video/", ignoreCase = true)) {
+            return null
         }
         var metaTitle = ""
         var metaArtist = ""
@@ -627,15 +549,13 @@ object LocalMediaManager {
         }
 
         val mime = resolverMime.ifBlank { retrieverMime }
-        val ext = displayName.substringAfterLast('.', "").lowercase()
-        val isVideo = forceVideo ||
-            mime.startsWith("video/", ignoreCase = true) ||
-            hasVideo ||
-            ext in VIDEO_EXTENSIONS
+        if (mime.startsWith("video/", ignoreCase = true) || hasVideo) {
+            return null
+        }
 
         val cleanName = displayName.substringBeforeLast('.').ifBlank { displayName }
-        val finalTitle = metaTitle.ifBlank { cleanName }.ifBlank { uri.lastPathSegment ?: "Local media" }
-        val finalFolderName = folderName.ifBlank { if (isVideo) "Videos" else "Audio" }
+        val finalTitle = metaTitle.ifBlank { cleanName }.ifBlank { uri.lastPathSegment ?: "Audio track" }
+        val finalFolderName = folderName.ifBlank { "Audio" }
         val finalFolderPath = folderPath.ifBlank { finalFolderName }
 
         return LocalMediaItem(
@@ -644,7 +564,7 @@ object LocalMediaManager {
             artist = metaArtist,
             album = metaAlbum,
             durationSec = durationSec,
-            isVideo = isVideo,
+            isVideo = false,
             mimeType = mime,
             sizeBytes = sizeBytes,
             addedAtMs = addedAtMs,

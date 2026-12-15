@@ -684,6 +684,35 @@ fun BottomSheetPlayer(
                             .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top)),
                     ) {
                         (resolvedV1Metadata ?: mediaMetadata)?.let { currentMetadata ->
+                            val queueTitle by playerConnection.queueTitle.collectAsState()
+                            val originLabel = remember(queueTitle, currentMetadata.album?.title) {
+                                queueTitle?.takeIf { it.isNotBlank() }
+                                    ?: currentMetadata.album?.title?.takeIf { it.isNotBlank() }
+                            }
+                            if (!originLabel.isNullOrBlank()) {
+                                PlayingFromOriginCaption(
+                                    originLabel = originLabel,
+                                    playerBackground = playerBackground,
+                                    isDarkTheme = useDarkTheme,
+                                    textAlign = TextAlign.Start,
+                                    onClick = {
+                                        navigateFromOriginCaption(
+                                            metadata = currentMetadata,
+                                            state = state,
+                                            navController = navController,
+                                            onOpenQueue = {
+                                                coroutineScope.launch {
+                                                    queueSheetState.expandSoft()
+                                                }
+                                            }
+                                        )
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = PlayerHorizontalPadding),
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                            }
                             Row(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,

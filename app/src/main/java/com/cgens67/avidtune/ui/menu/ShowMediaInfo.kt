@@ -89,17 +89,24 @@ fun ColumnScope.ShowMediaInfo(videoId: String, onClose: () -> Unit) {
             isLocalLoading = true
             isMediaInfoLoading = false
             mediaInfoError = false
-            withContext(Dispatchers.IO) {
-                val uri = localUri
-                val items = com.cgens67.avidtune.local.LocalMediaManager.loadItems(ctx)
-                localCachedItem = items.firstOrNull {
-                    it.playbackMediaId == videoId || it.uriString == uri?.toString()
+            try {
+                withContext(Dispatchers.IO) {
+                    val uri = localUri
+                    val items = runCatching {
+                        com.cgens67.avidtune.local.LocalMediaManager.loadItems(ctx)
+                    }.getOrDefault(emptyList())
+                    localCachedItem = items.firstOrNull {
+                        it.playbackMediaId == videoId || it.uriString == uri?.toString()
+                    }
+                    if (uri != null) {
+                        localDetails = runCatching {
+                            com.cgens67.avidtune.local.LocalAudioTagReader.inspectLocalMedia(ctx, uri)
+                        }.getOrNull()
+                    }
                 }
-                if (uri != null) {
-                    localDetails = com.cgens67.avidtune.local.LocalAudioTagReader.inspectLocalMedia(ctx, uri)
-                }
+            } finally {
+                isLocalLoading = false
             }
-            isLocalLoading = false
             return@LaunchedEffect
         }
 
@@ -358,7 +365,7 @@ fun ColumnScope.ShowMediaInfo(videoId: String, onClose: () -> Unit) {
                 val bitrate = localDetails?.bitrateBps
                 val sampleRate = localDetails?.sampleRateHz
                 val fileSize = localDetails?.sizeBytes ?: localCachedItem?.sizeBytes?.takeIf { it > 0L }
-                val codec = localDetails?.videoCodec ?: localDetails?.audioCodec ?: localCachedItem?.formatBadge
+                val codec = localDetails?.audioCodec ?: localCachedItem?.formatBadge
                 listOfNotNull(
                     codec?.takeIf { it.isNotBlank() }?.let { R.drawable.graphic_eq to it },
                     bitrate?.takeIf { it > 0 }?.let { R.drawable.waves to "${it / 1000} Kbps" },
@@ -604,24 +611,14 @@ fun ColumnScope.ShowMediaInfo(videoId: String, onClose: () -> Unit) {
                                 val durationMs = d?.durationMs
                                     ?: cached?.durationSec?.takeIf { it > 0 }?.times(1000L)
                                 val sizeBytes = d?.sizeBytes ?: cached?.sizeBytes?.takeIf { it > 0L }
-                                val resolution = if (d?.videoWidth != null && d.videoHeight != null) {
-                                    "${d.videoWidth} × ${d.videoHeight}"
-                                } else null
+                                val codecLabel = d?.audioCodec?.takeIf { it.isNotBlank() }
+                                    ?: cached?.formatBadge?.takeIf { it.isNotBlank() }
                                 listOfNotNull(
                                     (d?.mimeType ?: cached?.mimeType)?.takeIf { it.isNotBlank() }?.let {
                                         stringResource(R.string.mime_type) to it
                                     },
-                                    d?.audioCodec?.takeIf { it.isNotBlank() }?.let {
+                                    codecLabel?.let {
                                         stringResource(R.string.local_files_audio_codec) to it
-                                    },
-                                    d?.videoCodec?.takeIf { it.isNotBlank() }?.let {
-                                        stringResource(R.string.local_files_video_codec) to it
-                                    },
-                                    resolution?.let {
-                                        stringResource(R.string.local_files_resolution) to it
-                                    },
-                                    d?.frameRate?.takeIf { it > 0 }?.let {
-                                        stringResource(R.string.local_files_frame_rate) to "$it fps"
                                     },
                                     d?.bitrateBps?.takeIf { it > 0 }?.let {
                                         stringResource(R.string.bitrate) to "${it / 1000} Kbps"
@@ -658,7 +655,15 @@ fun ColumnScope.ShowMediaInfo(videoId: String, onClose: () -> Unit) {
                                     }
                                 )
                             }
-                            if (det.isEmpty()) {
+                            if (isLocal && isLocalLoading && det.isEmpty()) {
+                                PendingCard(stringResource(R.string.details), wait)
+                            } else if (isLocal && det.isEmpty()) {
+                                RetryInfoCard(
+                                    title = stringResource(R.string.details),
+                                    message = unk,
+                                    onRetry = { retryNonce++ }
+                                )
+                            } else if (det.isEmpty()) {
                                 PendingCard(stringResource(R.string.details), wait)
                             } else {
                                 CompactInfoGrid(det, copyToClip)

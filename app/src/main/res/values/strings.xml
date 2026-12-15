@@ -1928,6 +1928,7 @@
     <string name="comments_header">Comments</string>
     <string name="top_comments">Top</string>
     <string name="newest_comments">Newest</string>
+    <string name="timed_comments">Timed</string>
     <string name="no_comments">No comments yet</string>
     <string name="replies">Replies</string>
     <string name="reply">Reply</string>
@@ -2077,20 +2078,16 @@
 
     <!-- Local Files Playback -->
     <string name="local_files">Local files</string>
-    <string name="local_files_subtitle">Device audio &amp; video</string>
-    <string name="local_files_filter_all">All</string>
+    <string name="local_files_subtitle">Device audio</string>
     <string name="local_files_filter_audio">Audio</string>
-    <string name="local_files_filter_video">Videos</string>
     <string name="local_files_filter_folders">Folders</string>
     <string name="local_files_add_files">Add files</string>
-    <string name="local_files_pick_videos">Pick videos</string>
     <string name="local_files_scan_audio">Rescan</string>
     <string name="local_files_link_folder">Link folder</string>
     <string name="local_files_unlink_folder">Unlink folder</string>
-    <string name="local_files_empty_title">No local media found yet</string>
-    <string name="local_files_empty_subtitle">Grant audio permission to auto-scan your library, link a folder, or import audio and video files directly.</string>
+    <string name="local_files_empty_title">No local audio files found yet</string>
+    <string name="local_files_empty_subtitle">Grant audio permission to auto-scan your library, link a folder, or import audio files directly.</string>
     <string name="local_files_empty_filtered">No matching files in this view</string>
-    <string name="local_files_video_badge">VIDEO</string>
     <string name="local_files_audio_badge">AUDIO</string>
     <string name="local_files_play_all">Play all</string>
     <string name="local_files_shuffle">Shuffle</string>
@@ -2101,11 +2098,9 @@
     <string name="local_files_scan_done">Library refreshed</string>
     <string name="local_files_scanning">Scanning device storage…</string>
     <string name="local_files_permission_banner_title">Allow audio access for auto-discovery</string>
-    <string name="local_files_permission_banner_desc">AvidTune can automatically index your device music folders. You can still link folders or pick videos anytime.</string>
+    <string name="local_files_permission_banner_desc">AvidTune can automatically index your device music folders. You can still link folders or add audio files anytime.</string>
     <string name="local_files_grant_access">Allow access</string>
-    <string name="local_files_permission_denied">Audio permission was denied. You can still link folders or pick videos.</string>
-    <string name="local_files_count_summary">%1$d audio • %2$d video</string>
-    <string name="local_files_explorer_stats">%1$d tracks • %2$d videos • %3$d folders</string>
+    <string name="local_files_permission_denied">Audio permission was denied. You can still link folders or add audio files.</string>
     <string name="local_files_folder_count">%1$d items</string>
     <string name="local_files_linked_badge">Linked</string>
     <string name="local_files_root_folders">Device Folders</string>
@@ -2120,19 +2115,12 @@
     <string name="local_files_view_list">Switch to list view</string>
     <string name="local_files_playing_now">Playing</string>
     <string name="local_files_clear_search">Clear search</string>
-    <string name="local_video_player_close">Close video player</string>
-    <string name="local_video_playback_speed">Speed %1$sx</string>
-    <string name="local_video_rewind">Rewind 10 seconds</string>
-    <string name="local_video_forward">Fast forward 10 seconds</string>
-    <string name="local_video_error">Unable to play this local video file</string>
     <string name="local_liked_title">Liked local files</string>
     <string name="local_liked_empty">No liked local songs yet</string>
     <string name="local_liked_empty_desc">Tap the heart icon on any local song to keep it in this collection.</string>
     <string name="local_album_tracks">Local album</string>
     <string name="local_artist_tracks">Local artist</string>
     <string name="local_artist_albums">Albums</string>
-    <string name="local_files_video_discovery_title">Find videos on this device</string>
-    <string name="local_files_video_discovery_desc">Android restricts background video scanning unless you link a folder or select videos. Link Movies or Downloads once to auto-include every video inside.</string>
     <string name="local_files_album_artist">Album artist</string>
     <string name="local_files_composer">Composer</string>
     <string name="local_files_genre">Genre</string>
@@ -2141,9 +2129,6 @@
     <string name="local_files_file_name">File name</string>
     <string name="local_files_folder_label">Folder</string>
     <string name="local_files_audio_codec">Audio codec</string>
-    <string name="local_files_video_codec">Video codec</string>
-    <string name="local_files_resolution">Resolution</string>
-    <string name="local_files_frame_rate">Frame rate</string>
     <string name="local_files_channels">Channels</string>
     <string name="local_files_embedded_lyrics">Embedded lyrics</string>
     <string name="local_files_details">File details</string>

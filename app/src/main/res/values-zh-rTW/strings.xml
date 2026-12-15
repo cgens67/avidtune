@@ -1819,6 +1819,7 @@
     <string name="comments_header">留言</string>
     <string name="top_comments">熱門</string>
     <string name="newest_comments">最新</string>
+    <string name="timed_comments">時間點</string>
     <string name="no_comments">尚無留言</string>
     <string name="replies">回覆</string>
     <string name="reply">回覆</string>
@@ -1968,7 +1969,7 @@
     <string name="storage_remove_item">移除</string>
     <string name="storage_video_resolution_tag">%1$dp • %2$s</string>
     <string name="local_files">本機檔案</string>
-    <string name="local_files_subtitle">裝置音訊與影片</string>
+    <string name="local_files_subtitle">裝置音訊</string>
     <string name="local_files_filter_all">全部</string>
     <string name="local_files_filter_audio">音訊</string>
     <string name="local_files_filter_video">影片</string>
@@ -1978,8 +1979,8 @@
     <string name="local_files_scan_audio">重新掃描</string>
     <string name="local_files_link_folder">連結資料夾</string>
     <string name="local_files_unlink_folder">取消連結</string>
-    <string name="local_files_empty_title">尚未找到本機媒體</string>
-    <string name="local_files_empty_subtitle">授予音訊權限以自動掃描音樂庫，或隨時連結資料夾、直接匯入音訊與影片檔案。</string>
+    <string name="local_files_empty_title">尚未找到本機音訊檔案</string>
+    <string name="local_files_empty_subtitle">授予音訊權限以自動掃描音樂庫，或隨時連結資料夾、直接匯入音訊檔案。</string>
     <string name="local_files_empty_filtered">此檢視中沒有符合的檔案</string>
     <string name="local_files_video_badge">影片</string>
     <string name="local_files_audio_badge">音訊</string>
@@ -1992,9 +1993,9 @@
     <string name="local_files_scan_done">媒體庫已更新</string>
     <string name="local_files_scanning">正在掃描裝置儲存空間…</string>
     <string name="local_files_permission_banner_title">允許音訊存取以自動探索</string>
-    <string name="local_files_permission_banner_desc">AvidTune 可自動為您的裝置音樂資料夾建立索引。您仍可隨時連結資料夾或挑選影片。</string>
+    <string name="local_files_permission_banner_desc">AvidTune 可自動為您的裝置音樂資料夾建立索引。您仍可隨時連結資料夾或新增音訊檔案。</string>
     <string name="local_files_grant_access">允許存取</string>
-    <string name="local_files_permission_denied">音訊權限已遭拒絕。您仍可連結資料夾或挑選影片。</string>
+    <string name="local_files_permission_denied">音訊權限已遭拒絕。您仍可連結資料夾或新增音訊檔案。</string>
     <string name="local_files_count_summary">%1$d 個音訊 • %2$d 部影片</string>
     <string name="local_files_explorer_stats">%1$d 首曲目 • %2$d 部影片 • %3$d 個資料夾</string>
     <string name="local_files_folder_count">%1$d 個項目</string>

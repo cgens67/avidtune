@@ -1739,6 +1739,7 @@
     <string name="comments_header">Comentarios</string>
     <string name="top_comments">Principales</string>
     <string name="newest_comments">Más recientes</string>
+    <string name="timed_comments">Con marcas</string>
     <string name="no_comments">Aún no hay comentarios</string>
     <string name="replies">Respuestas</string>
     <string name="reply">Responder</string>
@@ -1890,7 +1891,7 @@
     <string name="storage_remove_item">Eliminar</string>
     <string name="storage_video_resolution_tag">%1$dp • %2$s</string>
     <string name="local_files">Archivos locales</string>
-    <string name="local_files_subtitle">Audio y vídeo del dispositivo</string>
+    <string name="local_files_subtitle">Audio del dispositivo</string>
     <string name="local_files_filter_all">Todo</string>
     <string name="local_files_filter_audio">Audio</string>
     <string name="local_files_filter_video">Vídeos</string>
@@ -1900,8 +1901,8 @@
     <string name="local_files_scan_audio">Volver a escanear</string>
     <string name="local_files_link_folder">Vincular carpeta</string>
     <string name="local_files_unlink_folder">Desvincular carpeta</string>
-    <string name="local_files_empty_title">Aún no se encontró multimedia local</string>
-    <string name="local_files_empty_subtitle">Concede permiso de audio para escanear tu biblioteca automáticamente, vincula una carpeta o importa archivos de audio y vídeo directamente.</string>
+    <string name="local_files_empty_title">Aún no se encontraron archivos de audio locales</string>
+    <string name="local_files_empty_subtitle">Concede permiso de audio para escanear tu biblioteca automáticamente, vincula una carpeta o importa archivos de audio directamente.</string>
     <string name="local_files_empty_filtered">No hay archivos coincidentes en esta vista</string>
     <string name="local_files_video_badge">VÍDEO</string>
     <string name="local_files_audio_badge">AUDIO</string>
@@ -1914,9 +1915,9 @@
     <string name="local_files_scan_done">Biblioteca actualizada</string>
     <string name="local_files_scanning">Escaneando almacenamiento del dispositivo…</string>
     <string name="local_files_permission_banner_title">Permitir acceso al audio para detección automática</string>
-    <string name="local_files_permission_banner_desc">AvidTune puede indexar automáticamente las carpetas de música de tu dispositivo. También puedes vincular carpetas o elegir vídeos en cualquier momento.</string>
+    <string name="local_files_permission_banner_desc">AvidTune puede indexar automáticamente las carpetas de música de tu dispositivo. También puedes vincular carpetas o añadir archivos de audio en cualquier momento.</string>
     <string name="local_files_grant_access">Permitir acceso</string>
-    <string name="local_files_permission_denied">Se denegó el permiso de audio. Aún puedes vincular carpetas o elegir vídeos.</string>
+    <string name="local_files_permission_denied">Se denegó el permiso de audio. Aún puedes vincular carpetas o añadir archivos de audio.</string>
     <string name="local_files_count_summary">%1$d audio • %2$d vídeo</string>
     <string name="local_files_explorer_stats">%1$d pistas • %2$d vídeos • %3$d carpetas</string>
     <string name="local_files_folder_count">%1$d elementos</string>

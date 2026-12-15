@@ -105,6 +105,12 @@ import com.cgens67.avidtune.constants.ShowMusicVideosKey
 import com.cgens67.avidtune.constants.SkipSilenceKey
 import com.cgens67.avidtune.constants.SponsorBlockEnabledKey
 import com.cgens67.avidtune.constants.StopMusicOnTaskClearKey
+import com.cgens67.avidtune.local.LocalAudioTagReader
+import com.cgens67.avidtune.local.LocalMediaItem
+import com.cgens67.avidtune.local.LocalMediaManager
+import com.cgens67.avidtune.local.LocalMediaTechnicalDetails
+import com.cgens67.avidtune.local.isLocalMediaId
+import com.cgens67.avidtune.local.unwrapLocalMediaUri
 import com.cgens67.avidtune.playback.PlayerConnection
 import com.cgens67.avidtune.ui.component.EnumListPreference
 import com.cgens67.avidtune.ui.component.ListPreference
@@ -116,9 +122,11 @@ import com.cgens67.avidtune.ui.component.highlightSetting
 import com.cgens67.avidtune.utils.YTPlayerUtils
 import com.cgens67.avidtune.utils.rememberEnumPreference
 import com.cgens67.avidtune.utils.rememberPreference
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import java.util.Locale
@@ -841,11 +849,43 @@ fun ReorderPlaybackClientsBottomSheet(
 private fun NerdStatsSection(playerConnection: PlayerConnection?) {
     if (playerConnection == null) return
 
+    val context = LocalContext.current
     val currentFormat by playerConnection.currentFormat.collectAsState(initial = null)
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
     val playbackClient by playerConnection.currentPlaybackClient.collectAsState()
     val isLivePlayback by playerConnection.isLivePlayback.collectAsState()
     val player = playerConnection.player
+
+    val isLocalTrack = remember(mediaMetadata?.id) { isLocalMediaId(mediaMetadata?.id) }
+    val localUri = remember(mediaMetadata?.id) { unwrapLocalMediaUri(mediaMetadata?.id) }
+    var localDetails by remember(mediaMetadata?.id) { mutableStateOf<LocalMediaTechnicalDetails?>(null) }
+    var localCachedItem by remember(mediaMetadata?.id) { mutableStateOf<LocalMediaItem?>(null) }
+    var isLocalLoading by remember(mediaMetadata?.id) { mutableStateOf(isLocalTrack) }
+
+    LaunchedEffect(mediaMetadata?.id, isLocalTrack) {
+        if (!isLocalTrack) {
+            localDetails = null
+            localCachedItem = null
+            isLocalLoading = false
+            return@LaunchedEffect
+        }
+        isLocalLoading = true
+        try {
+            withContext(Dispatchers.IO) {
+                val items = runCatching { LocalMediaManager.loadItems(context) }.getOrDefault(emptyList())
+                localCachedItem = items.firstOrNull {
+                    it.playbackMediaId == mediaMetadata?.id || it.uriString == localUri?.toString()
+                }
+                if (localUri != null) {
+                    localDetails = runCatching {
+                        LocalAudioTagReader.inspectLocalMedia(context, localUri)
+                    }.getOrNull()
+                }
+            }
+        } finally {
+            isLocalLoading = false
+        }
+    }
 
     var bufferPercentage by remember { mutableIntStateOf(0) }
     var bufferedPosition by remember { mutableLongStateOf(0L) }
@@ -938,31 +978,46 @@ private fun NerdStatsSection(playerConnection: PlayerConnection?) {
                     NerdStatChip(
                         icon = R.drawable.play,
                         label = stringResource(R.string.playback_client),
-                        value = cleanClientName ?: stringResource(R.string.unknown),
+                        value = if (isLocalTrack) {
+                            stringResource(R.string.local_files)
+                        } else {
+                            cleanClientName ?: stringResource(R.string.unknown)
+                        },
                         modifier = Modifier.weight(1f),
                         valueColor = MaterialTheme.colorScheme.primary
                     )
 
                     val isHlsLive = isLivePlayback || currentFormat?.mimeType.equals("application/x-mpegURL", ignoreCase = true)
+                    val codecValue = when {
+                        isHlsLive -> "HLS (${stringResource(R.string.live_badge)})"
+                        isLocalTrack -> localDetails?.audioCodec?.takeIf { it.isNotBlank() }
+                            ?: LocalAudioTagReader.inferCodecFromMime(
+                                localDetails?.mimeType ?: localCachedItem?.mimeType
+                            )
+                            ?: localCachedItem?.formatBadge?.takeIf { it.isNotBlank() }
+                            ?: stringResource(R.string.unknown)
+                        else -> currentFormat?.mimeType?.substringAfter("/")?.uppercase()
+                            ?: stringResource(R.string.unknown)
+                    }
                     NerdStatChip(
                         icon = R.drawable.graphic_eq,
                         label = stringResource(R.string.codec),
-                        value = if (isHlsLive) {
-                            "HLS (${stringResource(R.string.live_badge)})"
-                        } else {
-                            currentFormat?.mimeType?.substringAfter("/")?.uppercase()
-                                ?: stringResource(R.string.unknown)
-                        },
+                        value = codecValue,
                         modifier = Modifier.weight(1f)
                     )
                 }
 
-                if (currentFormat != null) {
+                val showLocalMetrics = isLocalTrack && (!isLocalLoading || localDetails != null || localCachedItem != null)
+                if (currentFormat != null || showLocalMetrics) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        val bitrateKbps = currentFormat?.bitrate?.let { it / 1000 } ?: 0
+                        val bitrateKbps = if (isLocalTrack) {
+                            localDetails?.bitrateBps?.let { it / 1000 } ?: 0
+                        } else {
+                            currentFormat?.bitrate?.let { it / 1000 } ?: 0
+                        }
                         NerdStatChip(
                             icon = R.drawable.graphic_eq,
                             label = stringResource(R.string.bitrate),
@@ -970,7 +1025,11 @@ private fun NerdStatsSection(playerConnection: PlayerConnection?) {
                             modifier = Modifier.weight(1f)
                         )
 
-                        val sampleRateKhz = currentFormat?.sampleRate?.let { (it / 1000.0).roundToInt() } ?: 0
+                        val sampleRateKhz = if (isLocalTrack) {
+                            localDetails?.sampleRateHz?.let { (it / 1000.0).roundToInt() } ?: 0
+                        } else {
+                            currentFormat?.sampleRate?.let { (it / 1000.0).roundToInt() } ?: 0
+                        }
                         NerdStatChip(
                             icon = R.drawable.graphic_eq,
                             label = stringResource(R.string.sample_rate),
@@ -983,15 +1042,20 @@ private fun NerdStatsSection(playerConnection: PlayerConnection?) {
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        val sizeBytes = if (isLocalTrack) {
+                            localDetails?.sizeBytes?.takeIf { it > 0L }
+                                ?: localCachedItem?.sizeBytes?.takeIf { it > 0L }
+                        } else {
+                            currentFormat?.contentLength?.toLong()?.takeIf { it > 0L }
+                        }
                         NerdStatChip(
                             icon = R.drawable.storage,
                             label = stringResource(R.string.size),
                             value = if (isLivePlayback) {
                                 stringResource(R.string.streaming_live)
                             } else {
-                                currentFormat?.contentLength?.let {
-                                    if (it > 0) stringResource(R.string.format_mb, String.format(Locale.US, "%.2f", it / 1024.0 / 1024.0))
-                                    else stringResource(R.string.unknown)
+                                sizeBytes?.let {
+                                    stringResource(R.string.format_mb, String.format(Locale.US, "%.2f", it / 1024.0 / 1024.0))
                                 } ?: stringResource(R.string.unknown)
                             },
                             modifier = Modifier.weight(1f)

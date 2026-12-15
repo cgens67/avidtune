@@ -65,6 +65,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -120,6 +121,8 @@ import com.cgens67.avidtune.constants.InnerTubeCookieKey
 import com.cgens67.avidtune.ui.component.DefaultDialog
 import com.cgens67.avidtune.ui.component.MenuGroup
 import com.cgens67.avidtune.ui.component.MenuItemData
+import com.cgens67.avidtune.utils.COMMENT_TOKEN_REGEX
+import com.cgens67.avidtune.utils.parseCommentTimestampMs
 import com.cgens67.avidtune.utils.rememberPreference
 import com.cgens67.avidtune.viewmodels.HomeViewModel
 import com.cgens67.avidtune.viewmodels.YTMusicCommentViewModel
@@ -131,28 +134,8 @@ import kotlinx.coroutines.launch
 
 enum class CommentSort {
     TOP,
-    NEWEST
-}
-
-private val COMMENT_TOKEN_REGEX = Regex("""(?<!\S)@[A-Za-z0-9_.\-]+|(?<![\d:])(?:\d{1,2}:)?\d{1,2}:[0-5]\d(?![\d:])""")
-
-private fun parseCommentTimestampMs(token: String): Long? {
-    val parts = token.split(":")
-    return when (parts.size) {
-        2 -> {
-            val mins = parts[0].toLongOrNull() ?: return null
-            val secs = parts[1].toLongOrNull() ?: return null
-            if (mins < 0L || secs !in 0L..59L) null else (mins * 60L + secs) * 1000L
-        }
-        3 -> {
-            val hours = parts[0].toLongOrNull() ?: return null
-            val mins = parts[1].toLongOrNull() ?: return null
-            val secs = parts[2].toLongOrNull() ?: return null
-            if (hours < 0L || mins !in 0L..59L || secs !in 0L..59L) null
-            else (hours * 3600L + mins * 60L + secs) * 1000L
-        }
-        else -> null
-    }
+    NEWEST,
+    TIMED
 }
 
 private fun commentListItemShape(index: Int, count: Int, radius: Dp = 20.dp): RoundedCornerShape {
@@ -563,6 +546,32 @@ fun CommentSheet(
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                         )
                     }
+
+                    Surface(
+                        onClick = {
+                            commentViewModel.switchSort(CommentSort.TIMED)
+                            scope.launch { commentsListState.scrollToItem(0) }
+                        },
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (selectedSort == CommentSort.TIMED) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHighest
+                        },
+                        contentColor = if (selectedSort == CommentSort.TIMED) {
+                            MaterialTheme.colorScheme.onPrimary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.testTag("comments_sort_timed")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.timed_comments),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (selectedSort == CommentSort.TIMED) FontWeight.Bold else FontWeight.Medium,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                        )
+                    }
                 }
                 Spacer(modifier = Modifier.height(6.dp))
             } else {
@@ -570,6 +579,21 @@ fun CommentSheet(
             }
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f))
+
+            var timedAutoFetchPages by remember(videoId) { mutableIntStateOf(0) }
+            LaunchedEffect(selectedSort, comments.isEmpty(), hasNextPage, isLoading, isLoadingMore) {
+                if (
+                    selectedSort == CommentSort.TIMED &&
+                    comments.isEmpty() &&
+                    hasNextPage &&
+                    !isLoading &&
+                    !isLoadingMore &&
+                    timedAutoFetchPages < 2
+                ) {
+                    timedAutoFetchPages++
+                    commentViewModel.loadMoreComments()
+                }
+            }
 
             Box(modifier = Modifier.weight(1f)) {
                 AnimatedContent(
@@ -589,7 +613,7 @@ fun CommentSheet(
                 ) { thread ->
                     if (thread == null) {
                         when {
-                            isLoading && comments.isEmpty() -> {
+                            (isLoading || (selectedSort == CommentSort.TIMED && isLoadingMore)) && comments.isEmpty() -> {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()

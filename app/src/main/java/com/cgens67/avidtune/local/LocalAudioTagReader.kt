@@ -5,9 +5,13 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import timber.log.Timber
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileInputStream
 import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -44,13 +48,9 @@ data class LocalMediaTechnicalDetails(
     val discNumber: String? = null,
     val embeddedLyrics: String? = null,
     val audioCodec: String? = null,
-    val videoCodec: String? = null,
     val bitrateBps: Int? = null,
     val sampleRateHz: Int? = null,
     val channelCount: Int? = null,
-    val videoWidth: Int? = null,
-    val videoHeight: Int? = null,
-    val frameRate: Int? = null,
     val durationMs: Long? = null,
 )
 
@@ -66,19 +66,20 @@ object LocalAudioTagReader {
         var tags = EmbeddedAudioTags()
         val retriever = MediaMetadataRetriever()
         try {
-            retriever.setDataSource(context, uri)
-            tags = tags.copy(
-                title = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)?.cleanTag(),
-                artist = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)?.cleanTag(),
-                album = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM)?.cleanTag(),
-                albumArtist = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST)?.cleanTag(),
-                composer = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_COMPOSER)?.cleanTag(),
-                genre = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_GENRE)?.cleanTag(),
-                year = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_YEAR)?.cleanTag()
-                    ?: retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DATE)?.cleanTag()?.take(4),
-                trackNumber = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER)?.cleanTag(),
-                discNumber = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DISC_NUMBER)?.cleanTag(),
-            )
+            if (setDataSourceCompat(retriever, context, uri)) {
+                tags = tags.copy(
+                    title = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)?.cleanTag(),
+                    artist = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)?.cleanTag(),
+                    album = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM)?.cleanTag(),
+                    albumArtist = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST)?.cleanTag(),
+                    composer = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_COMPOSER)?.cleanTag(),
+                    genre = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_GENRE)?.cleanTag(),
+                    year = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_YEAR)?.cleanTag()
+                        ?: retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DATE)?.cleanTag()?.take(4),
+                    trackNumber = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER)?.cleanTag(),
+                    discNumber = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DISC_NUMBER)?.cleanTag(),
+                )
+            }
         } catch (e: Exception) {
             Timber.d(e, "MediaMetadataRetriever failed extracting tags for $uri")
         } finally {
@@ -107,44 +108,104 @@ object LocalAudioTagReader {
     fun inspectLocalMedia(context: Context, uri: Uri): LocalMediaTechnicalDetails {
         var fileName: String? = null
         var sizeBytes: Long? = null
-        runCatching {
-            context.contentResolver.query(
-                uri,
-                arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
-                null,
-                null,
-                null,
-            )?.use { cursor ->
-                if (cursor.moveToFirst()) {
-                    val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                    val sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE)
-                    if (nameIdx >= 0) fileName = cursor.getString(nameIdx)?.cleanTag()
-                    if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) {
-                        sizeBytes = cursor.getLong(sizeIdx).takeIf { it > 0L }
+        var storeMime: String? = null
+        var bitrateBps: Int? = null
+        var durationMs: Long? = null
+
+        if (uri.scheme.equals("file", ignoreCase = true) && !uri.path.isNullOrBlank()) {
+            val file = File(uri.path!!)
+            if (file.exists()) {
+                fileName = file.name.cleanTag()
+                sizeBytes = file.length().takeIf { it > 0L }
+            }
+        } else {
+            runCatching {
+                context.contentResolver.query(
+                    uri,
+                    arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
+                    null,
+                    null,
+                    null,
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                        val sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE)
+                        if (nameIdx >= 0) fileName = cursor.getString(nameIdx)?.cleanTag()
+                        if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) {
+                            sizeBytes = cursor.getLong(sizeIdx).takeIf { it > 0L }
+                        }
                     }
                 }
+            }
+
+            if (uri.authority == MediaStore.AUTHORITY || uri.authority == "media") {
+                runCatching {
+                    val projection = buildList {
+                        add(MediaStore.Audio.Media.DISPLAY_NAME)
+                        add(MediaStore.Audio.Media.SIZE)
+                        add(MediaStore.Audio.Media.MIME_TYPE)
+                        add(MediaStore.Audio.Media.DURATION)
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                            add(MediaStore.Audio.Media.BITRATE)
+                        }
+                    }.toTypedArray()
+                    context.contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
+                        if (cursor.moveToFirst()) {
+                            if (fileName == null) {
+                                val idx = cursor.getColumnIndex(MediaStore.Audio.Media.DISPLAY_NAME)
+                                if (idx >= 0) fileName = cursor.getString(idx)?.cleanTag()
+                            }
+                            if (sizeBytes == null) {
+                                val idx = cursor.getColumnIndex(MediaStore.Audio.Media.SIZE)
+                                if (idx >= 0 && !cursor.isNull(idx)) {
+                                    sizeBytes = cursor.getLong(idx).takeIf { it > 0L }
+                                }
+                            }
+                            val mimeIdx = cursor.getColumnIndex(MediaStore.Audio.Media.MIME_TYPE)
+                            if (mimeIdx >= 0) storeMime = cursor.getString(mimeIdx)?.cleanTag()
+                            val durIdx = cursor.getColumnIndex(MediaStore.Audio.Media.DURATION)
+                            if (durIdx >= 0 && !cursor.isNull(durIdx)) {
+                                durationMs = cursor.getLong(durIdx).takeIf { it > 0L }
+                            }
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                                val brIdx = cursor.getColumnIndex(MediaStore.Audio.Media.BITRATE)
+                                if (brIdx >= 0 && !cursor.isNull(brIdx)) {
+                                    bitrateBps = cursor.getInt(brIdx).takeIf { it > 0 }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (sizeBytes == null) {
+                sizeBytes = runCatching {
+                    context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { afd ->
+                        afd.length.takeIf { it > 0L }
+                    }
+                }.getOrNull()
             }
         }
 
         val resolverMime = runCatching { context.contentResolver.getType(uri) }.getOrNull()?.cleanTag()
+            ?: storeMime
         var retrieverMime: String? = null
-        var bitrateBps: Int? = null
         var sampleRateHz: Int? = null
-        var videoWidth: Int? = null
-        var videoHeight: Int? = null
-        var durationMs: Long? = null
 
         val retriever = MediaMetadataRetriever()
         try {
-            retriever.setDataSource(context, uri)
-            retrieverMime = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_MIMETYPE)?.cleanTag()
-            bitrateBps = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_BITRATE)?.toIntOrNull()?.takeIf { it > 0 }
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                sampleRateHz = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_SAMPLERATE)?.toIntOrNull()?.takeIf { it > 0 }
+            if (setDataSourceCompat(retriever, context, uri)) {
+                retrieverMime = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_MIMETYPE)?.cleanTag()
+                if (bitrateBps == null) {
+                    bitrateBps = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_BITRATE)?.toIntOrNull()?.takeIf { it > 0 }
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    sampleRateHz = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_SAMPLERATE)?.toIntOrNull()?.takeIf { it > 0 }
+                }
+                if (durationMs == null) {
+                    durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?.takeIf { it > 0L }
+                }
             }
-            videoWidth = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull()?.takeIf { it > 0 }
-            videoHeight = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull()?.takeIf { it > 0 }
-            durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?.takeIf { it > 0L }
         } catch (e: Exception) {
             Timber.d(e, "MediaMetadataRetriever inspect failed for $uri")
         } finally {
@@ -152,42 +213,28 @@ object LocalAudioTagReader {
         }
 
         var audioCodec: String? = null
-        var videoCodec: String? = null
         var channelCount: Int? = null
-        var frameRate: Int? = null
 
         val extractor = MediaExtractor()
         try {
-            extractor.setDataSource(context, uri, null)
-            for (i in 0 until extractor.trackCount) {
-                val format = extractor.getTrackFormat(i)
-                val mime = format.getString(MediaFormat.KEY_MIME).orEmpty()
-                if (mime.startsWith("audio/") && audioCodec == null) {
-                    audioCodec = formatCodecLabel(mime)
-                    if (sampleRateHz == null && format.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
-                        sampleRateHz = format.getInteger(MediaFormat.KEY_SAMPLE_RATE).takeIf { it > 0 }
-                    }
-                    if (format.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) {
-                        channelCount = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT).takeIf { it > 0 }
-                    }
-                    if (bitrateBps == null && format.containsKey(MediaFormat.KEY_BIT_RATE)) {
-                        bitrateBps = format.getInteger(MediaFormat.KEY_BIT_RATE).takeIf { it > 0 }
-                    }
-                    if (durationMs == null && format.containsKey(MediaFormat.KEY_DURATION)) {
-                        durationMs = (format.getLong(MediaFormat.KEY_DURATION) / 1000L).takeIf { it > 0L }
-                    }
-                } else if (mime.startsWith("video/") && videoCodec == null) {
-                    videoCodec = formatCodecLabel(mime)
-                    if (videoWidth == null && format.containsKey(MediaFormat.KEY_WIDTH)) {
-                        videoWidth = format.getInteger(MediaFormat.KEY_WIDTH).takeIf { it > 0 }
-                    }
-                    if (videoHeight == null && format.containsKey(MediaFormat.KEY_HEIGHT)) {
-                        videoHeight = format.getInteger(MediaFormat.KEY_HEIGHT).takeIf { it > 0 }
-                    }
-                    if (format.containsKey(MediaFormat.KEY_FRAME_RATE)) {
-                        frameRate = runCatching { format.getInteger(MediaFormat.KEY_FRAME_RATE) }
-                            .getOrElse { runCatching { format.getFloat(MediaFormat.KEY_FRAME_RATE).toInt() }.getOrDefault(0) }
-                            .takeIf { it > 0 }
+            if (setDataSourceCompat(extractor, context, uri)) {
+                for (i in 0 until extractor.trackCount) {
+                    val format = extractor.getTrackFormat(i)
+                    val mime = format.getString(MediaFormat.KEY_MIME).orEmpty()
+                    if (mime.startsWith("audio/") && audioCodec == null) {
+                        audioCodec = formatCodecLabel(mime)
+                        if (sampleRateHz == null && format.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
+                            sampleRateHz = format.getInteger(MediaFormat.KEY_SAMPLE_RATE).takeIf { it > 0 }
+                        }
+                        if (format.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) {
+                            channelCount = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT).takeIf { it > 0 }
+                        }
+                        if (bitrateBps == null && format.containsKey(MediaFormat.KEY_BIT_RATE)) {
+                            bitrateBps = format.getInteger(MediaFormat.KEY_BIT_RATE).takeIf { it > 0 }
+                        }
+                        if (durationMs == null && format.containsKey(MediaFormat.KEY_DURATION)) {
+                            durationMs = (format.getLong(MediaFormat.KEY_DURATION) / 1000L).takeIf { it > 0L }
+                        }
                     }
                 }
             }
@@ -197,12 +244,23 @@ object LocalAudioTagReader {
             runCatching { extractor.release() }
         }
 
+        val resolvedMime = resolverMime ?: retrieverMime
+        if (audioCodec == null) {
+            audioCodec = inferCodecFromMime(resolvedMime)
+        }
+        if (bitrateBps == null && sizeBytes != null && durationMs != null && durationMs > 1000L) {
+            val estimatedBps = ((sizeBytes * 8_000L) / durationMs).toInt()
+            if (estimatedBps > 0) {
+                bitrateBps = estimatedBps
+            }
+        }
+
         val embedded = extractEmbeddedTags(context, uri)
         return LocalMediaTechnicalDetails(
             uriString = uri.toString(),
             fileName = fileName,
             sizeBytes = sizeBytes,
-            mimeType = resolverMime ?: retrieverMime,
+            mimeType = resolvedMime,
             title = embedded.title,
             artist = embedded.artist,
             album = embedded.album,
@@ -214,47 +272,105 @@ object LocalAudioTagReader {
             discNumber = embedded.discNumber,
             embeddedLyrics = embedded.lyrics,
             audioCodec = audioCodec,
-            videoCodec = videoCodec,
             bitrateBps = bitrateBps,
             sampleRateHz = sampleRateHz,
             channelCount = channelCount,
-            videoWidth = videoWidth,
-            videoHeight = videoHeight,
-            frameRate = frameRate,
             durationMs = durationMs,
         )
     }
 
-    private fun formatCodecLabel(mime: String): String =
-        when (mime.lowercase(Locale.US)) {
-            "audio/mpeg" -> "MP3"
-            "audio/mp4a-latm" -> "AAC"
-            "audio/flac" -> "FLAC"
+    internal fun inferCodecFromMime(mime: String?): String? {
+        val normalized = mime?.substringBefore(';')?.trim()?.lowercase(Locale.US)
+            ?.takeIf { it.isNotEmpty() } ?: return null
+        return formatCodecLabel(normalized).takeIf { it.isNotBlank() }
+    }
+
+    internal fun formatCodecLabel(mime: String): String =
+        when (mime.substringBefore(';').trim().lowercase(Locale.US)) {
+            "audio/mpeg", "audio/mp3" -> "MP3"
+            "audio/mp4a-latm", "audio/aac", "audio/aacp", "audio/mp4", "audio/x-m4a" -> "AAC"
+            "audio/flac", "audio/x-flac" -> "FLAC"
             "audio/opus" -> "Opus"
-            "audio/vorbis" -> "Vorbis"
-            "audio/raw" -> "PCM / WAV"
+            "audio/vorbis", "audio/ogg" -> "Vorbis"
+            "audio/raw", "audio/wav", "audio/x-wav", "audio/l16" -> "PCM / WAV"
             "audio/alac" -> "ALAC"
-            "video/avc" -> "H.264 / AVC"
-            "video/hevc" -> "H.265 / HEVC"
-            "video/x-vnd.on2.vp9" -> "VP9"
-            "video/av01" -> "AV1"
+            "audio/amr", "audio/3gpp" -> "AMR"
+            "audio/amr-wb" -> "AMR-WB"
+            "audio/webm" -> "WebM"
             else -> mime.substringAfter('/').uppercase(Locale.US)
         }
 
+    private fun setDataSourceCompat(
+        retriever: MediaMetadataRetriever,
+        context: Context,
+        uri: Uri,
+    ): Boolean {
+        if (uri.scheme.equals("file", ignoreCase = true) && !uri.path.isNullOrBlank()) {
+            if (runCatching { retriever.setDataSource(uri.path) }.isSuccess) {
+                return true
+            }
+        }
+        if (runCatching { retriever.setDataSource(context, uri) }.isSuccess) {
+            return true
+        }
+        return runCatching {
+            context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { afd ->
+                if (afd.declaredLength >= 0L) {
+                    retriever.setDataSource(afd.fileDescriptor, afd.startOffset, afd.declaredLength)
+                } else {
+                    retriever.setDataSource(afd.fileDescriptor)
+                }
+                true
+            } ?: false
+        }.getOrDefault(false)
+    }
+
+    private fun setDataSourceCompat(
+        extractor: MediaExtractor,
+        context: Context,
+        uri: Uri,
+    ): Boolean {
+        if (uri.scheme.equals("file", ignoreCase = true) && !uri.path.isNullOrBlank()) {
+            if (runCatching { extractor.setDataSource(uri.path!!) }.isSuccess) {
+                return true
+            }
+        }
+        if (runCatching { extractor.setDataSource(context, uri, null) }.isSuccess) {
+            return true
+        }
+        return runCatching {
+            context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { afd ->
+                if (afd.declaredLength >= 0L) {
+                    extractor.setDataSource(afd.fileDescriptor, afd.startOffset, afd.declaredLength)
+                } else {
+                    extractor.setDataSource(afd.fileDescriptor)
+                }
+                true
+            } ?: false
+        }.getOrDefault(false)
+    }
+
     private fun parseContainerTags(context: Context, uri: Uri): EmbeddedAudioTags? {
-        return context.contentResolver.openInputStream(uri)?.use { stream ->
+        val stream = runCatching {
+            if (uri.scheme.equals("file", ignoreCase = true) && !uri.path.isNullOrBlank()) {
+                FileInputStream(uri.path!!)
+            } else {
+                context.contentResolver.openInputStream(uri)
+            }
+        }.getOrNull() ?: return null
+        return stream.use { input ->
             val magic = ByteArray(12)
-            val n = readFullyUpTo(stream, magic, 0, magic.size)
+            val n = readFullyUpTo(input, magic, 0, magic.size)
             if (n < 4) return@use null
             when {
                 magic[0] == 'I'.code.toByte() && magic[1] == 'D'.code.toByte() && magic[2] == '3'.code.toByte() ->
-                    parseId3v2(magic, n, stream)
+                    parseId3v2(magic, n, input)
                 magic[0] == 'f'.code.toByte() && magic[1] == 'L'.code.toByte() && magic[2] == 'a'.code.toByte() && magic[3] == 'C'.code.toByte() ->
-                    parseFlac(magic, n, stream)
+                    parseFlac(magic, n, input)
                 magic[0] == 'O'.code.toByte() && magic[1] == 'g'.code.toByte() && magic[2] == 'g'.code.toByte() && magic[3] == 'S'.code.toByte() ->
-                    parseOgg(magic, n, stream)
+                    parseOgg(magic, n, input)
                 n >= 8 && magic[4] == 'f'.code.toByte() && magic[5] == 't'.code.toByte() && magic[6] == 'y'.code.toByte() && magic[7] == 'p'.code.toByte() ->
-                    parseMp4(magic, n, stream)
+                    parseMp4(magic, n, input)
                 else -> null
             }
         }

@@ -50,9 +50,8 @@ class LocalMediaArtworkFetcher(
     }
 
     companion object {
-        private val AUDIO_OR_VIDEO_EXTENSIONS = setOf(
+        private val AUDIO_EXTENSIONS = setOf(
             "mp3", "m4a", "aac", "flac", "ogg", "opus", "wav", "wma", "alac", "aiff", "amr",
-            "mp4", "mkv", "webm", "mov", "avi", "m4v", "3gp", "ts",
         )
 
         fun shouldHandleUri(context: Context, uri: Uri): Boolean {
@@ -62,13 +61,13 @@ class LocalMediaArtworkFetcher(
             if (isMediaStoreAlbumArtUri(uri)) return true
 
             val mime = runCatching { context.contentResolver.getType(uri) }.getOrNull().orEmpty()
-            if (mime.startsWith("audio/", ignoreCase = true) || mime.startsWith("video/", ignoreCase = true)) {
+            if (mime.startsWith("audio/", ignoreCase = true)) {
                 return true
             }
 
             if (uri.authority == "media") {
                 val path = uri.path.orEmpty()
-                if (path.contains("/audio/") || path.contains("/video/")) {
+                if (path.contains("/audio/")) {
                     return true
                 }
             }
@@ -77,7 +76,7 @@ class LocalMediaArtworkFetcher(
                 ?.substringAfterLast('.', "")
                 ?.lowercase()
                 .orEmpty()
-            return ext in AUDIO_OR_VIDEO_EXTENSIONS
+            return ext in AUDIO_EXTENSIONS
         }
 
         private fun isMediaStoreAlbumArtUri(uri: Uri): Boolean =
@@ -96,19 +95,13 @@ class LocalMediaArtworkFetcher(
                 val albumId = uri.lastPathSegment?.toLongOrNull()
                 if (albumId != null && albumId > 0L) {
                     findTrackUriForAlbum(context, albumId)?.let { trackUri ->
-                        extractFromMediaUri(context, trackUri, isVideoHint = false)?.let { return it }
+                        extractFromAudioUri(context, trackUri)?.let { return it }
                     }
                 }
                 return null
             }
 
-            val mime = runCatching { context.contentResolver.getType(uri) }.getOrNull().orEmpty()
-            val ext = uri.lastPathSegment?.substringAfterLast('.', "")?.lowercase().orEmpty()
-            val isVideoHint = mime.startsWith("video/", ignoreCase = true) ||
-                uri.path.orEmpty().contains("/video/") ||
-                ext in setOf("mp4", "mkv", "webm", "mov", "avi", "m4v", "3gp", "ts")
-
-            return extractFromMediaUri(context, uri, isVideoHint)
+            return extractFromAudioUri(context, uri)
         }
 
         private fun findTrackUriForAlbum(context: Context, albumId: Long): Uri? {
@@ -130,10 +123,9 @@ class LocalMediaArtworkFetcher(
             }.getOrNull()
         }
 
-        private fun extractFromMediaUri(
+        private fun extractFromAudioUri(
             context: Context,
             uri: Uri,
-            isVideoHint: Boolean,
         ): Bitmap? {
             val retriever = MediaMetadataRetriever()
             try {
@@ -145,14 +137,6 @@ class LocalMediaArtworkFetcher(
 
                 retriever.embeddedPicture?.let { artBytes ->
                     decodeSampledBitmap(artBytes, 512, 512)?.let { return it }
-                }
-
-                val hasVideo = isVideoHint ||
-                    retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO) == "yes"
-                if (hasVideo) {
-                    (retriever.getFrameAtTime(1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                        ?: retriever.getFrameAtTime(0L))
-                        ?.let { return it }
                 }
             } catch (_: Exception) {
             } finally {
