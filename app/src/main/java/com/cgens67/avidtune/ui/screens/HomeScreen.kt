@@ -56,6 +56,10 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyHorizontalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -93,7 +97,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -245,7 +248,6 @@ fun HomeScreen(
             is Song -> SongGridItem(
                 song = it,
                 modifier = Modifier
-                    .fillMaxWidth()
                     .combinedClickable(
                         onClick = {
                             if (it.id == mediaMetadata?.id) playerConnection.player.togglePlayPause()
@@ -265,7 +267,6 @@ fun HomeScreen(
                 isPlaying = isPlaying,
                 coroutineScope = scope,
                 modifier = Modifier
-                    .fillMaxWidth()
                     .combinedClickable(
                         onClick = { navController.navigate("album/${it.id}") },
                         onLongClick = {
@@ -277,7 +278,6 @@ fun HomeScreen(
             is Artist -> ArtistGridItem(
                 artist = it,
                 modifier = Modifier
-                    .fillMaxWidth()
                     .combinedClickable(
                         onClick = { navController.navigate("artist/${it.id}") },
                         onLongClick = {
@@ -296,7 +296,6 @@ fun HomeScreen(
             isActive = item.id in listOf(mediaMetadata?.album?.id, mediaMetadata?.id),
             isPlaying = isPlaying,
             coroutineScope = scope,
-            thumbnailRatio = 1f,
             modifier = Modifier
                 .combinedClickable(
                     onClick = {
@@ -435,12 +434,13 @@ fun HomeScreen(
                 item { NavigationTitle(title = stringResource(R.string.keep_listening), modifier = Modifier.animateItem()) }
                 item {
                     val rows = min(2, keepListening.size)
-                    LazyHorizontalGrid(
-                        state = rememberLazyGridState(),
-                        rows = GridCells.Fixed(rows),
+                    LazyHorizontalStaggeredGrid(
+                        state = rememberLazyStaggeredGridState(),
+                        rows = StaggeredGridCells.Fixed(rows),
+                        contentPadding = WindowInsets.systemBars.only(WindowInsetsSides.Horizontal).asPaddingValues(),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height((GridThumbnailHeight + with(LocalDensity.current) { MaterialTheme.typography.bodyLarge.lineHeight.toDp() * 2 + MaterialTheme.typography.bodyMedium.lineHeight.toDp() * 2 }) * rows)
+                            .height((GridThumbnailHeight + 74.dp) * rows)
                             .animateItem()
                     ) { items(keepListening) { localGridItem(it) } }
                 }

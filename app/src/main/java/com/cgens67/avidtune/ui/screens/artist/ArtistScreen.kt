@@ -2605,11 +2605,11 @@ private fun LazyListScope.artistSectionsContent(
                     key = "youtube_section_grid_${sectionIndex}_${section.title}",
                 ) {
                     LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(
                             when {
-                                isArtistSection -> 14.dp
-                                isVideoSection -> 12.dp
+                                isArtistSection -> 6.dp
+                                isVideoSection -> 4.dp
                                 else -> 4.dp
                             }
                         ),
@@ -2701,11 +2701,13 @@ private fun LazyListScope.artistSectionsContent(
                                     }
                                     Column(
                                         modifier = Modifier
-                                            .width(232.dp)
+                                            .clip(RoundedCornerShape(18.dp))
                                             .combinedClickable(
                                                 onClick = onItemClick,
                                                 onLongClick = onItemLongClick,
                                             )
+                                            .padding(6.dp)
+                                            .width(232.dp)
                                             .animateItem(),
                                     ) {
                                         Box(
@@ -2752,12 +2754,13 @@ private fun LazyListScope.artistSectionsContent(
                                     Column(
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         modifier = Modifier
-                                            .width(124.dp)
+                                            .clip(RoundedCornerShape(18.dp))
                                             .combinedClickable(
                                                 onClick = onItemClick,
                                                 onLongClick = onItemLongClick,
                                             )
-                                            .padding(vertical = 4.dp)
+                                            .padding(6.dp)
+                                            .width(124.dp)
                                             .animateItem(),
                                     ) {
                                         Box(

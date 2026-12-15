@@ -169,17 +169,21 @@ inline fun ListItem(
     isActive: Boolean = false,
     isSelected: Boolean = false,
 ) {
+    val defaultContentColor = LocalContentColor.current.takeOrElse { MaterialTheme.colorScheme.onSurface }
     val titleColor = when {
         isActive -> MaterialTheme.colorScheme.onSecondaryContainer
-        else -> MaterialTheme.colorScheme.onSurface
+        isSelected -> defaultContentColor
+        else -> defaultContentColor
     }
     val subtitleContentColor = when {
-        isActive -> MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.78f)
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
+        isActive -> MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f)
+        isSelected -> defaultContentColor.copy(alpha = 0.75f)
+        else -> defaultContentColor.copy(alpha = 0.7f)
     }
     val trailingContentColor = when {
         isActive -> MaterialTheme.colorScheme.onSecondaryContainer
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
+        isSelected -> defaultContentColor
+        else -> defaultContentColor
     }
 
     val itemCornerRadius = rememberItemCornerRadius()
@@ -254,11 +258,7 @@ fun ListItem(
         if (!subtitle.isNullOrEmpty()) {
             Text(
                 text = subtitle,
-                color = if (isActive) {
-                    MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.78f)
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
+                color = LocalContentColor.current,
                 style = MaterialTheme.typography.bodySmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -281,22 +281,24 @@ fun GridItem(
     fillMaxWidth: Boolean = false,
     isArtist: Boolean = false,
 ) {
+    val itemCornerRadius = rememberItemCornerRadius()
     val isCircular = isArtist || thumbnailShape == CircleShape
 
     Column(
         horizontalAlignment = if (isCircular) Alignment.CenterHorizontally else Alignment.Start,
         modifier =
-            if (fillMaxWidth) {
-                modifier
-                    .focusable()
-                    .padding(8.dp)
-                    .fillMaxWidth()
-            } else {
-                modifier
-                    .focusable()
-                    .padding(8.dp)
-                    .width(GridThumbnailHeight * thumbnailRatio)
-            },
+            Modifier
+                .clip(RoundedCornerShape(itemCornerRadius + 4.dp))
+                .then(modifier)
+                .focusable()
+                .padding(8.dp)
+                .then(
+                    if (fillMaxWidth) {
+                        Modifier.fillMaxWidth()
+                    } else {
+                        Modifier.width(GridThumbnailHeight * thumbnailRatio)
+                    }
+                ),
     ) {
         BoxWithConstraints(
             contentAlignment = Alignment.Center,
@@ -364,11 +366,12 @@ fun GridItem(
 ) = GridItem(
     modifier = modifier,
     title = {
+        val defaultContentColor = LocalContentColor.current.takeOrElse { MaterialTheme.colorScheme.onSurface }
         Text(
             text = title,
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
-            color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            color = if (isActive) MaterialTheme.colorScheme.primary else defaultContentColor,
             maxLines = if (isArtist) 2 else 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = if (isArtist) TextAlign.Center else TextAlign.Start,
@@ -499,13 +502,16 @@ fun SongGridItem(
     fillMaxWidth: Boolean = false,
 ) {
     val itemCornerRadius = rememberItemCornerRadius()
+    val isVideo = song.song.thumbnailUrl?.contains("ytimg.com", ignoreCase = true) == true
+    val thumbnailRatio = if (isVideo) 16f / 9f else 1f
+    val defaultContentColor = LocalContentColor.current.takeOrElse { MaterialTheme.colorScheme.onSurface }
     GridItem(
         title = {
             Text(
                 text = song.song.title,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
-                color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                color = if (isActive) MaterialTheme.colorScheme.primary else defaultContentColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth(),
@@ -532,10 +538,12 @@ fun SongGridItem(
                 isActive = isActive,
                 isPlaying = isPlaying,
                 shape = RoundedCornerShape(itemCornerRadius),
+                thumbnailRatio = thumbnailRatio,
                 modifier = Modifier.fillMaxSize(),
             )
         },
         thumbnailShape = RoundedCornerShape(itemCornerRadius),
+        thumbnailRatio = thumbnailRatio,
         fillMaxWidth = fillMaxWidth,
         modifier = modifier,
     )
@@ -730,13 +738,14 @@ fun AlbumGridItem(
     fillMaxWidth: Boolean = false,
 ) {
     val itemCornerRadius = rememberItemCornerRadius()
+    val defaultContentColor = LocalContentColor.current.takeOrElse { MaterialTheme.colorScheme.onSurface }
     GridItem(
         title = {
             Text(
                 text = album.album.title,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
-                color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                color = if (isActive) MaterialTheme.colorScheme.primary else defaultContentColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth(),
@@ -847,13 +856,14 @@ fun PlaylistGridItem(
     context: Context = LocalContext.current
 ) {
     val itemCornerRadius = rememberItemCornerRadius()
+    val defaultContentColor = LocalContentColor.current.takeOrElse { MaterialTheme.colorScheme.onSurface }
     GridItem(
         title = {
             Text(
                 text = playlist.playlist.name,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = defaultContentColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth(),
@@ -1550,7 +1560,7 @@ fun YouTubeGridItem(
             Icon.Download(download?.state, percent = download?.percentDownloaded ?: -1f)
         }
     },
-    thumbnailRatio: Float = if (item is SongItem && item.isVideoSong) 16f / 9 else 1f,
+    thumbnailRatio: Float = if (item is SongItem && (item.isVideoSong || item.thumbnail.contains("ytimg.com", ignoreCase = true))) 16f / 9f else 1f,
     isActive: Boolean = false,
     isPlaying: Boolean = false,
     fillMaxWidth: Boolean = false,
@@ -1558,13 +1568,14 @@ fun YouTubeGridItem(
     val itemCornerRadius = rememberItemCornerRadius()
     val isArtist = item is ArtistItem
     val thumbnailShape = if (isArtist) CircleShape else RoundedCornerShape(itemCornerRadius)
+    val defaultContentColor = LocalContentColor.current.takeOrElse { MaterialTheme.colorScheme.onSurface }
     GridItem(
         title = {
             Text(
                 text = item.title,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
-                color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                color = if (isActive) MaterialTheme.colorScheme.primary else defaultContentColor,
                 maxLines = if (isArtist) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = if (isArtist) TextAlign.Center else TextAlign.Start,
@@ -2503,15 +2514,19 @@ fun SmallGridItem(
     thumbnailRatio: Float = 1f,
     isArtist: Boolean? = false,
 ) {
+    val itemCornerRadius = rememberItemCornerRadius()
     val isCircular = isArtist == true || thumbnailShape == CircleShape
+    val defaultContentColor = LocalContentColor.current.takeOrElse { MaterialTheme.colorScheme.onSurface }
     Column(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = if (isCircular) Alignment.CenterHorizontally else Alignment.Start,
         modifier =
-            modifier
+            Modifier
+                .clip(RoundedCornerShape(itemCornerRadius + 4.dp))
+                .then(modifier)
                 .fillMaxHeight()
-                .width(GridThumbnailHeight * thumbnailRatio)
-                .padding(8.dp),
+                .padding(8.dp)
+                .width(SmallGridThumbnailHeight * thumbnailRatio),
     ) {
         BoxWithConstraints(
             contentAlignment = Alignment.Center,
@@ -2551,7 +2566,7 @@ fun SmallGridItem(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
-                color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                color = if (isActive) MaterialTheme.colorScheme.primary else defaultContentColor,
                 maxLines = if (isCircular) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = if (isCircular) TextAlign.Center else TextAlign.Start,
@@ -2584,6 +2599,8 @@ fun SongSmallGridItem(
     isPlaying: Boolean = false,
 ) {
     val itemCornerRadius = rememberItemCornerRadius()
+    val isVideo = song.song.thumbnailUrl?.contains("ytimg.com", ignoreCase = true) == true
+    val thumbnailRatio = if (isVideo) 16f / 9f else 1f
     val subtitle = joinByBullet(
         song.artists.joinToString { it.name },
         viewCountText
@@ -2594,7 +2611,7 @@ fun SongSmallGridItem(
         isActive = isActive,
         thumbnailContent = {
             AsyncImage(
-                model = song.song.thumbnailUrl,
+                model = if (isVideo) song.song.thumbnailUrl?.resize(640, 360) else song.song.thumbnailUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
@@ -2640,6 +2657,7 @@ fun SongSmallGridItem(
             }
         },
         thumbnailShape = RoundedCornerShape(itemCornerRadius),
+        thumbnailRatio = thumbnailRatio,
         modifier = modifier,
     )
 }
@@ -2739,6 +2757,8 @@ fun YouTubeSmallGridItem(
     fillMaxWidth: Boolean = false,
 ) {
     val itemCornerRadius = rememberItemCornerRadius()
+    val isVideo = item is SongItem && (item.isVideoSong || item.thumbnail.contains("ytimg.com", ignoreCase = true))
+    val thumbnailRatio = if (isVideo) 16f / 9f else 1f
     val subtitle = when (item) {
         is SongItem -> {
             val rawViews = item.views ?: (if (item.chartPosition != null) "#${item.chartPosition}" else null) ?: item.chartChange ?: viewCountText
@@ -2782,7 +2802,7 @@ fun YouTubeSmallGridItem(
         isActive = isActive,
         thumbnailContent = {
             AsyncImage(
-                model = item.thumbnail,
+                model = if (isVideo) item.thumbnail?.resize(640, 360) else item.thumbnail,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
@@ -2829,6 +2849,7 @@ fun YouTubeSmallGridItem(
             }
         },
         thumbnailShape = if (item is ArtistItem) CircleShape else RoundedCornerShape(itemCornerRadius),
+        thumbnailRatio = thumbnailRatio,
         modifier = modifier,
         isArtist = item is ArtistItem,
     )
