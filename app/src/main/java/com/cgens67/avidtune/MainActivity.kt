@@ -194,6 +194,7 @@ import com.cgens67.avidtune.constants.PlayerBackgroundStyleKey
 import com.cgens67.avidtune.constants.PureBlackKey
 import com.cgens67.avidtune.constants.SearchSource
 import com.cgens67.avidtune.constants.SearchSourceKey
+import com.cgens67.avidtune.constants.HideSystemBarsKey
 import com.cgens67.avidtune.constants.SlimNavBarKey
 import com.cgens67.avidtune.constants.StopMusicOnTaskClearKey
 import com.cgens67.avidtune.constants.UseSystemFontKey
@@ -634,6 +635,7 @@ class MainActivity : ComponentActivity() {
 
                     val navigationItems = remember { Screens.MainScreens }
                     val (slimNav) = rememberPreference(SlimNavBarKey, defaultValue = false)
+                    val (hideSystemBars) = rememberPreference(HideSystemBarsKey, defaultValue = false)
                     val defaultOpenTab =
                         remember {
                             dataStore[DefaultOpenTabKey].toEnum(defaultValue = NavigationTab.HOME)
@@ -1776,7 +1778,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
 
-                        com.cgens67.avidtune.ui.player.HideSystemBars(showFullscreenVideo)
+                        com.cgens67.avidtune.ui.player.HideSystemBars(showFullscreenVideo || hideSystemBars)
 
                         AnimatedVisibility(
                             visible = showFullscreenVideo,

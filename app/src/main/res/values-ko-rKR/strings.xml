@@ -1874,4 +1874,6 @@
     <string name="local_files_details">파일 세부정보</string>
     <string name="local_files_album_unknown">이 앨범의 로컬 트랙을 찾을 수 없습니다</string>
     <string name="local_files_artist_unknown">이 아티스트의 로컬 트랙을 찾을 수 없습니다</string>
+    <string name="hide_system_bars">시스템 바 숨기기</string>
+    <string name="hide_system_bars_desc">전체 화면 엣지 투 엣지 사용을 위해 상단 상태 표시줄과 하단 탐색 모음을 숨깁니다. 위쪽 또는 아래쪽 가장자리에서 스와이프하면 일시적으로 표시됩니다.</string>
 </resources>

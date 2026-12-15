@@ -600,6 +600,12 @@ private fun buildInternalItems(
             onClick = { navigateHighlighted("settings/appearance", "slim_navbar") }
         ),
         SettingsItem(
+            icon = painterResource(R.drawable.fullscreen),
+            title = stringResource(R.string.hide_system_bars),
+            keywords = listOf("hide", "system", "bars", "status", "navigation", "fullscreen", "immersive", "edge"),
+            onClick = { navigateHighlighted("settings/appearance", "hide_system_bars") }
+        ),
+        SettingsItem(
             icon = painterResource(R.drawable.grid_view),
             title = stringResource(R.string.grid_cell_size),
             keywords = listOf("grid", "cell", "size", "large", "small"),

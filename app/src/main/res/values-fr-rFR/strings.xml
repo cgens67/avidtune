@@ -2115,4 +2115,6 @@
     <string name="local_files_details">Détails du fichier</string>
     <string name="local_files_album_unknown">Aucune piste locale trouvée pour cet album</string>
     <string name="local_files_artist_unknown">Aucune piste locale trouvée pour cet artiste</string>
+    <string name="hide_system_bars">Masquer les barres système</string>
+    <string name="hide_system_bars_desc">Masquer la barre d\'état supérieure et la barre de navigation inférieure pour un affichage plein écran bord à bord. Balayez depuis le bord supérieur ou inférieur pour les afficher temporairement.</string>
 </resources>

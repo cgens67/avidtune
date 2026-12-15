@@ -111,6 +111,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
@@ -304,19 +305,20 @@ fun BottomSheetPlayer(
         defaultValue = PlayerButtonsStyle.DEFAULT
     )
 
-    val surfaceColor = MaterialTheme.colorScheme.surface
-    val fallbackColorArgb = surfaceColor.toArgb()
+    val fallbackTopColor = MaterialTheme.colorScheme.surfaceContainerHigh
+    val fallbackBottomColor = MaterialTheme.colorScheme.surfaceContainer
+    val fallbackColorArgb = fallbackTopColor.toArgb()
 
     LaunchedEffect(mediaMetadata, playerBackground, fallbackColorArgb) {
-        if (useBlackBackground && playerBackground != PlayerBackgroundStyle.BLUR) {
-            gradientColors = listOf(Color.Black, Color.Black)
-            return@LaunchedEffect
-        }
-        if (useBlackBackground && playerBackground != PlayerBackgroundStyle.GRADIENT && playerBackground != PlayerBackgroundStyle.APPLE_MUSIC && playerBackground != PlayerBackgroundStyle.IMMERSIVE_ARTWORK) {
+        if (useBlackBackground && playerBackground == PlayerBackgroundStyle.DEFAULT) {
             gradientColors = listOf(Color.Black, Color.Black)
             return@LaunchedEffect
         } else if (playerBackground == PlayerBackgroundStyle.GRADIENT || playerBackground == PlayerBackgroundStyle.APPLE_MUSIC || playerBackground == PlayerBackgroundStyle.IMMERSIVE_ARTWORK || playerBackground == PlayerBackgroundStyle.LIVE_MESH) {
-            val thumbUrl = mediaMetadata?.thumbnailUrl ?: return@LaunchedEffect
+            val thumbUrl = mediaMetadata?.thumbnailUrl
+            if (thumbUrl == null) {
+                gradientColors = listOf(fallbackTopColor, fallbackBottomColor)
+                return@LaunchedEffect
+            }
             val cached = PlayerColorExtractor.gradientCache.get(thumbUrl)
             if (cached != null && cached.isNotEmpty()) {
                 gradientColors = cached
@@ -336,9 +338,10 @@ fun BottomSheetPlayer(
                         ).drawable as? BitmapDrawable
                 }.getOrNull()
 
-                result?.bitmap?.let { bitmap ->
+                val bitmap = result?.bitmap
+                if (bitmap != null) {
                     val palette = Palette.from(bitmap)
-                        .maximumColorCount(8)
+                        .maximumColorCount(16)
                         .resizeBitmapArea(100 * 100)
                         .generate()
 
@@ -351,6 +354,10 @@ fun BottomSheetPlayer(
 
                     withContext(Dispatchers.Main) {
                         gradientColors = extractedColors
+                    }
+                } else {
+                    withContext(Dispatchers.Main) {
+                        gradientColors = listOf(fallbackTopColor, fallbackBottomColor)
                     }
                 }
             }
@@ -476,10 +483,15 @@ fun BottomSheetPlayer(
                             isSheetVisibleProvider = { !state.isCollapsed && !isFullscreenVideoActive },
                         )
                         if (playerBackground != PlayerBackgroundStyle.APPLE_MUSIC && playerBackground != PlayerBackgroundStyle.IMMERSIVE_ARTWORK) {
+                            val scrimAlpha = if (playerBackground == PlayerBackgroundStyle.GRADIENT) {
+                                if (useDarkTheme) 0.18f else 0.25f
+                            } else {
+                                if (useDarkTheme) 0.3f else 0.45f
+                            }
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .background(Color.Black.copy(alpha = if (useDarkTheme) 0.3f else 0.45f))
+                                    .background(Color.Black.copy(alpha = scrimAlpha))
                             )
                         }
                     }
@@ -543,10 +555,15 @@ fun BottomSheetPlayer(
                             isSheetVisibleProvider = { !state.isCollapsed && !isFullscreenVideoActive },
                         )
                         if (playerBackground != PlayerBackgroundStyle.APPLE_MUSIC && playerBackground != PlayerBackgroundStyle.IMMERSIVE_ARTWORK) {
+                            val scrimAlpha = if (playerBackground == PlayerBackgroundStyle.GRADIENT) {
+                                if (useDarkTheme) 0.18f else 0.25f
+                            } else {
+                                if (useDarkTheme) 0.3f else 0.45f
+                            }
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .background(Color.Black.copy(alpha = if (useDarkTheme) 0.3f else 0.45f))
+                                    .background(Color.Black.copy(alpha = scrimAlpha))
                             )
                         }
                     }
@@ -616,10 +633,15 @@ fun BottomSheetPlayer(
                         isSheetVisibleProvider = { !state.isCollapsed && !isFullscreenVideoActive },
                     )
                     if (playerBackground != PlayerBackgroundStyle.APPLE_MUSIC && playerBackground != PlayerBackgroundStyle.IMMERSIVE_ARTWORK) {
+                        val scrimAlpha = if (playerBackground == PlayerBackgroundStyle.GRADIENT) {
+                            if (useDarkTheme) 0.18f else 0.25f
+                        } else {
+                            if (useDarkTheme) 0.3f else 0.45f
+                        }
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(Color.Black.copy(alpha = if (useDarkTheme) 0.3f else 0.45f))
+                                .background(Color.Black.copy(alpha = scrimAlpha))
                         )
                     }
                 }
@@ -698,6 +720,7 @@ fun BottomSheetPlayer(
                                     onClick = {
                                         navigateFromOriginCaption(
                                             metadata = currentMetadata,
+                                            queueTitle = queueTitle,
                                             state = state,
                                             navController = navController,
                                             onOpenQueue = {
@@ -1105,14 +1128,13 @@ fun PlayerBackground(
                         arrayOf(
                             0.0f to displayColors[0],
                             0.6f to displayColors[0].copy(alpha = 0.7f),
-                            1.0f to Color.Black
+                            1.0f to lerp(displayColors.last(), Color.Black, 0.45f)
                         )
                     }
                     Box(
                         Modifier
                             .fillMaxSize()
                             .background(Brush.verticalGradient(colorStops = gradientColorStops))
-                            .background(Color.Black.copy(alpha = 0.2f))
                     )
                 }
             }
@@ -1779,15 +1801,12 @@ fun PlayerTitleSection(
     val clipboardManager = androidx.compose.ui.platform.LocalClipboardManager.current
     val context = LocalContext.current
 
-    Text(
+    FadingMarqueeText(
         text = mediaMetadata.title,
-        style = MaterialTheme.typography.titleLarge,
-        fontWeight = FontWeight.Bold,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
+        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
         color = textBackgroundColor,
         modifier = Modifier
-            .basicMarquee()
+            .fillMaxWidth()
             .combinedClickable(
                 enabled = true,
                 indication = null,

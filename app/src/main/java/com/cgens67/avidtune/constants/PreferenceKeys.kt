@@ -21,6 +21,7 @@ val AppFontKey = stringPreferencesKey("appFont") // New key for font selection
 val AppTextSizeKey = stringPreferencesKey("appTextSize")
 val DefaultOpenTabKey = stringPreferencesKey("defaultOpenTab")
 val SlimNavBarKey = booleanPreferencesKey("slimNavBar")
+val HideSystemBarsKey = booleanPreferencesKey("hideSystemBars")
 val GridItemsSizeKey = stringPreferencesKey("gridItemSize")
 val SliderStyleKey = stringPreferencesKey("sliderStyle")
 

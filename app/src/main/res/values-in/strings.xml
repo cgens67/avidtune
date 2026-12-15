@@ -1898,4 +1898,6 @@ sudah siap.</string>
     <string name="local_files_details">Detail file</string>
     <string name="local_files_album_unknown">Tidak ada trek lokal yang ditemukan untuk album ini</string>
     <string name="local_files_artist_unknown">Tidak ada trek lokal yang ditemukan untuk artis ini</string>
+    <string name="hide_system_bars">Sembunyikan bilah sistem</string>
+    <string name="hide_system_bars_desc">Sembunyikan bilah status atas dan bilah navigasi bawah untuk tampilan layar penuh tepi ke tepi. Usap dari tepi atas atau bawah untuk menampilkannya sementara.</string>
 </resources>

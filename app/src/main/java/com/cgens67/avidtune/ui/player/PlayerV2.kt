@@ -1101,6 +1101,7 @@ fun PlayerV2(
             playerBackground = playerBackground,
             isDarkTheme = isDarkTheme,
             originLabel = originLabel,
+            queueTitle = queueTitle,
             thumbnailCornerRadius = thumbnailCornerRadius,
             coverResolution = coverResolution,
             showPlayerThumbnailShadow = showPlayerThumbnailShadow,
@@ -1162,6 +1163,7 @@ fun PlayerV2(
             playerBackground = playerBackground,
             isDarkTheme = isDarkTheme,
             originLabel = originLabel,
+            queueTitle = queueTitle,
             thumbnailCornerRadius = thumbnailCornerRadius,
             coverResolution = coverResolution,
             showPlayerThumbnailShadow = showPlayerThumbnailShadow,
@@ -1291,6 +1293,7 @@ private fun PlayerV2Landscape(
     playerBackground: PlayerBackgroundStyle,
     isDarkTheme: Boolean,
     originLabel: String?,
+    queueTitle: String?,
     thumbnailCornerRadius: Float,
     coverResolution: CoverResolution,
     showPlayerThumbnailShadow: Boolean,
@@ -1638,6 +1641,7 @@ private fun PlayerV2Landscape(
                                 onClick = {
                                     navigateFromOriginCaption(
                                         metadata = mediaMetadata,
+                                        queueTitle = queueTitle,
                                         state = state,
                                         navController = navController,
                                         onOpenQueue = {
@@ -1653,15 +1657,12 @@ private fun PlayerV2Landscape(
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                         }
-                        Text(
+                        FadingMarqueeText(
                             text = mediaMetadata?.title ?: stringResource(R.string.unknown),
-                            style = if (minimalPlayerDesign) MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold) else MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
+                            style = (if (minimalPlayerDesign) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge).copy(fontWeight = FontWeight.Bold),
                             color = adaptivePrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
-                                .basicMarquee(iterations = 1, initialDelayMillis = 2000, velocity = 30.dp)
+                                .fillMaxWidth()
                                 .clickable {
                                     if (com.cgens67.avidtune.local.isLocalMediaId(mediaMetadata?.id)) {
                                         val localAlbumTitle = mediaMetadata?.album?.title?.takeIf { it.isNotBlank() }
@@ -2257,6 +2258,7 @@ private fun PlayerV2Portrait(
     playerBackground: PlayerBackgroundStyle,
     isDarkTheme: Boolean,
     originLabel: String?,
+    queueTitle: String?,
     thumbnailCornerRadius: Float,
     coverResolution: CoverResolution,
     showPlayerThumbnailShadow: Boolean,
@@ -2359,15 +2361,21 @@ private fun PlayerV2Portrait(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 16.dp, bottom = 8.dp),
+                    .padding(top = 10.dp, bottom = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(
                     modifier = Modifier
-                        .width(48.dp)
-                        .height(6.dp)
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(adaptivePrimary.copy(alpha = 0.3f))
+                        .width(38.dp)
+                        .height(5.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (playerBackground != PlayerBackgroundStyle.DEFAULT || isDarkTheme) {
+                                Color.White.copy(alpha = 0.45f)
+                            } else {
+                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f)
+                            }
+                        )
                         .clickable { state.collapseSoft() }
                 )
                 if (!originLabel.isNullOrBlank()) {
@@ -2380,6 +2388,7 @@ private fun PlayerV2Portrait(
                         onClick = {
                             navigateFromOriginCaption(
                                 metadata = mediaMetadata,
+                                queueTitle = queueTitle,
                                 state = state,
                                 navController = navController,
                                 onOpenQueue = {
@@ -2424,8 +2433,7 @@ private fun PlayerV2Portrait(
                             BoxWithConstraints(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .fillMaxWidth()
-                                    .padding(vertical = 8.dp),
+                                    .fillMaxWidth(),
                                 contentAlignment = Alignment.Center
                             ) {
                                 val (boxW, boxH) = if (showsVideo) {
@@ -2592,46 +2600,46 @@ private fun PlayerV2Portrait(
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(12.dp))
+                            Spacer(modifier = Modifier.height(8.dp))
 
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(
+                                    FadingMarqueeText(
                                         text = mediaMetadata?.title ?: stringResource(R.string.unknown),
-                                        style = MaterialTheme.typography.headlineSmall,
+                                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
                                         color = adaptivePrimary,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.sharedBounds(
-                                            rememberSharedContentState(key = "title"),
-                                            animatedVisibilityScope = this@AnimatedContent,
-                                            boundsTransform = BoundsTransform { _, _ ->
-                                                tween(durationMillis = 500, easing = FastOutSlowInEasing)
-                                            }
-                                        ).clickable {
-                                            if (com.cgens67.avidtune.local.isLocalMediaId(mediaMetadata?.id)) {
-                                                val localAlbumTitle = mediaMetadata?.album?.title?.takeIf { it.isNotBlank() }
-                                                if (localAlbumTitle != null) {
-                                                    state.collapseSoft()
-                                                    navController.navigate(com.cgens67.avidtune.local.localAlbumRoute(localAlbumTitle))
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .sharedBounds(
+                                                rememberSharedContentState(key = "title"),
+                                                animatedVisibilityScope = this@AnimatedContent,
+                                                boundsTransform = BoundsTransform { _, _ ->
+                                                    tween(durationMillis = 500, easing = FastOutSlowInEasing)
                                                 }
-                                            } else {
-                                                mediaMetadata?.album?.id?.takeIf { it.isNotBlank() }?.let { albumId ->
-                                                    state.collapseSoft()
-                                                    val dest = if (albumId.startsWith("MPSP")) {
-                                                        "online_playlist/$albumId"
-                                                    } else {
-                                                        "album/$albumId"
+                                            )
+                                            .clickable {
+                                                if (com.cgens67.avidtune.local.isLocalMediaId(mediaMetadata?.id)) {
+                                                    val localAlbumTitle = mediaMetadata?.album?.title?.takeIf { it.isNotBlank() }
+                                                    if (localAlbumTitle != null) {
+                                                        state.collapseSoft()
+                                                        navController.navigate(com.cgens67.avidtune.local.localAlbumRoute(localAlbumTitle))
                                                     }
-                                                    navController.navigate(dest)
+                                                } else {
+                                                    mediaMetadata?.album?.id?.takeIf { it.isNotBlank() }?.let { albumId ->
+                                                        state.collapseSoft()
+                                                        val dest = if (albumId.startsWith("MPSP")) {
+                                                            "online_playlist/$albumId"
+                                                        } else {
+                                                            "album/$albumId"
+                                                        }
+                                                        navController.navigate(dest)
+                                                    }
                                                 }
                                             }
-                                        }
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     PlayerV2ArtistDisplay(
@@ -3229,7 +3237,7 @@ private fun PlayerV2Portrait(
                         }
 
                         if (!minimalPlayerDesign) {
-                            Spacer(modifier = Modifier.height(24.dp))
+                            Spacer(modifier = Modifier.height(18.dp))
 
                             var volumeSliderPosition by remember { mutableStateOf<Float?>(null) }
                             val currentEffectiveVolume = volumeSliderPosition ?: (if (isMuted) 0f else playerVolume)
@@ -3307,7 +3315,7 @@ private fun PlayerV2Portrait(
                             .fillMaxWidth()
                             .padding(
                                 horizontal = 16.dp,
-                                vertical = if (minimalPlayerDesign) 12.dp else 24.dp
+                                vertical = if (minimalPlayerDesign) 12.dp else 16.dp
                             ),
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically

@@ -6,7 +6,9 @@ import android.app.Activity
 import android.content.Context
 import android.content.res.Configuration
 import android.media.AudioManager
+import android.os.Build
 import android.provider.Settings
+import android.view.ViewTreeObserver
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -131,6 +133,9 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import com.cgens67.avidtune.LocalPlayerConnection
@@ -153,20 +158,82 @@ private enum class VideoDragGestureMode {
 @Composable
 internal fun HideSystemBars(hidden: Boolean) {
     val view = LocalView.current
-    DisposableEffect(view, hidden) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(view, lifecycleOwner, hidden) {
         val window = (view.context as? Activity)?.window
         val controller = window?.let { WindowCompat.getInsetsController(it, view) }
         val prevBehavior = controller?.systemBarsBehavior
-        if (controller != null && hidden) {
+        val prevCutoutMode =
+            if (window != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                window.attributes.layoutInDisplayCutoutMode
+            } else {
+                null
+            }
+
+        fun applyHidden() {
+            if (controller == null || window == null) return
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val targetCutoutMode =
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                    } else {
+                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                    }
+                if (window.attributes.layoutInDisplayCutoutMode != targetCutoutMode) {
+                    val attrs = window.attributes
+                    attrs.layoutInDisplayCutoutMode = targetCutoutMode
+                    window.attributes = attrs
+                }
+            }
             controller.systemBarsBehavior =
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             controller.hide(WindowInsetsCompat.Type.systemBars())
         }
+
+        if (controller != null && window != null && hidden) {
+            applyHidden()
+        }
+
+        val lifecycleObserver =
+            if (hidden) {
+                LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_RESUME) {
+                        applyHidden()
+                    }
+                }.also { lifecycleOwner.lifecycle.addObserver(it) }
+            } else {
+                null
+            }
+
+        val focusListener =
+            if (hidden) {
+                ViewTreeObserver.OnWindowFocusChangeListener { hasFocus ->
+                    if (hasFocus) {
+                        applyHidden()
+                    }
+                }.also { view.viewTreeObserver.addOnWindowFocusChangeListener(it) }
+            } else {
+                null
+            }
+
         onDispose {
+            lifecycleObserver?.let { lifecycleOwner.lifecycle.removeObserver(it) }
+            focusListener?.let {
+                if (view.viewTreeObserver.isAlive) {
+                    view.viewTreeObserver.removeOnWindowFocusChangeListener(it)
+                }
+            }
             if (controller != null && hidden) {
                 controller.show(WindowInsetsCompat.Type.systemBars())
                 if (prevBehavior != null) {
                     controller.systemBarsBehavior = prevBehavior
+                }
+                if (window != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && prevCutoutMode != null) {
+                    if (window.attributes.layoutInDisplayCutoutMode != prevCutoutMode) {
+                        val attrs = window.attributes
+                        attrs.layoutInDisplayCutoutMode = prevCutoutMode
+                        window.attributes = attrs
+                    }
                 }
             }
         }

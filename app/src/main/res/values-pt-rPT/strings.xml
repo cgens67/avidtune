@@ -1879,4 +1879,6 @@
     <string name="local_files_details">Detalhes do ficheiro</string>
     <string name="local_files_album_unknown">Nenhuma faixa local encontrada para este álbum</string>
     <string name="local_files_artist_unknown">Nenhuma faixa local encontrada para este artista</string>
+    <string name="hide_system_bars">Ocultar barras do sistema</string>
+    <string name="hide_system_bars_desc">Oculte a barra de estado superior e a barra de navegação inferior para utilização em ecrã inteiro de ponta a ponta. Deslize a partir da margem superior ou inferior para as mostrar temporariamente.</string>
 </resources>

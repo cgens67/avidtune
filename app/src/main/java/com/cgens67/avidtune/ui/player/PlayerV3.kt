@@ -558,6 +558,7 @@ fun PlayerV3(
                             onClick = {
                                 navigateFromOriginCaption(
                                     metadata = currentMetadata,
+                                    queueTitle = queueTitle,
                                     state = state,
                                     navController = navController,
                                     onOpenQueue = { showQueueSheet = true }
@@ -641,14 +642,12 @@ fun PlayerV3(
             verticalArrangement = Arrangement.Top
         ) {
             // Top Bar
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            Box(modifier = Modifier.fillMaxWidth()) {
                 IconButton(
                     onClick = { state.collapseSoft() },
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .size(40.dp)
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.expand_more),
@@ -658,14 +657,46 @@ fun PlayerV3(
                     )
                 }
 
-                Box(
+                Column(
                     modifier = Modifier
-                        .width(44.dp)
-                        .height(5.dp)
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(adaptivePrimary.copy(alpha = 0.25f))
-                        .clickable { state.collapseSoft() }
-                )
+                        .align(Alignment.TopCenter)
+                        .padding(horizontal = 48.dp, vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(38.dp)
+                            .height(5.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (playerBackground != PlayerBackgroundStyle.DEFAULT || isDarkTheme) {
+                                    Color.White.copy(alpha = 0.45f)
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f)
+                                }
+                            )
+                            .clickable { state.collapseSoft() }
+                    )
+                    if (!originLabel.isNullOrBlank()) {
+                        Spacer(Modifier.height(6.dp))
+                        PlayingFromOriginCaption(
+                            originLabel = originLabel,
+                            playerBackground = playerBackground,
+                            isDarkTheme = isDarkTheme,
+                            textAlign = TextAlign.Center,
+                            onClick = {
+                                navigateFromOriginCaption(
+                                    metadata = currentMetadata,
+                                    queueTitle = queueTitle,
+                                    state = state,
+                                    navController = navController,
+                                    onOpenQueue = { showQueueSheet = true }
+                                )
+                            },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
+                        )
+                    }
+                }
 
                 IconButton(
                     onClick = {
@@ -685,7 +716,9 @@ fun PlayerV3(
                             )
                         }
                     },
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .size(40.dp)
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.more_horiz),
@@ -696,26 +729,7 @@ fun PlayerV3(
                 }
             }
 
-            if (!originLabel.isNullOrBlank()) {
-                Spacer(Modifier.height(4.dp))
-                PlayingFromOriginCaption(
-                    originLabel = originLabel,
-                    playerBackground = playerBackground,
-                    isDarkTheme = isDarkTheme,
-                    textAlign = TextAlign.Center,
-                    onClick = {
-                        navigateFromOriginCaption(
-                            metadata = currentMetadata,
-                            state = state,
-                            navController = navController,
-                            onOpenQueue = { showQueueSheet = true }
-                        )
-                    },
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
-                )
-            }
-
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(6.dp))
 
             val showsVideo = rememberShowsMusicVideo(mediaMetadata)
             val videoAspect by MusicVideoEngine.aspect.collectAsState()
@@ -1049,15 +1063,12 @@ private fun TitleAndSquircleActionsRow(
                 .padding(end = 12.dp)
         ) {
             val isLocalTrack = isLocalMediaId(mediaMetadata?.id)
-            Text(
+            FadingMarqueeText(
                 text = mediaMetadata?.title ?: stringResource(R.string.unknown),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                 color = adaptivePrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
-                    .basicMarquee()
+                    .fillMaxWidth()
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -1719,13 +1730,15 @@ private fun PlayerV3CapsuleVolumeBar(
     val visualFill = scrubbedVolume ?: springFill
 
     val outerCorner by animateDpAsState(
-        targetValue = if (isInteracting) 18.dp else barHeight / 2f,
+        targetValue = if (isInteracting) 16.dp else barHeight / 2f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMedium,
         ),
         label = "v3VolumeCorner",
     )
+    val innerCorner = (outerCorner - 4.dp).coerceAtLeast(12.dp)
+    val innerShape = RoundedCornerShape(innerCorner)
     val barScale by animateFloatAsState(
         targetValue = if (isInteracting) 0.985f else 1f,
         animationSpec = spring(
@@ -1895,7 +1908,7 @@ private fun PlayerV3CapsuleVolumeBar(
                     modifier = Modifier
                         .fillMaxHeight()
                         .width(fillWidth)
-                        .clip(CircleShape)
+                        .clip(innerShape)
                         .background(innerFillColor),
                 )
             }

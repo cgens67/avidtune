@@ -118,6 +118,7 @@ import com.cgens67.avidtune.constants.PureBlackKey
 import com.cgens67.avidtune.constants.ShowLyricsTranslatePromptKey
 import com.cgens67.avidtune.constants.SliderStyle
 import com.cgens67.avidtune.constants.SliderStyleKey
+import com.cgens67.avidtune.constants.HideSystemBarsKey
 import com.cgens67.avidtune.constants.SlimNavBarKey
 import com.cgens67.avidtune.constants.SwipeThumbnailKey
 import com.cgens67.avidtune.constants.UseSystemFontKey
@@ -255,6 +256,7 @@ fun AppearanceSettings(
     var showCanvasReorderDialog by remember { mutableStateOf(false) }
 
     val (slimNav, onSlimNavChange) = rememberPreference(SlimNavBarKey, defaultValue = false)
+    val (hideSystemBars, onHideSystemBarsChange) = rememberPreference(HideSystemBarsKey, defaultValue = false)
 
     val isSystemInDarkTheme = isSystemInDarkTheme()
     val useDarkTheme =
@@ -904,6 +906,16 @@ fun AppearanceSettings(
                         icon = { Icon(painterResource(R.drawable.nav_bar), null) },
                         checked = slimNav,
                         onCheckedChange = onSlimNavChange
+                    )
+                },
+                {
+                    SwitchPreference(
+                        modifier = Modifier.highlightSetting("hide_system_bars"),
+                        title = { Text(stringResource(R.string.hide_system_bars)) },
+                        description = stringResource(R.string.hide_system_bars_desc),
+                        icon = { Icon(painterResource(R.drawable.fullscreen), null) },
+                        checked = hideSystemBars,
+                        onCheckedChange = onHideSystemBarsChange
                     )
                 },
                 {
