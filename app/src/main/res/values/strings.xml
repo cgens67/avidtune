@@ -2136,4 +2136,6 @@
     <string name="local_files_artist_unknown">No local tracks found for this artist</string>
     <string name="hide_system_bars">Hide system bars</string>
     <string name="hide_system_bars_desc">Hide the top status bar and bottom navigation bar for full-screen edge-to-edge use. Swipe from the top or bottom edge to show them temporarily.</string>
+    <string name="artist_latest_release">Latest Release</string>
+    <string name="artist_about_name">About %1$s</string>
 </resources>

@@ -1878,4 +1878,6 @@
     <string name="local_files_artist_unknown">Tiada trek setempat ditemui untuk artis ini</string>
     <string name="hide_system_bars">Sembunyikan bar sistem</string>
     <string name="hide_system_bars_desc">Sembunyikan bar status atas dan bar navigasi bawah untuk penggunaan skrin penuh hujung ke hujung. Leret dari tepi atas atau bawah untuk memaparkannya buat sementara.</string>
+    <string name="artist_latest_release">Keluaran Terkini</string>
+    <string name="artist_about_name">Tentang %1$s</string>
 </resources>

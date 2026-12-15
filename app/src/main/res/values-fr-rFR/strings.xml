@@ -2117,4 +2117,6 @@
     <string name="local_files_artist_unknown">Aucune piste locale trouvée pour cet artiste</string>
     <string name="hide_system_bars">Masquer les barres système</string>
     <string name="hide_system_bars_desc">Masquer la barre d\'état supérieure et la barre de navigation inférieure pour un affichage plein écran bord à bord. Balayez depuis le bord supérieur ou inférieur pour les afficher temporairement.</string>
+    <string name="artist_latest_release">Dernière sortie</string>
+    <string name="artist_about_name">À propos de %1$s</string>
 </resources>

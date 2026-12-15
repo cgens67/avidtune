@@ -7,9 +7,12 @@ import android.content.Context
 import android.content.res.Configuration
 import android.widget.Toast
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -30,6 +33,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -46,19 +50,23 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -73,8 +81,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -86,6 +96,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -125,7 +136,6 @@ import com.cgens67.avidtune.ui.component.ArtistCanvasHelper
 import com.cgens67.avidtune.ui.component.ArtistVideo
 import com.cgens67.avidtune.ui.component.LocalMenuState
 import com.cgens67.avidtune.ui.component.MenuState
-import com.cgens67.avidtune.ui.component.NavigationTitle
 import com.cgens67.avidtune.ui.component.SongListItem
 import com.cgens67.avidtune.ui.component.YouTubeGridItem
 import com.cgens67.avidtune.ui.component.YouTubeListItem
@@ -139,7 +149,6 @@ import com.cgens67.avidtune.ui.menu.YouTubePlaylistMenu
 import com.cgens67.avidtune.ui.menu.YouTubeSongMenu
 import com.cgens67.avidtune.ui.theme.PlayerColorExtractor
 import com.cgens67.avidtune.ui.utils.backToMain
-import com.cgens67.avidtune.ui.utils.fadingEdge
 import com.cgens67.avidtune.ui.utils.resize
 import com.cgens67.avidtune.utils.rememberPreference
 import com.cgens67.avidtune.viewmodels.ArtistViewModel
@@ -331,12 +340,12 @@ fun ArtistScreen(
             .fillMaxSize()
             .background(surfaceColor)
     ) {
-        // Gradient background layer
-        if (gradientColors.isNotEmpty() && gradientAlpha > 0f) {
+        // Gradient background layer (Landscape only)
+        if (isLandscape && gradientColors.isNotEmpty() && gradientAlpha > 0f) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .fillMaxHeight(if (isLandscape) 1f else 0.65f)
+                    .fillMaxHeight(1f)
                     .align(Alignment.TopCenter)
                     .zIndex(-1f)
                     .drawBehind {
@@ -858,6 +867,25 @@ fun ArtistScreen(
                 }
             }
         } else {
+            val topSongsSection = remember(artistPage) {
+                artistPage?.sections?.firstOrNull { s -> s.items.all { it is SongItem } }
+            }
+            val topSongs = remember(topSongsSection) {
+                topSongsSection?.items
+                    ?.distinctBy { it.id }
+                    ?.filterIsInstance<SongItem>()
+                    .orEmpty()
+            }
+            val latestAlbumItem = remember(artistPage) {
+                val albums = artistPage?.sections
+                    ?.flatMap { it.items }
+                    ?.filterIsInstance<AlbumItem>()
+                    ?.distinctBy { it.id }
+                    .orEmpty()
+                albums.maxByOrNull { it.year ?: 0 } ?: albums.firstOrNull()
+            }
+            val isSubscribed = libraryArtist?.artist?.bookmarkedAt != null
+
             LazyColumn(
                 state = lazyListState,
                 contentPadding = LocalPlayerAwareWindowInsets.current
@@ -867,85 +895,80 @@ fun ArtistScreen(
                 if (isFetching && artistPage == null) {
                     item(key = "shimmer") {
                         ShimmerHost {
-                            // Header Image
+                            // Edge-to-edge Hero Placeholder
                             Spacer(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .aspectRatio(1f)
+                                    .height(390.dp)
                                     .background(MaterialTheme.colorScheme.onSurface)
                             )
 
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(16.dp)
+                                    .padding(horizontal = 20.dp, vertical = 14.dp)
                             ) {
                                 // Title
                                 TextPlaceholder(
-                                    height = 32.dp,
+                                    height = 34.dp,
                                     modifier = Modifier
-                                        .fillMaxWidth(0.6f)
-                                        .padding(bottom = 16.dp)
+                                        .fillMaxWidth(0.58f)
+                                        .padding(bottom = 10.dp)
                                 )
 
-                                // Badges (Subscribers, etc.)
+                                // Badges (Subscribers, Monthly listeners, etc.)
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier.padding(bottom = 16.dp)
+                                    modifier = Modifier.padding(bottom = 14.dp)
                                 ) {
                                     Spacer(
                                         modifier = Modifier
                                             .height(28.dp)
-                                            .width(80.dp)
+                                            .width(86.dp)
                                             .clip(RoundedCornerShape(12.dp))
                                             .background(MaterialTheme.colorScheme.onSurface)
                                     )
                                     Spacer(
                                         modifier = Modifier
                                             .height(28.dp)
-                                            .width(100.dp)
+                                            .width(104.dp)
                                             .clip(RoundedCornerShape(12.dp))
                                             .background(MaterialTheme.colorScheme.onSurface)
                                     )
                                 }
 
-                                // Description
-                                TextPlaceholder(modifier = Modifier.fillMaxWidth())
-                                TextPlaceholder(modifier = Modifier.fillMaxWidth(0.8f))
-                                Spacer(modifier = Modifier.height(16.dp))
-
-                                // Buttons
+                                // Expressive Pill Action Bar Placeholders
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(top = 8.dp, bottom = 16.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        .padding(vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Spacer(
                                         modifier = Modifier
                                             .height(48.dp)
                                             .weight(1f)
-                                            .clip(RoundedCornerShape(24.dp))
+                                            .clip(CircleShape)
                                             .background(MaterialTheme.colorScheme.onSurface)
                                     )
                                     Spacer(
                                         modifier = Modifier
                                             .height(48.dp)
                                             .weight(1f)
-                                            .clip(RoundedCornerShape(24.dp))
+                                            .clip(CircleShape)
                                             .background(MaterialTheme.colorScheme.onSurface)
                                     )
                                     Spacer(
                                         modifier = Modifier
-                                            .height(48.dp)
-                                            .weight(1f)
-                                            .clip(RoundedCornerShape(24.dp))
+                                            .size(48.dp)
+                                            .clip(CircleShape)
                                             .background(MaterialTheme.colorScheme.onSurface)
                                     )
                                 }
                             }
 
-                            // List items
+                            // Track List Placeholders
                             repeat(6) {
                                 ListItemPlaceHolder()
                             }
@@ -956,89 +979,369 @@ fun ArtistScreen(
                         Column(
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            if (thumbnail != null) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .aspectRatio(1f)
-                                        .fadingEdge(bottom = 80.dp)
-                                ) {
+                            // 1. Edge-to-Edge Editorial Hero Header
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 340.dp, max = 440.dp)
+                                    .aspectRatio(0.95f)
+                            ) {
+                                if (thumbnail != null) {
                                     AsyncImage(
                                         model = thumbnail.resize(1200, 1200),
-                                        contentDescription = null,
+                                        contentDescription = artistName,
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier.fillMaxSize(),
                                     )
-
-                                    artistVideoUrl?.let { url ->
-                                        ArtistVideo(
-                                            videoUrl = url,
-                                            modifier = Modifier.fillMaxSize()
+                                } else {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(
+                                                Brush.verticalGradient(
+                                                    listOf(
+                                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
+                                                        MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                    )
+                                                )
+                                            ),
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.person),
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                                            modifier = Modifier.size(96.dp),
                                         )
                                     }
                                 }
-                            } else {
-                                Spacer(
-                                    modifier = Modifier
-                                        .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top))
-                                        .height(56.dp)
-                                )
-                            }
 
-                            // Artist Name and Controls Section
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp)
-                                    .padding(top = 16.dp)
-                            ) {
-                                // Artist Name
-                                Text(
-                                    text = artistName,
-                                    style = MaterialTheme.typography.headlineLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    fontSize = 32.sp,
-                                    modifier = Modifier.padding(bottom = 16.dp)
-                                )
-
-                                // Subscriber count and Streams badges
-                                ArtistBadgesRow(
-                                    subscriberCountText = artistPage?.subscriberCountText,
-                                    monthlyListenerCount = artistPage?.monthlyListenerCount,
-                                    totalPlayCount = totalPlayCount,
-                                    centered = false,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(bottom = 16.dp)
-                                )
-
-                                // Description Section: Controlled by EnableDescriptionsKey
-                                if (enableDescriptions) {
-                                    ArtistDescriptionSection(
-                                        isDescriptionLoading = isDescriptionLoading,
-                                        artistDescription = artistDescription,
-                                        descriptionProvider = descriptionProvider,
-                                        isTranslated = isTranslated,
-                                        canTranslate = canTranslate,
-                                        onToggleTranslation = viewModel::toggleDescriptionTranslation,
-                                        modifier = Modifier.fillMaxWidth()
+                                artistVideoUrl?.let { url ->
+                                    ArtistVideo(
+                                        videoUrl = url,
+                                        modifier = Modifier.fillMaxSize()
                                     )
                                 }
 
-                                // Buttons Row
-                                ArtistActionButtons(
-                                    isSubscribed = libraryArtist?.artist?.bookmarkedAt != null,
-                                    radioEndpoint = artistPage?.artist?.radioEndpoint,
-                                    shuffleEndpoint = artistPage?.artist?.shuffleEndpoint,
-                                    compactTwoRow = false,
-                                    onSubscribeClick = onSubscribeClick,
-                                    onPlayQueue = playerConnection::playQueue,
+                                // Smooth vertical scrim blending hero into surface background
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(
+                                            Brush.verticalGradient(
+                                                0.0f to Color.Black.copy(alpha = 0.24f),
+                                                0.38f to Color.Transparent,
+                                                0.68f to surfaceColor.copy(alpha = 0.62f),
+                                                1.0f to surfaceColor,
+                                            )
+                                        )
+                                )
+
+                                // Bottom-start Artist Name & Stats Badges
+                                Column(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomStart)
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 20.dp, vertical = 14.dp)
+                                ) {
+                                    Text(
+                                        text = artistName,
+                                        style = MaterialTheme.typography.displaySmall.copy(
+                                            fontSize = 36.sp,
+                                            lineHeight = 40.sp,
+                                            letterSpacing = (-0.5).sp,
+                                        ),
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = MaterialTheme.colorScheme.onBackground,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    ArtistBadgesRow(
+                                        subscriberCountText = artistPage?.subscriberCountText,
+                                        monthlyListenerCount = artistPage?.monthlyListenerCount,
+                                        totalPlayCount = totalPlayCount,
+                                        centered = false,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
+                            }
+
+                            // 2. Material 3 Expressive Action Pill Bar
+                            val playEndpoint = artistPage?.artist?.playEndpoint
+                            val shuffleEndpoint = artistPage?.artist?.shuffleEndpoint
+                            val radioEndpoint = artistPage?.artist?.radioEndpoint
+                            val canPlay = playEndpoint != null ||
+                                topSongs.isNotEmpty() ||
+                                librarySongs.isNotEmpty() ||
+                                shuffleEndpoint != null
+                            val canShuffle = shuffleEndpoint != null ||
+                                topSongs.isNotEmpty() ||
+                                librarySongs.isNotEmpty()
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                            ) {
+                                Button(
+                                    onClick = {
+                                        when {
+                                            playEndpoint != null -> {
+                                                playerConnection.playQueue(YouTubeQueue(playEndpoint))
+                                            }
+                                            topSongs.isNotEmpty() -> {
+                                                playerConnection.playQueue(
+                                                    ListQueue(
+                                                        title = artistName,
+                                                        items = topSongs.map { it.toMediaItem() },
+                                                    )
+                                                )
+                                            }
+                                            librarySongs.isNotEmpty() -> {
+                                                playerConnection.playQueue(
+                                                    ListQueue(
+                                                        title = libraryArtist?.artist?.name ?: artistName,
+                                                        items = librarySongs.map { it.toMediaItem() },
+                                                    )
+                                                )
+                                            }
+                                            shuffleEndpoint != null -> {
+                                                playerConnection.playQueue(YouTubeQueue(shuffleEndpoint))
+                                            }
+                                        }
+                                    },
+                                    enabled = canPlay,
+                                    shapes = ButtonDefaults.shapes(),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.primary,
+                                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 16.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                        .testTag("artist_play_button"),
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.play),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = stringResource(R.string.play),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+
+                                FilledTonalButton(
+                                    onClick = {
+                                        when {
+                                            shuffleEndpoint != null -> {
+                                                playerConnection.playQueue(YouTubeQueue(shuffleEndpoint))
+                                            }
+                                            topSongs.isNotEmpty() -> {
+                                                playerConnection.playQueue(
+                                                    ListQueue(
+                                                        title = artistName,
+                                                        items = topSongs.shuffled().map { it.toMediaItem() },
+                                                    )
+                                                )
+                                            }
+                                            librarySongs.isNotEmpty() -> {
+                                                playerConnection.playQueue(
+                                                    ListQueue(
+                                                        title = libraryArtist?.artist?.name ?: artistName,
+                                                        items = librarySongs.shuffled().map { it.toMediaItem() },
+                                                    )
+                                                )
+                                            }
+                                        }
+                                    },
+                                    enabled = canShuffle,
+                                    shapes = ButtonDefaults.shapes(),
+                                    colors = ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 16.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                        .testTag("artist_shuffle_button"),
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.shuffle),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = stringResource(R.string.shuffle),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+
+                                ToggleButton(
+                                    checked = isSubscribed,
+                                    onCheckedChange = { onSubscribeClick() },
+                                    shapes = ToggleButtonDefaults.shapes(),
+                                    colors = ToggleButtonDefaults.toggleButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        contentColor = MaterialTheme.colorScheme.onSurface,
+                                        checkedContainerColor = MaterialTheme.colorScheme.primary,
+                                        checkedContentColor = MaterialTheme.colorScheme.onPrimary,
+                                    ),
+                                    contentPadding = PaddingValues(0.dp),
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .semantics { role = Role.Button }
+                                        .testTag("artist_subscribe_button"),
+                                ) {
+                                    Icon(
+                                        painter = painterResource(
+                                            if (isSubscribed) R.drawable.subscribed else R.drawable.subscribe
+                                        ),
+                                        contentDescription = stringResource(
+                                            if (isSubscribed) R.string.subscribed else R.string.subscribe
+                                        ),
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+
+                                radioEndpoint?.let { endpoint ->
+                                    FilledTonalIconButton(
+                                        onClick = {
+                                            playerConnection.playQueue(
+                                                YouTubeQueue(endpoint, isRadio = true)
+                                            )
+                                        },
+                                        shapes = IconButtonDefaults.shapes(),
+                                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                            contentColor = MaterialTheme.colorScheme.onSurface,
+                                        ),
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .testTag("artist_radio_button"),
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.radio),
+                                            contentDescription = stringResource(R.string.radio),
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 3. "Latest Release" Spotlight Card
+                    if (latestAlbumItem != null) {
+                        item(key = "artist_latest_release") {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                ArtistSectionHeader(
+                                    title = stringResource(R.string.artist_latest_release),
+                                    onClick = null,
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    border = BorderStroke(
+                                        width = 0.5.dp,
+                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                                    ),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(top = 12.dp, bottom = 16.dp)
-                                )
+                                        .padding(horizontal = 20.dp)
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .combinedClickable(
+                                            onClick = {
+                                                navController.navigate("album/${latestAlbumItem.id}")
+                                            },
+                                            onLongClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                menuState.show {
+                                                    YouTubeAlbumMenu(
+                                                        albumItem = latestAlbumItem,
+                                                        navController = navController,
+                                                        onDismiss = menuState::dismiss,
+                                                    )
+                                                }
+                                            },
+                                        )
+                                        .testTag("artist_latest_release_card"),
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(12.dp),
+                                    ) {
+                                        AsyncImage(
+                                            model = latestAlbumItem.thumbnail.resize(600, 600),
+                                            contentDescription = latestAlbumItem.title,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier
+                                                .size(92.dp)
+                                                .clip(RoundedCornerShape(14.dp))
+                                                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                                        )
+                                        Spacer(modifier = Modifier.width(14.dp))
+                                        Column(
+                                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                                            modifier = Modifier.weight(1f),
+                                        ) {
+                                            latestAlbumItem.year?.let { releaseYear ->
+                                                Text(
+                                                    text = releaseYear.toString(),
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
+                                            Text(
+                                                text = latestAlbumItem.title,
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                            val releaseArtists = latestAlbumItem.artists
+                                                ?.takeIf { it.isNotEmpty() }
+                                                ?.joinToString(", ") { it.name }
+                                                ?: artistName
+                                            if (releaseArtists.isNotBlank()) {
+                                                Text(
+                                                    text = releaseArtists,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
+                                        }
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Icon(
+                                            painter = painterResource(R.drawable.navigate_next),
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -1051,6 +1354,13 @@ fun ArtistScreen(
                         librarySongs = librarySongs,
                         mediaMetadata = mediaMetadata,
                         isPlaying = isPlaying,
+                        enableDescriptions = enableDescriptions,
+                        isDescriptionLoading = isDescriptionLoading,
+                        artistDescription = artistDescription,
+                        descriptionProvider = descriptionProvider,
+                        isTranslated = isTranslated,
+                        canTranslate = canTranslate,
+                        onToggleTranslation = viewModel::toggleDescriptionTranslation,
                         navController = navController,
                         playerConnection = playerConnection,
                         menuState = menuState,
@@ -1061,56 +1371,114 @@ fun ArtistScreen(
             }
         }
 
-        // Top App Bar
-        TopAppBar(
-            title = { },
-            navigationIcon = {
+        // Floating Sticky Top Header (Portrait & Landscape)
+        val statusBarTop = WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
+        val showTopBarTitle by remember(isLandscape) {
+            derivedStateOf {
+                !isLandscape && (
+                    lazyListState.firstVisibleItemIndex > 0 ||
+                        lazyListState.firstVisibleItemScrollOffset > 460
+                    )
+            }
+        }
+        val topBarAlpha by animateFloatAsState(
+            targetValue = if (showTopBarTitle) 1f else 0f,
+            animationSpec = tween(durationMillis = 220),
+            label = "artistTopBarAlpha",
+        )
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.TopCenter),
+        ) {
+            if (topBarAlpha > 0f) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .alpha(topBarAlpha)
+                        .background(surfaceColor.copy(alpha = 0.96f)),
+                )
+                HorizontalDivider(
+                    thickness = 0.5.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .alpha(topBarAlpha),
+                )
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
+                    .padding(top = statusBarTop + 8.dp, bottom = 8.dp, start = 14.dp, end = 14.dp),
+            ) {
                 Surface(
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                    modifier = Modifier.padding(start = 8.dp)
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f),
+                    modifier = Modifier
+                        .size(42.dp)
+                        .testTag("artist_back_button"),
                 ) {
                     com.cgens67.avidtune.ui.component.IconButton(
                         onClick = navController::navigateUp,
                         onLongClick = navController::backToMain,
                     ) {
                         Icon(
-                            painterResource(R.drawable.arrow_back),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            painter = painterResource(R.drawable.arrow_back),
+                            contentDescription = stringResource(R.string.back),
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                 }
-            },
-            actions = {
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                    modifier = Modifier.padding(end = 8.dp)
-                ) {
-                    IconButton(
-                        onClick = {
-                            artistPage?.artist?.shareLink?.let { link ->
+
+                Text(
+                    text = artistName,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 12.dp)
+                        .alpha(if (isLandscape) 0f else topBarAlpha),
+                )
+
+                val shareLink = artistPage?.artist?.shareLink
+                if (shareLink != null) {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f),
+                        modifier = Modifier
+                            .size(42.dp)
+                            .testTag("artist_share_button"),
+                    ) {
+                        IconButton(
+                            onClick = {
                                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                val clip = ClipData.newPlainText(context.getString(R.string.clip_artist_link), link)
+                                val clip = ClipData.newPlainText(context.getString(R.string.clip_artist_link), shareLink)
                                 clipboard.setPrimaryClip(clip)
                                 Toast.makeText(context, R.string.link_copied, Toast.LENGTH_SHORT).show()
-                            }
-                        },
-                    ) {
-                        Icon(
-                            painterResource(R.drawable.link),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                            },
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.link),
+                                contentDescription = stringResource(R.string.share),
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
                     }
+                } else {
+                    Spacer(modifier = Modifier.size(42.dp))
                 }
-            },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = Color.Transparent,
-                scrolledContainerColor = Color.Transparent
-            )
-        )
+            }
+        }
     }
 }
 
@@ -1987,6 +2355,47 @@ private fun ArtistLandscapeSectionHeader(
     }
 }
 
+@Composable
+private fun ArtistSectionHeader(
+    title: String,
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(onClick = onClick)
+                } else {
+                    Modifier
+                }
+            )
+            .padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 10.dp),
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.ExtraBold,
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (onClick != null) {
+            Spacer(modifier = Modifier.width(8.dp))
+            Icon(
+                painter = painterResource(R.drawable.navigate_next),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 private fun LazyListScope.artistSectionsContent(
     artistId: String,
@@ -1996,6 +2405,13 @@ private fun LazyListScope.artistSectionsContent(
     librarySongs: List<Song>,
     mediaMetadata: MediaMetadata?,
     isPlaying: Boolean,
+    enableDescriptions: Boolean,
+    isDescriptionLoading: Boolean,
+    artistDescription: String?,
+    descriptionProvider: String?,
+    isTranslated: Boolean,
+    canTranslate: Boolean,
+    onToggleTranslation: () -> Unit,
     navController: NavController,
     playerConnection: PlayerConnection,
     menuState: MenuState,
@@ -2005,11 +2421,11 @@ private fun LazyListScope.artistSectionsContent(
     // Local Songs Section
     if (librarySongs.isNotEmpty()) {
         item(key = "library_songs_header") {
-            NavigationTitle(
+            ArtistSectionHeader(
                 title = stringResource(R.string.filter_library),
                 onClick = {
                     navController.navigate("artist/$artistId/songs")
-                }
+                },
             )
         }
 
@@ -2042,6 +2458,7 @@ private fun LazyListScope.artistSectionsContent(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
+                    .padding(horizontal = 6.dp)
                     .combinedClickable(
                         onClick = {
                             if (song.id == mediaMetadata?.id) {
@@ -2077,11 +2494,11 @@ private fun LazyListScope.artistSectionsContent(
                     onClick = {
                         navController.navigate("artist/$artistId/songs")
                     },
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .padding(horizontal = 20.dp, vertical = 8.dp)
                 ) {
                     Text(
                         text = stringResource(R.string.view_all),
@@ -2102,10 +2519,12 @@ private fun LazyListScope.artistSectionsContent(
 
     artistPage?.sections?.fastForEachIndexed { sectionIndex, section ->
         if (section.items.isNotEmpty()) {
+            val distinctItems = section.items.distinctBy { it.id }
+
             item(
                 key = "youtube_section_header_${sectionIndex}_${section.title}",
             ) {
-                NavigationTitle(
+                ArtistSectionHeader(
                     title = getTranslatedArtistSectionTitle(section.title),
                     onClick = section.moreEndpoint?.let {
                         {
@@ -2116,172 +2535,336 @@ private fun LazyListScope.artistSectionsContent(
                     },
                 )
             }
-        }
 
-        if (section === topSongsSection) {
-            items(
-                items = section.items.distinctBy { it.id },
-                key = { "youtube_song_${it.id}" },
-            ) { song ->
-                YouTubeListItem(
-                    item = song as SongItem,
-                    isActive = mediaMetadata?.id == song.id,
-                    isPlaying = isPlaying,
-                    trailingContent = {
-                        IconButton(
-                            onClick = {
-                                menuState.show {
-                                    YouTubeSongMenu(
-                                        song = song,
-                                        navController = navController,
-                                        onDismiss = menuState::dismiss,
-                                    )
-                                }
-                            },
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.more_vert),
-                                contentDescription = null,
+            if (section === topSongsSection) {
+                val topSongs = distinctItems.filterIsInstance<SongItem>()
+                itemsIndexed(
+                    items = topSongs,
+                    key = { _, song -> "youtube_song_${song.id}" },
+                ) { index, song ->
+                    YouTubeListItem(
+                        item = song,
+                        isActive = mediaMetadata?.id == song.id,
+                        isPlaying = isPlaying,
+                        trailingContent = {
+                            IconButton(
+                                onClick = {
+                                    menuState.show {
+                                        YouTubeSongMenu(
+                                            song = song,
+                                            navController = navController,
+                                            onDismiss = menuState::dismiss,
+                                        )
+                                    }
+                                },
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.more_vert),
+                                    contentDescription = null,
+                                )
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 6.dp)
+                            .combinedClickable(
+                                onClick = {
+                                    if (song.id == mediaMetadata?.id) {
+                                        playerConnection.player.togglePlayPause()
+                                    } else {
+                                        playerConnection.playQueue(
+                                            ListQueue(
+                                                title = artistName,
+                                                items = topSongs.map { it.toMediaItem() },
+                                                startIndex = index,
+                                            )
+                                        )
+                                    }
+                                },
+                                onLongClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    menuState.show {
+                                        YouTubeSongMenu(
+                                            song = song,
+                                            navController = navController,
+                                            onDismiss = menuState::dismiss,
+                                        )
+                                    }
+                                },
                             )
-                        }
-                    },
-                    modifier = Modifier
-                        .combinedClickable(
-                            onClick = {
-                                if (song.id == mediaMetadata?.id) {
-                                    playerConnection.player.togglePlayPause()
-                                } else {
-                                    playerConnection.playQueue(
-                                        YouTubeQueue(
-                                            WatchEndpoint(videoId = song.id),
-                                            song.toMediaMetadata(),
-                                            fallbackTitle = artistName.ifBlank { null },
-                                        ),
-                                    )
+                            .animateItem(),
+                    )
+                }
+            } else {
+                val isVideoSection = section.title.contains("video", ignoreCase = true)
+                val isArtistSection = distinctItems.all { it is ArtistItem }
+
+                item(
+                    key = "youtube_section_grid_${sectionIndex}_${section.title}",
+                ) {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(
+                            when {
+                                isArtistSection -> 14.dp
+                                isVideoSection -> 12.dp
+                                else -> 4.dp
+                            }
+                        ),
+                    ) {
+                        items(
+                            items = distinctItems,
+                            key = {
+                                val type = when (it) {
+                                    is SongItem -> "song"
+                                    is AlbumItem -> "album"
+                                    is ArtistItem -> "artist"
+                                    is PlaylistItem -> "playlist"
+                                    is EpisodeItem -> "episode"
+                                    is PodcastItem -> "podcast"
+                                    else -> "item"
                                 }
+                                "youtube_${type}_${it.id}"
                             },
-                            onLongClick = {
+                        ) { item ->
+                            val onItemClick: () -> Unit = {
+                                when (item) {
+                                    is SongItem ->
+                                        playerConnection.playQueue(
+                                            YouTubeQueue(
+                                                WatchEndpoint(videoId = item.id),
+                                                item.toMediaMetadata(),
+                                                fallbackTitle = artistName.ifBlank { null },
+                                            ),
+                                        )
+                                    is EpisodeItem ->
+                                        playerConnection.playQueue(
+                                            YouTubeQueue(
+                                                WatchEndpoint(videoId = item.id),
+                                                item.asSongItem().toMediaMetadata(),
+                                                fallbackTitle = artistName.ifBlank { null },
+                                            ),
+                                        )
+                                    is AlbumItem -> navController.navigate("album/${item.id}")
+                                    is ArtistItem -> navController.navigate("artist/${item.id}")
+                                    is PlaylistItem -> navController.navigate("online_playlist/${item.id}")
+                                    is PodcastItem -> navController.navigate("online_playlist/${item.id}")
+                                }
+                            }
+                            val onItemLongClick: () -> Unit = {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 menuState.show {
-                                    YouTubeSongMenu(
-                                        song = song,
-                                        navController = navController,
-                                        onDismiss = menuState::dismiss,
-                                    )
+                                    when (item) {
+                                        is SongItem -> YouTubeSongMenu(
+                                            song = item,
+                                            navController = navController,
+                                            onDismiss = menuState::dismiss,
+                                        )
+                                        is AlbumItem -> YouTubeAlbumMenu(
+                                            albumItem = item,
+                                            navController = navController,
+                                            onDismiss = menuState::dismiss,
+                                        )
+                                        is ArtistItem -> YouTubeArtistMenu(
+                                            artist = item,
+                                            onDismiss = menuState::dismiss,
+                                        )
+                                        is PlaylistItem -> YouTubePlaylistMenu(
+                                            playlist = item,
+                                            coroutineScope = coroutineScope,
+                                            onDismiss = menuState::dismiss,
+                                        )
+                                        is EpisodeItem -> YouTubeSongMenu(
+                                            song = item.asSongItem(),
+                                            navController = navController,
+                                            onDismiss = menuState::dismiss,
+                                        )
+                                        is PodcastItem -> YouTubePlaylistMenu(
+                                            playlist = item.asPlaylistItem(),
+                                            coroutineScope = coroutineScope,
+                                            onDismiss = menuState::dismiss,
+                                        )
+                                    }
                                 }
-                            },
-                        )
-                        .animateItem(),
-                )
-            }
-        } else {
-            item(
-                key = "youtube_section_grid_${sectionIndex}_${section.title}",
-            ) {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    items(
-                        items = section.items.distinctBy { it.id },
-                        key = {
-                            val type = when (it) {
-                                is SongItem -> "song"
-                                is AlbumItem -> "album"
-                                is ArtistItem -> "artist"
-                                is PlaylistItem -> "playlist"
-                                is EpisodeItem -> "episode"
-                                is PodcastItem -> "podcast"
-                                else -> "item"
                             }
-                            "youtube_${type}_${it.id}"
-                        },
-                    ) { item ->
-                        YouTubeGridItem(
-                            item = item,
-                            isActive = when (item) {
-                                is SongItem -> mediaMetadata?.id == item.id
-                                is AlbumItem -> mediaMetadata?.album?.id == item.id
-                                is EpisodeItem -> mediaMetadata?.id == item.id
-                                else -> false
-                            },
-                            isPlaying = isPlaying,
-                            coroutineScope = coroutineScope,
-                            modifier = Modifier
-                                .combinedClickable(
-                                    onClick = {
-                                        when (item) {
-                                            is SongItem ->
-                                                playerConnection.playQueue(
-                                                    YouTubeQueue(
-                                                        WatchEndpoint(videoId = item.id),
-                                                        item.toMediaMetadata(),
-                                                        fallbackTitle = artistName.ifBlank { null },
-                                                    ),
-                                                )
-                                            is EpisodeItem ->
-                                                playerConnection.playQueue(
-                                                    YouTubeQueue(
-                                                        WatchEndpoint(videoId = item.id),
-                                                        item.asSongItem().toMediaMetadata(),
-                                                        fallbackTitle = artistName.ifBlank { null },
-                                                    ),
-                                                )
 
-                                            is AlbumItem -> navController.navigate("album/${item.id}")
-                                            is ArtistItem -> navController.navigate("artist/${item.id}")
-                                            is PlaylistItem -> navController.navigate("online_playlist/${item.id}")
-                                            is PodcastItem -> navController.navigate("online_playlist/${item.id}")
+                            when {
+                                isVideoSection -> {
+                                    val videoArtists = when (item) {
+                                        is SongItem -> item.artists.joinToString(", ") { it.name }
+                                        is AlbumItem -> item.artists?.joinToString(", ") { it.name }.orEmpty()
+                                        is PlaylistItem -> item.author?.name.orEmpty()
+                                        is EpisodeItem -> item.artists.joinToString(", ") { it.name }
+                                        else -> ""
+                                    }
+                                    Column(
+                                        modifier = Modifier
+                                            .width(232.dp)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .combinedClickable(
+                                                onClick = onItemClick,
+                                                onLongClick = onItemLongClick,
+                                            )
+                                            .animateItem(),
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .aspectRatio(16f / 9f)
+                                                .clip(RoundedCornerShape(14.dp))
+                                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                                .border(
+                                                    width = 0.5.dp,
+                                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
+                                                    shape = RoundedCornerShape(14.dp),
+                                                ),
+                                        ) {
+                                            AsyncImage(
+                                                model = item.thumbnail?.resize(640, 360),
+                                                contentDescription = item.title,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.fillMaxSize(),
+                                            )
                                         }
-                                    },
-                                    onLongClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        menuState.show {
-                                            when (item) {
-                                                is SongItem -> YouTubeSongMenu(
-                                                    song = item,
-                                                    navController = navController,
-                                                    onDismiss = menuState::dismiss,
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Text(
+                                            text = item.title,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        if (videoArtists.isNotBlank()) {
+                                            Text(
+                                                text = videoArtists,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                }
+
+                                isArtistSection && item is ArtistItem -> {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        modifier = Modifier
+                                            .width(124.dp)
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .combinedClickable(
+                                                onClick = onItemClick,
+                                                onLongClick = onItemLongClick,
+                                            )
+                                            .padding(vertical = 4.dp)
+                                            .animateItem(),
+                                    ) {
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier
+                                                .size(116.dp)
+                                                .shadow(6.dp, CircleShape)
+                                                .clip(CircleShape)
+                                                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                                        ) {
+                                            if (item.thumbnail != null) {
+                                                AsyncImage(
+                                                    model = item.thumbnail?.resize(400, 400),
+                                                    contentDescription = item.title,
+                                                    contentScale = ContentScale.Crop,
+                                                    modifier = Modifier.fillMaxSize(),
                                                 )
-                                                is AlbumItem -> YouTubeAlbumMenu(
-                                                    albumItem = item,
-                                                    navController = navController,
-                                                    onDismiss = menuState::dismiss,
-                                                )
-                                                is ArtistItem -> YouTubeArtistMenu(
-                                                    artist = item,
-                                                    onDismiss = menuState::dismiss,
-                                                )
-                                                is PlaylistItem -> YouTubePlaylistMenu(
-                                                    playlist = item,
-                                                    coroutineScope = coroutineScope,
-                                                    onDismiss = menuState::dismiss,
-                                                )
-                                                is EpisodeItem -> YouTubeSongMenu(
-                                                    song = item.asSongItem(),
-                                                    navController = navController,
-                                                    onDismiss = menuState::dismiss,
-                                                )
-                                                is PodcastItem -> YouTubePlaylistMenu(
-                                                    playlist = item.asPlaylistItem(),
-                                                    coroutineScope = coroutineScope,
-                                                    onDismiss = menuState::dismiss,
+                                            } else {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.person),
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.size(44.dp),
                                                 )
                                             }
                                         }
-                                    },
-                                )
-                                .animateItem(),
-                        )
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Text(
+                                            text = item.title,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 4.dp),
+                                        )
+                                    }
+                                }
+
+                                else -> {
+                                    YouTubeGridItem(
+                                        item = item,
+                                        isActive = when (item) {
+                                            is SongItem -> mediaMetadata?.id == item.id
+                                            is AlbumItem -> mediaMetadata?.album?.id == item.id
+                                            is EpisodeItem -> mediaMetadata?.id == item.id
+                                            else -> false
+                                        },
+                                        isPlaying = isPlaying,
+                                        coroutineScope = coroutineScope,
+                                        modifier = Modifier
+                                            .combinedClickable(
+                                                onClick = onItemClick,
+                                                onLongClick = onItemLongClick,
+                                            )
+                                            .animateItem(),
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
     }
 
+    // "About {Artist}" Bio Card at the bottom
+    if (enableDescriptions && (isDescriptionLoading || !artistDescription.isNullOrBlank())) {
+        item(key = "artist_about_header") {
+            ArtistSectionHeader(
+                title = stringResource(R.string.artist_about_name, artistName),
+                onClick = null,
+            )
+        }
+        item(key = "artist_about_card") {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(
+                    width = 0.5.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
+            ) {
+                ArtistDescriptionSection(
+                    isDescriptionLoading = isDescriptionLoading,
+                    artistDescription = artistDescription,
+                    descriptionProvider = descriptionProvider,
+                    isTranslated = isTranslated,
+                    canTranslate = canTranslate,
+                    onToggleTranslation = onToggleTranslation,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                )
+            }
+        }
+    }
+
     // Bottom spacing
     item(key = "bottom_spacer") {
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 

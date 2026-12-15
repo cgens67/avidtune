@@ -2097,4 +2097,6 @@
     <string name="local_files_artist_unknown">未找到此艺人的本地曲目</string>
     <string name="hide_system_bars">隐藏系统栏</string>
     <string name="hide_system_bars_desc">隐藏顶部状态栏和底部导航栏以获得全面屏无边框体验。从顶部或底部边缘滑动即可临时显示。</string>
+    <string name="artist_latest_release">最新发布</string>
+    <string name="artist_about_name">关于 %1$s</string>
 </resources>

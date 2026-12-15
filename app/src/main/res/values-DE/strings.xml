@@ -2114,4 +2114,6 @@
     <string name="local_files_artist_unknown">Keine lokalen Titel für diesen Künstler gefunden</string>
     <string name="hide_system_bars">Systemleisten ausblenden</string>
     <string name="hide_system_bars_desc">Obere Statusleiste und untere Navigationsleiste für randlose Vollbildnutzung ausblenden. Vom oberen oder unteren Rand wischen, um sie kurzzeitig anzuzeigen.</string>
+    <string name="artist_latest_release">Neueste Veröffentlichung</string>
+    <string name="artist_about_name">Über %1$s</string>
 </resources>

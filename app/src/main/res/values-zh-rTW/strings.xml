@@ -2027,4 +2027,6 @@
     <string name="local_files_artist_unknown">找不到此演出者的本機曲目</string>
     <string name="hide_system_bars">隱藏系統列</string>
     <string name="hide_system_bars_desc">隱藏頂部狀態列和底部導覽列以獲得全螢幕無邊框體驗。從頂部或底部邊緣滑動即可暫時顯示。</string>
+    <string name="artist_latest_release">最新發行</string>
+    <string name="artist_about_name">關於 %1$s</string>
 </resources>

@@ -1876,4 +1876,6 @@
     <string name="local_files_artist_unknown">このアーティストのローカル曲は見つかりませんでした</string>
     <string name="hide_system_bars">システムバーを非表示</string>
     <string name="hide_system_bars_desc">上部のステータスバーと下部のナビゲーションバーを非表示にして、全画面で端まで表示します。上端または下端からスワイプすると一時的に表示されます。</string>
+    <string name="artist_latest_release">最新リリース</string>
+    <string name="artist_about_name">%1$s について</string>
 </resources>

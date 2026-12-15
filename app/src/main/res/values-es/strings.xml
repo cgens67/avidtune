@@ -1949,4 +1949,6 @@
     <string name="local_files_artist_unknown">No se encontraron pistas locales para este artista</string>
     <string name="hide_system_bars">Ocultar barras del sistema</string>
     <string name="hide_system_bars_desc">Oculta la barra de estado superior y la barra de navegación inferior para usar la pantalla completa de borde a borde. Desliza desde el borde superior o inferior para mostrarlas temporalmente.</string>
+    <string name="artist_latest_release">Último lanzamiento</string>
+    <string name="artist_about_name">Acerca de %1$s</string>
 </resources>

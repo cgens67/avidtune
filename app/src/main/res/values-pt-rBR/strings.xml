@@ -1881,4 +1881,6 @@
     <string name="local_files_artist_unknown">Nenhuma faixa local encontrada para este artista</string>
     <string name="hide_system_bars">Ocultar barras do sistema</string>
     <string name="hide_system_bars_desc">Oculte a barra de status superior e a barra de navegação inferior para uso em tela cheia de ponta a ponta. Deslize da borda superior ou inferior para exibi-las temporariamente.</string>
+    <string name="artist_latest_release">Lançamento mais recente</string>
+    <string name="artist_about_name">Sobre %1$s</string>
 </resources>
