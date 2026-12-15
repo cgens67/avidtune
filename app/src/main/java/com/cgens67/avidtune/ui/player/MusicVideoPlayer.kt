@@ -156,12 +156,13 @@ object MusicVideoEngine {
 
     private const val TAG = "MusicVideoEngine"
 
-    private const val SEEK_DRIFT_MS = 1_000L
-    private const val LIVE_SEEK_DRIFT_MS = 1_500L
-    private const val IGNORE_DRIFT_MS = 120L
-    private const val SYNC_EVERY_MS = 750L
-    private const val SEEK_COOLDOWN_MS = 2_500L
-    private const val LIVE_SEEK_COOLDOWN_MS = 4_000L
+    private const val SEEK_DRIFT_MS = 350L
+    private const val INITIAL_SEEK_DRIFT_MS = 200L
+    private const val LIVE_SEEK_DRIFT_MS = 1_200L
+    private const val IGNORE_DRIFT_MS = 40L
+    private const val SYNC_EVERY_MS = 250L
+    private const val SEEK_COOLDOWN_MS = 1_500L
+    private const val LIVE_SEEK_COOLDOWN_MS = 3_000L
     private const val RELEASE_GRACE_MS = 2_000L
     private const val SKIP_DEBOUNCE_MS = 180L
     private const val CHUNK_BYTES = 1L * 1024 * 1024
@@ -258,7 +259,8 @@ object MusicVideoEngine {
     private var releaseJob: Job? = null
     private var lastSeekAt = 0L
     private var seekStartedAt = 0L
-    private var seekLeadMs = 200L
+    private var seekLeadMs = 150L
+    private var pendingInitialAlign = false
     private var pendingLiveInitialAlign = false
 
     private val streams = LinkedHashMap<String, Triple<VideoStream, Int, Long>>()
@@ -724,7 +726,7 @@ object MusicVideoEngine {
     private fun ensurePlayer(context: Context): ExoPlayer = player ?: ExoPlayer.Builder(context)
         .setLoadControl(
             DefaultLoadControl.Builder()
-                .setBufferDurationsMs(15_000, 45_000, 500, 1_000)
+                .setBufferDurationsMs(15_000, 45_000, 250, 500)
                 .build()
         )
         .build()
@@ -768,6 +770,8 @@ object MusicVideoEngine {
             return
         }
         if (wantedId == loadedId) {
+            lastSeekAt = 0L
+            sync()
             startSync()
             return
         }
@@ -863,6 +867,7 @@ object MusicVideoEngine {
             loadedUrl = stream.url
             loadedIsHls = stream.isHls
             loadedIsLive = isLiveTrack
+            pendingInitialAlign = !isLiveTrack
             pendingLiveInitialAlign = isLiveTrack
 
             if (stream.isHls) {
@@ -906,7 +911,7 @@ object MusicVideoEngine {
             }
             exo.playWhenReady = controller?.isPlaying == true
             exo.prepare()
-            lastSeekAt = System.currentTimeMillis()
+            lastSeekAt = 0L
             seekStartedAt = 0L
             startSync()
         }
@@ -968,6 +973,7 @@ object MusicVideoEngine {
         loadedUrl = null
         loadedIsHls = false
         loadedIsLive = false
+        pendingInitialAlign = false
         pendingLiveInitialAlign = false
         _shownVideoId.value = null
         _frameOn.value = null
@@ -1031,7 +1037,7 @@ object MusicVideoEngine {
                 return
             }
             val nudge = if (abs(liveDrift) > IGNORE_DRIFT_MS) {
-                (-liveDrift / 1800f).coerceIn(-0.06f, 0.06f)
+                (-liveDrift / 1000f).coerceIn(-0.12f, 0.12f)
             } else {
                 0f
             }
@@ -1040,11 +1046,25 @@ object MusicVideoEngine {
         }
         val audioPos = audio.currentPosition
         val drift = exo.currentPosition - audioPos
+        if (pendingInitialAlign) {
+            pendingInitialAlign = false
+            if (abs(drift) > INITIAL_SEEK_DRIFT_MS) {
+                setSpeed(exo, speed)
+                seek(exo, audioPos + effectiveSeekLeadMs(exo, audioPos))
+                return
+            }
+        }
         if (abs(drift) > SEEK_DRIFT_MS) {
-            if (now - lastSeekAt > SEEK_COOLDOWN_MS) seek(exo, audioPos + seekLeadMs)
+            if (now - lastSeekAt > SEEK_COOLDOWN_MS) {
+                setSpeed(exo, speed)
+                seek(exo, audioPos + effectiveSeekLeadMs(exo, audioPos))
+            } else {
+                val nudge = (-drift / 800f).coerceIn(-0.18f, 0.18f)
+                setSpeed(exo, speed * (1f + nudge))
+            }
             return
         }
-        val nudge = if (abs(drift) > IGNORE_DRIFT_MS) (-drift / 1500f).coerceIn(-0.06f, 0.06f) else 0f
+        val nudge = if (abs(drift) > IGNORE_DRIFT_MS) (-drift / 800f).coerceIn(-0.18f, 0.18f) else 0f
         setSpeed(exo, speed * (1f + nudge))
     }
 
@@ -1094,6 +1114,13 @@ object MusicVideoEngine {
         }
     }
 
+    private fun effectiveSeekLeadMs(exo: ExoPlayer, targetPosMs: Long): Long =
+        if (exo.bufferedPosition >= targetPosMs + 400L) {
+            minOf(seekLeadMs, 90L)
+        } else {
+            seekLeadMs
+        }
+
     private fun seek(exo: ExoPlayer, positionMs: Long) {
         lastSeekAt = System.currentTimeMillis()
         seekStartedAt = lastSeekAt
@@ -1101,8 +1128,11 @@ object MusicVideoEngine {
     }
 
     private fun setSpeed(exo: ExoPlayer, speed: Float) {
-        if (abs(exo.playbackParameters.speed - speed) > 0.01f) {
-            exo.playbackParameters = PlaybackParameters(speed)
+        val clamped = speed.coerceIn(0.25f, 4.0f)
+        val audioSpeed = controller?.playbackParameters?.speed ?: 1f
+        val threshold = if (abs(clamped - audioSpeed) < 0.001f) 0.001f else 0.008f
+        if (abs(exo.playbackParameters.speed - clamped) > threshold) {
+            exo.playbackParameters = PlaybackParameters(clamped)
         }
     }
 
@@ -1434,6 +1464,15 @@ object MusicVideoEngine {
             }
         }
 
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            val isPlaying = controller?.isPlaying == true
+            _playing.value = isPlaying
+            sync()
+            if (isPlaying && loadedId != null && surfaces.isNotEmpty()) {
+                startSync()
+            }
+        }
+
         override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) = sync()
 
         override fun onPositionDiscontinuity(
@@ -1442,7 +1481,21 @@ object MusicVideoEngine {
             reason: Int,
         ) {
             lastSeekAt = 0L
-            sync()
+            pendingInitialAlign = false
+            val audio = controller
+            val exo = player
+            if (audio != null &&
+                exo != null &&
+                loadedId != null &&
+                exo.playbackState == Player.STATE_BUFFERING &&
+                !loadedIsLive &&
+                !audio.isCurrentMediaItemLive
+            ) {
+                val targetPos = newPosition.positionMs.coerceAtLeast(0L)
+                seek(exo, targetPos + effectiveSeekLeadMs(exo, targetPos))
+            } else {
+                sync()
+            }
         }
     }
 
@@ -1451,6 +1504,7 @@ object MusicVideoEngine {
             loadedId?.let { id -> _failedVideoIds.update { it - id } }
             _frameOn.value = top()
             _shownVideoId.value = loadedId
+            sync()
             prefetchNext()
         }
 
@@ -1465,11 +1519,14 @@ object MusicVideoEngine {
         override fun onPlaybackStateChanged(playbackState: Int) {
             if (playbackState == Player.STATE_READY) {
                 if (seekStartedAt > 0L) {
-                    val took = System.currentTimeMillis() - seekStartedAt
-                    seekLeadMs = ((seekLeadMs + took) / 2).coerceIn(0L, 350L)
+                    val took = (System.currentTimeMillis() - seekStartedAt).coerceIn(0L, 1_200L)
+                    seekLeadMs = ((seekLeadMs * 2 + took) / 3).coerceIn(40L, 500L)
                     seekStartedAt = 0L
                 }
                 sync()
+                if (controller?.isPlaying == true && surfaces.isNotEmpty()) {
+                    startSync()
+                }
             }
         }
 
