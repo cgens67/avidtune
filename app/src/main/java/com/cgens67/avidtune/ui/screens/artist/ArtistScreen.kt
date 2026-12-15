@@ -2596,7 +2596,9 @@ private fun LazyListScope.artistSectionsContent(
                     )
                 }
             } else {
-                val isVideoSection = section.title.contains("video", ignoreCase = true)
+                val isVideoSection = section.title.contains("video", ignoreCase = true) ||
+                    section.title.contains("live performance", ignoreCase = true) ||
+                    distinctItems.all { it is SongItem && it.isVideoSong }
                 val isArtistSection = distinctItems.all { it is ArtistItem }
 
                 item(
@@ -2700,7 +2702,6 @@ private fun LazyListScope.artistSectionsContent(
                                     Column(
                                         modifier = Modifier
                                             .width(232.dp)
-                                            .clip(RoundedCornerShape(14.dp))
                                             .combinedClickable(
                                                 onClick = onItemClick,
                                                 onLongClick = onItemLongClick,
@@ -2752,7 +2753,6 @@ private fun LazyListScope.artistSectionsContent(
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         modifier = Modifier
                                             .width(124.dp)
-                                            .clip(RoundedCornerShape(16.dp))
                                             .combinedClickable(
                                                 onClick = onItemClick,
                                                 onLongClick = onItemLongClick,

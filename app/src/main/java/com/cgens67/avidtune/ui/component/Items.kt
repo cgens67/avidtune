@@ -22,7 +22,7 @@ import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.Orientation
@@ -169,21 +169,17 @@ inline fun ListItem(
     isActive: Boolean = false,
     isSelected: Boolean = false,
 ) {
-    val defaultContentColor = LocalContentColor.current.takeOrElse { MaterialTheme.colorScheme.onSurface }
     val titleColor = when {
         isActive -> MaterialTheme.colorScheme.onSecondaryContainer
-        isSelected -> defaultContentColor
-        else -> defaultContentColor
+        else -> MaterialTheme.colorScheme.onSurface
     }
     val subtitleContentColor = when {
-        isActive -> MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f)
-        isSelected -> defaultContentColor.copy(alpha = 0.75f)
-        else -> defaultContentColor.copy(alpha = 0.7f)
+        isActive -> MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.78f)
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     val trailingContentColor = when {
         isActive -> MaterialTheme.colorScheme.onSecondaryContainer
-        isSelected -> defaultContentColor
-        else -> defaultContentColor
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
     val itemCornerRadius = rememberItemCornerRadius()
@@ -256,13 +252,12 @@ fun ListItem(
     subtitle = {
         badges()
         if (!subtitle.isNullOrEmpty()) {
-            val defaultSubtitleColor = LocalContentColor.current.takeOrElse { MaterialTheme.colorScheme.onSurfaceVariant }
             Text(
                 text = subtitle,
-                color = when {
-                    isActive -> MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f)
-                    isSelected -> defaultSubtitleColor.copy(alpha = 0.75f)
-                    else -> defaultSubtitleColor.copy(alpha = 0.7f)
+                color = if (isActive) {
+                    MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.78f)
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
                 },
                 style = MaterialTheme.typography.bodySmall,
                 maxLines = 1,
@@ -281,22 +276,25 @@ fun GridItem(
     subtitle: @Composable () -> Unit,
     badges: @Composable RowScope.() -> Unit = {},
     thumbnailContent: @Composable BoxWithConstraintsScope.() -> Unit,
+    thumbnailShape: Shape = RoundedCornerShape(rememberItemCornerRadius()),
     thumbnailRatio: Float = 1f,
     fillMaxWidth: Boolean = false,
+    isArtist: Boolean = false,
 ) {
-    val itemCornerRadius = rememberItemCornerRadius()
+    val isCircular = isArtist || thumbnailShape == CircleShape
 
     Column(
+        horizontalAlignment = if (isCircular) Alignment.CenterHorizontally else Alignment.Start,
         modifier =
             if (fillMaxWidth) {
                 modifier
                     .focusable()
-                    .padding(12.dp)
+                    .padding(8.dp)
                     .fillMaxWidth()
             } else {
                 modifier
                     .focusable()
-                    .padding(12.dp)
+                    .padding(8.dp)
                     .width(GridThumbnailHeight * thumbnailRatio)
             },
     ) {
@@ -308,23 +306,43 @@ fun GridItem(
                 } else {
                     Modifier.height(GridThumbnailHeight)
                 }.aspectRatio(thumbnailRatio)
-                 .clip(RoundedCornerShape(itemCornerRadius)),
+                    .then(
+                        if (isCircular) {
+                            Modifier
+                                .shadow(6.dp, CircleShape)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        } else {
+                            Modifier
+                                .clip(thumbnailShape)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .border(
+                                    width = 0.5.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
+                                    shape = thumbnailShape,
+                                )
+                        }
+                    ),
         ) {
             thumbnailContent()
         }
 
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
         title()
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            horizontalArrangement = if (isCircular) {
+                Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally)
+            } else {
+                Arrangement.spacedBy(2.dp)
+            },
             modifier = Modifier.fillMaxWidth(),
         ) {
             badges()
 
-            Box(modifier = Modifier.weight(1f)) {
+            Box(modifier = Modifier.weight(1f, fill = !isCircular)) {
                 subtitle()
             }
         }
@@ -339,35 +357,42 @@ fun GridItem(
     isActive: Boolean = false,
     badges: @Composable RowScope.() -> Unit = {},
     thumbnailContent: @Composable BoxWithConstraintsScope.() -> Unit,
+    thumbnailShape: Shape = RoundedCornerShape(rememberItemCornerRadius()),
     thumbnailRatio: Float = 1f,
     fillMaxWidth: Boolean = false,
+    isArtist: Boolean = false,
 ) = GridItem(
     modifier = modifier,
     title = {
         Text(
             text = title,
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.Bold,
-            color = if (isActive) MaterialTheme.colorScheme.primary else Color.Unspecified,
-            maxLines = 1,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            maxLines = if (isArtist) 2 else 1,
             overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Start,
-            modifier = Modifier.fillMaxWidth(),
+            textAlign = if (isArtist) TextAlign.Center else TextAlign.Start,
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (isArtist) Modifier.padding(horizontal = 4.dp) else Modifier),
         )
     },
     subtitle = {
         Text(
             text = subtitle,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.secondary,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            textAlign = if (isArtist) TextAlign.Center else TextAlign.Start,
         )
     },
     badges = badges,
     thumbnailContent = thumbnailContent,
+    thumbnailShape = thumbnailShape,
     thumbnailRatio = thumbnailRatio,
     fillMaxWidth = fillMaxWidth,
+    isArtist = isArtist,
 )
 
 @Composable
@@ -478,12 +503,12 @@ fun SongGridItem(
         title = {
             Text(
                 text = song.song.title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Bold,
-                color = if (isActive) MaterialTheme.colorScheme.primary else Color.Unspecified,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.basicMarquee().fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth(),
             )
         },
         subtitle = {
@@ -494,8 +519,8 @@ fun SongGridItem(
                         makeTimeString(song.song.duration * 1000L),
                         viewCountText,
                     ),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.secondary,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -507,14 +532,10 @@ fun SongGridItem(
                 isActive = isActive,
                 isPlaying = isPlaying,
                 shape = RoundedCornerShape(itemCornerRadius),
-                modifier = Modifier.size(GridThumbnailHeight),
+                modifier = Modifier.fillMaxSize(),
             )
-            if (!isActive) {
-                OverlayPlayButton(
-                    visible = true,
-                )
-            }
         },
+        thumbnailShape = RoundedCornerShape(itemCornerRadius),
         fillMaxWidth = fillMaxWidth,
         modifier = modifier,
     )
@@ -550,7 +571,8 @@ fun ArtistListItem(
             modifier =
                 Modifier
                     .size(ListThumbnailSize)
-                    .clip(CircleShape),
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
         )
     },
     trailingContent = trailingContent,
@@ -576,13 +598,12 @@ fun ArtistGridItem(
             model = artist.artist.thumbnailUrl?.resize(544, 544),
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .clip(CircleShape),
+            modifier = Modifier.fillMaxSize(),
         )
     },
+    thumbnailShape = CircleShape,
     fillMaxWidth = fillMaxWidth,
+    isArtist = true,
     modifier = modifier,
 )
 
@@ -713,20 +734,20 @@ fun AlbumGridItem(
         title = {
             Text(
                 text = album.album.title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Bold,
-                color = if (isActive) MaterialTheme.colorScheme.primary else Color.Unspecified,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.basicMarquee().fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth(),
             )
         },
         subtitle = {
             Text(
                 text = album.artists.joinToString { it.name },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.secondary,
-                maxLines = 2,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         },
@@ -753,6 +774,7 @@ fun AlbumGridItem(
                 },
             )
         },
+        thumbnailShape = RoundedCornerShape(itemCornerRadius),
         fillMaxWidth = fillMaxWidth,
         modifier = modifier,
     )
@@ -829,11 +851,12 @@ fun PlaylistGridItem(
         title = {
             Text(
                 text = playlist.playlist.name,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.basicMarquee().fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth(),
             )
         },
         subtitle = {
@@ -857,9 +880,9 @@ fun PlaylistGridItem(
                 }
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.secondary,
-                maxLines = 2,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         },
@@ -873,9 +896,7 @@ fun PlaylistGridItem(
                     model = thumbnailUri,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(itemCornerRadius))
+                    modifier = Modifier.fillMaxSize(),
                 )
             } else {
                 PlaylistThumbnail(
@@ -905,6 +926,7 @@ fun PlaylistGridItem(
                 )
             }
         },
+        thumbnailShape = RoundedCornerShape(itemCornerRadius),
         fillMaxWidth = fillMaxWidth,
         modifier = modifier,
     )
@@ -1534,17 +1556,21 @@ fun YouTubeGridItem(
     fillMaxWidth: Boolean = false,
 ) {
     val itemCornerRadius = rememberItemCornerRadius()
+    val isArtist = item is ArtistItem
+    val thumbnailShape = if (isArtist) CircleShape else RoundedCornerShape(itemCornerRadius)
     GridItem(
         title = {
             Text(
                 text = item.title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Bold,
-                color = if (isActive) MaterialTheme.colorScheme.primary else Color.Unspecified,
-                maxLines = 1,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                maxLines = if (isArtist) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
-                textAlign = if (item is ArtistItem) TextAlign.Center else TextAlign.Start,
-                modifier = Modifier.basicMarquee().fillMaxWidth(),
+                textAlign = if (isArtist) TextAlign.Center else TextAlign.Start,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(if (isArtist) Modifier.padding(horizontal = 4.dp) else Modifier),
             )
         },
         subtitle = {
@@ -1555,7 +1581,7 @@ fun YouTubeGridItem(
                             ?: item.views
                             ?: (if (item.chartPosition != null) "#${item.chartPosition}" else null)
                             ?: item.chartChange
-                            
+
                         val viewsStr = stringResource(R.string.views)
                         val playsStr = stringResource(R.string.plays)
                         val views = rawViews
@@ -1594,8 +1620,8 @@ fun YouTubeGridItem(
             if (subtitle != null) {
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.secondary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -1605,21 +1631,15 @@ fun YouTubeGridItem(
         thumbnailContent = {
             val database = LocalDatabase.current
             val playerConnection = LocalPlayerConnection.current ?: return@GridItem
-            val shape = if (item is ArtistItem) CircleShape else RoundedCornerShape(itemCornerRadius)
 
             ItemThumbnail(
                 thumbnailUrl = item.thumbnail,
                 isActive = isActive,
                 isPlaying = isPlaying,
-                shape = shape,
+                shape = thumbnailShape,
+                placeholderIconRes = if (isArtist) R.drawable.person else null,
                 thumbnailRatio = thumbnailRatio,
             )
-
-            if ((item is SongItem && !isActive) || (item is EpisodeItem && !isActive)) {
-                OverlayPlayButton(
-                    visible = true,
-                )
-            }
 
             AlbumPlayButton(
                 visible = item is AlbumItem && !isActive,
@@ -1648,8 +1668,10 @@ fun YouTubeGridItem(
                 },
             )
         },
+        thumbnailShape = thumbnailShape,
         thumbnailRatio = thumbnailRatio,
         fillMaxWidth = fillMaxWidth,
+        isArtist = isArtist,
         modifier = modifier,
     )
 }
@@ -1678,10 +1700,11 @@ fun LocalSongsGrid(
                 isPlaying = isPlaying,
                 shape = RoundedCornerShape(itemCornerRadius),
                 modifier = if (fillMaxWidth) Modifier.fillMaxWidth() else Modifier,
-                showCenterPlay = true,
+                showCenterPlay = false,
                 playButtonVisible = false,
             )
         },
+        thumbnailShape = RoundedCornerShape(itemCornerRadius),
         fillMaxWidth = fillMaxWidth,
         modifier = modifier,
     )
@@ -1713,7 +1736,9 @@ fun LocalArtistsGrid(
             playButtonVisible = false,
         )
     },
+    thumbnailShape = CircleShape,
     fillMaxWidth = fillMaxWidth,
+    isArtist = true,
     modifier = modifier,
 )
 
@@ -1745,6 +1770,7 @@ fun LocalAlbumsGrid(
                 playButtonVisible = true,
             )
         },
+        thumbnailShape = RoundedCornerShape(itemCornerRadius),
         fillMaxWidth = fillMaxWidth,
         modifier = modifier,
     )
@@ -1772,11 +1798,23 @@ fun ItemThumbnail(
             modifier
                 .fillMaxSize()
                 .aspectRatio(thumbnailRatio)
-                .clip(shape),
+                .clip(shape)
+                .then(
+                    if (albumIndex == null && shape != CircleShape) {
+                        Modifier
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .border(
+                                width = 0.5.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
+                                shape = shape,
+                            )
+                    } else if (albumIndex == null) {
+                        Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    } else {
+                        Modifier
+                    }
+                ),
     ) {
-        val cropThumbnailToSquare = false
-        val isYouTubeThumb = thumbnailUrl?.contains("ytimg.com", ignoreCase = true) == true
-        val shouldApplySquareCrop = cropThumbnailToSquare && isYouTubeThumb && kotlin.math.abs(thumbnailRatio - 1f) < 0.001f
         val widthPx = if (maxWidth == Dp.Infinity) null else with(density) { maxWidth.roundToPx().coerceAtLeast(1) }
         val heightPx = if (maxHeight == Dp.Infinity) null else with(density) { maxHeight.roundToPx().coerceAtLeast(1) }
 
@@ -1786,7 +1824,7 @@ fun ItemThumbnail(
                     modifier =
                         Modifier
                             .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -1799,11 +1837,16 @@ fun ItemThumbnail(
             }
 
             if (shouldLoadImage && !thumbnailUrl.isNullOrBlank()) {
+                val targetUrl = if (thumbnailRatio > 1.05f) {
+                    thumbnailUrl.resize(640, 360)
+                } else {
+                    thumbnailUrl.resize(544, 544)
+                }
                 val request =
-                    remember(thumbnailUrl, widthPx, heightPx) {
+                    remember(targetUrl, widthPx, heightPx) {
                         ImageRequest
                             .Builder(context)
-                            .data(thumbnailUrl?.resize(544, 544))
+                            .data(targetUrl)
                             .allowHardware(true)
                             .apply {
                                 if (widthPx != null && heightPx != null) {
@@ -1814,18 +1857,15 @@ fun ItemThumbnail(
                 AsyncImage(
                     model = request,
                     contentDescription = null,
-                    contentScale = if (shouldApplySquareCrop || thumbnailRatio > 1.05f) ContentScale.Crop else ContentScale.Fit,
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .let { if (shouldApplySquareCrop) it.aspectRatio(1f) else it },
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
                 )
             } else if (placeholderIconRes == null) {
                 Box(
                     modifier =
                         Modifier
                             .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                 )
             }
         }
@@ -1920,11 +1960,21 @@ fun LocalThumbnail(
         modifier =
             modifier
                 .aspectRatio(thumbnailRatio)
-                .clip(shape),
+                .clip(shape)
+                .then(
+                    if (shape != CircleShape) {
+                        Modifier
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .border(
+                                width = 0.5.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
+                                shape = shape,
+                            )
+                    } else {
+                        Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    }
+                ),
     ) {
-        val cropThumbnailToSquare = false
-        val isYouTubeThumb = thumbnailUrl?.contains("ytimg.com", ignoreCase = true) == true
-        val shouldApplySquareCrop = cropThumbnailToSquare && isYouTubeThumb && kotlin.math.abs(thumbnailRatio - 1f) < 0.001f
         val widthPx = if (maxWidth == Dp.Infinity) null else with(density) { maxWidth.roundToPx().coerceAtLeast(1) }
         val heightPx = if (maxHeight == Dp.Infinity) null else with(density) { maxHeight.roundToPx().coerceAtLeast(1) }
         val request =
@@ -1942,8 +1992,8 @@ fun LocalThumbnail(
         AsyncImage(
             model = request,
             contentDescription = null,
-            contentScale = if (shouldApplySquareCrop) ContentScale.Crop else ContentScale.Fit,
-            modifier = Modifier.fillMaxSize().let { if (shouldApplySquareCrop) it.aspectRatio(1f) else it },
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
         )
 
         AnimatedVisibility(
@@ -2049,6 +2099,15 @@ fun PlaylistThumbnail(
     val context = LocalContext.current
     val density = LocalDensity.current
     val sizePx = with(density) { size.roundToPx().coerceAtLeast(1) }
+    val borderModifier = if (shape != CircleShape) {
+        Modifier.border(
+            width = 0.5.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
+            shape = shape,
+        )
+    } else {
+        Modifier
+    }
 
     when (thumbnails.size) {
         0 -> {
@@ -2058,7 +2117,8 @@ fun PlaylistThumbnail(
                     Modifier
                         .size(size)
                         .clip(shape)
-                        .background(MaterialTheme.colorScheme.surfaceContainer),
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .then(borderModifier),
             ) {
                 placeHolder()
             }
@@ -2081,7 +2141,9 @@ fun PlaylistThumbnail(
                 modifier =
                     Modifier
                         .size(size)
-                        .clip(shape),
+                        .clip(shape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .then(borderModifier),
             )
         }
 
@@ -2090,7 +2152,9 @@ fun PlaylistThumbnail(
                 modifier =
                     Modifier
                         .size(size)
-                        .clip(shape),
+                        .clip(shape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .then(borderModifier),
             ) {
                 listOf(
                     Alignment.TopStart,
@@ -2439,53 +2503,71 @@ fun SmallGridItem(
     thumbnailRatio: Float = 1f,
     isArtist: Boolean? = false,
 ) {
+    val isCircular = isArtist == true || thumbnailShape == CircleShape
     Column(
         verticalArrangement = Arrangement.Center,
-        horizontalAlignment = if (isArtist == true) Alignment.CenterHorizontally else Alignment.Start,
+        horizontalAlignment = if (isCircular) Alignment.CenterHorizontally else Alignment.Start,
         modifier =
             modifier
                 .fillMaxHeight()
                 .width(GridThumbnailHeight * thumbnailRatio)
-                .padding(12.dp),
+                .padding(8.dp),
     ) {
         BoxWithConstraints(
+            contentAlignment = Alignment.Center,
             modifier =
                 Modifier
                     .height(SmallGridThumbnailHeight)
                     .aspectRatio(thumbnailRatio)
-                    .clip(thumbnailShape)
+                    .then(
+                        if (isCircular) {
+                            Modifier
+                                .shadow(6.dp, CircleShape)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        } else {
+                            Modifier
+                                .clip(thumbnailShape)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .border(
+                                    width = 0.5.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
+                                    shape = thumbnailShape,
+                                )
+                        }
+                    ),
         ) {
             thumbnailContent()
         }
 
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
         Column(
-            horizontalAlignment = if (isArtist == true) Alignment.CenterHorizontally else Alignment.Start,
+            horizontalAlignment = if (isCircular) Alignment.CenterHorizontally else Alignment.Start,
             verticalArrangement = Arrangement.Center,
-            modifier = Modifier.width(SmallGridThumbnailHeight),
+            modifier = Modifier.width(SmallGridThumbnailHeight * thumbnailRatio),
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-                color = if (isActive) MaterialTheme.colorScheme.primary else Color.Unspecified,
-                maxLines = 1,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                maxLines = if (isCircular) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
-                textAlign = if (isArtist == true) TextAlign.Center else TextAlign.Start,
+                textAlign = if (isCircular) TextAlign.Center else TextAlign.Start,
                 modifier =
                     Modifier
-                        .basicMarquee()
-                        .fillMaxWidth(),
+                        .fillMaxWidth()
+                        .then(if (isCircular) Modifier.padding(horizontal = 4.dp) else Modifier),
             )
             if (!subtitle.isNullOrBlank()) {
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.secondary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    textAlign = if (isArtist == true) TextAlign.Center else TextAlign.Start,
+                    textAlign = if (isCircular) TextAlign.Center else TextAlign.Start,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -2514,10 +2596,8 @@ fun SongSmallGridItem(
             AsyncImage(
                 model = song.song.thumbnailUrl,
                 contentDescription = null,
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(itemCornerRadius)),
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
             )
 
             AnimatedVisibility(
@@ -2558,31 +2638,6 @@ fun SongSmallGridItem(
                     }
                 }
             }
-
-            AnimatedVisibility(
-                visible = !isActive,
-                enter = fadeIn(),
-                exit = fadeOut(),
-                modifier =
-                    Modifier
-                        .align(Alignment.Center)
-                        .padding(8.dp),
-            ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier =
-                        Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.6f)),
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.play),
-                        contentDescription = null,
-                        tint = Color.White,
-                    )
-                }
-            }
         },
         thumbnailShape = RoundedCornerShape(itemCornerRadius),
         modifier = modifier,
@@ -2599,6 +2654,7 @@ fun ArtistSmallGridItem(
         AsyncImage(
             model = artist.artist.thumbnailUrl,
             contentDescription = null,
+            contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
         )
     },
@@ -2623,6 +2679,7 @@ fun AlbumSmallGridItem(
                 AsyncImage(
                     model = song.song.thumbnailUrl,
                     contentDescription = null,
+                    contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
                 )
 
@@ -2691,7 +2748,7 @@ fun YouTubeSmallGridItem(
                 ?.replace('\u00a0', ' ')
                 ?.replace(" views", " $viewsStr", ignoreCase = true)
                 ?.replace(" plays", " $playsStr", ignoreCase = true)
-            
+
             joinByBullet(
                 item.artists.joinToString { it.name },
                 views
@@ -2727,10 +2784,8 @@ fun YouTubeSmallGridItem(
             AsyncImage(
                 model = item.thumbnail,
                 contentDescription = null,
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(if (item is ArtistItem) CircleShape else RoundedCornerShape(itemCornerRadius)),
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
             )
             if (item is SongItem || item is EpisodeItem) {
                 AnimatedVisibility(
@@ -2769,31 +2824,6 @@ fun YouTubeSmallGridItem(
                                 )
                             }
                         }
-                    }
-                }
-
-                AnimatedVisibility(
-                    visible = !isActive,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
-                    modifier =
-                        Modifier
-                            .align(Alignment.Center)
-                            .padding(8.dp),
-                ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier =
-                            Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(Color.Black.copy(alpha = 0.6f)),
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.play),
-                            contentDescription = null,
-                            tint = Color.White,
-                        )
                     }
                 }
             }
