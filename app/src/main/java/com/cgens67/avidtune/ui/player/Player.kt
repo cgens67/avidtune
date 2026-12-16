@@ -332,7 +332,7 @@ fun BottomSheetPlayer(
                             ImageRequest
                                 .Builder(context)
                                 .data(thumbUrl)
-                                .size(128, 128)
+                                .size(192, 192)
                                 .allowHardware(false)
                                 .build(),
                         ).drawable as? BitmapDrawable
@@ -341,8 +341,8 @@ fun BottomSheetPlayer(
                 val bitmap = result?.bitmap
                 if (bitmap != null) {
                     val palette = Palette.from(bitmap)
-                        .maximumColorCount(16)
-                        .resizeBitmapArea(100 * 100)
+                        .maximumColorCount(24)
+                        .resizeBitmapArea(120 * 120)
                         .generate()
 
                     val extractedColors = PlayerColorExtractor.extractGradientColors(
@@ -1115,21 +1115,40 @@ fun PlayerBackground(
                     label = "gradientBackground"
                 ) { colors ->
                     val displayColors = if (colors.isNotEmpty()) colors else listOf(
-                        MaterialTheme.colorScheme.primary,
-                        MaterialTheme.colorScheme.surfaceContainer
+                        Color(0xFF171717),
+                        Color(0xFF0B0B0B),
                     )
-                    val gradientColorStops = if (displayColors.size >= 3) {
-                        arrayOf(
-                            0.0f to displayColors[0],
-                            0.5f to displayColors[1],
-                            1.0f to displayColors[2]
-                        )
-                    } else {
-                        arrayOf(
-                            0.0f to displayColors[0],
-                            0.6f to displayColors[0].copy(alpha = 0.7f),
-                            1.0f to lerp(displayColors.last(), Color.Black, 0.45f)
-                        )
+                    val gradientColorStops = when {
+                        displayColors.size >= 3 -> {
+                            val top = displayColors[0]
+                            val mid = displayColors[1]
+                            val bottom = displayColors[2]
+                            arrayOf(
+                                0.0f to top,
+                                0.25f to lerp(top, mid, 0.35f),
+                                0.55f to mid,
+                                0.8f to lerp(mid, bottom, 0.55f),
+                                1.0f to bottom,
+                            )
+                        }
+                        displayColors.size == 2 -> {
+                            val top = displayColors[0]
+                            val bottom = displayColors[1]
+                            arrayOf(
+                                0.0f to top,
+                                0.5f to lerp(top, bottom, 0.5f),
+                                1.0f to bottom,
+                            )
+                        }
+                        else -> {
+                            val base = displayColors[0]
+                            val darkBottom = lerp(base, Color(0xFF0B0B0B), 0.72f)
+                            arrayOf(
+                                0.0f to base,
+                                0.55f to lerp(base, darkBottom, 0.45f),
+                                1.0f to darkBottom,
+                            )
+                        }
                     }
                     Box(
                         Modifier

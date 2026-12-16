@@ -116,12 +116,18 @@ fun Queue(
             playerBackground == PlayerBackgroundStyle.APPLE_MUSIC ||
             playerBackground == PlayerBackgroundStyle.LIVE_MESH
         ) {
+            val thumbUrl = mediaMetadata?.thumbnailUrl
+            val cached = thumbUrl?.let { PlayerColorExtractor.gradientCache.get(it) }
+            if (cached != null && cached.isNotEmpty()) {
+                gradientColors = cached
+                return@LaunchedEffect
+            }
             withContext(Dispatchers.IO) {
                 val result = runCatching {
                     context.imageLoader.execute(
                         ImageRequest.Builder(context)
-                            .data(mediaMetadata?.thumbnailUrl)
-                            .size(128, 128)
+                            .data(thumbUrl)
+                            .size(192, 192)
                             .allowHardware(false)
                             .build()
                     ).drawable as? BitmapDrawable
@@ -129,14 +135,17 @@ fun Queue(
 
                 result?.bitmap?.let { bitmap ->
                     val palette = Palette.from(bitmap)
-                        .maximumColorCount(8)
-                        .resizeBitmapArea(100 * 100)
+                        .maximumColorCount(24)
+                        .resizeBitmapArea(120 * 120)
                         .generate()
 
                     val extracted = PlayerColorExtractor.extractGradientColors(
                         palette = palette,
                         fallbackColor = fallbackColorArgb
                     )
+                    if (thumbUrl != null) {
+                        PlayerColorExtractor.gradientCache.put(thumbUrl, extracted)
+                    }
                     withContext(Dispatchers.Main) {
                         gradientColors = extracted
                     }

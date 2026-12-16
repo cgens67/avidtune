@@ -344,21 +344,41 @@ fun Bitmap.extractGradientColors(): List<Color> {
 object PlayerColorExtractor {
     val gradientCache = android.util.LruCache<String, List<Color>>(50)
 
+    private val BLACK_COVER_FALLBACK = listOf(
+        Color(0xFF171717),
+        Color(0xFF0B0B0B),
+    )
+
     suspend fun extractGradientColors(
         palette: Palette,
         fallbackColor: Int
     ): List<Color> = withContext(Dispatchers.Default) {
-        val allSwatches = listOfNotNull(
+        val prioritySwatches = listOfNotNull(
             palette.vibrantSwatch,
-            palette.lightVibrantSwatch,
             palette.darkVibrantSwatch,
-            palette.dominantSwatch,
+            palette.lightVibrantSwatch,
             palette.mutedSwatch,
             palette.darkMutedSwatch,
             palette.lightMutedSwatch,
-        ).distinctBy { it.rgb }
+        )
+        val priorityRgbs = prioritySwatches.mapTo(mutableSetOf()) { it.rgb }
+        val allSwatches = (prioritySwatches + listOfNotNull(palette.dominantSwatch) + palette.swatches)
+            .distinctBy { it.rgb }
 
-        val rankedSwatches = allSwatches.sortedByDescending { calculateColorWeight(it) }
+        // Discard pure black / dark muddy shadows (< 0.08f) and near-pure-white (> 0.94f)
+        val nonBlackSwatches = allSwatches.filter { swatch ->
+            val luminance = Color(swatch.rgb).luminance()
+            luminance in 0.08f..0.94f
+        }
+
+        if (nonBlackSwatches.isEmpty()) {
+            return@withContext BLACK_COVER_FALLBACK
+        }
+
+        val chromaticSwatches = nonBlackSwatches
+            .filterNot { isNeutralGraySwatch(it) }
+            .sortedByDescending { calculateColorWeight(it, isPriorityTarget = it.rgb in priorityRgbs) }
+
         val availableColors = mutableListOf<Color>()
 
         fun addIfUnique(color: Color, saturationFactor: Float) {
@@ -367,102 +387,128 @@ object PlayerColorExtractor {
             }
         }
 
-        for (swatch in rankedSwatches) {
-            val hsv = FloatArray(3)
-            android.graphics.Color.colorToHSV(swatch.rgb, hsv)
-            val satFactor = if (hsv[1] > 0.3f) 1.25f else 1.05f
-            addIfUnique(Color(swatch.rgb), satFactor)
-            if (availableColors.size >= 6) break
-        }
-
-        val totalPopulation = allSwatches.sumOf { it.population }.coerceAtLeast(1)
-        val weightedExtractedSaturation = allSwatches.sumOf { swatch ->
-            val hsv = FloatArray(3)
-            android.graphics.Color.colorToHSV(swatch.rgb, hsv)
-            (hsv[1] * swatch.population).toDouble()
-        }.toFloat() / totalPopulation.toFloat()
-
-        val dominantColor = availableColors.firstOrNull() ?: Color(fallbackColor)
-        val isGreyscaleImage = weightedExtractedSaturation < 0.22f || isNearGray(dominantColor)
-
-        if (isGreyscaleImage) {
-            availableColors.clear()
-            val baseBrightness = allSwatches.maxByOrNull { it.population }?.let { swatch ->
+        if (chromaticSwatches.isEmpty()) {
+            val neutralSwatches = nonBlackSwatches.sortedByDescending {
+                val lum = Color(it.rgb).luminance()
+                val preferredMidLum = 1f - kotlin.math.abs(lum - 0.30f)
+                val priorityBonus = if (it.rgb in priorityRgbs) 0.15f else 0f
+                preferredMidLum + priorityBonus
+            }
+            for (swatch in neutralSwatches) {
                 val hsv = FloatArray(3)
                 android.graphics.Color.colorToHSV(swatch.rgb, hsv)
-                hsv[2]
-            } ?: 0.10f
-            val greyStops = floatArrayOf(
-                (baseBrightness * 1.2f).coerceIn(0.06f, 0.40f),
-                (baseBrightness * 0.9f).coerceIn(0.04f, 0.28f),
-                (baseBrightness * 0.6f).coerceIn(0.02f, 0.16f),
-                (baseBrightness * 1.4f).coerceIn(0.08f, 0.44f),
-                (baseBrightness * 0.7f).coerceIn(0.03f, 0.20f),
-                (baseBrightness * 0.5f).coerceIn(0.01f, 0.12f),
-            )
-            while (availableColors.size < 6) {
-                val v = greyStops[availableColors.size % greyStops.size]
-                availableColors.add(Color(android.graphics.Color.HSVToColor(floatArrayOf(0f, 0f, v))))
+                hsv[1] = 0f
+                hsv[2] = hsv[2].coerceIn(0.14f, 0.42f)
+                val tunedGray = Color(android.graphics.Color.HSVToColor(hsv))
+                if (!isSimilarToAny(tunedGray, availableColors)) {
+                    availableColors.add(tunedGray)
+                }
+                if (availableColors.size >= 4) break
+            }
+            if (availableColors.isEmpty()) {
+                return@withContext BLACK_COVER_FALLBACK
+            }
+            val topGray = availableColors.first()
+            while (availableColors.size < 2) {
+                val hsv = FloatArray(3)
+                android.graphics.Color.colorToHSV(topGray.toArgb(), hsv)
+                hsv[2] = (hsv[2] * 0.65f).coerceIn(0.09f, 0.25f)
+                availableColors.add(Color(android.graphics.Color.HSVToColor(hsv)))
             }
             return@withContext availableColors
         }
 
-        val fallbackSeed = Color(fallbackColor).takeUnless { isNearGray(it) }
-            ?: palette.dominantSwatch?.let { Color(it.rgb) }?.takeUnless { isNearGray(it) }
-            ?: Color.DarkGray
+        for (swatch in chromaticSwatches) {
+            val hsv = FloatArray(3)
+            android.graphics.Color.colorToHSV(swatch.rgb, hsv)
+            val satFactor = when {
+                hsv[1] > 0.45f -> 1.18f
+                hsv[1] > 0.25f -> 1.25f
+                else -> 1.15f
+            }
+            addIfUnique(Color(swatch.rgb), satFactor)
+            if (availableColors.size >= 6) break
+        }
 
-        val seed = availableColors.firstOrNull() ?: fallbackSeed
-        val targets = listOf(25f, -25f, 55f, -55f, 120f, -120f, 180f, 150f, -150f)
-        val valueTargets = floatArrayOf(0.82f, 0.74f, 0.68f, 0.6f, 0.86f, 0.7f)
+        if (availableColors.isEmpty()) {
+            return@withContext BLACK_COVER_FALLBACK
+        }
 
-        val baseCandidates = (availableColors.toList() + seed).distinct()
+        val seed = availableColors.first()
+        val hueShifts = listOf(14f, -14f, 24f, -24f, 36f, -36f)
+        val valueTargets = floatArrayOf(0.72f, 0.54f, 0.42f, 0.64f, 0.48f, 0.36f)
+
+        val baseCandidates = availableColors.toList()
         var baseIndex = 0
         var targetIndex = 0
         while (availableColors.size < 6) {
             val baseColor = baseCandidates[baseIndex % baseCandidates.size]
-            val hueShiftDegrees = targets[targetIndex % targets.size]
+            val hueShiftDegrees = hueShifts[targetIndex % hueShifts.size]
             val valueTarget = valueTargets[availableColors.size % valueTargets.size]
             val derived = tuneColorForMesh(
                 hueShift(baseColor, hueShiftDegrees),
-                saturationMin = 0.62f,
-                saturationBoost = 1.08f,
+                saturationMin = 0.55f,
+                saturationBoost = 1.06f,
                 valueTarget = valueTarget,
-                valueMin = 0.38f,
-                valueMax = 0.9f,
+                valueMin = 0.28f,
+                valueMax = 0.88f,
             )
             if (!isSimilarToAny(derived, availableColors)) {
                 availableColors.add(derived)
             }
             baseIndex++
             targetIndex++
-            if (baseIndex > 40) break
+            if (baseIndex > 36) break
         }
 
-        if (availableColors.isEmpty()) {
-            availableColors.add(tuneColorForMesh(fallbackSeed, 0.62f, 1.08f, 0.75f, 0.38f, 0.9f))
+        if (availableColors.size == 1) {
+            availableColors.add(
+                tuneColorForMesh(
+                    seed,
+                    saturationMin = 0.55f,
+                    saturationBoost = 1.05f,
+                    valueTarget = 0.45f,
+                    valueMin = 0.28f,
+                    valueMax = 0.70f,
+                )
+            )
         }
 
         return@withContext availableColors
     }
 
-    private fun enhanceColorVividness(color: Color, saturationFactor: Float = 1.4f): Color {
+    private fun enhanceColorVividness(color: Color, saturationFactor: Float = 1.25f): Color {
         val argb = color.toArgb()
         val hsv = FloatArray(3)
         android.graphics.Color.colorToHSV(argb, hsv)
         hsv[1] = (hsv[1] * saturationFactor).coerceAtMost(1.0f)
-        hsv[2] = (hsv[2] * 1.02f).coerceIn(0.32f, 0.88f)
+        hsv[2] = (hsv[2] * 1.04f).coerceIn(0.32f, 0.88f)
         return Color(android.graphics.Color.HSVToColor(hsv))
     }
 
-    private fun calculateColorWeight(swatch: Palette.Swatch?): Float {
+    private fun calculateColorWeight(
+        swatch: Palette.Swatch?,
+        isPriorityTarget: Boolean = false,
+    ): Float {
         if (swatch == null) return 0f
-        val population = swatch.population.toFloat()
         val hsv = FloatArray(3)
         android.graphics.Color.colorToHSV(swatch.rgb, hsv)
-        val saturation = hsv[1]
-        val brightness = hsv[2]
-        val vibrancyBonus = if (saturation > 0.3f && brightness in 0.2f..0.9f) 1.3f else 1.0f
-        return population * vibrancyBonus
+        val hsl = swatch.hsl
+        val hsvSaturation = hsv[1]
+        val hslSaturation = hsl[1]
+        val combinedSaturation = (hsvSaturation * 0.55f) + (hslSaturation * 0.45f)
+        val peakSaturation = kotlin.math.max(hsvSaturation, hslSaturation)
+        val targetBonus = if (isPriorityTarget) 0.10f else 0f
+        val balancedLightnessBonus = if (hsl[2] in 0.20f..0.72f) 0.06f else 0f
+        val tinyArtifactPenalty = if (swatch.population < 4) 0.85f else 1.0f
+        val subtlePopTieBreaker = kotlin.math.ln((swatch.population + 1).toFloat()) * 0.008f
+        return (combinedSaturation * 0.65f + peakSaturation * 0.35f + targetBonus + balancedLightnessBonus + subtlePopTieBreaker) * tinyArtifactPenalty
+    }
+
+    private fun isNeutralGraySwatch(swatch: Palette.Swatch): Boolean {
+        val hsv = FloatArray(3)
+        android.graphics.Color.colorToHSV(swatch.rgb, hsv)
+        return hsv[1] < 0.14f && swatch.hsl[1] < 0.16f
     }
 
     private fun isSimilarColor(color1: Color?, color2: Color?): Boolean {
@@ -476,7 +522,7 @@ object PlayerColorExtractor {
         val hueDiff = kotlin.math.min(hueDiffRaw, 360f - hueDiffRaw)
         val satDiff = kotlin.math.abs(hsv1[1] - hsv2[1])
         val valueDiff = kotlin.math.abs(hsv1[2] - hsv2[2])
-        if (hueDiff < 12f && satDiff < 0.12f && valueDiff < 0.12f) return true
+        if (hueDiff < 14f && satDiff < 0.15f && valueDiff < 0.15f) return true
 
         val threshold = 28
         val r1 = (color1.red * 255).toInt()
@@ -511,14 +557,8 @@ object PlayerColorExtractor {
         val hsv = FloatArray(3)
         android.graphics.Color.colorToHSV(color.toArgb(), hsv)
         hsv[1] = (kotlin.math.max(hsv[1], saturationMin) * saturationBoost).coerceIn(0f, 1f)
-        hsv[2] = (hsv[2] * 0.85f + valueTarget * 0.15f).coerceIn(valueMin, valueMax)
+        hsv[2] = (hsv[2] * 0.80f + valueTarget * 0.20f).coerceIn(valueMin, valueMax)
         return Color(android.graphics.Color.HSVToColor(hsv))
-    }
-
-    private fun isNearGray(color: Color): Boolean {
-        val hsv = FloatArray(3)
-        android.graphics.Color.colorToHSV(color.toArgb(), hsv)
-        return hsv[1] < 0.15f || hsv[2] < 0.08f
     }
 }
 

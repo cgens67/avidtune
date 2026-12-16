@@ -160,6 +160,22 @@ fun rememberItemCornerRadius(): Dp {
 }
 
 @Composable
+private fun rememberItemDurationText(
+    mediaId: String,
+    durationSeconds: Int?,
+): String? {
+    val playerConnection = LocalPlayerConnection.current
+    val isLivePlayback = playerConnection?.isLivePlayback?.collectAsState()?.value ?: false
+    val currentMediaId = playerConnection?.mediaMetadata?.collectAsState()?.value?.id
+    val isLive = (playerConnection?.service?.isMediaLive(mediaId) == true) ||
+        (com.cgens67.avidtune.playback.MusicService.instance?.isMediaLive(mediaId) == true) ||
+        (isLivePlayback && currentMediaId == mediaId)
+    if (isLive) return null
+    val validSeconds = durationSeconds?.takeIf { it > 0 } ?: return null
+    return makeTimeString(validSeconds * 1000L)
+}
+
+@Composable
 inline fun ListItem(
     modifier: Modifier = Modifier,
     title: String,
@@ -435,13 +451,15 @@ fun SongListItem(
     val resolvedSwipeContentBackgroundColor = swipeContentBackgroundColor ?: MaterialTheme.colorScheme.surface
     val itemCornerRadius = rememberItemCornerRadius()
 
+    val durationText = rememberItemDurationText(song.id, song.song.duration)
+
     val content: @Composable () -> Unit = {
         ListItem(
             title = song.song.title,
             subtitle =
                 joinByBullet(
                     song.artists.joinToString { it.name },
-                    makeTimeString(song.song.duration * 1000L),
+                    durationText,
                     viewCountText,
                 ),
             badges = badges,
@@ -505,6 +523,7 @@ fun SongGridItem(
     val isVideo = song.song.thumbnailUrl?.contains("ytimg.com", ignoreCase = true) == true
     val thumbnailRatio = if (isVideo) 16f / 9f else 1f
     val defaultContentColor = LocalContentColor.current.takeOrElse { MaterialTheme.colorScheme.onSurface }
+    val durationText = rememberItemDurationText(song.id, song.song.duration)
     GridItem(
         title = {
             Text(
@@ -522,7 +541,7 @@ fun SongGridItem(
                 text =
                     joinByBullet(
                         song.artists.joinToString { it.name },
-                        makeTimeString(song.song.duration * 1000L),
+                        durationText,
                         viewCountText,
                     ),
                 style = MaterialTheme.typography.bodySmall,
@@ -1384,12 +1403,13 @@ fun MediaMetadataListItem(
     trailingContent: @Composable RowScope.() -> Unit = {},
 ) {
     val itemCornerRadius = rememberItemCornerRadius()
+    val durationText = rememberItemDurationText(mediaMetadata.id, mediaMetadata.duration)
     ListItem(
         title = mediaMetadata.title,
         subtitle =
             joinByBullet(
                 mediaMetadata.artists.joinToString { it.name },
-                makeTimeString(mediaMetadata.duration * 1000L),
+                durationText,
                 viewCountText,
             ),
         thumbnailContent = {
@@ -1465,9 +1485,10 @@ fun YouTubeListItem(
                             ?.replace(" views", " $viewsStr", ignoreCase = true)
                             ?.replace(" plays", " $playsStr", ignoreCase = true)
 
+                        val durationText = rememberItemDurationText(item.id, item.duration)
                         joinByBullet(
                             item.artists.joinToString { it.name },
-                            makeTimeString(item.duration?.times(1000L)),
+                            durationText,
                             views,
                         )
                     }
@@ -1600,9 +1621,10 @@ fun YouTubeGridItem(
                             ?.replace(" views", " $viewsStr", ignoreCase = true)
                             ?.replace(" plays", " $playsStr", ignoreCase = true)
 
+                        val durationText = rememberItemDurationText(item.id, item.duration)
                         joinByBullet(
                             item.artists.joinToString { it.name },
-                            makeTimeString(item.duration?.times(1000L)),
+                            durationText,
                             views
                         )
                     }
