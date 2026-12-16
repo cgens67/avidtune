@@ -1,6 +1,6 @@
 package com.cgens67.innertube
 
-import com.cgens67.innertube.models.YouTubeClient
+import com.metrolist.innertubex.models.YouTubeClient
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond

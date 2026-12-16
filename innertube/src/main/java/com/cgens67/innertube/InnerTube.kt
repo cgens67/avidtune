@@ -2,7 +2,6 @@ package com.cgens67.innertube
 
 import com.cgens67.innertube.models.MediaInfo
 import com.cgens67.innertube.models.ReturnYouTubeDislikeResponse
-import com.cgens67.innertube.models.YouTubeClient
 import com.cgens67.innertube.models.YouTubeLocale
 import com.cgens67.innertube.models.body.CreateCommentBody
 import com.cgens67.innertube.models.body.CreateCommentReplyBody
@@ -12,9 +11,8 @@ import com.cgens67.innertube.models.response.NextResponse
 import com.cgens67.innertube.utils.parseCookieString
 import com.cgens67.innertube.utils.sha1
 import com.metrolist.innertubex.InnerTube as InnerTubeX
-import com.metrolist.innertubex.models.PoTokenBinding as InnerTubeXPoTokenBinding
-import com.metrolist.innertubex.models.YouTubeClient as InnerTubeXClient
 import com.metrolist.innertubex.InnerTubeHttpException
+import com.metrolist.innertubex.models.YouTubeClient
 import com.metrolist.innertubex.models.response.PlayerResponse
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -62,40 +60,6 @@ class InnerTube(
     private var httpClient = client ?: createClient()
     private var innerTubeX = InnerTubeX(httpClient)
     private var transportGeneration = 0L
-
-    private fun YouTubeClient.toInnerTubeX(): InnerTubeXClient {
-        val binding = when (poTokenBinding.uppercase()) {
-            "VISITOR_DATA" -> InnerTubeXPoTokenBinding.VISITOR_DATA
-            else -> InnerTubeXPoTokenBinding.VIDEO_ID
-        }
-        return InnerTubeXClient(
-            clientName = clientName,
-            clientVersion = clientVersion,
-            clientId = clientId,
-            userAgent = userAgent,
-            osName = osName,
-            osVersion = osVersion,
-            deviceMake = deviceMake,
-            deviceModel = deviceModel,
-            androidSdkVersion = androidSdkVersion,
-            platform = platform,
-            buildId = buildId,
-            cronetVersion = cronetVersion,
-            packageName = packageName,
-            friendlyName = friendlyName,
-            loginSupported = loginSupported,
-            loginRequired = loginRequired,
-            useSignatureTimestamp = useSignatureTimestamp,
-            isEmbedded = isEmbedded,
-            useWebPoTokens = useWebPoTokens,
-            requirePoToken = requirePoToken,
-            poTokenBinding = binding,
-            includeUserAgentInContext = includeUserAgentInContext,
-            useSabr = useSabr,
-            useMusicPlayerEndpoint = useMusicPlayerEndpoint,
-            skipPlayerResponseValidation = skipPlayerResponseValidation,
-        )
-    }
 
     class ExtractionTransport internal constructor(
         val innerTube: InnerTubeX,
@@ -244,7 +208,7 @@ class InnerTube(
         params: String? = null,
         continuation: String? = null,
         setLogin: Boolean = false,
-    ) = innerTubeX.search(client.toInnerTubeX(), query, params, continuation, setLogin = setLogin)
+    ) = innerTubeX.search(client, query, params, continuation, setLogin = setLogin)
 
     suspend fun player(
         client: YouTubeClient,
@@ -252,7 +216,7 @@ class InnerTube(
         playlistId: String?,
         signatureTimestamp: Int?,
         poToken: String? = null,
-    ) = innerTubeX.player(client.toInnerTubeX(), videoId, playlistId, signatureTimestamp, poToken)
+    ) = innerTubeX.player(client, videoId, playlistId, signatureTimestamp, poToken)
 
     suspend fun registerPlayback(
         videoId: String,
@@ -265,7 +229,6 @@ class InnerTube(
 
         val candidateClients = listOf(
             YouTubeClient.WEB_REMIX,
-            YouTubeClient.TVHTML5_SIMPLY_EMBEDDED_PLAYER,
             YouTubeClient.WEB,
         )
 
@@ -276,7 +239,7 @@ class InnerTube(
 
             val playerHttpResponse = try {
                 transport.playerWithSessionBound(
-                    client = candidateClient.toInnerTubeX(),
+                    client = candidateClient,
                     videoId = videoId,
                     playlistId = null,
                     signatureTimestamp = null,
@@ -308,7 +271,7 @@ class InnerTube(
             if (transport !== innerTubeX || transport.sessionSnapshot() != session || !isHistoryEnabled()) return false
 
             transport.registerPlaybackWithSession(
-                client = candidateClient.toInnerTubeX(),
+                client = candidateClient,
                 url = trackingUrl,
                 cpn = cpn,
                 playlistId = null,
@@ -326,7 +289,7 @@ class InnerTube(
         params: String? = null,
         continuation: String? = null,
         setLogin: Boolean = false,
-    ) = innerTubeX.browse(client.toInnerTubeX(), browseId, params, continuation, setLogin)
+    ) = innerTubeX.browse(client, browseId, params, continuation, setLogin)
 
     suspend fun next(
         client: YouTubeClient,
@@ -336,119 +299,119 @@ class InnerTube(
         index: Int?,
         params: String?,
         continuation: String? = null,
-    ) = innerTubeX.next(client.toInnerTubeX(), videoId, playlistId, playlistSetVideoId, index, params, continuation)
+    ) = innerTubeX.next(client, videoId, playlistId, playlistSetVideoId, index, params, continuation)
 
     suspend fun feedback(
         client: YouTubeClient,
         tokens: List<String>,
-    ) = innerTubeX.feedback(client.toInnerTubeX(), tokens).requireSuccess("feedback")
+    ) = innerTubeX.feedback(client, tokens).requireSuccess("feedback")
 
     suspend fun getSearchSuggestions(
         client: YouTubeClient,
         input: String,
-    ) = innerTubeX.getSearchSuggestions(client.toInnerTubeX(), input, setLogin = false)
+    ) = innerTubeX.getSearchSuggestions(client, input, setLogin = false)
 
     suspend fun getQueue(
         client: YouTubeClient,
         videoIds: List<String>?,
         playlistId: String?,
-    ) = innerTubeX.getQueue(client.toInnerTubeX(), videoIds, playlistId)
+    ) = innerTubeX.getQueue(client, videoIds, playlistId)
 
     suspend fun getTranscript(
         client: YouTubeClient,
         videoId: String,
-    ) = innerTubeX.getTranscript(client.toInnerTubeX(), videoId)
+    ) = innerTubeX.getTranscript(client, videoId)
 
     suspend fun fetchFreshVisitorData() = innerTubeX.fetchFreshVisitorData()
 
-    suspend fun accountMenu(client: YouTubeClient) = innerTubeX.accountMenu(client.toInnerTubeX()).requireSuccess("accountMenu")
+    suspend fun accountMenu(client: YouTubeClient) = innerTubeX.accountMenu(client).requireSuccess("accountMenu")
 
-    suspend fun accountsList() = innerTubeX.accountsList(YouTubeClient.WEB.toInnerTubeX()).requireSuccess("accountsList")
+    suspend fun accountsList() = innerTubeX.accountsList(YouTubeClient.WEB).requireSuccess("accountsList")
 
     suspend fun likeVideo(
         client: YouTubeClient,
         videoId: String,
-    ) = innerTubeX.likeVideo(client.toInnerTubeX(), videoId).requireSuccess("likeVideo")
+    ) = innerTubeX.likeVideo(client, videoId).requireSuccess("likeVideo")
 
     suspend fun unlikeVideo(
         client: YouTubeClient,
         videoId: String,
-    ) = innerTubeX.unlikeVideo(client.toInnerTubeX(), videoId).requireSuccess("unlikeVideo")
+    ) = innerTubeX.unlikeVideo(client, videoId).requireSuccess("unlikeVideo")
 
     suspend fun subscribeChannel(
         client: YouTubeClient,
         channelId: String,
         params: String? = null,
-    ) = innerTubeX.subscribeChannel(client.toInnerTubeX(), channelId, params).requireSuccess("subscribeChannel")
+    ) = innerTubeX.subscribeChannel(client, channelId, params).requireSuccess("subscribeChannel")
 
     suspend fun unsubscribeChannel(
         client: YouTubeClient,
         channelId: String,
         params: String? = null,
-    ) = innerTubeX.unsubscribeChannel(client.toInnerTubeX(), channelId, params).requireSuccess("unsubscribeChannel")
+    ) = innerTubeX.unsubscribeChannel(client, channelId, params).requireSuccess("unsubscribeChannel")
 
     suspend fun likePlaylist(
         client: YouTubeClient,
         playlistId: String,
-    ) = innerTubeX.likePlaylist(client.toInnerTubeX(), playlistId).requireSuccess("likePlaylist")
+    ) = innerTubeX.likePlaylist(client, playlistId).requireSuccess("likePlaylist")
 
     suspend fun unlikePlaylist(
         client: YouTubeClient,
         playlistId: String,
-    ) = innerTubeX.unlikePlaylist(client.toInnerTubeX(), playlistId).requireSuccess("unlikePlaylist")
+    ) = innerTubeX.unlikePlaylist(client, playlistId).requireSuccess("unlikePlaylist")
 
     suspend fun addToPlaylist(
         client: YouTubeClient,
         playlistId: String,
         videoId: String,
-    ) = innerTubeX.addToPlaylist(client.toInnerTubeX(), playlistId, videoId).requireSuccess("addToPlaylist")
+    ) = innerTubeX.addToPlaylist(client, playlistId, videoId).requireSuccess("addToPlaylist")
 
     suspend fun addPlaylistToPlaylist(
         client: YouTubeClient,
         playlistId: String,
         addedPlaylistId: String,
-    ) = innerTubeX.addPlaylistToPlaylist(client.toInnerTubeX(), playlistId, addedPlaylistId).requireSuccess("addPlaylistToPlaylist")
+    ) = innerTubeX.addPlaylistToPlaylist(client, playlistId, addedPlaylistId).requireSuccess("addPlaylistToPlaylist")
 
     suspend fun removeFromPlaylist(
         client: YouTubeClient,
         playlistId: String,
         videoId: String,
         setVideoId: String,
-    ) = innerTubeX.removePlaylistSong(client.toInnerTubeX(), playlistId, setVideoId, videoId).requireSuccess("removeFromPlaylist")
+    ) = innerTubeX.removePlaylistSong(client, playlistId, setVideoId, videoId).requireSuccess("removeFromPlaylist")
 
     suspend fun moveSongPlaylist(
         client: YouTubeClient,
         playlistId: String,
         setVideoId: String,
         successorSetVideoId: String?,
-    ) = innerTubeX.movePlaylistSong(client.toInnerTubeX(), playlistId, setVideoId, successorSetVideoId).requireSuccess("moveSongPlaylist")
+    ) = innerTubeX.movePlaylistSong(client, playlistId, setVideoId, successorSetVideoId).requireSuccess("moveSongPlaylist")
 
     suspend fun createPlaylist(
         client: YouTubeClient,
         title: String,
-    ) = innerTubeX.createPlaylist(client.toInnerTubeX(), title).requireSuccess("createPlaylist")
+    ) = innerTubeX.createPlaylist(client, title).requireSuccess("createPlaylist")
 
     suspend fun renamePlaylist(
         client: YouTubeClient,
         playlistId: String,
         name: String,
-    ) = innerTubeX.renamePlaylist(client.toInnerTubeX(), playlistId, name).requireSuccess("renamePlaylist")
+    ) = innerTubeX.renamePlaylist(client, playlistId, name).requireSuccess("renamePlaylist")
 
     suspend fun setPlaylistThumbnail(
         client: YouTubeClient,
         playlistId: String,
         image: ByteArray,
-    ) = innerTubeX.setPlaylistThumbnail(client.toInnerTubeX(), playlistId, image).requireSuccess("setPlaylistThumbnail")
+    ) = innerTubeX.setPlaylistThumbnail(client, playlistId, image).requireSuccess("setPlaylistThumbnail")
 
     suspend fun removePlaylistThumbnail(
         client: YouTubeClient,
         playlistId: String,
-    ) = innerTubeX.removePlaylistThumbnail(client.toInnerTubeX(), playlistId).requireSuccess("removePlaylistThumbnail")
+    ) = innerTubeX.removePlaylistThumbnail(client, playlistId).requireSuccess("removePlaylistThumbnail")
 
     suspend fun deletePlaylist(
         client: YouTubeClient,
         playlistId: String,
-    ) = innerTubeX.deletePlaylist(client.toInnerTubeX(), playlistId).requireSuccess("deletePlaylist")
+    ) = innerTubeX.deletePlaylist(client, playlistId).requireSuccess("deletePlaylist")
 
     suspend fun uploadSong(
         filename: String,
@@ -463,7 +426,7 @@ class InnerTube(
 
     suspend fun deletePrivatelyOwnedEntity(entityId: String) =
         innerTubeX
-            .deletePrivatelyOwnedEntity(YouTubeClient.WEB_REMIX.toInnerTubeX(), entityId)
+            .deletePrivatelyOwnedEntity(YouTubeClient.WEB_REMIX, entityId)
             .requireSuccess("deletePrivatelyOwnedEntity")
 
     private fun HttpRequestBuilder.ytClientHeaders(

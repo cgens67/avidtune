@@ -1,7 +1,7 @@
 package com.cgens67.innertube.models.body
 
-import com.cgens67.innertube.models.YouTubeClient
 import com.cgens67.innertube.models.YouTubeLocale
+import com.metrolist.innertubex.models.YouTubeClient
 import kotlinx.serialization.Serializable
 
 @Serializable

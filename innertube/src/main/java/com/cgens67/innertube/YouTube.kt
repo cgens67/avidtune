@@ -25,10 +25,10 @@ import com.cgens67.innertube.models.WatchEndpoint
 import com.cgens67.innertube.models.WatchEndpoint.WatchEndpointMusicSupportedConfigs.WatchEndpointMusicConfig.Companion.MUSIC_VIDEO_TYPE_ATV
 import com.cgens67.innertube.models.YTItem
 import com.cgens67.innertube.models.YouTubeAccount
-import com.cgens67.innertube.models.YouTubeClient
-import com.cgens67.innertube.models.YouTubeClient.Companion.WEB
-import com.cgens67.innertube.models.YouTubeClient.Companion.WEB_REMIX
 import com.cgens67.innertube.models.YouTubeLocale
+import com.metrolist.innertubex.models.YouTubeClient
+import com.metrolist.innertubex.models.YouTubeClient.Companion.WEB
+import com.metrolist.innertubex.models.YouTubeClient.Companion.WEB_REMIX
 import com.cgens67.innertube.models.extractYouTubeAccounts
 import com.cgens67.innertube.models.getContinuation
 import com.cgens67.innertube.models.getItems
@@ -76,8 +76,15 @@ import com.cgens67.innertube.models.comment.CommentThreadRenderer
 import com.cgens67.innertube.pages.SearchSuggestionPage
 import com.cgens67.innertube.pages.SearchSummary
 import com.cgens67.innertube.pages.SearchSummaryPage
-import com.cgens67.innertube.pages.NewPipeExtractor
 import com.cgens67.innertube.pages.VersionCounterpartResult
+import com.metrolist.innertubex.InnerTubeLogLevel
+import com.metrolist.innertubex.InnerTubeLogger
+import com.metrolist.innertubex.cipher.PlayerConfigRepository
+import com.metrolist.innertubex.cipher.RemotePlayerConfigStore
+import com.metrolist.innertubex.cipher.YouTubeCipherService
+import com.metrolist.innertubex.extraction.InnerTubeExtractor
+import com.metrolist.innertubex.extraction.TokenProvider
+import com.metrolist.innertubex.extraction.YtConfigParserImpl
 import io.ktor.client.call.body
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.isSuccess
@@ -104,6 +111,10 @@ import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.util.Base64
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 object YouTube {
     private val innerTube = InnerTube()
@@ -145,6 +156,137 @@ object YouTube {
         set(value) { innerTube.useLoginForBrowse = value }
 
     fun extractionTransport(): InnerTube.ExtractionTransport = innerTube.extractionTransport()
+
+    private class ExtractionSession(
+        val generation: Long,
+        val configStore: RemotePlayerConfigStore,
+        val cipherService: YouTubeCipherService,
+        val configParser: YtConfigParserImpl,
+    )
+
+    private val extractionLock = Any()
+    private val extractionDisposeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @Volatile
+    private var activeExtractionSession: ExtractionSession? = null
+    @Volatile
+    private var cachedExtractorKey: Pair<Long, TokenProvider?>? = null
+    @Volatile
+    private var cachedExtractor: InnerTubeExtractor? = null
+
+    val innerTubeLogger: InnerTubeLogger = InnerTubeLogger { event ->
+        val mediaSuffix = event.mediaId?.let { " [$it]" } ?: ""
+        val message = "${event.tag}$mediaSuffix: ${event.message}"
+        when (event.level) {
+            InnerTubeLogLevel.ERROR -> Timber.tag("InnerTubeX").e(message)
+            InnerTubeLogLevel.WARN -> Timber.tag("InnerTubeX").w(message)
+            InnerTubeLogLevel.INFO -> Timber.tag("InnerTubeX").i(message)
+            InnerTubeLogLevel.DEBUG -> Timber.tag("InnerTubeX").d(message)
+        }
+    }
+
+    private fun currentExtractionSession(): Pair<InnerTube.ExtractionTransport, ExtractionSession> {
+        val transport = extractionTransport()
+        val existing = activeExtractionSession
+        if (existing != null && existing.generation == transport.generation) {
+            return transport to existing
+        }
+        val staleCipherService: YouTubeCipherService?
+        val created = synchronized(extractionLock) {
+            val latestTransport = extractionTransport()
+            val inside = activeExtractionSession
+            if (inside != null && inside.generation == latestTransport.generation) {
+                return@synchronized latestTransport to inside
+            }
+            staleCipherService = inside?.cipherService
+            val configStore = RemotePlayerConfigStore(
+                latestTransport.httpClient,
+                PlayerConfigRepository.disabled(),
+                innerTubeLogger,
+            )
+            val cipherService = YouTubeCipherService(
+                latestTransport.httpClient,
+                configStore,
+                innerTubeLogger,
+            )
+            val configParser = YtConfigParserImpl(
+                latestTransport.httpClient,
+                latestTransport.innerTube,
+                configStore,
+                innerTubeLogger,
+                cipherService,
+            )
+            val session = ExtractionSession(
+                generation = latestTransport.generation,
+                configStore = configStore,
+                cipherService = cipherService,
+                configParser = configParser,
+            )
+            activeExtractionSession = session
+            cachedExtractor = null
+            cachedExtractorKey = null
+            if (staleCipherService != null) {
+                extractionDisposeScope.launch {
+                    runCatching { staleCipherService.dispose() }
+                }
+            }
+            latestTransport to session
+        }
+        return created
+    }
+
+    fun extractor(tokenProvider: TokenProvider? = null): InnerTubeExtractor {
+        val (transport, session) = currentExtractionSession()
+        val key = session.generation to tokenProvider
+        val existing = cachedExtractor
+        if (existing != null && cachedExtractorKey == key) {
+            return existing
+        }
+        return synchronized(extractionLock) {
+            val inside = cachedExtractor
+            if (inside != null && cachedExtractorKey == key) {
+                inside
+            } else {
+                InnerTubeExtractor(
+                    configParser = session.configParser,
+                    cipherService = session.cipherService,
+                    innerTube = transport.innerTube,
+                    tokenProvider = tokenProvider,
+                    logger = innerTubeLogger,
+                ).also {
+                    cachedExtractor = it
+                    cachedExtractorKey = key
+                }
+            }
+        }
+    }
+
+    suspend fun getSignatureTimestamp(videoId: String): Int? =
+        runCatching {
+            currentExtractionSession().second.configStore.getSignatureTimestamp(videoId)
+        }.getOrNull()
+
+    suspend fun deobfuscateFormatUrl(
+        videoId: String,
+        url: String?,
+        signatureCipher: String?,
+        cipher: String?,
+    ): String? = runCatching {
+        val cipherService = currentExtractionSession().second.cipherService
+        when {
+            !url.isNullOrBlank() -> cipherService.processNParameter(videoId, url)
+            !signatureCipher.isNullOrBlank() -> cipherService.deobfuscateSignatureCipher(videoId, signatureCipher)
+            !cipher.isNullOrBlank() -> cipherService.deobfuscateSignatureCipher(videoId, cipher)
+            else -> null
+        }
+    }.getOrNull()
+
+    suspend fun prewarmExtraction() {
+        runCatching {
+            val cipherService = currentExtractionSession().second.cipherService
+            cipherService.initialize()
+            cipherService.prewarmEjs()
+        }
+    }
 
     suspend fun visitorData(): Result<String?> =
         runCatching {
@@ -961,20 +1103,6 @@ object YouTube {
         }
 
     suspend fun getMediaInfo(videoId: String): Result<MediaInfo> = innerTube.getMediaInfo(videoId)
-
-    suspend fun getNewPipeStreamUrls(videoId: String): List<Pair<Int, String>> = NewPipeExtractor.newPipePlayer(videoId)
-
-    suspend fun newPipePlayer(videoId: String, tempRes: PlayerResponse): PlayerResponse? {
-        if (tempRes.playabilityStatus.status != "OK") return null
-        val streamsList = getNewPipeStreamUrls(videoId)
-        if (streamsList.isEmpty()) return null
-        val decodedSigResponse = tempRes.copy(streamingData = tempRes.streamingData?.copy(
-            formats = tempRes.streamingData.formats?.map { it.copy(url = streamsList.find { s -> s.first == it.itag }?.second ?: it.url) },
-            adaptiveFormats = tempRes.streamingData.adaptiveFormats.map { it.copy(url = streamsList.find { s -> s.first == it.itag }?.second ?: it.url) }
-        ))
-        val urlList = (decodedSigResponse.streamingData?.adaptiveFormats?.mapNotNull { it.url }?.toMutableList() ?: mutableListOf()).apply { decodedSigResponse.streamingData?.formats?.mapNotNull { it.url }?.let { addAll(it) } }
-        return if (urlList.isNotEmpty()) decodedSigResponse else null
-    }
 
     suspend fun resolveArtistIds(items: List<YTItem>): List<YTItem> {
         fun cleanArtistList(artists: List<Artist>): List<Artist> =

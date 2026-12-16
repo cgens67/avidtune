@@ -24,34 +24,33 @@ object PoTokenGenerator {
 
     private const val POTOKEN_TIMEOUT_MS = 8_000L
 
-    fun getWebClientPoToken(videoId: String, sessionId: String): PoTokenResult? {
-        Timber.tag(TAG).d("getWebClientPoToken called: videoId=$videoId, sessionId=$sessionId")
+    fun getWebClientPoToken(videoId: String, sessionId: String): PoTokenResult? =
+        runBlocking { getPoTokenSuspending(videoId, sessionId) }
+
+    suspend fun getPoTokenSuspending(videoId: String, sessionId: String): PoTokenResult? {
+        Timber.tag(TAG).d("getPoTokenSuspending called: videoId=$videoId")
         if (!webViewSupported || webViewBadImpl) {
             Timber.tag(TAG).d("WebView not available: supported=$webViewSupported, badImpl=$webViewBadImpl")
             return null
         }
 
         return try {
-            runBlocking {
-                withTimeout(POTOKEN_TIMEOUT_MS) {
-                    getWebClientPoToken(videoId, sessionId, forceRecreate = false)
-                }
+            withTimeout(POTOKEN_TIMEOUT_MS) {
+                getWebClientPoToken(videoId, sessionId, forceRecreate = false)
             }
         } catch (e: TimeoutCancellationException) {
             Timber.tag(TAG).w("poToken generation timed out after ${POTOKEN_TIMEOUT_MS}ms; proceeding without PoToken")
-            runBlocking {
-                webPoTokenGenLock.withLock {
-                    try {
-                        withContext(Dispatchers.Main) {
-                            webPoTokenGenerator?.close()
-                        }
-                    } catch (closeEx: Exception) {
-                        Timber.tag(TAG).e(closeEx, "Exception closing PoTokenWebView during timeout cleanup")
+            webPoTokenGenLock.withLock {
+                try {
+                    withContext(Dispatchers.Main) {
+                        webPoTokenGenerator?.close()
                     }
-                    webPoTokenGenerator = null
-                    webPoTokenStreamingPot = null
-                    webPoTokenSessionId = null
+                } catch (closeEx: Exception) {
+                    Timber.tag(TAG).e(closeEx, "Exception closing PoTokenWebView during timeout cleanup")
                 }
+                webPoTokenGenerator = null
+                webPoTokenStreamingPot = null
+                webPoTokenSessionId = null
             }
             null
         } catch (e: Exception) {

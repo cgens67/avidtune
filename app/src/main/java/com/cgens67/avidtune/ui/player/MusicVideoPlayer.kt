@@ -100,10 +100,12 @@ import com.cgens67.avidtune.utils.dataStore
 import com.cgens67.avidtune.utils.get
 import com.cgens67.avidtune.utils.potoken.PoTokenGenerator
 import com.cgens67.innertube.YouTube
+import com.cgens67.innertube.models.ORIGIN_YOUTUBE
+import com.cgens67.innertube.models.REFERER_YOUTUBE
 import com.cgens67.innertube.models.WatchEndpoint.WatchEndpointMusicSupportedConfigs.WatchEndpointMusicConfig.Companion.MUSIC_VIDEO_TYPE_ATV
-import com.cgens67.innertube.models.YouTubeClient
-import com.cgens67.innertube.models.response.PlayerResponse
-import com.cgens67.innertube.pages.NewPipeUtils
+import com.metrolist.innertubex.extraction.ContentHints
+import com.metrolist.innertubex.extraction.StreamResolveException
+import com.metrolist.innertubex.models.YouTubeClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -181,20 +183,12 @@ object MusicVideoEngine {
     private val REFUSAL_CODES = setOf(403, 404, 410)
 
     private val VIDEO_CLIENT_CHAIN = listOf(
-        "ANDROID_VR_1_65_10",
-        "ANDROID_VR_1_43_32",
-        "IOS",
-        "VISIONOS",
-        "ANDROID_NO_SDK",
-        "IPADOS",
-        "ANDROID_VR_1_61_48",
-        "ANDROID_CREATOR",
-        "MOBILE",
-        "TVHTML5_SIMPLY_EMBEDDED_PLAYER",
-        "TVHTML5",
         "WEB_REMIX",
-        "MWEB",
-        "WEB",
+        "TVHTML5_SIMPLY",
+        "WEB_CREATOR",
+        "WEB_KIDS",
+        "ANDROID_KIDS",
+        "TVHTML5_SAMSUNG",
     )
 
     private val LIVE_VIDEO_CLIENT_CHAIN = (YTPlayerUtils.LIVE_PREFERRED_CLIENTS + VIDEO_CLIENT_CHAIN).distinct()
@@ -399,7 +393,7 @@ object MusicVideoEngine {
             return
         }
         val normalizedClient = clientName?.substringBefore(" (")?.trim()?.uppercase()?.takeIf { it.isNotBlank() }
-        val client = normalizedClient?.let { YTPlayerUtils.getClientForName(it) } ?: YouTubeClient.IOS
+        val client = normalizedClient?.let { YTPlayerUtils.getClientForName(it) } ?: YouTubeClient.WEB_REMIX
         val headers = mediaHeadersForClient(client)
         scope.launch(Dispatchers.IO) {
             val variants = fetchHlsVideoVariants(hlsUrl, headers)
@@ -1144,9 +1138,8 @@ object MusicVideoEngine {
         val isLoggedIn = YouTube.cookie != null
         val isLiveKnown = com.cgens67.avidtune.playback.MusicService.instance?.isMediaLive(videoId) == true
         val clientChain = if (isLiveKnown) LIVE_VIDEO_CLIENT_CHAIN else VIDEO_CLIENT_CHAIN
-        val signatureTimestamp = NewPipeUtils.getSignatureTimestamp(videoId).getOrNull()
-        var cachedPoToken: String? = null
-        var poTokenFetched = false
+        val extractor = YouTube.extractor(YTPlayerUtils.tokenProvider)
+        val excluded = YTPlayerUtils.BASE_EXCLUDED_CLIENTS + skipClients
         var sawLiveSquareOnly = false
 
         for (clientKey in clientChain) {
@@ -1154,38 +1147,55 @@ object MusicVideoEngine {
             val client = YTPlayerUtils.AVAILABLE_CLIENTS[clientKey] ?: continue
             if (client.loginRequired && !isLoggedIn) continue
 
-            val clientPoToken = if (client.useWebPoTokens) {
-                if (!poTokenFetched) {
-                    poTokenFetched = true
-                    val sessionId = (if (isLoggedIn) YouTube.dataSyncId else YouTube.visitorData).orEmpty()
-                    cachedPoToken = PoTokenGenerator.getWebClientPoToken(videoId, sessionId)?.playerRequestPoToken
+            val hints = ContentHints(
+                isLive = isLiveKnown.takeIf { it },
+                wantVideo = true,
+                playbackClientOverrideId = clientKey,
+                maxVideoHeight = maxHeight,
+            ).withStreamCapabilities(
+                allowHls = true,
+                allowSabr = false,
+                allowBoundedRange = true,
+                allowProgressive = false,
+                allowWebmVideo = true,
+            )
+
+            val stream = try {
+                extractor.extract(
+                    videoId = videoId,
+                    hints = hints,
+                    excludedClients = excluded,
+                ) ?: continue
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: StreamResolveException) {
+                if (e.reason == StreamResolveException.Reason.NO_MUSIC_VIDEO) {
+                    return VideoResolution.NoVideoTrack
                 }
-                cachedPoToken
-            } else {
-                null
+                Timber.tag(TAG).w("Video client $clientKey failed (${e.reason}): ${e.message}")
+                continue
+            } catch (t: Throwable) {
+                Timber.tag(TAG).w("Video client $clientKey failed: ${t.message ?: t.javaClass.simpleName}")
+                continue
             }
 
-            val playerRes = YouTube.player(
-                videoId = videoId,
-                playlistId = null,
-                client = client,
-                signatureTimestamp = signatureTimestamp,
-                poToken = clientPoToken,
-            ).getOrNull() ?: continue
-
-            if (playerRes.playabilityStatus.status != "OK") continue
-
             // Catalogue Art Tracks (ATV) only carry a still square cover video.
-            if (playerRes.videoDetails?.musicVideoType == MUSIC_VIDEO_TYPE_ATV) {
+            if (stream.mediaMetadata?.musicVideoType == MUSIC_VIDEO_TYPE_ATV) {
                 return VideoResolution.NoVideoTrack
             }
 
-            val headers = mediaHeadersForClient(client)
-            val isLiveStream = isLiveKnown ||
-                playerRes.isActiveLiveStream ||
-                playerRes.isLiveMetadata
+            val resolvedClientName = stream.profileId.ifBlank { stream.clientName }.ifBlank { clientKey }
+            val resolvedClient = YTPlayerUtils.getClientForName(resolvedClientName) ?: client
+            val headers = buildMap {
+                putAll(mediaHeadersForClient(resolvedClient))
+                putAll(stream.headers)
+            }
 
-            val hlsManifestUrl = playerRes.streamingData?.hlsManifestUrl?.takeIf { it.isNotBlank() }
+            val isLiveStream = isLiveKnown ||
+                stream.mediaMetadata?.isLive == true ||
+                YTPlayerUtils.isHlsUrl(stream.audioUrl)
+
+            val hlsManifestUrl = stream.audioUrl.takeIf { YTPlayerUtils.isHlsUrl(it) }
             if (isLiveStream && hlsManifestUrl != null) {
                 val allVariants = fetchHlsVideoVariants(hlsManifestUrl, headers)
                 val videoVariants = allVariants.filter { it.aspect >= MIN_VIDEO_ASPECT }
@@ -1195,7 +1205,7 @@ object MusicVideoEngine {
                         ?: heights.minOrNull()
                         ?: videoVariants.first().height
                     val chosenVariant = videoVariants.firstOrNull { it.height == targetHeight } ?: videoVariants.first()
-                    Timber.tag(TAG).i("Resolved live HLS video $videoId ${chosenVariant.width}x${chosenVariant.height} via $clientKey")
+                    Timber.tag(TAG).i("Resolved live HLS video $videoId ${chosenVariant.width}x${chosenVariant.height} via $resolvedClientName")
                     return VideoResolution.Found(
                         VideoStream(
                             videoId = videoId,
@@ -1205,7 +1215,7 @@ object MusicVideoEngine {
                             mimeType = MimeTypes.APPLICATION_M3U8,
                             headers = headers,
                             heights = heights,
-                            profileId = clientKey,
+                            profileId = resolvedClientName,
                             isHls = true,
                             isLive = true,
                         )
@@ -1216,32 +1226,36 @@ object MusicVideoEngine {
                 if (isLiveKnown) continue
             }
 
-            val adaptiveVideos = playerRes.streamingData?.adaptiveFormats.orEmpty()
-                .filter { it.isPlayableVideo() }
-            val muxedVideos = playerRes.streamingData?.formats.orEmpty()
-                .filter { it.isPlayableVideo() }
-            val candidates = adaptiveVideos.ifEmpty { muxedVideos }
-            if (candidates.isEmpty()) continue
-
-            val heights = candidates.mapNotNull { it.height }.filter { it > 0 }.distinct().sortedDescending()
-            val chosen = selectBestVideoFormat(candidates, maxHeight) ?: continue
-            val url = chosen.url ?: continue
-            val w = chosen.width ?: 0
-            val h = chosen.height ?: 0
+            val url = stream.videoUrl?.takeIf { it.isNotBlank() } ?: continue
+            val w = stream.videoWidth ?: 0
+            val h = stream.videoHeight ?: 0
             if (h <= 0 || w <= 0) continue
 
+            val mimeType = buildString {
+                append(stream.videoMimeType ?: "video/mp4")
+                val codecs = stream.videoCodecs?.takeIf { it.isNotBlank() }
+                if (codecs != null && !contains("codecs=", ignoreCase = true)) {
+                    append("; codecs=\"").append(codecs).append('"')
+                }
+            }
+            val heights = stream.availableVideoHeights
+                .filter { it > 0 }
+                .ifEmpty { listOf(h) }
+                .distinct()
+                .sortedDescending()
+
             if (probeVideoUrl(url, headers)) {
-                Timber.tag(TAG).i("Resolved video $videoId ${w}x$h (${chosen.mimeType}) via $clientKey")
+                Timber.tag(TAG).i("Resolved video $videoId ${w}x${h} ($mimeType) via $resolvedClientName")
                 return VideoResolution.Found(
                     VideoStream(
                         videoId = videoId,
                         url = url,
                         width = w,
                         height = h,
-                        mimeType = chosen.mimeType,
+                        mimeType = mimeType,
                         headers = headers,
                         heights = heights,
-                        profileId = clientKey,
+                        profileId = resolvedClientName,
                         isHls = YTPlayerUtils.isHlsUrl(url),
                         isLive = isLiveStream,
                     )
@@ -1331,56 +1345,6 @@ object MusicVideoEngine {
         return variants.distinctBy { it.height }
     }
 
-    private fun PlayerResponse.StreamingData.Format.isPlayableVideo(): Boolean {
-        val u = url ?: return false
-        if (u.isBlank()) return false
-        val w = width ?: return false
-        val h = height ?: return false
-        if (w <= 0 || h <= 0) return false
-        return mimeType.startsWith("video/", ignoreCase = true)
-    }
-
-    private fun selectBestVideoFormat(
-        formats: List<PlayerResponse.StreamingData.Format>,
-        maxHeight: Int,
-    ): PlayerResponse.StreamingData.Format? {
-        val availableHeights = formats.mapNotNull { it.height }.filter { it > 0 }.distinct()
-        if (availableHeights.isEmpty()) return null
-
-        val targetHeight = availableHeights.filter { it <= maxHeight }.maxOrNull()
-            ?: availableHeights.minOrNull()
-            ?: return null
-
-        val atHeight = formats.filter { it.height == targetHeight }
-        val isAutoQuality = _quality.value.held == null
-        return atHeight.maxByOrNull { format ->
-            val mime = format.mimeType.lowercase()
-            // Avoid software-decoded AV1 (av01) when hardware-decoded H.264/VP9 streams exist
-            val codecScore = if (maxHeight <= AUTO_HEIGHT) {
-                when {
-                    "avc1" in mime -> 300
-                    "vp9" in mime || "vp09" in mime -> 200
-                    "av01" in mime -> 20
-                    else -> 50
-                }
-            } else {
-                when {
-                    "vp9" in mime || "vp09" in mime -> 300
-                    "avc1" in mime -> 200
-                    "av01" in mime -> 20
-                    else -> 50
-                }
-            }
-            val fps = format.fps ?: 30
-            val fpsScore = if (isAutoQuality) {
-                if (fps <= 30) 50 else 0
-            } else {
-                fps
-            }
-            codecScore + fpsScore
-        }
-    }
-
     private fun mediaHeadersForClient(client: YouTubeClient): Map<String, String> = buildMap {
         put("User-Agent", client.userAgent)
         when {
@@ -1389,7 +1353,6 @@ object MusicVideoEngine {
                 put("Referer", YouTubeClient.REFERER_YOUTUBE_MUSIC)
             }
             client.clientName.startsWith("WEB") ||
-                client.clientName == "MWEB" ||
                 client.clientName.startsWith("TVHTML5") -> {
                 put("Origin", YouTubeClient.ORIGIN_YOUTUBE)
                 put("Referer", YouTubeClient.REFERER_YOUTUBE)

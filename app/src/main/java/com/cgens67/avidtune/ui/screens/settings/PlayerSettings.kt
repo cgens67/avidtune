@@ -591,24 +591,13 @@ fun PlayerSettings(
 @Composable
 private fun getPlaybackClientDescription(clientName: String): String {
     return when (clientName.trim().uppercase()) {
-        "ANDROID_NO_SDK" -> stringResource(R.string.client_desc_android_no_sdk)
-        "VISIONOS", "VISIONOS_0_1" -> stringResource(R.string.client_desc_visionos)
-        "ANDROID_CREATOR" -> stringResource(R.string.client_desc_android_creator)
-        "ANDROID_VR_1_43_32" -> stringResource(R.string.client_desc_android_vr_1_43_32)
-        "TVHTML5_SIMPLY_EMBEDDED_PLAYER" -> stringResource(R.string.client_desc_tv_embedded)
         "WEB_REMIX" -> stringResource(R.string.client_desc_web_remix)
-        "TVHTML5" -> stringResource(R.string.client_desc_tvhtml5)
         "TVHTML5_SIMPLY" -> stringResource(R.string.client_desc_tvhtml5_simply)
         "WEB_CREATOR" -> stringResource(R.string.client_desc_web_creator)
-        "MWEB" -> stringResource(R.string.client_desc_mweb)
-        "WEB" -> stringResource(R.string.client_desc_web)
-        "IOS" -> stringResource(R.string.client_desc_ios)
-        "IPADOS" -> stringResource(R.string.client_desc_ipados)
-        "MOBILE" -> stringResource(R.string.client_desc_android)
-        "ANDROID_VR_1_65_10" -> stringResource(R.string.client_desc_android_vr_1_65_10)
-        "ANDROID_VR_1_61_48" -> stringResource(R.string.client_desc_android_vr_1_61_48)
-        "ANDROID_VR_NO_AUTH" -> stringResource(R.string.client_desc_android_vr_no_auth)
-        "ANDROID_VR" -> stringResource(R.string.client_desc_android_vr)
+        "WEB_KIDS" -> stringResource(R.string.client_desc_web_kids)
+        "ANDROID_KIDS" -> stringResource(R.string.client_desc_android_kids)
+        "IOS_PRODUCER" -> stringResource(R.string.client_desc_ios_producer)
+        "TVHTML5_SAMSUNG" -> stringResource(R.string.client_desc_tvhtml5_samsung)
         YTPlayerUtils.CLIENT_ALTERNATIVE_STREAMS -> stringResource(R.string.client_desc_alternative_streams)
         YTPlayerUtils.CLIENT_JIOSAAVN -> stringResource(R.string.client_desc_jiosaavn)
         else -> YTPlayerUtils.AVAILABLE_CLIENTS[clientName]?.friendlyName

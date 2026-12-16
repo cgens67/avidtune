@@ -151,7 +151,7 @@ class ChunkedDataSource(
             val parsed = url.toHttpUrlOrNull() ?: return Long.MAX_VALUE
             if (!parsed.host.endsWith("googlevideo.com")) return Long.MAX_VALUE
             val name = parsed.queryParameter("c")?.uppercase(java.util.Locale.ROOT)
-            return if (name == "ANDROID_VR" || name?.startsWith("TVHTML5_SIMPLY") == true) {
+            return if (name?.startsWith("TVHTML5_SIMPLY") == true) {
                 NARROW_RANGE_BYTES
             } else {
                 RANGE_BYTES

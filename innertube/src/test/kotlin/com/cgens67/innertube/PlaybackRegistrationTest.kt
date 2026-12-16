@@ -128,7 +128,7 @@ class PlaybackRegistrationTest {
         client(emptyEngine).use { client ->
             val api = InnerTube(client).apply { cookie = "SAPISID=test-session" }
             assertFalse(api.registerPlayback("song", "missing-nonce"))
-            assertEquals(3, emptyEngine.requestHistory.size)
+            assertEquals(2, emptyEngine.requestHistory.size)
         }
     }
 
