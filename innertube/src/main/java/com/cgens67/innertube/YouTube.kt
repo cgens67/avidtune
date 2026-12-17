@@ -77,6 +77,7 @@ import com.cgens67.innertube.pages.SearchSuggestionPage
 import com.cgens67.innertube.pages.SearchSummary
 import com.cgens67.innertube.pages.SearchSummaryPage
 import com.cgens67.innertube.pages.VersionCounterpartResult
+import com.metrolist.innertubex.InnerTubeHttpException
 import com.metrolist.innertubex.InnerTubeLogLevel
 import com.metrolist.innertubex.InnerTubeLogger
 import com.metrolist.innertubex.cipher.PlayerConfigRepository
@@ -85,7 +86,8 @@ import com.metrolist.innertubex.cipher.YouTubeCipherService
 import com.metrolist.innertubex.extraction.InnerTubeExtractor
 import com.metrolist.innertubex.extraction.TokenProvider
 import com.metrolist.innertubex.extraction.YtConfigParserImpl
-import io.ktor.client.call.body
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.async
@@ -118,6 +120,22 @@ import kotlinx.coroutines.launch
 
 object YouTube {
     private val innerTube = InnerTube()
+
+    @OptIn(ExperimentalSerializationApi::class)
+    private val youtubeJson = Json {
+        ignoreUnknownKeys = true
+        explicitNulls = false
+        encodeDefaults = true
+        coerceInputValues = true
+    }
+
+    private suspend inline fun <reified T> HttpResponse.decodeBody(operation: String): T {
+        if (!status.isSuccess()) {
+            bodyAsChannel().cancel(null)
+            throw InnerTubeHttpException(operation, status)
+        }
+        return youtubeJson.decodeFromString<T>(bodyAsText())
+    }
 
     data class SearchFilter(val value: String) {
         companion object {
@@ -297,7 +315,7 @@ object YouTube {
 
     suspend fun searchSuggestions(query: String): Result<SearchSuggestions> =
         runCatching {
-            val response = innerTube.getSearchSuggestions(WEB_REMIX, query).body<GetSearchSuggestionsResponse>()
+            val response = innerTube.getSearchSuggestions(WEB_REMIX, query).decodeBody<GetSearchSuggestionsResponse>("getSearchSuggestions")
             SearchSuggestions(
                 queries = response.contents?.getOrNull(0)?.searchSuggestionsSectionRenderer?.contents?.mapNotNull { content ->
                     content.searchSuggestionRenderer?.suggestion?.runs?.joinToString(separator = "") { it.text }
@@ -310,7 +328,7 @@ object YouTube {
 
     suspend fun searchSummary(query: String, recordSearchHistory: Boolean = false): Result<SearchSummaryPage> =
         runCatching {
-            val response = innerTube.search(WEB_REMIX, query, setLogin = recordSearchHistory).body<SearchResponse>()
+            val response = innerTube.search(WEB_REMIX, query, setLogin = recordSearchHistory).decodeBody<SearchResponse>("searchSummary")
             val allSummaries = mutableListOf<SearchSummary>()
 
             response.contents?.tabbedSearchResultsRenderer?.tabs?.firstOrNull()?.tabRenderer?.content?.sectionListRenderer?.contents?.forEach { section ->
@@ -391,7 +409,7 @@ object YouTube {
 
     suspend fun search(query: String, filter: SearchFilter, recordSearchHistory: Boolean = false): Result<SearchResult> =
         runCatching {
-            val response = innerTube.search(WEB_REMIX, query, filter.value, setLogin = recordSearchHistory).body<SearchResponse>()
+            val response = innerTube.search(WEB_REMIX, query, filter.value, setLogin = recordSearchHistory).decodeBody<SearchResponse>("search")
             val searchItems = mutableListOf<YTItem>()
             var searchContinuation: String? = null
 
@@ -411,17 +429,19 @@ object YouTube {
 
     suspend fun searchContinuation(continuation: String, recordSearchHistory: Boolean = false): Result<SearchResult> =
         runCatching {
-            val response = innerTube.search(WEB_REMIX, continuation = continuation, setLogin = recordSearchHistory).body<SearchResponse>()
-            val items = response.continuationContents?.musicShelfContinuation?.contents?.mapNotNull { SearchPage.toYTItem(it.musicResponsiveListItemRenderer) } ?: emptyList()
+            val response = innerTube.search(WEB_REMIX, continuation = continuation, setLogin = recordSearchHistory).decodeBody<SearchResponse>("searchContinuation")
+            val items = response.continuationContents?.musicShelfContinuation?.contents?.mapNotNull { content ->
+                content.musicResponsiveListItemRenderer?.let { SearchPage.toYTItem(it) }
+            } ?: emptyList()
             SearchResult(items = items, continuation = if (items.isEmpty()) null else response.continuationContents?.musicShelfContinuation?.continuations?.getContinuation())
         }
 
     suspend fun album(browseId: String, withSongs: Boolean = true): Result<AlbumPage> =
         runCatching {
-            val response = innerTube.browse(WEB_REMIX, browseId).body<BrowseResponse>()
+            val response = innerTube.browse(WEB_REMIX, browseId).decodeBody<BrowseResponse>("album")
             if (browseId.contains("FEmusic_library_privately_owned_release_detail")) {
                 val detailHeader = response.header?.musicDetailHeaderRenderer ?: error("Missing detail header for album $browseId")
-                val playlistId = detailHeader.menu.menuRenderer.topLevelButtons?.firstOrNull()?.buttonRenderer?.navigationEndpoint?.watchPlaylistEndpoint?.playlistId
+                val playlistId = detailHeader.menu?.menuRenderer?.topLevelButtons?.firstOrNull()?.buttonRenderer?.navigationEndpoint?.watchPlaylistEndpoint?.playlistId
                     ?: error("Missing playlistId for album $browseId")
                 val albumItem = AlbumItem(
                     browseId = browseId, playlistId = playlistId, title = detailHeader.title.runs?.firstOrNull()?.text ?: error("Missing title for album $browseId"),
@@ -457,7 +477,7 @@ object YouTube {
 
     suspend fun albumSongs(playlistId: String, album: AlbumItem? = null): Result<List<SongItem>> =
         runCatching {
-            var response = innerTube.browse(WEB_REMIX, "VL$playlistId").body<BrowseResponse>()
+            var response = innerTube.browse(WEB_REMIX, "VL$playlistId").decodeBody<BrowseResponse>("albumSongs")
             val shelf = response.contents?.twoColumnBrowseResultsRenderer?.secondaryContents?.sectionListRenderer?.contents?.firstOrNull()
             val shelfContents = shelf?.musicPlaylistShelfRenderer?.contents ?: shelf?.musicShelfRenderer?.contents ?: emptyList()
             val songs = shelfContents.getItems().mapNotNull { AlbumPage.getSong(it, album) }.toMutableList()
@@ -470,7 +490,7 @@ object YouTube {
                 if (continuation in seenContinuations) break
                 seenContinuations.add(continuation)
                 requestCount++
-                response = innerTube.browse(client = WEB_REMIX, continuation = continuation).body<BrowseResponse>()
+                response = innerTube.browse(client = WEB_REMIX, continuation = continuation).decodeBody<BrowseResponse>("albumSongsContinuation")
                 songs += response.onResponseReceivedActions?.firstOrNull()?.appendContinuationItemsAction?.continuationItems?.getItems()?.mapNotNull { AlbumPage.getSong(it, album) }.orEmpty()
                 continuation = response.continuationContents?.musicPlaylistShelfContinuation?.continuations?.getContinuation()
             }
@@ -479,7 +499,7 @@ object YouTube {
 
     suspend fun artist(browseId: String): Result<ArtistPage> =
         runCatching {
-            val response = innerTube.browse(WEB_REMIX, browseId).body<BrowseResponse>()
+            val response = innerTube.browse(WEB_REMIX, browseId).decodeBody<BrowseResponse>("artist")
             fun mapRuns(runs: List<Run>?): List<Run>? = runs?.map { Run(text = it.text, navigationEndpoint = it.navigationEndpoint) }
             val descriptionRuns = response.contents?.sectionListRenderer?.contents?.firstOrNull { it.musicDescriptionShelfRenderer != null }?.musicDescriptionShelfRenderer?.description?.runs?.let(::mapRuns) ?: response.header?.musicImmersiveHeaderRenderer?.description?.runs?.let(::mapRuns)
             val isSubscribed = response.header?.musicImmersiveHeaderRenderer?.subscriptionButton?.subscribeButtonRenderer?.subscribed ?: response.header?.musicVisualHeaderRenderer?.subscriptionButton?.subscribeButtonRenderer?.subscribed ?: false
@@ -506,13 +526,13 @@ object YouTube {
 
     suspend fun artistItems(endpoint: BrowseEndpoint): Result<ArtistItemsPage> =
         runCatching {
-            val response = innerTube.browse(WEB_REMIX, endpoint.browseId, endpoint.params).body<BrowseResponse>()
+            val response = innerTube.browse(WEB_REMIX, endpoint.browseId, endpoint.params).decodeBody<BrowseResponse>("artistItems")
             ArtistItemsPage.fromBrowseResponse(response)
         }
 
     suspend fun artistItemsContinuation(continuation: String): Result<ArtistItemsContinuationPage> =
         runCatching {
-            val response = innerTube.browse(WEB_REMIX, continuation = continuation).body<BrowseResponse>()
+            val response = innerTube.browse(WEB_REMIX, continuation = continuation).decodeBody<BrowseResponse>("artistItemsContinuation")
             ArtistItemsPage.fromContinuationResponse(response)
         }
 
@@ -524,7 +544,7 @@ object YouTube {
                     playlistId.startsWith("FE") -> playlistId
                 else -> "VL$playlistId"
             }
-            val response = innerTube.browse(client = WEB_REMIX, browseId = browseId, setLogin = true).body<BrowseResponse>()
+            val response = innerTube.browse(client = WEB_REMIX, browseId = browseId, setLogin = true).decodeBody<BrowseResponse>("playlist")
             val base = response.contents?.twoColumnBrowseResultsRenderer?.tabs?.firstOrNull()?.tabRenderer?.content?.sectionListRenderer?.contents?.firstOrNull()
                 ?: response.contents?.singleColumnBrowseResultsRenderer?.tabs?.firstOrNull()?.tabRenderer?.content?.sectionListRenderer?.contents?.firstOrNull()
             val header = base?.musicResponsiveHeaderRenderer
@@ -685,7 +705,7 @@ object YouTube {
 
     suspend fun playlistContinuation(continuation: String): Result<PlaylistContinuationPage> =
         runCatching {
-            val response = innerTube.browse(client = WEB_REMIX, continuation = continuation, setLogin = true).body<BrowseResponse>()
+            val response = innerTube.browse(client = WEB_REMIX, continuation = continuation, setLogin = true).decodeBody<BrowseResponse>("playlistContinuation")
             val contents = response.continuationContents?.sectionListContinuation?.contents?.mapNotNull { it.musicPlaylistShelfRenderer?.contents ?: it.musicShelfRenderer?.contents }?.flatten()
                 ?: response.continuationContents?.musicPlaylistShelfContinuation?.contents
                 ?: response.continuationContents?.musicShelfContinuation?.contents
@@ -709,7 +729,7 @@ object YouTube {
 
     suspend fun library(browseId: String, params: String? = null): Result<LibraryPage> =
         runCatching {
-            val response = innerTube.browse(client = WEB_REMIX, browseId = browseId, params = params, setLogin = true).body<BrowseResponse>()
+            val response = innerTube.browse(client = WEB_REMIX, browseId = browseId, params = params, setLogin = true).decodeBody<BrowseResponse>("library")
             val isUploaded = browseId.contains("upload", ignoreCase = true) || browseId.contains("privately_owned", ignoreCase = true)
             val sectionContent = response.contents?.singleColumnBrowseResultsRenderer?.tabs?.firstOrNull()?.tabRenderer?.content?.sectionListRenderer?.contents?.firstOrNull()
                 ?: response.contents?.twoColumnBrowseResultsRenderer?.secondaryContents?.sectionListRenderer?.contents?.firstOrNull()
@@ -740,7 +760,7 @@ object YouTube {
 
     suspend fun libraryContinuation(continuation: String, isUploaded: Boolean = false): Result<LibraryContinuationPage> =
         runCatching {
-            val response = innerTube.browse(client = WEB_REMIX, continuation = continuation, setLogin = true).body<BrowseResponse>()
+            val response = innerTube.browse(client = WEB_REMIX, continuation = continuation, setLogin = true).decodeBody<BrowseResponse>("libraryContinuation")
             val items = when {
                 response.continuationContents?.gridContinuation != null -> {
                     response.continuationContents.gridContinuation.items.mapNotNull {
@@ -775,7 +795,7 @@ object YouTube {
 
     suspend fun explore(): Result<ExplorePage> =
         runCatching {
-            val response = innerTube.browse(WEB_REMIX, "FEmusic_explore").body<BrowseResponse>()
+            val response = innerTube.browse(WEB_REMIX, "FEmusic_explore").decodeBody<BrowseResponse>("explore")
             val sectionList = response.contents?.singleColumnBrowseResultsRenderer?.tabs?.firstOrNull()?.tabRenderer?.content?.sectionListRenderer?.contents
                 ?: response.contents?.twoColumnBrowseResultsRenderer?.tabs?.firstOrNull()?.tabRenderer?.content?.sectionListRenderer?.contents
                 ?: emptyList()
@@ -804,7 +824,7 @@ object YouTube {
 
     suspend fun home(): Result<HomePage> =
         runCatching {
-            val response = innerTube.browse(WEB_REMIX, "FEmusic_home").body<BrowseResponse>()
+            val response = innerTube.browse(WEB_REMIX, "FEmusic_home").decodeBody<BrowseResponse>("home")
             val sectionListRenderer = response.contents?.singleColumnBrowseResultsRenderer?.tabs?.firstOrNull()?.tabRenderer?.content?.sectionListRenderer
             val chips = sectionListRenderer?.header?.chipCloudRenderer?.chips?.mapNotNull {
                 HomePage.Chip.fromChipCloudChipRenderer(it)
@@ -823,7 +843,7 @@ object YouTube {
 
     suspend fun newReleaseAlbums(): Result<List<AlbumItem>> =
         runCatching {
-            val response = innerTube.browse(WEB_REMIX, "FEmusic_new_releases_albums").body<BrowseResponse>()
+            val response = innerTube.browse(WEB_REMIX, "FEmusic_new_releases_albums").decodeBody<BrowseResponse>("newReleaseAlbums")
             val contents = response.contents?.singleColumnBrowseResultsRenderer?.tabs?.firstOrNull()?.tabRenderer?.content?.sectionListRenderer?.contents.orEmpty()
             contents.flatMap { content ->
                 content.gridRenderer?.items?.mapNotNull {
@@ -836,7 +856,7 @@ object YouTube {
 
     suspend fun musicHistory(): Result<HistoryPage> =
         runCatching {
-            val response = innerTube.browse(WEB_REMIX, "FEmusic_history", setLogin = true).body<BrowseResponse>()
+            val response = innerTube.browse(WEB_REMIX, "FEmusic_history", setLogin = true).decodeBody<BrowseResponse>("musicHistory")
             val sectionList = response.contents?.singleColumnBrowseResultsRenderer?.tabs?.firstOrNull()?.tabRenderer?.content?.sectionListRenderer?.contents.orEmpty()
             val sections = sectionList.mapNotNull { it.musicShelfRenderer }.map { HistoryPage.fromMusicShelfRenderer(it) }
             HistoryPage(sections = sections)
@@ -844,7 +864,7 @@ object YouTube {
 
     suspend fun accountInfo(): Result<AccountInfo> =
         runCatching {
-            val response = innerTube.accountMenu(WEB_REMIX).body<AccountMenuResponse>()
+            val response = innerTube.accountMenu(WEB_REMIX).decodeBody<AccountMenuResponse>("accountInfo")
             val header = response.actions.firstOrNull()?.openPopupAction?.popup?.multiPageMenuRenderer?.header?.activeAccountHeaderRenderer
                 ?: error("Missing activeAccountHeaderRenderer")
             header.toAccountInfo()
@@ -852,14 +872,14 @@ object YouTube {
 
     suspend fun moodAndGenres(): Result<List<MoodAndGenres>> =
         runCatching {
-            val response = innerTube.browse(WEB_REMIX, "FEmusic_moods_and_genres").body<BrowseResponse>()
+            val response = innerTube.browse(WEB_REMIX, "FEmusic_moods_and_genres").decodeBody<BrowseResponse>("moodAndGenres")
             val contents = response.contents?.singleColumnBrowseResultsRenderer?.tabs?.firstOrNull()?.tabRenderer?.content?.sectionListRenderer?.contents.orEmpty()
             contents.mapNotNull { MoodAndGenres.fromSectionListRendererContent(it) }
         }
 
     suspend fun browse(browseId: String, params: String? = null): Result<BrowseResult> =
         runCatching {
-            val response = innerTube.browse(WEB_REMIX, browseId, params).body<BrowseResponse>()
+            val response = innerTube.browse(WEB_REMIX, browseId, params).decodeBody<BrowseResponse>("browse")
             val title = response.header?.musicHeaderRenderer?.title?.runs?.firstOrNull()?.text
                 ?: response.header?.musicDetailHeaderRenderer?.title?.runs?.firstOrNull()?.text
             val sectionList = response.contents?.singleColumnBrowseResultsRenderer?.tabs?.firstOrNull()?.tabRenderer?.content?.sectionListRenderer?.contents
@@ -887,7 +907,7 @@ object YouTube {
 
     suspend fun queue(videoIds: List<String>? = null, playlistId: String? = null): Result<List<SongItem>> =
         runCatching {
-            val response = innerTube.getQueue(WEB_REMIX, videoIds, playlistId).body<GetQueueResponse>()
+            val response = innerTube.getQueue(WEB_REMIX, videoIds, playlistId).decodeBody<GetQueueResponse>("queue")
             response.queueDatas
                 .mapNotNull { it.content.videoRenderer }
                 .mapNotNull(NextPage::fromPlaylistPanelVideoRenderer)
@@ -906,7 +926,7 @@ object YouTube {
                 index = null,
                 params = null,
                 continuation = null,
-            ).body<NextResponse>()
+            ).decodeBody<NextResponse>("versionCounterpart")
             NextPage.parseVersionCounterpart(response, videoId, wantAudio)
         }
 
@@ -926,7 +946,7 @@ object YouTube {
                 index = endpoint.index,
                 params = endpoint.params,
                 continuation = continuation
-            ).body<NextResponse>()
+            ).decodeBody<NextResponse>("next")
 
             val tabs = response.contents?.singleColumnMusicWatchNextResultsRenderer
                 ?.tabbedRenderer?.watchNextTabbedResultsRenderer?.tabs.orEmpty()
@@ -963,7 +983,7 @@ object YouTube {
 
     suspend fun related(endpoint: BrowseEndpoint): Result<RelatedPage> =
         runCatching {
-            val response = innerTube.browse(WEB_REMIX, endpoint.browseId, endpoint.params).body<BrowseResponse>()
+            val response = innerTube.browse(WEB_REMIX, endpoint.browseId, endpoint.params).decodeBody<BrowseResponse>("related")
             val sections = response.contents?.singleColumnBrowseResultsRenderer?.tabs?.firstOrNull()?.tabRenderer?.content?.sectionListRenderer?.contents.orEmpty()
             val songs = mutableListOf<SongItem>()
             val albums = mutableListOf<AlbumItem>()
@@ -995,12 +1015,12 @@ object YouTube {
         }
 
     suspend fun lyrics(endpoint: BrowseEndpoint): Result<String?> = runCatching {
-        val response = innerTube.browse(WEB_REMIX, endpoint.browseId, endpoint.params).body<BrowseResponse>()
+        val response = innerTube.browse(WEB_REMIX, endpoint.browseId, endpoint.params).decodeBody<BrowseResponse>("lyrics")
         response.contents?.sectionListRenderer?.contents?.firstOrNull()?.musicDescriptionShelfRenderer?.description?.runs?.joinToString(separator = "") { it.text }
     }
 
     suspend fun transcript(videoId: String): Result<String> = runCatching {
-        val response = innerTube.getTranscript(WEB_REMIX, videoId).body<GetTranscriptResponse>()
+        val response = innerTube.getTranscript(WEB_REMIX, videoId).decodeBody<GetTranscriptResponse>("transcript")
         response.actions?.firstOrNull()?.updateEngagementPanelAction?.content?.transcriptRenderer?.body?.transcriptBodyRenderer?.cueGroups?.flatMap { it.transcriptCueGroupRenderer.cues }?.joinToString(separator = "\n") { cue ->
             val startMs = cue.transcriptCueRenderer.startOffsetMs
             val min = startMs / 60000
@@ -1023,7 +1043,7 @@ object YouTube {
                 "HTTP ${response.status.value} ${response.status.description} from ${client.friendlyName ?: client.clientName}"
             )
         }
-        response.body()
+        response.decodeBody<PlayerResponse>("player")
     }
 
     suspend fun registerPlayback(
@@ -1059,7 +1079,7 @@ object YouTube {
     }
 
     suspend fun createPlaylist(title: String): Result<String> = runCatching {
-        innerTube.createPlaylist(WEB_REMIX, title).body<CreatePlaylistResponse>().playlistId
+        innerTube.createPlaylist(WEB_REMIX, title).decodeBody<CreatePlaylistResponse>("createPlaylist").playlistId
     }
 
     suspend fun renamePlaylist(playlistId: String, name: String) = runCatching {
@@ -1080,7 +1100,7 @@ object YouTube {
 
     suspend fun newEpisodes(): Result<List<EpisodeItem>> =
         runCatching {
-            val response = innerTube.browse(WEB_REMIX, "FEmusic_new_episodes").body<BrowseResponse>()
+            val response = innerTube.browse(WEB_REMIX, "FEmusic_new_episodes").decodeBody<BrowseResponse>("newEpisodes")
             val contents = response.contents?.twoColumnBrowseResultsRenderer?.secondaryContents?.sectionListRenderer?.contents?.firstOrNull()?.musicShelfRenderer?.contents.orEmpty()
             val episodes = contents.mapNotNull { it.musicMultiRowListItemRenderer }.mapNotNull { renderer ->
                 val ep = PodcastPage.fromMusicMultiRowListItemRenderer(renderer) ?: return@mapNotNull null
@@ -1212,7 +1232,7 @@ object YouTube {
             Timber.w(e, "Direct comment continuation failed for $videoId, falling back to watch-next lookup")
         }
 
-        val response = innerTube.next(WEB, videoId, null, null, null, null, null).body<NextResponse>()
+        val response = innerTube.next(WEB, videoId, null, null, null, null, null).decodeBody<NextResponse>("comments")
 
         val commentsPanel = response.engagementPanels?.firstOrNull {
             it.engagementPanelSectionListRenderer?.panelIdentifier == "engagement-panel-comments-section"

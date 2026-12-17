@@ -4,27 +4,27 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class MusicCardShelfRenderer(
-    val title: Runs,
-    val subtitle: Runs,
-    val thumbnail: ThumbnailRenderer,
-    val header: Header?,
-    val contents: List<Content>?,
-    val buttons: List<Button>,
-    val onTap: NavigationEndpoint,
-    val subtitleBadges: List<Badges>?,
+    val title: Runs = Runs(null),
+    val subtitle: Runs = Runs(null),
+    val thumbnail: ThumbnailRenderer = ThumbnailRenderer(),
+    val header: Header? = null,
+    val contents: List<Content>? = null,
+    val buttons: List<Button> = emptyList(),
+    val onTap: NavigationEndpoint = NavigationEndpoint(),
+    val subtitleBadges: List<Badges>? = null,
 ) {
     @Serializable
     data class Header(
-        val musicCardShelfHeaderBasicRenderer: MusicCardShelfHeaderBasicRenderer,
+        val musicCardShelfHeaderBasicRenderer: MusicCardShelfHeaderBasicRenderer? = null,
     ) {
         @Serializable
         data class MusicCardShelfHeaderBasicRenderer(
-            val title: Runs,
+            val title: Runs = Runs(null),
         )
     }
 
     @Serializable
     data class Content(
-        val musicResponsiveListItemRenderer: MusicResponsiveListItemRenderer?,
+        val musicResponsiveListItemRenderer: MusicResponsiveListItemRenderer? = null,
     )
 }

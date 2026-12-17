@@ -1,6 +1,8 @@
 package com.cgens67.avidtune.playback
 
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -22,7 +24,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import timber.log.Timber
 import java.io.IOException
 
 @UnstableApi
@@ -87,6 +89,8 @@ internal class LivestreamMediaSourceFactory(
 
         private val resolverScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         private var resolveJob: Job? = null
+        private var playbackHandler: Handler? = null
+        private var prepareGeneration = 0L
 
         @Volatile
         private var isReleased = false
@@ -103,6 +107,11 @@ internal class LivestreamMediaSourceFactory(
             super.prepareSourceInternal(mediaTransferListener)
             isReleased = false
             pendingError = null
+            resolveJob?.cancel()
+            playbackHandler?.removeCallbacksAndMessages(null)
+            val generation = ++prepareGeneration
+            val handler = Handler(Looper.myLooper() ?: Looper.getMainLooper())
+            playbackHandler = handler
 
             val mediaId = initialMediaItem.mediaId
             if (mediaId.isBlank()) {
@@ -112,8 +121,8 @@ internal class LivestreamMediaSourceFactory(
 
             resolveJob = resolverScope.launch {
                 val result = runCatching { resolveStreamKind(mediaId) }
-                withContext(Dispatchers.Main) {
-                    if (isReleased) return@withContext
+                handler.post {
+                    if (isReleased || generation != prepareGeneration) return@post
                     result.onSuccess { kind ->
                         val child = when (kind) {
                             is ResolvedStreamKind.HlsLive -> {
@@ -130,6 +139,11 @@ internal class LivestreamMediaSourceFactory(
                         }
                         attachChild(child)
                     }.onFailure { throwable ->
+                        Timber.tag("LivestreamMediaSource").e(
+                            throwable,
+                            "Failed to resolve media source for mediaId=%s",
+                            mediaId,
+                        )
                         pendingError = (throwable as? IOException)
                             ?: IOException(throwable.message ?: "Failed to resolve media source", throwable)
                     }
@@ -172,8 +186,11 @@ internal class LivestreamMediaSourceFactory(
 
         override fun releaseSourceInternal() {
             isReleased = true
+            prepareGeneration++
             resolveJob?.cancel()
             resolveJob = null
+            playbackHandler?.removeCallbacksAndMessages(null)
+            playbackHandler = null
             childSource = null
             super.releaseSourceInternal()
         }

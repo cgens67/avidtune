@@ -13,6 +13,7 @@ import com.cgens67.avidtune.db.MusicDatabase
 import com.cgens67.avidtune.db.entities.SearchHistory
 import com.cgens67.avidtune.utils.dataStore
 import com.cgens67.avidtune.utils.get
+import com.cgens67.avidtune.utils.reportException
 import com.cgens67.avidtune.aicontentfilter.FilterAiContentUseCase
 import com.cgens67.avidtune.aicontentfilter.LoadAiContentFilterPolicyUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import timber.log.Timber
 import javax.inject.Inject
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -51,7 +53,12 @@ constructor(
                             )
                         }
                     } else {
-                        val result = YouTube.searchSuggestions(query).getOrNull()
+                        val result = YouTube.searchSuggestions(query)
+                            .onFailure {
+                                reportException(it)
+                                Timber.tag("OnlineSearchSuggestionVM").w(it, "Search suggestions failed for query=%s", query)
+                            }
+                            .getOrNull()
                         database
                             .searchHistory(query)
                             .map { it.take(3) }

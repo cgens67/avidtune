@@ -1920,7 +1920,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                             }
                             host.endsWith("googlevideo.com") -> {
                                 val clientHeaders = YTPlayerUtils.mediaHeadersForClientQueryParam(
-                                    req.url.queryParameter("c")
+                                    YTPlayerUtils.extractClientParam(req.url)
                                 )
                                 if (clientHeaders.isNotEmpty()) {
                                     val builder = req.newBuilder()

@@ -31,6 +31,7 @@ import io.ktor.client.request.setBody
 import io.ktor.client.request.url
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsChannel
+import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.Url
 import io.ktor.http.contentType
@@ -60,6 +61,14 @@ class InnerTube(
     private var httpClient = client ?: createClient()
     private var innerTubeX = InnerTubeX(httpClient)
     private var transportGeneration = 0L
+
+    @OptIn(ExperimentalSerializationApi::class)
+    private val decodeJson = Json {
+        ignoreUnknownKeys = true
+        explicitNulls = false
+        encodeDefaults = true
+        coerceInputValues = true
+    }
 
     class ExtractionTransport internal constructor(
         val innerTube: InnerTubeX,
@@ -557,14 +566,18 @@ class InnerTube(
                             index = null,
                             params = null,
                             continuation = null,
-                        ).takeIf { it.status.isSuccess() }?.body<NextResponse>()
+                        ).takeIf { it.status.isSuccess() }?.let { res ->
+                            decodeJson.decodeFromString<NextResponse>(res.bodyAsText())
+                        }
                     }.getOrNull()
                 }
                 val rydDeferred = async {
                     runCatching {
                         returnYouTubeDislike(videoId)
                             .takeIf { it.status.isSuccess() }
-                            ?.body<ReturnYouTubeDislikeResponse>()
+                            ?.let { res ->
+                                decodeJson.decodeFromString<ReturnYouTubeDislikeResponse>(res.bodyAsText())
+                            }
                     }.getOrNull()
                 }
 

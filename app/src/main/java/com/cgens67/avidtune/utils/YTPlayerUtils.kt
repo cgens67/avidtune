@@ -219,12 +219,26 @@ object YTPlayerUtils {
                 put("Origin", YouTubeClient.ORIGIN_YOUTUBE_MUSIC)
                 put("Referer", YouTubeClient.REFERER_YOUTUBE_MUSIC)
             }
+            client.clientName == "WEB_CREATOR" -> {
+                put("Origin", "https://studio.youtube.com")
+                put("Referer", "https://studio.youtube.com/")
+            }
             client.clientName.startsWith("WEB") ||
                 client.clientName.startsWith("TVHTML5") -> {
                 put("Origin", YouTubeClient.ORIGIN_YOUTUBE)
                 put("Referer", YouTubeClient.REFERER_YOUTUBE)
             }
         }
+    }
+
+    fun extractClientParam(url: okhttp3.HttpUrl): String? {
+        url.queryParameter("c")?.trim()?.takeIf { it.isNotBlank() }?.let { return it }
+        val segments = url.pathSegments
+        val cIndex = segments.indexOfFirst { it.equals("c", ignoreCase = true) }
+        if (cIndex >= 0 && cIndex + 1 < segments.size) {
+            segments[cIndex + 1].trim().takeIf { it.isNotBlank() }?.let { return it }
+        }
+        return null
     }
 
     fun mediaHeadersForClientQueryParam(cParam: String?): Map<String, String> {
@@ -286,6 +300,7 @@ object YTPlayerUtils {
         return url.contains(".m3u8", ignoreCase = true) ||
             url.contains("/api/manifest/hls", ignoreCase = true) ||
             url.contains("/hls_playlist/", ignoreCase = true) ||
+            url.contains("/hls_variant/", ignoreCase = true) ||
             url.contains("mime=application%2Fx-mpegurl", ignoreCase = true)
     }
 

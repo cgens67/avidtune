@@ -6,17 +6,17 @@ import kotlinx.serialization.json.JsonNames
 
 @Serializable
 data class SectionListRenderer(
-    val header: Header?,
-    val contents: List<Content>?,
-    val continuations: List<Continuation>?,
+    val header: Header? = null,
+    val contents: List<Content>? = null,
+    val continuations: List<Continuation>? = null,
 ) {
     @Serializable
     data class Header(
-        val chipCloudRenderer: ChipCloudRenderer?,
+        val chipCloudRenderer: ChipCloudRenderer? = null,
     ) {
         @Serializable
         data class ChipCloudRenderer(
-            val chips: List<Chip>,
+            val chips: List<Chip> = emptyList(),
         ) {
             @Serializable
             data class Chip(
@@ -27,8 +27,8 @@ data class SectionListRenderer(
                     val isSelected: Boolean = false,
                     val navigationEndpoint: NavigationEndpoint? = null,
                     val onDeselectedCommand: NavigationEndpoint? = null,
-                    val text: Runs?,
-                    val uniqueId: String?,
+                    val text: Runs? = null,
+                    val uniqueId: String? = null,
                 )
             }
         }
@@ -38,21 +38,21 @@ data class SectionListRenderer(
     @Serializable
     data class Content(
         @JsonNames("musicImmersiveCarouselShelfRenderer")
-        val musicCarouselShelfRenderer: MusicCarouselShelfRenderer?,
-        val musicShelfRenderer: MusicShelfRenderer?,
-        val musicCardShelfRenderer: MusicCardShelfRenderer?,
-        val musicPlaylistShelfRenderer: MusicPlaylistShelfRenderer?,
-        val musicDescriptionShelfRenderer: MusicDescriptionShelfRenderer?,
-        val musicResponsiveHeaderRenderer: MusicResponsiveHeaderRenderer?,
-        val musicEditablePlaylistDetailHeaderRenderer: MusicEditablePlaylistDetailHeaderRenderer?,
-        val gridRenderer: GridRenderer?,
-        val itemSectionRenderer: ItemSectionRenderer?,
+        val musicCarouselShelfRenderer: MusicCarouselShelfRenderer? = null,
+        val musicShelfRenderer: MusicShelfRenderer? = null,
+        val musicCardShelfRenderer: MusicCardShelfRenderer? = null,
+        val musicPlaylistShelfRenderer: MusicPlaylistShelfRenderer? = null,
+        val musicDescriptionShelfRenderer: MusicDescriptionShelfRenderer? = null,
+        val musicResponsiveHeaderRenderer: MusicResponsiveHeaderRenderer? = null,
+        val musicEditablePlaylistDetailHeaderRenderer: MusicEditablePlaylistDetailHeaderRenderer? = null,
+        val gridRenderer: GridRenderer? = null,
+        val itemSectionRenderer: ItemSectionRenderer? = null,
     )
 }
 
 @Serializable
 data class ItemSectionRenderer(
-    val contents: List<Content>?,
+    val contents: List<Content>? = null,
     val header: Header? = null,
 ) {
     @Serializable
@@ -65,11 +65,11 @@ data class ItemSectionRenderer(
 
     @Serializable
     data class Header(
-        val itemSectionTabbedHeaderRenderer: ItemSectionTabbedHeaderRenderer?,
+        val itemSectionTabbedHeaderRenderer: ItemSectionTabbedHeaderRenderer? = null,
     )
 
     @Serializable
     data class ItemSectionTabbedHeaderRenderer(
-        val title: Runs?,
+        val title: Runs? = null,
     )
 }

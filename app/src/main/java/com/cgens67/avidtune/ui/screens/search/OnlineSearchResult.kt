@@ -39,6 +39,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -62,9 +63,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -167,6 +170,11 @@ fun OnlineSearchResult(
                 viewModel.viewStateMap[it]
             }
         }
+    }
+    val currentError = if (searchFilter == null) {
+        viewModel.summaryError
+    } else {
+        searchFilter?.value?.let { viewModel.viewErrorMap[it] }
     }
 
     val openItemMenu: (YTItem) -> Unit = { item ->
@@ -317,10 +325,22 @@ fun OnlineSearchResult(
                 }
             }
 
-            if (searchFilter == null && searchSummary == null || searchFilter != null && itemsPage == null) {
-                item {
-                    ShimmerHost {
-                        repeat(8) { ListItemPlaceHolder() }
+            val isMissingCurrentResults =
+                (searchFilter == null && searchSummary == null) ||
+                    (searchFilter != null && itemsPage == null)
+            if (isMissingCurrentResults) {
+                if (currentError != null) {
+                    item(key = "search_error") {
+                        SearchErrorState(
+                            errorMessage = currentError,
+                            onRetry = { viewModel.retry() },
+                        )
+                    }
+                } else {
+                    item {
+                        ShimmerHost {
+                            repeat(8) { ListItemPlaceHolder() }
+                        }
                     }
                 }
             }
@@ -667,20 +687,67 @@ fun OnlineSearchResult(
                         }
                     }
 
-                    if (searchFilter == null && searchSummary == null || searchFilter != null && itemsPage == null) {
-                        item(key = "initial_loading", span = { GridItemSpan(2) }) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    ShimmerHost { repeat(4) { ListItemPlaceHolder() } }
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    ShimmerHost { repeat(4) { ListItemPlaceHolder() } }
+                    val isMissingLandscapeResults =
+                        (searchFilter == null && searchSummary == null) ||
+                            (searchFilter != null && itemsPage == null)
+                    if (isMissingLandscapeResults) {
+                        if (currentError != null) {
+                            item(key = "search_error", span = { GridItemSpan(2) }) {
+                                SearchErrorState(
+                                    errorMessage = currentError,
+                                    onRetry = { viewModel.retry() },
+                                )
+                            }
+                        } else {
+                            item(key = "initial_loading", span = { GridItemSpan(2) }) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        ShimmerHost { repeat(4) { ListItemPlaceHolder() } }
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        ShimmerHost { repeat(4) { ListItemPlaceHolder() } }
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SearchErrorState(
+    errorMessage: String,
+    onRetry: () -> Unit,
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 48.dp),
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.error),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.error,
+            modifier = Modifier.size(48.dp),
+        )
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = errorMessage.ifBlank { stringResource(R.string.error_unknown) },
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(16.dp))
+        Button(
+            onClick = onRetry,
+            modifier = Modifier.testTag("search_retry_button"),
+        ) {
+            Text(text = stringResource(R.string.retry))
         }
     }
 }

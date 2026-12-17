@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class GetTranscriptResponse(
-    val actions: List<Action>?,
+    val actions: List<Action>? = null,
 ) {
     @Serializable
     data class Action(

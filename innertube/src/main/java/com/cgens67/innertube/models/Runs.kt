@@ -4,12 +4,12 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class Runs(
-    val runs: List<Run>?,
+    val runs: List<Run>? = null,
 )
 
 @Serializable
 data class Run(
-    val text: String,
+    val text: String = "",
     val navigationEndpoint: NavigationEndpoint? = null,
 )
 

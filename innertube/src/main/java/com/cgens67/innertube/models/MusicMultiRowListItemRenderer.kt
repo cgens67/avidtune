@@ -5,17 +5,17 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class MusicMultiRowListItemRenderer(
-    val title: Runs?,
-    val subtitle: Runs?,
+    val title: Runs? = null,
+    val subtitle: Runs? = null,
     @SerialName("secondSubtitle")
     val secondSubtitle: Runs? = null,
     @SerialName("secondarySubtitle")
     val secondarySubtitle: Runs? = null,
-    val thumbnail: ThumbnailRenderer?,
-    val onTap: NavigationEndpoint?,
-    val playbackProgress: PlaybackProgress?,
-    val displayStyle: String?,
-    val menu: Menu?,
+    val thumbnail: ThumbnailRenderer? = null,
+    val onTap: NavigationEndpoint? = null,
+    val playbackProgress: PlaybackProgress? = null,
+    val displayStyle: String? = null,
+    val menu: Menu? = null,
 ) {
     @Serializable
     data class PlaybackProgress(
