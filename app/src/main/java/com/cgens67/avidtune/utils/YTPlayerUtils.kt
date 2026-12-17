@@ -49,13 +49,32 @@ object YTPlayerUtils {
 
     private val trackMetadataCache = ConcurrentHashMap<String, MediaMetadata>()
     private val playbackClientCache = ConcurrentHashMap<String, String>()
+    private val lastAttemptedClientByVideoId = ConcurrentHashMap<String, String>()
+    private val streamHeadersByVideoId = ConcurrentHashMap<String, Map<String, String>>()
+    @Volatile
+    private var lastActiveStreamHeaders: Map<String, String> = emptyMap()
     private val failedClientsByVideoId = ConcurrentHashMap<String, MutableSet<String>>()
     private val inFlightPlaybackRequests = ConcurrentHashMap<String, CompletableDeferred<Result<PlaybackData>>>()
 
     private fun normalizeClientKey(clientName: String?): String? {
-        val raw = clientName?.trim()?.substringBefore(" (")?.trim()?.uppercase()?.takeIf { it.isNotBlank() }
+        val cleaned = clientName
+            ?.trim()
+            ?.substringBefore(" (")
+            ?.trim()
+            ?.uppercase()
+            ?.takeIf { it.isNotBlank() }
             ?: return null
-        return raw
+        return cleaned.substringBefore("__").trim().takeIf { it.isNotBlank() }
+    }
+
+    fun getLastAttemptedClient(videoId: String?): String? {
+        val vid = videoId?.takeIf { it.isNotBlank() } ?: return null
+        return lastAttemptedClientByVideoId[vid]
+    }
+
+    fun clearStreamHeaders(videoId: String?) {
+        val vid = videoId?.takeIf { it.isNotBlank() } ?: return
+        streamHeadersByVideoId.remove(vid)
     }
 
     fun markClientFailed(videoId: String?, clientName: String?) {
@@ -183,7 +202,6 @@ object YTPlayerUtils {
     }
 
     val BASE_EXCLUDED_CLIENTS = setOf(
-        "VISIONOS",
         "VISIONOS_0_1",
         "VISIONOS_SABR",
         "ANDROID_VR_1_65_10",
@@ -242,7 +260,7 @@ object YTPlayerUtils {
     }
 
     fun mediaHeadersForClientQueryParam(cParam: String?): Map<String, String> {
-        val key = cParam?.trim()?.uppercase()?.takeIf { it.isNotBlank() } ?: return emptyMap()
+        val key = normalizeClientKey(cParam) ?: return emptyMap()
         val matchedClient = when (key) {
             "WEB_REMIX" -> YouTubeClient.WEB_REMIX
             "WEB" -> YouTubeClient.WEB
@@ -253,9 +271,29 @@ object YTPlayerUtils {
             "TVHTML5_SIMPLY" -> YouTubeClient.TVHTML5_SIMPLY
             "TVHTML5_SAMSUNG" -> YouTubeClient.TVHTML5_SAMSUNG
             "TVHTML5" -> YouTubeClient.TVHTML5_SIMPLY
+            "VISIONOS" -> YouTubeClient.VISIONOS
             else -> AVAILABLE_CLIENTS[key]
         } ?: return emptyMap()
         return mediaHeadersForClient(matchedClient)
+    }
+
+    fun resolveMediaRequestHeaders(url: okhttp3.HttpUrl, activeMediaId: String?): Map<String, String> {
+        val cParam = extractClientParam(url)
+        val paramKey = normalizeClientKey(cParam)
+        val paramHeaders = mediaHeadersForClientQueryParam(paramKey)
+        val cachedForMedia = activeMediaId?.takeIf { it.isNotBlank() }?.let { streamHeadersByVideoId[it] }
+        val activeClientKey = activeMediaId?.takeIf { it.isNotBlank() }?.let {
+            normalizeClientKey(playbackClientCache[it] ?: lastAttemptedClientByVideoId[it])
+        }
+        return when {
+            paramHeaders.isNotEmpty() && cachedForMedia != null && paramKey == activeClientKey -> {
+                paramHeaders + cachedForMedia
+            }
+            paramHeaders.isNotEmpty() -> paramHeaders
+            cachedForMedia != null -> cachedForMedia
+            activeClientKey != null -> mediaHeadersForClientQueryParam(activeClientKey)
+            else -> lastActiveStreamHeaders
+        }
     }
 
     private fun probeAudioStreamUrl(url: String, headers: Map<String, String>): Boolean {
@@ -277,6 +315,80 @@ object YTPlayerUtils {
         }
     }
 
+    private fun extractFirstUriTag(line: String): String? {
+        val idx = line.indexOf("URI=\"", ignoreCase = true)
+        if (idx < 0) return null
+        val start = idx + 5
+        val end = line.indexOf('"', start)
+        if (end <= start) return null
+        return line.substring(start, end).trim().takeIf { it.isNotBlank() }
+    }
+
+    private fun probeHlsManifestUrl(url: String, headers: Map<String, String>): Boolean {
+        return runCatching {
+            fun fetchText(targetUrl: String): Pair<okhttp3.HttpUrl, String>? {
+                val builder = Request.Builder().url(targetUrl)
+                headers.forEach { (k, v) -> builder.header(k, v) }
+                return probeClient.newCall(builder.build()).execute().use { res ->
+                    if (!res.isSuccessful) {
+                        Timber.tag(logTag).w("HLS manifest probe returned HTTP ${res.code} for host=${res.request.url.host}")
+                        return null
+                    }
+                    val body = res.body?.string().orEmpty()
+                    if (!body.contains("#EXTM3U")) {
+                        Timber.tag(logTag).w("HLS manifest probe returned non-M3U8 payload for host=${res.request.url.host}")
+                        return null
+                    }
+                    res.request.url to body
+                }
+            }
+
+            val (masterUrl, masterBody) = fetchText(url) ?: return@runCatching false
+            val masterLines = masterBody.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
+            val nestedPlaylistUri = masterLines.firstNotNullOfOrNull { line ->
+                if (line.startsWith("#EXT-X-MEDIA", ignoreCase = true)) {
+                    extractFirstUriTag(line)
+                } else {
+                    null
+                }
+            } ?: run {
+                val streamInfIdx = masterLines.indexOfFirst { it.startsWith("#EXT-X-STREAM-INF", ignoreCase = true) }
+                if (streamInfIdx >= 0) {
+                    masterLines.drop(streamInfIdx + 1).firstOrNull { !it.startsWith("#") }
+                } else {
+                    masterLines.firstOrNull { !it.startsWith("#") && isHlsUrl(it) }
+                }
+            }
+
+            val (mediaUrl, mediaLines) = if (nestedPlaylistUri != null) {
+                val resolvedNested = masterUrl.resolve(nestedPlaylistUri)?.toString()
+                if (resolvedNested == null) {
+                    masterUrl to masterLines
+                } else {
+                    val (u, body) = fetchText(resolvedNested) ?: return@runCatching false
+                    u to body.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
+                }
+            } else {
+                masterUrl to masterLines
+            }
+
+            val firstSegmentRaw = mediaLines.firstNotNullOfOrNull { line ->
+                if (line.startsWith("#EXT-X-MAP", ignoreCase = true)) extractFirstUriTag(line) else null
+            } ?: mediaLines.firstOrNull { !it.startsWith("#") }
+
+            if (firstSegmentRaw != null) {
+                val segmentUrl = mediaUrl.resolve(firstSegmentRaw)?.toString()
+                if (segmentUrl != null && !probeAudioStreamUrl(segmentUrl, headers)) {
+                    return@runCatching false
+                }
+            }
+            true
+        }.getOrElse { e ->
+            Timber.tag(logTag).w("HLS manifest probe failed: ${e.message}")
+            false
+        }
+    }
+
     data class PlaybackData(
         val audioConfig: PlayerResponse.PlayerConfig.AudioConfig?,
         val videoDetails: PlayerResponse.VideoDetails?,
@@ -290,9 +402,11 @@ object YTPlayerUtils {
     )
 
     val LIVE_PREFERRED_CLIENTS = listOf(
-        "WEB_REMIX",
         "TVHTML5_SIMPLY",
+        "VISIONOS",
+        "IOS_PRODUCER",
         "WEB_CREATOR",
+        "WEB_REMIX",
     )
 
     fun isHlsUrl(url: String?): Boolean {
@@ -312,6 +426,7 @@ object YTPlayerUtils {
         "ANDROID_KIDS" to YouTubeClient.ANDROID_KIDS,
         "IOS_PRODUCER" to YouTubeClient.IOS_PRODUCER,
         "TVHTML5_SAMSUNG" to YouTubeClient.TVHTML5_SAMSUNG,
+        "VISIONOS" to YouTubeClient.VISIONOS,
     )
 
     val DEFAULT_CLIENT_FALLBACK_CHAIN = listOf(
@@ -322,6 +437,7 @@ object YTPlayerUtils {
         "ANDROID_KIDS",
         "IOS_PRODUCER",
         "TVHTML5_SAMSUNG",
+        "VISIONOS",
         CLIENT_ALTERNATIVE_STREAMS,
         CLIENT_JIOSAAVN,
     )
@@ -518,6 +634,7 @@ object YTPlayerUtils {
                 continue
             }
 
+            lastAttemptedClientByVideoId[videoId] = clientKey
             Timber.tag(logTag).d("Attempting InnerTubeX extraction with client: $clientKey for videoId: $videoId")
             val hints = ContentHints(
                 isLive = detectedLivestream.takeIf { it },
@@ -562,22 +679,39 @@ object YTPlayerUtils {
             val streamIsLive = meta?.isLive == true || isHlsUrl(audioUrl)
             if (streamIsLive && !detectedLivestream) {
                 detectedLivestream = true
+                for (hlsClient in LIVE_PREFERRED_CLIENTS.asReversed()) {
+                    if (hlsClient !in effectiveExcluded && hlsClient !in attemptedClients) {
+                        pendingClients.addFirst(hlsClient)
+                    }
+                }
             }
 
-            val resolvedClientName = stream.profileId.ifBlank { stream.clientName }.ifBlank { clientKey }
+            val rawClientName = stream.clientName.takeIf { it.isNotBlank() }
+                ?: stream.profileId.substringBefore("__").takeIf { it.isNotBlank() }
+                ?: clientKey
+            val resolvedClientName = normalizeClientKey(rawClientName) ?: clientKey
             val probeHeaders = buildMap {
                 putAll(mediaHeadersForClient(getClientForName(resolvedClientName) ?: client))
                 putAll(stream.headers)
             }
 
-            if (!streamIsLive && !probeAudioStreamUrl(audioUrl, probeHeaders)) {
+            val streamReachable = if (streamIsLive) {
+                probeHlsManifestUrl(audioUrl, probeHeaders)
+            } else {
+                probeAudioStreamUrl(audioUrl, probeHeaders)
+            }
+            if (!streamReachable) {
                 markClientFailed(videoId, resolvedClientName)
                 if (resolvedClientName != clientKey) {
                     markClientFailed(videoId, clientKey)
                 }
-                Timber.tag(logTag).w("Stream URL from client $resolvedClientName failed CDN probe, trying next client...")
+                Timber.tag(logTag).w("Stream URL from client $resolvedClientName failed CDN probe (live=$streamIsLive), trying next client...")
                 continue
             }
+
+            lastAttemptedClientByVideoId[videoId] = resolvedClientName
+            streamHeadersByVideoId[videoId] = probeHeaders
+            lastActiveStreamHeaders = probeHeaders
 
             val baseMimeType = stream.mimeType?.takeIf { it.isNotBlank() }
                 ?: if (streamIsLive) "application/x-mpegURL" else "audio/mp4"

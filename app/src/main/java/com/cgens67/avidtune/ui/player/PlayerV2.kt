@@ -1451,8 +1451,8 @@ private fun PlayerV2Landscape(
                                 }
                                 .SwipeGesture(
                                     enabled = !isListenTogetherGuest,
-                                    onSwipeLeft = { if (canSkipNext) playerConnection.player.seekToNext() },
-                                    onSwipeRight = { if (canSkipPrevious) playerConnection.player.seekToPrevious() }
+                                    onSwipeLeft = { if (canSkipNext) playerConnection.seekToNext() },
+                                    onSwipeRight = { if (canSkipPrevious) playerConnection.seekToPrevious() }
                                 )
                         ) {
                             if (isAppleMusicBg && showsVideo && !videoRendered) {
@@ -1770,7 +1770,7 @@ private fun PlayerV2Landscape(
                         IconButton(
                             onClick = {
                                 if (!isListenTogetherGuest && canSkipPrevious) {
-                                    playerConnection.player.seekToPrevious()
+                                    playerConnection.seekToPrevious()
                                 }
                             },
                             enabled = !isListenTogetherGuest && canSkipPrevious,
@@ -1789,7 +1789,7 @@ private fun PlayerV2Landscape(
                                 if (isListenTogetherGuest) {
                                     playerConnection.toggleMute()
                                 } else {
-                                    playerConnection.player.togglePlayPause()
+                                    playerConnection.togglePlayPause()
                                 }
                             },
                             shape = CircleShape,
@@ -1818,7 +1818,7 @@ private fun PlayerV2Landscape(
                         IconButton(
                             onClick = {
                                 if (!isListenTogetherGuest && canSkipNext) {
-                                    playerConnection.player.seekToNext()
+                                    playerConnection.seekToNext()
                                 }
                             },
                             enabled = !isListenTogetherGuest && canSkipNext,
@@ -2143,7 +2143,7 @@ private fun PlayerV2Landscape(
                         IconButton(
                             onClick = {
                                 if (!isListenTogetherGuest && canSkipPrevious) {
-                                    playerConnection.player.seekToPrevious()
+                                    playerConnection.seekToPrevious()
                                 }
                             },
                             enabled = !isListenTogetherGuest && canSkipPrevious,
@@ -2160,7 +2160,7 @@ private fun PlayerV2Landscape(
                         Surface(
                             onClick = {
                                 if (isListenTogetherGuest) playerConnection.toggleMute()
-                                else playerConnection.player.togglePlayPause()
+                                else playerConnection.togglePlayPause()
                             },
                             shape = CircleShape,
                             color = buttonContainerColor,
@@ -2185,7 +2185,7 @@ private fun PlayerV2Landscape(
                         IconButton(
                             onClick = {
                                 if (!isListenTogetherGuest && canSkipNext) {
-                                    playerConnection.player.seekToNext()
+                                    playerConnection.seekToNext()
                                 }
                             },
                             enabled = !isListenTogetherGuest && canSkipNext,
@@ -2496,8 +2496,8 @@ private fun PlayerV2Portrait(
                                             }
                                             .SwipeGesture(
                                                 enabled = !isListenTogetherGuest,
-                                                onSwipeLeft = { if (canSkipNext) playerConnection.player.seekToNext() },
-                                                onSwipeRight = { if (canSkipPrevious) playerConnection.player.seekToPrevious() }
+                                                onSwipeLeft = { if (canSkipNext) playerConnection.seekToNext() },
+                                                onSwipeRight = { if (canSkipPrevious) playerConnection.seekToPrevious() }
                                             )
                                     ) {
                                         if (isAppleMusicBg && showsVideo && !videoRendered) {
@@ -3070,7 +3070,7 @@ private fun PlayerV2Portrait(
                                 IconButton(
                                     onClick = {
                                         if (!isListenTogetherGuest && canSkipPrevious) {
-                                            playerConnection.player.seekToPrevious()
+                                            playerConnection.seekToPrevious()
                                         }
                                     },
                                     enabled = !isListenTogetherGuest && canSkipPrevious,
@@ -3091,7 +3091,7 @@ private fun PlayerV2Portrait(
                                         if (isListenTogetherGuest) {
                                             playerConnection.toggleMute()
                                         } else {
-                                            playerConnection.player.togglePlayPause()
+                                            playerConnection.togglePlayPause()
                                         }
                                     },
                                     shape = CircleShape,
@@ -3120,7 +3120,7 @@ private fun PlayerV2Portrait(
                                 IconButton(
                                     onClick = {
                                         if (!isListenTogetherGuest && canSkipNext) {
-                                            playerConnection.player.seekToNext()
+                                            playerConnection.seekToNext()
                                         }
                                     },
                                     enabled = !isListenTogetherGuest && canSkipNext,
@@ -3139,7 +3139,7 @@ private fun PlayerV2Portrait(
                                 IconButton(
                                     onClick = {
                                         if (!isListenTogetherGuest && canSkipPrevious) {
-                                            playerConnection.player.seekToPrevious()
+                                            playerConnection.seekToPrevious()
                                         }
                                     },
                                     enabled = !isListenTogetherGuest && canSkipPrevious,
@@ -3161,7 +3161,7 @@ private fun PlayerV2Portrait(
                                             if (isListenTogetherGuest) {
                                                 playerConnection.toggleMute()
                                             } else {
-                                                playerConnection.player.togglePlayPause()
+                                                playerConnection.togglePlayPause()
                                             }
                                         },
                                         modifier = Modifier.size(88.dp)
@@ -3188,7 +3188,7 @@ private fun PlayerV2Portrait(
                                             if (isListenTogetherGuest) {
                                                 playerConnection.toggleMute()
                                             } else {
-                                                playerConnection.player.togglePlayPause()
+                                                playerConnection.togglePlayPause()
                                             }
                                         },
                                         shape = CircleShape,
@@ -3218,7 +3218,7 @@ private fun PlayerV2Portrait(
                                 IconButton(
                                     onClick = {
                                         if (!isListenTogetherGuest && canSkipNext) {
-                                            playerConnection.player.seekToNext()
+                                            playerConnection.seekToNext()
                                         }
                                     },
                                     enabled = !isListenTogetherGuest && canSkipNext,

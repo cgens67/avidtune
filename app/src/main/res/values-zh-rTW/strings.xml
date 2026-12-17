@@ -2029,4 +2029,17 @@
     <string name="hide_system_bars_desc">隱藏頂部狀態列和底部導覽列以獲得全螢幕無邊框體驗。從頂部或底部邊緣滑動即可暫時顯示。</string>
     <string name="artist_latest_release">最新發行</string>
     <string name="artist_about_name">關於 %1$s</string>
+    <string name="about_app_description">AvidTune 可在 Android 上播放 YouTube Music 串流與本機音訊檔案。支援離線儲存曲目、閱讀同步歌詞、跳過 SponsorBlock 片段，並透過等化器調整音效。您的播放清單與聆聽紀錄會保存在裝置上，也可選擇同步至 YouTube 帳戶。</string>
+    <string name="client_desc_web_kids">YouTube Kids 網頁用戶端；免登入的穩定直接串流備援</string>
+    <string name="client_desc_android_kids">YouTube Kids Android 用戶端；適用於受限播放的輕量備援</string>
+    <string name="client_desc_ios_producer">YouTube Studio iOS 用戶端；漸進式串流備援端點</string>
+    <string name="client_desc_tvhtml5_samsung">Samsung 智慧電視用戶端；直接 HTML5 串流備援</string>
+    <string name="client_name_web_remix">YouTube Music 網頁版</string>
+    <string name="client_name_tvhtml5_simply">智慧電視（簡化版）</string>
+    <string name="client_name_web_creator">YouTube Studio 網頁版</string>
+    <string name="client_name_web_kids">YouTube Kids 網頁版</string>
+    <string name="client_name_android_kids">YouTube Kids Android 版</string>
+    <string name="client_name_ios_producer">YouTube Studio iOS 版</string>
+    <string name="client_name_tvhtml5_samsung">Samsung 智慧電視</string>
+    <string name="client_name_visionos">Apple VisionOS</string>
 </resources>

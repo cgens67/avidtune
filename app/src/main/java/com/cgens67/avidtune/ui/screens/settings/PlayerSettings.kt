@@ -589,6 +589,26 @@ fun PlayerSettings(
 }
 
 @Composable
+private fun getPlaybackClientDisplayName(clientName: String): String {
+    val cleanKey = clientName.trim().substringBefore(" (").substringBefore("__").trim().uppercase()
+    return when (cleanKey) {
+        "WEB_REMIX" -> stringResource(R.string.client_name_web_remix)
+        "TVHTML5_SIMPLY" -> stringResource(R.string.client_name_tvhtml5_simply)
+        "WEB_CREATOR" -> stringResource(R.string.client_name_web_creator)
+        "WEB_KIDS" -> stringResource(R.string.client_name_web_kids)
+        "ANDROID_KIDS" -> stringResource(R.string.client_name_android_kids)
+        "IOS_PRODUCER" -> stringResource(R.string.client_name_ios_producer)
+        "TVHTML5_SAMSUNG" -> stringResource(R.string.client_name_tvhtml5_samsung)
+        "VISIONOS" -> stringResource(R.string.client_name_visionos)
+        YTPlayerUtils.CLIENT_ALTERNATIVE_STREAMS -> stringResource(R.string.client_name_alternative_streams)
+        YTPlayerUtils.CLIENT_JIOSAAVN -> stringResource(R.string.client_name_jiosaavn)
+        else -> YTPlayerUtils.AVAILABLE_CLIENTS[cleanKey]?.friendlyName
+            ?: YTPlayerUtils.AVAILABLE_CLIENTS[cleanKey]?.clientName
+            ?: clientName
+    }
+}
+
+@Composable
 private fun getPlaybackClientDescription(clientName: String): String {
     return when (clientName.trim().uppercase()) {
         "WEB_REMIX" -> stringResource(R.string.client_desc_web_remix)
@@ -598,6 +618,7 @@ private fun getPlaybackClientDescription(clientName: String): String {
         "ANDROID_KIDS" -> stringResource(R.string.client_desc_android_kids)
         "IOS_PRODUCER" -> stringResource(R.string.client_desc_ios_producer)
         "TVHTML5_SAMSUNG" -> stringResource(R.string.client_desc_tvhtml5_samsung)
+        "VISIONOS" -> stringResource(R.string.client_desc_visionos)
         YTPlayerUtils.CLIENT_ALTERNATIVE_STREAMS -> stringResource(R.string.client_desc_alternative_streams)
         YTPlayerUtils.CLIENT_JIOSAAVN -> stringResource(R.string.client_desc_jiosaavn)
         else -> YTPlayerUtils.AVAILABLE_CLIENTS[clientName]?.friendlyName
@@ -746,11 +767,7 @@ fun ReorderPlaybackClientsBottomSheet(
                                 Spacer(Modifier.width(16.dp))
 
                                 Column(modifier = Modifier.weight(1f)) {
-                                    val displayName = when (item) {
-                                        YTPlayerUtils.CLIENT_ALTERNATIVE_STREAMS -> stringResource(R.string.client_name_alternative_streams)
-                                        YTPlayerUtils.CLIENT_JIOSAAVN -> stringResource(R.string.client_name_jiosaavn)
-                                        else -> YTPlayerUtils.AVAILABLE_CLIENTS[item]?.friendlyName ?: item
-                                    }
+                                    val displayName = getPlaybackClientDisplayName(item)
                                     Text(
                                         text = displayName,
                                         style = MaterialTheme.typography.bodyLarge,
@@ -893,15 +910,14 @@ private fun NerdStatsSection(playerConnection: PlayerConnection?) {
         }
     }
 
-    val cleanClientName = remember(playbackClient) {
-        playbackClient?.let { raw ->
-            val extracted = if (raw.contains("clientName=")) {
-                raw.substringAfter("clientName=").substringBefore(",").substringBefore(")")
-            } else {
-                raw
-            }.trim()
-            YTPlayerUtils.AVAILABLE_CLIENTS[extracted.uppercase()]?.friendlyName ?: extracted
-        }
+    val cleanClientName = playbackClient?.let { raw ->
+        val extracted = if (raw.contains("clientName=")) {
+            raw.substringAfter("clientName=").substringBefore(",").substringBefore(")")
+        } else {
+            raw
+        }.trim()
+        val suffix = extracted.indexOf(" (").takeIf { it >= 0 }?.let { extracted.substring(it) }.orEmpty()
+        getPlaybackClientDisplayName(extracted) + suffix
     }
 
     Card(
@@ -1053,7 +1069,7 @@ private fun NerdStatsSection(playerConnection: PlayerConnection?) {
                         val pitchVal = String.format(Locale.US, "%.2fx", playbackPitch)
                         NerdStatChip(
                             icon = R.drawable.discover_tune,
-                            label = "Pitch",
+                            label = stringResource(R.string.pitch),
                             value = pitchVal,
                             modifier = Modifier.weight(1f)
                         )

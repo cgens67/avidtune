@@ -1096,7 +1096,7 @@ fun LibraryPlaylistFeatureCard(
                     .execute(
                         ImageRequest
                             .Builder(context)
-                            .data(primaryThumbnailUrl)
+                            .data(primaryThumbnailUrl.resize(128, 128))
                             .size(128)
                             .allowHardware(false)
                             .build(),
@@ -1205,7 +1205,7 @@ fun LibraryAlbumSpotlightCard(
                     .execute(
                         ImageRequest
                             .Builder(context)
-                            .data(url)
+                            .data(url.resize(128, 128))
                             .size(128)
                             .allowHardware(false)
                             .build(),
@@ -1319,7 +1319,7 @@ fun LibraryArtistSpotlightCard(
                     .execute(
                         ImageRequest
                             .Builder(context)
-                            .data(url)
+                            .data(url.resize(128, 128))
                             .size(128)
                             .allowHardware(false)
                             .build(),
@@ -1870,10 +1870,11 @@ fun ItemThumbnail(
             }
 
             if (shouldLoadImage && !thumbnailUrl.isNullOrBlank()) {
-                val targetUrl = if (thumbnailRatio > 1.05f) {
-                    thumbnailUrl.resize(640, 360)
-                } else {
-                    thumbnailUrl.resize(544, 544)
+                val isSmallListThumb = widthPx != null && widthPx <= 240
+                val targetUrl = when {
+                    thumbnailRatio > 1.05f -> if (isSmallListThumb) thumbnailUrl.resize(360, 202) else thumbnailUrl.resize(640, 360)
+                    isSmallListThumb -> thumbnailUrl.resize(256, 256)
+                    else -> thumbnailUrl.resize(400, 400)
                 }
                 val request =
                     remember(targetUrl, widthPx, heightPx) {
@@ -2010,11 +2011,29 @@ fun LocalThumbnail(
     ) {
         val widthPx = if (maxWidth == Dp.Infinity) null else with(density) { maxWidth.roundToPx().coerceAtLeast(1) }
         val heightPx = if (maxHeight == Dp.Infinity) null else with(density) { maxHeight.roundToPx().coerceAtLeast(1) }
+        val targetData = remember(thumbnailUrl, widthPx, heightPx, thumbnailRatio) {
+            val raw = thumbnailUrl?.takeIf { it.isNotBlank() }
+            if (raw != null && (raw.startsWith("http://") || raw.startsWith("https://"))) {
+                val targetW = when {
+                    widthPx != null -> (widthPx * 1.25f).toInt().coerceIn(200, 640)
+                    thumbnailRatio > 1.05f -> 480
+                    else -> 400
+                }
+                val targetH = if (thumbnailRatio > 1.05f) {
+                    (targetW / thumbnailRatio).toInt().coerceAtLeast(180)
+                } else {
+                    targetW
+                }
+                raw.resize(targetW, targetH)
+            } else {
+                raw
+            }
+        }
         val request =
-            remember(thumbnailUrl, widthPx, heightPx) {
+            remember(targetData, widthPx, heightPx) {
                 ImageRequest
                     .Builder(context)
-                    .data(thumbnailUrl)
+                    .data(targetData)
                     .allowHardware(true)
                     .apply {
                         if (widthPx != null && heightPx != null) {
@@ -2633,7 +2652,7 @@ fun SongSmallGridItem(
         isActive = isActive,
         thumbnailContent = {
             AsyncImage(
-                model = if (isVideo) song.song.thumbnailUrl?.resize(640, 360) else song.song.thumbnailUrl,
+                model = if (isVideo) song.song.thumbnailUrl?.resize(480, 270) else song.song.thumbnailUrl?.resize(400, 400),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
@@ -2692,7 +2711,7 @@ fun ArtistSmallGridItem(
     title = artist.artist.name,
     thumbnailContent = {
         AsyncImage(
-            model = artist.artist.thumbnailUrl,
+            model = artist.artist.thumbnailUrl?.resize(400, 400),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
@@ -2717,7 +2736,7 @@ fun AlbumSmallGridItem(
             isActive = isActive,
             thumbnailContent = {
                 AsyncImage(
-                    model = song.song.thumbnailUrl,
+                    model = song.song.thumbnailUrl?.resize(400, 400),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
@@ -2824,7 +2843,7 @@ fun YouTubeSmallGridItem(
         isActive = isActive,
         thumbnailContent = {
             AsyncImage(
-                model = if (isVideo) item.thumbnail?.resize(640, 360) else item.thumbnail,
+                model = if (isVideo) item.thumbnail?.resize(480, 270) else item.thumbnail?.resize(400, 400),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),

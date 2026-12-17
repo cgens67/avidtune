@@ -1902,4 +1902,17 @@ sudah siap.</string>
     <string name="hide_system_bars_desc">Sembunyikan bilah status atas dan bilah navigasi bawah untuk tampilan layar penuh tepi ke tepi. Usap dari tepi atas atau bawah untuk menampilkannya sementara.</string>
     <string name="artist_latest_release">Rilis Terbaru</string>
     <string name="artist_about_name">Tentang %1$s</string>
+    <string name="about_app_description">AvidTune memutar streaming YouTube Music dan file audio lokal di Android. Simpan lagu untuk didengarkan secara offline, baca lirik tersinkronisasi, lewati segmen SponsorBlock, dan atur suara dengan equalizer. Daftar putar dan riwayat mendengarkan Anda tetap tersimpan di perangkat dengan sinkronisasi akun YouTube opsional.</string>
+    <string name="client_desc_web_kids">Klien web YouTube Kids; cadangan streaming langsung yang andal tanpa login</string>
+    <string name="client_desc_android_kids">Klien Android YouTube Kids; cadangan ringan untuk pemutaran terbatas</string>
+    <string name="client_desc_ios_producer">Klien iOS YouTube Studio; endpoint cadangan streaming progresif</string>
+    <string name="client_desc_tvhtml5_samsung">Klien Samsung Smart TV; cadangan streaming HTML5 langsung</string>
+    <string name="client_name_web_remix">YouTube Music Web</string>
+    <string name="client_name_tvhtml5_simply">Smart TV (Sederhana)</string>
+    <string name="client_name_web_creator">YouTube Studio Web</string>
+    <string name="client_name_web_kids">YouTube Kids Web</string>
+    <string name="client_name_android_kids">YouTube Kids Android</string>
+    <string name="client_name_ios_producer">YouTube Studio iOS</string>
+    <string name="client_name_tvhtml5_samsung">Samsung Smart TV</string>
+    <string name="client_name_visionos">Apple VisionOS</string>
 </resources>

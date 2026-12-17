@@ -11,6 +11,11 @@ import com.cgens67.avidtune.models.MediaMetadata
 import java.util.ArrayDeque
 
 fun Player.togglePlayPause() {
+    val service = com.cgens67.avidtune.playback.MusicService.instance
+    if (service != null && this === service.player && service.isAudioFadingEnabled()) {
+        service.togglePlayPauseWithFade()
+        return
+    }
     if (!playWhenReady && playbackState == Player.STATE_IDLE) {
         prepare()
     }

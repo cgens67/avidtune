@@ -74,6 +74,7 @@ import com.google.common.collect.ImmutableList
 import com.cgens67.avidtune.MainActivity
 import com.cgens67.avidtune.MusicWidget
 import com.cgens67.avidtune.R
+import com.cgens67.avidtune.constants.AudioFadingKey
 import com.cgens67.avidtune.constants.AudioNormalizationKey
 import com.cgens67.avidtune.constants.AudioQualityKey
 import com.cgens67.avidtune.constants.AutoLoadMoreKey
@@ -255,6 +256,8 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
 
     @Volatile
     private var activeMediaId: String? = null
+    @Volatile
+    private var resolvingMediaId: String? = null
     private var nextTrackPrewarmJob: Job? = null
     private var activeTrackCacheJob: Job? = null
     @Volatile
@@ -305,6 +308,11 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     private var currentWakeMode: Int = C.WAKE_MODE_LOCAL
     val automixItems = MutableStateFlow<List<MediaItem>>(emptyList())
     private var consecutivePlaybackErr = 0
+    @Volatile
+    private var audioFadingEnabled = false
+    private var fadeJob: Job? = null
+    @Volatile
+    private var isFadingVolume = false
 
     @RequiresApi(Build.VERSION_CODES.O)
     override fun onCreate() {
@@ -478,8 +486,17 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         }
 
         playerVolume.collectLatest(scope) {
-            player.volume = it
+            if (!isFadingVolume) {
+                player.volume = it
+            }
         }
+
+        dataStore.data
+            .map { it[AudioFadingKey] ?: false }
+            .distinctUntilChanged()
+            .collectLatest(scope) {
+                audioFadingEnabled = it
+            }
 
         playerVolume.debounce(1000).collect(scope) { volume ->
             dataStore.edit { settings ->
@@ -1259,6 +1276,167 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         }
     }
 
+    fun isAudioFadingEnabled(): Boolean = audioFadingEnabled
+
+    fun togglePlayPauseWithFade() {
+        val target = if (::multiDeviceController.isInitialized) multiDeviceController.activePlayerFlow.value else player
+        val newPlayWhenReady = !target.playWhenReady
+
+        if (!audioFadingEnabled || target !== player) {
+            if (newPlayWhenReady && target.playbackState == STATE_IDLE) {
+                target.prepare()
+            }
+            target.playWhenReady = newPlayWhenReady
+            return
+        }
+
+        fadeJob?.cancel()
+        fadeJob = scope.launch {
+            isFadingVolume = true
+            val targetVol = playerVolume.value.coerceIn(0f, 1f)
+            try {
+                if (!newPlayWhenReady) {
+                    val startVol = player.volume.coerceIn(0f, targetVol)
+                    val steps = 20
+                    val delayMs = 300L / steps
+                    if (player.isPlaying && startVol > 0.01f) {
+                        for (i in steps downTo 0) {
+                            val fraction = i.toFloat() / steps
+                            player.volume = startVol * (fraction * fraction)
+                            delay(delayMs)
+                        }
+                        delay(35L)
+                    }
+                    player.playWhenReady = false
+                    delay(40L)
+                    player.volume = targetVol
+                } else {
+                    player.volume = 0f
+                    if (player.playbackState == STATE_IDLE) {
+                        player.prepare()
+                    }
+                    player.playWhenReady = true
+                    var waited = 0L
+                    while (player.playWhenReady && player.playbackState == Player.STATE_BUFFERING && waited < 1500L) {
+                        delay(25L)
+                        waited += 25L
+                    }
+                    if (player.playWhenReady) {
+                        val steps = 20
+                        val delayMs = 360L / steps
+                        for (i in 1..steps) {
+                            if (!player.playWhenReady) break
+                            val fraction = i.toFloat() / steps
+                            player.volume = targetVol * (fraction * fraction)
+                            delay(delayMs)
+                        }
+                    }
+                    player.volume = targetVol
+                }
+            } finally {
+                isFadingVolume = false
+            }
+        }
+    }
+
+    fun seekToNextWithFade() {
+        val target = if (::multiDeviceController.isInitialized) multiDeviceController.activePlayerFlow.value else player
+        if (!target.hasNextMediaItem()) return
+        if (!audioFadingEnabled || target !== player || !player.isPlaying) {
+            target.seekToNext()
+            target.prepare()
+            target.playWhenReady = true
+            return
+        }
+        fadeJob?.cancel()
+        fadeJob = scope.launch {
+            isFadingVolume = true
+            val targetVol = playerVolume.value.coerceIn(0f, 1f)
+            try {
+                val startVol = player.volume.coerceIn(0f, targetVol)
+                val fadeOutSteps = 16
+                val fadeOutDelay = 240L / fadeOutSteps
+                for (i in fadeOutSteps downTo 0) {
+                    val fraction = i.toFloat() / fadeOutSteps
+                    player.volume = startVol * (fraction * fraction)
+                    delay(fadeOutDelay)
+                }
+                if (player.hasNextMediaItem()) {
+                    player.seekToNext()
+                    player.prepare()
+                    player.playWhenReady = true
+                }
+                var waited = 0L
+                while (player.playWhenReady && player.playbackState == Player.STATE_BUFFERING && waited < 1500L) {
+                    delay(25L)
+                    waited += 25L
+                }
+                if (player.playWhenReady) {
+                    val fadeInSteps = 18
+                    val fadeInDelay = 320L / fadeInSteps
+                    for (i in 1..fadeInSteps) {
+                        if (!player.playWhenReady) break
+                        val fraction = i.toFloat() / fadeInSteps
+                        player.volume = targetVol * (fraction * fraction)
+                        delay(fadeInDelay)
+                    }
+                }
+                player.volume = targetVol
+            } finally {
+                isFadingVolume = false
+            }
+        }
+    }
+
+    fun seekToPreviousWithFade() {
+        val target = if (::multiDeviceController.isInitialized) multiDeviceController.activePlayerFlow.value else player
+        if (!target.hasPreviousMediaItem() && target.currentPosition <= 3000) return
+        if (!audioFadingEnabled || target !== player || !player.isPlaying) {
+            target.seekToPrevious()
+            target.prepare()
+            target.playWhenReady = true
+            return
+        }
+        fadeJob?.cancel()
+        fadeJob = scope.launch {
+            isFadingVolume = true
+            val targetVol = playerVolume.value.coerceIn(0f, 1f)
+            try {
+                val startVol = player.volume.coerceIn(0f, targetVol)
+                val fadeOutSteps = 16
+                val fadeOutDelay = 240L / fadeOutSteps
+                for (i in fadeOutSteps downTo 0) {
+                    val fraction = i.toFloat() / fadeOutSteps
+                    player.volume = startVol * (fraction * fraction)
+                    delay(fadeOutDelay)
+                }
+                if (player.hasPreviousMediaItem() || player.currentPosition > 3000) {
+                    player.seekToPrevious()
+                    player.prepare()
+                    player.playWhenReady = true
+                }
+                var waited = 0L
+                while (player.playWhenReady && player.playbackState == Player.STATE_BUFFERING && waited < 1500L) {
+                    delay(25L)
+                    waited += 25L
+                }
+                if (player.playWhenReady) {
+                    val fadeInSteps = 18
+                    val fadeInDelay = 320L / fadeInSteps
+                    for (i in 1..fadeInSteps) {
+                        if (!player.playWhenReady) break
+                        val fraction = i.toFloat() / fadeInSteps
+                        player.volume = targetVol * (fraction * fraction)
+                        delay(fadeInDelay)
+                    }
+                }
+                player.volume = targetVol
+            } finally {
+                isFadingVolume = false
+            }
+        }
+    }
+
     fun refetchAudio(mediaId: String? = activePlayerFlow.value.currentMediaItem?.mediaId) {
         val targetId = mediaId?.takeIf { it.isNotBlank() } ?: return
         if (!isNetworkConnected.value) {
@@ -1273,7 +1451,10 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             Download.STATE_COMPLETED
 
         if (hadError) {
-            YTPlayerUtils.markClientFailed(targetId, currentPlaybackClient.value)
+            val failedClient = currentPlaybackClient.value
+                ?: YTPlayerUtils.getRememberedPlaybackClient(this, targetId)
+                ?: YTPlayerUtils.getLastAttemptedClient(targetId)
+            YTPlayerUtils.markClientFailed(targetId, failedClient)
         } else {
             YTPlayerUtils.clearFailedClients(targetId)
         }
@@ -1285,6 +1466,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         liveMediaIds.remove(targetId)
         mediaLibrarySessionCallback.downloadUtil.clearCachedUrl(targetId)
         YTPlayerUtils.clearRememberedPlaybackClient(this, targetId)
+        YTPlayerUtils.clearStreamHeaders(targetId)
         SaavnRepository.evict(targetId)
         SaavnDiagnostics.clearReportForMedia(targetId)
 
@@ -1625,6 +1807,8 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
 
         val failedMediaId = player.currentMediaItem?.mediaId
         val failedClient = currentPlaybackClient.value
+            ?: failedMediaId?.let { YTPlayerUtils.getRememberedPlaybackClient(this, it) }
+            ?: failedMediaId?.let { YTPlayerUtils.getLastAttemptedClient(it) }
         failedMediaId?.let { id ->
             songUrlCache.remove(id)
             runCatching { playerCache.removeResource(id) }
@@ -1638,8 +1822,9 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         if (httpCode in setOf(403, 404, 410) && failedMediaId != null) {
             YTPlayerUtils.markClientFailed(failedMediaId, failedClient)
             YTPlayerUtils.clearRememberedPlaybackClient(this, failedMediaId)
+            YTPlayerUtils.clearStreamHeaders(failedMediaId)
             currentPlaybackClient.value = null
-            if (consecutivePlaybackErr < 4 && isNetworkConnected.value) {
+            if (consecutivePlaybackErr < 6 && isNetworkConnected.value) {
                 consecutivePlaybackErr++
                 Timber.tag(TAG).w("HTTP $httpCode on client=${failedClient ?: "unknown"} for $failedMediaId; retrying with next fallback client (attempt $consecutivePlaybackErr)")
                 player.prepare()
@@ -1919,8 +2104,9 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                                 )
                             }
                             host.endsWith("googlevideo.com") -> {
-                                val clientHeaders = YTPlayerUtils.mediaHeadersForClientQueryParam(
-                                    YTPlayerUtils.extractClientParam(req.url)
+                                val clientHeaders = YTPlayerUtils.resolveMediaRequestHeaders(
+                                    url = req.url,
+                                    activeMediaId = activeMediaId ?: resolvingMediaId,
                                 )
                                 if (clientHeaders.isNotEmpty()) {
                                     val builder = req.newBuilder()
@@ -2053,6 +2239,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
 
     private suspend fun resolvePlaybackStreamData(mediaId: String): YTPlayerUtils.PlaybackData {
         val ytLogTag = "YouTube"
+        resolvingMediaId = mediaId
         try {
             val playbackData = YTPlayerUtils.playerResponseForPlayback(
                 mediaId,
@@ -2096,7 +2283,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             }
 
             YTPlayerUtils.rememberPlaybackClient(this@MusicService, mediaId, playbackData.clientName)
-            if (mediaId == activeMediaId || activeMediaId == null) {
+            if (mediaId == activeMediaId || activeMediaId == null || mediaId == resolvingMediaId) {
                 activeMediaId = mediaId
                 currentPlaybackClient.value = playbackData.clientName
                 isCurrentMediaLive.value = isLive
@@ -2456,6 +2643,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
 
     @RequiresApi(Build.VERSION_CODES.O)
     override fun onDestroy() {
+        fadeJob?.cancel()
         if (instance === this) {
             instance = null
         }

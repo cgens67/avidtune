@@ -671,36 +671,12 @@ class PlayerConnection(
         try {
             val target = activePlayer
             Log.d(TAG, "Seeking to next track")
-            if (audioFadingEnabled && target.isPlaying && target === player) {
-                fadeJob?.cancel()
-                fadeJob = scope.launch {
-                    val targetVol = service.playerVolume.value
-                    val steps = 10
-                    val delayMs = 150L / steps
-
-                    for (i in steps downTo 1) {
-                        target.volume = targetVol * (i.toFloat() / steps)
-                        delay(delayMs)
-                    }
-
-                    if (target.hasNextMediaItem()) {
-                        target.seekToNext()
-                        target.prepare()
-                        target.playWhenReady = true
-                    }
-
-                    for (i in 1..steps) {
-                        target.volume = targetVol * (i.toFloat() / steps)
-                        delay(delayMs)
-                    }
-                    target.volume = targetVol
-                }
-            } else {
-                if (target.hasNextMediaItem()) {
-                    target.seekToNext()
-                    target.prepare()
-                    target.playWhenReady = true
-                }
+            if (target === player) {
+                service.seekToNextWithFade()
+            } else if (target.hasNextMediaItem()) {
+                target.seekToNext()
+                target.prepare()
+                target.playWhenReady = true
             }
         } catch (e: Exception) {
             Log.e(TAG, "Error seeking to next", e)
@@ -716,36 +692,12 @@ class PlayerConnection(
         try {
             val target = activePlayer
             Log.d(TAG, "Seeking to previous track")
-            if (audioFadingEnabled && target.isPlaying && target === player) {
-                fadeJob?.cancel()
-                fadeJob = scope.launch {
-                    val targetVol = service.playerVolume.value
-                    val steps = 10
-                    val delayMs = 150L / steps
-
-                    for (i in steps downTo 1) {
-                        target.volume = targetVol * (i.toFloat() / steps)
-                        delay(delayMs)
-                    }
-
-                    if (target.hasPreviousMediaItem() || target.currentPosition > 3000) {
-                        target.seekToPrevious()
-                        target.prepare()
-                        target.playWhenReady = true
-                    }
-
-                    for (i in 1..steps) {
-                        target.volume = targetVol * (i.toFloat() / steps)
-                        delay(delayMs)
-                    }
-                    target.volume = targetVol
-                }
-            } else {
-                if (target.hasPreviousMediaItem() || target.currentPosition > 3000) {
-                    target.seekToPrevious()
-                    target.prepare()
-                    target.playWhenReady = true
-                }
+            if (target === player) {
+                service.seekToPreviousWithFade()
+            } else if (target.hasPreviousMediaItem() || target.currentPosition > 3000) {
+                target.seekToPrevious()
+                target.prepare()
+                target.playWhenReady = true
             }
         } catch (e: Exception) {
             Log.e(TAG, "Error seeking to previous", e)
@@ -805,33 +757,8 @@ class PlayerConnection(
             val newPlayWhenReady = !target.playWhenReady
             Log.d(TAG, "Toggling play/pause to: $newPlayWhenReady")
 
-            if (audioFadingEnabled && target === player) {
-                fadeJob?.cancel()
-                fadeJob = scope.launch {
-                    val targetVol = service.playerVolume.value
-                    val steps = 10
-                    val delayMs = 100L / steps
-
-                    if (!newPlayWhenReady) {
-                        for (i in steps downTo 1) {
-                            target.volume = targetVol * (i.toFloat() / steps)
-                            delay(delayMs)
-                        }
-                        target.playWhenReady = false
-                        target.volume = targetVol
-                    } else {
-                        target.volume = 0f
-                        if (target.playbackState == Player.STATE_IDLE) {
-                            target.prepare()
-                        }
-                        target.playWhenReady = true
-                        for (i in 1..steps) {
-                            target.volume = targetVol * (i.toFloat() / steps)
-                            delay(delayMs)
-                        }
-                        target.volume = targetVol
-                    }
-                }
+            if (target === player) {
+                service.togglePlayPauseWithFade()
             } else {
                 if (newPlayWhenReady && target.playbackState == Player.STATE_IDLE) {
                     target.prepare()

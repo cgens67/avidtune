@@ -2099,4 +2099,17 @@
     <string name="hide_system_bars_desc">隐藏顶部状态栏和底部导航栏以获得全面屏无边框体验。从顶部或底部边缘滑动即可临时显示。</string>
     <string name="artist_latest_release">最新发布</string>
     <string name="artist_about_name">关于 %1$s</string>
+    <string name="about_app_description">AvidTune 可在 Android 上播放 YouTube Music 音频流和本地音频文件。支持离线缓存曲目、同步歌词阅读、SponsorBlock 片段跳过以及均衡器音效调节。您的歌单和播放记录会保存在本地设备中，并可选择同步至 YouTube 账号。</string>
+    <string name="client_desc_web_kids">YouTube Kids 网页客户端；无需登录的可靠直接流备用端点</string>
+    <string name="client_desc_android_kids">YouTube Kids Android 客户端；适用于受限播放的轻量备用客户端</string>
+    <string name="client_desc_ios_producer">YouTube Studio iOS 客户端；支持渐进式音频流的备用端点</string>
+    <string name="client_desc_tvhtml5_samsung">Samsung 智能电视客户端；直接 HTML5 流备用端点</string>
+    <string name="client_name_web_remix">YouTube Music 网页版</string>
+    <string name="client_name_tvhtml5_simply">智能电视（简化版）</string>
+    <string name="client_name_web_creator">YouTube Studio 网页版</string>
+    <string name="client_name_web_kids">YouTube Kids 网页版</string>
+    <string name="client_name_android_kids">YouTube Kids Android 版</string>
+    <string name="client_name_ios_producer">YouTube Studio iOS 版</string>
+    <string name="client_name_tvhtml5_samsung">Samsung 智能电视</string>
+    <string name="client_name_visionos">Apple VisionOS</string>
 </resources>

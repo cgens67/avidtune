@@ -1878,4 +1878,17 @@
     <string name="hide_system_bars_desc">上部のステータスバーと下部のナビゲーションバーを非表示にして、全画面で端まで表示します。上端または下端からスワイプすると一時的に表示されます。</string>
     <string name="artist_latest_release">最新リリース</string>
     <string name="artist_about_name">%1$s について</string>
+    <string name="about_app_description">AvidTuneは、AndroidでYouTube Musicのストリームと端末内のオーディオファイルを再生するアプリです。オフライン再生向けの保存、同期歌詞の表示、SponsorBlock区間のスキップ、イコライザーでの音質調整に対応しています。プレイリストと再生履歴は端末に保存され、必要に応じてYouTubeアカウントと同期できます。</string>
+    <string name="client_desc_web_kids">YouTube Kids Webクライアント。ログイン不要で安定した直接ストリームのフォールバック</string>
+    <string name="client_desc_android_kids">YouTube Kids Androidクライアント。制限付き再生向けの軽量フォールバック</string>
+    <string name="client_desc_ios_producer">YouTube Studio iOSクライアント。プログレッシブ再生対応のフォールバックエンドポイント</string>
+    <string name="client_desc_tvhtml5_samsung">Samsung Smart TVクライアント。直接HTML5ストリームのフォールバック</string>
+    <string name="client_name_web_remix">YouTube Music Web</string>
+    <string name="client_name_tvhtml5_simply">スマートTV（簡易版）</string>
+    <string name="client_name_web_creator">YouTube Studio Web</string>
+    <string name="client_name_web_kids">YouTube Kids Web</string>
+    <string name="client_name_android_kids">YouTube Kids Android</string>
+    <string name="client_name_ios_producer">YouTube Studio iOS</string>
+    <string name="client_name_tvhtml5_samsung">Samsung スマートTV</string>
+    <string name="client_name_visionos">Apple VisionOS</string>
 </resources>

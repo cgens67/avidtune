@@ -8,7 +8,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,28 +15,34 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -46,15 +51,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import com.cgens67.avidtune.BuildConfig
@@ -63,38 +71,34 @@ import com.cgens67.avidtune.R
 import com.cgens67.avidtune.ui.component.IconButton
 import com.cgens67.avidtune.ui.utils.backToMain
 
-// ── Shimmer brush ──────────────────────────────────────────────────────────
-
 @Composable
 fun shimmerEffect(): Brush {
     val shimmerColors = listOf(
-        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.0f),
-        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f),
-        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.0f),
+        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.0f),
+        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.14f),
+        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.0f),
     )
-    val transition = rememberInfiniteTransition(label = "shimmer")
+    val transition = rememberInfiniteTransition(label = "about_hero_shimmer")
     val translateAnim by transition.animateFloat(
-        initialValue = -300f,
-        targetValue = 1000f,
+        initialValue = -260f,
+        targetValue = 900f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1400, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 1600, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Restart,
         ),
-        label = "shimmerX",
+        label = "about_hero_shimmer_x",
     )
     return Brush.linearGradient(
         colors = shimmerColors,
         start = Offset(x = translateAnim, y = 0f),
-        end = Offset(x = translateAnim + 300f, y = 0f),
+        end = Offset(x = translateAnim + 260f, y = 260f),
     )
 }
 
-// ── Data ───────────────────────────────────────────────────────────────────
-
 private data class Contributor(
     val avatarUrl: String,
-    val name: Int,
-    val role: Int,
+    val name: String,
+    val roleRes: Int,
     val profileUrl: String,
 )
 
@@ -102,20 +106,40 @@ private data class SocialLink(
     val iconRes: Int,
     val url: String,
     val labelRes: Int,
+    val testTag: String,
 )
 
-private val developers = listOf(
+private val projectContributors = listOf(
     Contributor(
         avatarUrl = "https://avatars.githubusercontent.com/u/237695506?v=4",
-        name = R.string.app_name, // Using a fallback since the name isn't dynamic (or we hardcode "cgens67" as string)
-        role = R.string.lead_developer,
+        name = "cgens67",
+        roleRes = R.string.lead_developer,
         profileUrl = "https://github.com/cgens67",
-    )
+    ),
 )
 
-// ── Main screen ────────────────────────────────────────────────────────────
+private val socialLinks = listOf(
+    SocialLink(
+        iconRes = R.drawable.github,
+        url = "https://github.com/cgens67/AvidTune",
+        labelRes = R.string.social_github,
+        testTag = "about_social_github_button",
+    ),
+    SocialLink(
+        iconRes = R.drawable.telegram,
+        url = "https://t.me/avidtuneupdates",
+        labelRes = R.string.social_telegram,
+        testTag = "about_social_telegram_button",
+    ),
+    SocialLink(
+        iconRes = R.drawable.resource_public,
+        url = "https://avidtune.vercel.app/",
+        labelRes = R.string.social_web,
+        testTag = "about_social_web_button",
+    ),
+)
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AboutScreen(
     navController: NavController,
@@ -124,11 +148,12 @@ fun AboutScreen(
     val uriHandler = LocalUriHandler.current
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             TopAppBar(
                 title = {
                     Text(
-                        stringResource(R.string.about),
+                        text = stringResource(R.string.about),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                     )
@@ -137,10 +162,11 @@ fun AboutScreen(
                     IconButton(
                         onClick = navController::navigateUp,
                         onLongClick = navController::backToMain,
+                        modifier = Modifier.testTag("about_back_button"),
                     ) {
                         Icon(
-                            painterResource(R.drawable.arrow_back),
-                            contentDescription = null,
+                            painter = painterResource(R.drawable.arrow_back),
+                            contentDescription = stringResource(R.string.back),
                         )
                     }
                 },
@@ -148,182 +174,165 @@ fun AboutScreen(
             )
         },
     ) { innerPadding ->
-
-        LazyColumn(
+        Box(
             modifier = Modifier
-                .nestedScroll(scrollBehavior.nestedScrollConnection)
+                .fillMaxSize()
                 .padding(innerPadding)
                 .windowInsetsPadding(
                     LocalPlayerAwareWindowInsets.current.only(
                         WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
                     )
                 ),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            contentPadding = PaddingValues(
-                start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp,
-            ),
+            contentAlignment = Alignment.TopCenter,
         ) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 640.dp)
+                    .nestedScroll(scrollBehavior.nestedScrollConnection),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = 8.dp,
+                    bottom = 32.dp,
+                ),
+            ) {
+                item {
+                    HeroCard(shimmerBrush = shimmerEffect())
+                }
 
-            // ── Hero card ─────────────────────────────────────────────────
-            item {
-                HeroCard(shimmerBrush = shimmerEffect())
-            }
+                item {
+                    AppOverviewCard()
+                }
 
-            // ── Social card ───────────────────────────────────────────────
-            item {
-                SocialCard(
-                    links = listOf(
-                        SocialLink(R.drawable.github,    "https://github.com/cgens67/AvidTune", R.string.social_github),
-                        SocialLink(R.drawable.telegram,  "https://t.me/avidtuneupdates",       R.string.social_telegram),
-                        SocialLink(R.drawable.resource_public, "https://avidtune.vercel.app/", R.string.social_web),
-                    ),
-                    onLinkClick = { uriHandler.openUri(it) },
-                )
-            }
+                item {
+                    SocialCard(
+                        links = socialLinks,
+                        onLinkClick = { uriHandler.openUri(it) },
+                    )
+                }
 
-            // ── Developers section ───────────────────────────────
-            item {
-                SectionHeader(title = stringResource(R.string.developers), iconRes = R.drawable.person)
-            }
+                item {
+                    SectionHeader(
+                        title = stringResource(R.string.developers),
+                        iconRes = R.drawable.person,
+                    )
+                }
 
-            item {
-                ContributorsCard(
-                    contributors = listOf(
-                        Contributor(
-                            avatarUrl = "https://avatars.githubusercontent.com/u/237695506?v=4",
-                            name = 0, // Using raw string name
-                            role = R.string.lead_developer,
-                            profileUrl = "https://github.com/cgens67",
-                        )
-                    ),
-                    onContributorClick = { uriHandler.openUri(it) },
-                    rawNames = listOf("cgens67")
-                )
-            }
+                item {
+                    ContributorsGroup(
+                        contributors = projectContributors,
+                        onContributorClick = { uriHandler.openUri(it) },
+                    )
+                }
 
-            // ── License footer ────────────────────────────────────────────
-            item {
-                LicenseFooter(
-                    onLicenseClick = {
-                        uriHandler.openUri("https://github.com/cgens67/AvidTune/blob/master/LICENSE")
-                    }
-                )
+                item {
+                    LicenseCard(
+                        onLicenseClick = {
+                            uriHandler.openUri("https://github.com/cgens67/AvidTune/blob/master/LICENSE")
+                        },
+                    )
+                }
             }
         }
     }
 }
 
-// ── Hero card ──────────────────────────────────────────────────────────────
-
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun HeroCard(shimmerBrush: Brush) {
-    Card(
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(30.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        shape = RoundedCornerShape(32.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(24.dp),
+                .padding(horizontal = 24.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // App icon with shimmer
+            Box(
+                modifier = Modifier
+                    .size(92.dp)
+                    .clip(MaterialShapes.Cookie9Sided.toShape())
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.avidtune_monochrome),
+                    contentDescription = stringResource(R.string.app_name),
+                    colorFilter = ColorFilter.tint(
+                        MaterialTheme.colorScheme.onPrimaryContainer,
+                        BlendMode.SrcIn,
+                    ),
+                    modifier = Modifier.size(50.dp),
+                )
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(shimmerBrush),
+                )
+            }
+
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ExpressiveBadge(
+                        text = stringResource(R.string.version_name, BuildConfig.VERSION_NAME),
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                    ExpressiveBadge(
+                        text = "${BuildConfig.VERSION_CODE}",
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                    if (BuildConfig.DEBUG) {
+                        ExpressiveBadge(
+                            text = "DEBUG",
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                        )
+                    }
+                }
+            }
+
             Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.primaryContainer,
-                modifier = Modifier.size(80.dp),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Image(
-                        painter = painterResource(R.drawable.avidtune_monochrome),
-                        contentDescription = null,
-                        colorFilter = ColorFilter.tint(
-                            MaterialTheme.colorScheme.onPrimaryContainer,
-                            BlendMode.SrcIn,
-                        ),
-                        modifier = Modifier
-                            .size(52.dp)
-                            .clip(RoundedCornerShape(10.dp)),
-                    )
-                    // Shimmer overlay
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .background(shimmerBrush),
-                    )
-                }
-            }
-
-            // App name
-            Text(
-                text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-
-            // Version + build badges
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                VersionBadge(
-                    text = "v${BuildConfig.VERSION_NAME}",
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-                VersionBadge(
-                    text = "${BuildConfig.VERSION_CODE}",
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                )
-                if (BuildConfig.DEBUG) {
-                    VersionBadge(
-                        text = "DEBUG",
-                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                    )
-                }
-            }
-
-            HorizontalDivider(
-                modifier = Modifier.padding(vertical = 4.dp),
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-            )
-
-            // Dev credit row
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                Row(
+                    modifier = Modifier.padding(start = 8.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     AsyncImage(
-                        model = "https://avatars.githubusercontent.com/u/237695506?v=4",
+                        model = projectContributors.first().avatarUrl,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
-                            .size(32.dp)
+                            .size(28.dp)
                             .clip(CircleShape),
                     )
-                }
-                Column {
                     Text(
                         text = stringResource(R.string.dev_by_cgens67),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = stringResource(R.string.gpl_3_license),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -332,46 +341,92 @@ private fun HeroCard(shimmerBrush: Brush) {
     }
 }
 
-// ── Social card ────────────────────────────────────────────────────────────
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun AppOverviewCard() {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(MaterialShapes.Clover4Leaf.toShape())
+                        .background(MaterialTheme.colorScheme.secondaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.info),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
 
+                Text(
+                    text = stringResource(R.string.about_app),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+
+            Text(
+                text = stringResource(R.string.about_app_description),
+                style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 24.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SocialCard(
     links: List<SocialLink>,
     onLinkClick: (String) -> Unit,
 ) {
-    Card(
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Column(
-            modifier = Modifier.padding(20.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // Section header
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(MaterialShapes.Circle.toShape())
+                        .background(MaterialTheme.colorScheme.tertiaryContainer),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Box(
-                        modifier = Modifier.size(40.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.link),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
+                    Icon(
+                        painter = painterResource(R.drawable.link),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
+
                 Text(
                     text = stringResource(R.string.social_links),
                     style = MaterialTheme.typography.titleMedium,
@@ -380,7 +435,6 @@ private fun SocialCard(
                 )
             }
 
-            // Social icons grid — two rows of 3 (or as many as available)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 links.chunked(3).forEach { rowLinks ->
                     Row(
@@ -392,10 +446,11 @@ private fun SocialCard(
                                 iconRes = link.iconRes,
                                 label = stringResource(link.labelRes),
                                 onClick = { onLinkClick(link.url) },
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag(link.testTag),
                             )
                         }
-                        // Fill remaining cells if row is incomplete
                         repeat(3 - rowLinks.size) {
                             Spacer(Modifier.weight(1f))
                         }
@@ -406,19 +461,17 @@ private fun SocialCard(
     }
 }
 
-// ── Generic Section Header ─────────────────────────────────────────────────
-
 @Composable
 private fun SectionHeader(title: String, iconRes: Int) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = 4.dp),
+            .padding(horizontal = 4.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Surface(
-            shape = RoundedCornerShape(12.dp),
+            shape = CircleShape,
             color = MaterialTheme.colorScheme.secondaryContainer,
         ) {
             Box(
@@ -442,185 +495,142 @@ private fun SectionHeader(title: String, iconRes: Int) {
     }
 }
 
-// ── Contributors Card ──────────────────────────────────────────────────────
-
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ContributorsCard(
+private fun ContributorsGroup(
     contributors: List<Contributor>,
-    rawNames: List<String>,
-    onContributorClick: (String) -> Unit
+    onContributorClick: (String) -> Unit,
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-    ) {
-        Column {
-            contributors.forEachIndexed { index, contributor ->
-                ContributorRow(
-                    contributor = contributor,
-                    rawName = rawNames[index],
-                    onClick = { onContributorClick(contributor.profileUrl) },
-                )
-                if (index < contributors.lastIndex) {
-                    HorizontalDivider(
-                        modifier = Modifier.padding(start = 72.dp, end = 16.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                    )
-                }
-            }
-        }
-    }
-}
+    val listColors = ListItemDefaults.colors(
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+    )
 
-// ── Contributor row ────────────────────────────────────────────────────────
-
-@Composable
-private fun ContributorRow(
-    contributor: Contributor,
-    rawName: String,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    Column(
+        verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
     ) {
-        // Avatar
-        Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.secondaryContainer,
-            modifier = Modifier.size(44.dp),
-        ) {
-            AsyncImage(
-                model = contributor.avatarUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
+        contributors.forEachIndexed { index, contributor ->
+            SegmentedListItem(
+                onClick = { onContributorClick(contributor.profileUrl) },
+                shapes = ListItemDefaults.segmentedShapes(index = index, count = contributors.size),
+                colors = listColors,
                 modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape),
+                    .heightIn(min = 64.dp)
+                    .testTag("about_developer_card"),
+                leadingContent = {
+                    AsyncImage(
+                        model = contributor.avatarUrl,
+                        contentDescription = contributor.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(MaterialShapes.Cookie12Sided.toShape()),
+                    )
+                },
+                supportingContent = {
+                    Text(
+                        text = stringResource(contributor.roleRes),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                trailingContent = {
+                    Icon(
+                        painter = painterResource(R.drawable.arrow_forward),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                },
+                content = {
+                    Text(
+                        text = contributor.name,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
             )
         }
-
-        // Name + role
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = rawName,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = stringResource(contributor.role),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-
-        // Forward arrow
-        Icon(
-            painter = painterResource(R.drawable.arrow_forward),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-            modifier = Modifier.size(18.dp),
-        )
     }
 }
 
-// ── License footer ─────────────────────────────────────────────────────────
-
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun LicenseFooter(onLicenseClick: () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+private fun LicenseCard(onLicenseClick: () -> Unit) {
+    val listColors = ListItemDefaults.colors(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    )
+
+    SegmentedListItem(
         onClick = onLicenseClick,
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.primaryContainer,
+        shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+        colors = listColors,
+        modifier = Modifier
+            .heightIn(min = 64.dp)
+            .testTag("about_license_card"),
+        leadingContent = {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    modifier = Modifier.size(36.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.policy),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            }
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.gpl_3_license),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = stringResource(R.string.view_license),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Icon(
+                    painter = painterResource(R.drawable.policy),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(20.dp),
                 )
             }
-
+        },
+        supportingContent = {
+            Text(
+                text = stringResource(R.string.view_license),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        trailingContent = {
             Icon(
                 painter = painterResource(R.drawable.arrow_forward),
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(18.dp),
             )
-        }
-    }
+        },
+        content = {
+            Text(
+                text = stringResource(R.string.gpl_3_license),
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+    )
 }
 
-// ── Small helpers ──────────────────────────────────────────────────────────
-
 @Composable
-private fun VersionBadge(
+private fun ExpressiveBadge(
     text: String,
-    containerColor: androidx.compose.ui.graphics.Color,
-    contentColor: androidx.compose.ui.graphics.Color,
+    containerColor: Color,
+    contentColor: Color,
 ) {
     Surface(
-        shape = RoundedCornerShape(50.dp),
+        shape = CircleShape,
         color = containerColor,
+        contentColor = contentColor,
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Medium,
-            color = contentColor,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
         )
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SocialPill(
     iconRes: Int,
@@ -630,19 +640,19 @@ private fun SocialPill(
 ) {
     FilledTonalButton(
         onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
-        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-        modifier = modifier.height(48.dp),
+        shapes = ButtonDefaults.shapes(),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+        modifier = modifier.heightIn(min = 48.dp),
     ) {
         Icon(
             painter = painterResource(iconRes),
-            contentDescription = label,
+            contentDescription = null,
             modifier = Modifier.size(18.dp),
         )
         Spacer(Modifier.size(ButtonDefaults.IconSpacing))
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelLarge,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

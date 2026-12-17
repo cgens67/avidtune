@@ -1878,4 +1878,17 @@
     <string name="hide_system_bars_desc">전체 화면 엣지 투 엣지 사용을 위해 상단 상태 표시줄과 하단 탐색 모음을 숨깁니다. 위쪽 또는 아래쪽 가장자리에서 스와이프하면 일시적으로 표시됩니다.</string>
     <string name="artist_latest_release">최신 발매</string>
     <string name="artist_about_name">%1$s 정보</string>
+    <string name="about_app_description">AvidTune은 Android에서 YouTube Music 스트림과 기기에 저장된 오디오 파일을 재생합니다. 오프라인 감상을 위해 트랙을 저장하고, 동기화된 가사를 보며, SponsorBlock 구간을 건너뛰고, 이퀄라이저로 사운드를 조절할 수 있습니다. 재생목록과 감상 기록은 기기에 저장되며 원할 경우 YouTube 계정과 동기화할 수 있습니다.</string>
+    <string name="client_desc_web_kids">YouTube Kids 웹 클라이언트; 로그인 없이 안정적인 직접 스트림 대체 클라이언트</string>
+    <string name="client_desc_android_kids">YouTube Kids Android 클라이언트; 제한된 재생을 위한 경량 대체 클라이언트</string>
+    <string name="client_desc_ios_producer">YouTube Studio iOS 클라이언트; 프로그레시브 스트림 대체 엔드포인트</string>
+    <string name="client_desc_tvhtml5_samsung">Samsung 스마트 TV 클라이언트; 직접 HTML5 스트림 대체 클라이언트</string>
+    <string name="client_name_web_remix">YouTube Music 웹</string>
+    <string name="client_name_tvhtml5_simply">스마트 TV (간소화)</string>
+    <string name="client_name_web_creator">YouTube Studio 웹</string>
+    <string name="client_name_web_kids">YouTube Kids 웹</string>
+    <string name="client_name_android_kids">YouTube Kids Android</string>
+    <string name="client_name_ios_producer">YouTube Studio iOS</string>
+    <string name="client_name_tvhtml5_samsung">Samsung 스마트 TV</string>
+    <string name="client_name_visionos">Apple VisionOS</string>
 </resources>

@@ -2116,4 +2116,17 @@
     <string name="hide_system_bars_desc">Obere Statusleiste und untere Navigationsleiste für randlose Vollbildnutzung ausblenden. Vom oberen oder unteren Rand wischen, um sie kurzzeitig anzuzeigen.</string>
     <string name="artist_latest_release">Neueste Veröffentlichung</string>
     <string name="artist_about_name">Über %1$s</string>
+    <string name="about_app_description">AvidTune spielt YouTube-Music-Streams und lokale Audiodateien auf Android ab. Speichere Titel zum Offline-Hören, lies synchronisierte Songtexte, überspringe SponsorBlock-Segmente und passe den Klang mit dem Equalizer an. Deine Playlists und dein Hörverlauf bleiben auf deinem Gerät, mit optionaler YouTube-Konto-Synchronisierung.</string>
+    <string name="client_desc_web_kids">YouTube-Kids-Web-Client; zuverlässiger Direktstream-Fallback ohne Anmeldung</string>
+    <string name="client_desc_android_kids">YouTube-Kids-Android-Client; leichtgewichtiger Fallback für eingeschränkte Wiedergabe</string>
+    <string name="client_desc_ios_producer">YouTube-Studio-iOS-Client; progressiver Fallback-Stream-Endpunkt</string>
+    <string name="client_desc_tvhtml5_samsung">Samsung-Smart-TV-Client; direkter HTML5-Stream-Fallback</string>
+    <string name="client_name_web_remix">YouTube Music Web</string>
+    <string name="client_name_tvhtml5_simply">Smart TV (Vereinfacht)</string>
+    <string name="client_name_web_creator">YouTube Studio Web</string>
+    <string name="client_name_web_kids">YouTube Kids Web</string>
+    <string name="client_name_android_kids">YouTube Kids Android</string>
+    <string name="client_name_ios_producer">YouTube Studio iOS</string>
+    <string name="client_name_tvhtml5_samsung">Samsung Smart TV</string>
+    <string name="client_name_visionos">Apple VisionOS</string>
 </resources>

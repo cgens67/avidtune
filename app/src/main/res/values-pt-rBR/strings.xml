@@ -1883,4 +1883,17 @@
     <string name="hide_system_bars_desc">Oculte a barra de status superior e a barra de navegação inferior para uso em tela cheia de ponta a ponta. Deslize da borda superior ou inferior para exibi-las temporariamente.</string>
     <string name="artist_latest_release">Lançamento mais recente</string>
     <string name="artist_about_name">Sobre %1$s</string>
+    <string name="about_app_description">O AvidTune reproduz transmissões do YouTube Music e arquivos de áudio locais no Android. Salve faixas para ouvir offline, leia letras sincronizadas, pule trechos do SponsorBlock e ajuste o som no equalizador. Suas playlists e histórico ficam no seu aparelho com sincronização opcional da conta do YouTube.</string>
+    <string name="client_desc_web_kids">Cliente web do YouTube Kids; alternativa confiável com transmissão direta sem login</string>
+    <string name="client_desc_android_kids">Cliente Android do YouTube Kids; alternativa leve para reprodução restrita</string>
+    <string name="client_desc_ios_producer">Cliente iOS do YouTube Studio; endpoint alternativo com transmissão progressiva</string>
+    <string name="client_desc_tvhtml5_samsung">Cliente Samsung Smart TV; alternativa direta com transmissão HTML5</string>
+    <string name="client_name_web_remix">YouTube Music Web</string>
+    <string name="client_name_tvhtml5_simply">Smart TV (Simplificado)</string>
+    <string name="client_name_web_creator">YouTube Studio Web</string>
+    <string name="client_name_web_kids">YouTube Kids Web</string>
+    <string name="client_name_android_kids">YouTube Kids Android</string>
+    <string name="client_name_ios_producer">YouTube Studio iOS</string>
+    <string name="client_name_tvhtml5_samsung">Samsung Smart TV</string>
+    <string name="client_name_visionos">Apple VisionOS</string>
 </resources>

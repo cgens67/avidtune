@@ -11,6 +11,7 @@ import coil.ImageLoaderFactory
 import coil.decode.GifDecoder
 import coil.decode.ImageDecoderDecoder
 import coil.disk.DiskCache
+import coil.memory.MemoryCache
 import coil.request.CachePolicy
 import com.cgens67.innertube.YouTube
 import com.cgens67.innertube.models.YouTubeLocale
@@ -48,9 +49,13 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import okhttp3.ConnectionPool
+import okhttp3.Dispatcher
+import okhttp3.OkHttpClient
 import timber.log.Timber
 import java.net.Proxy
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 
 @HiltAndroidApp
 class App : Application(), ImageLoaderFactory {
@@ -180,28 +185,37 @@ class App : Application(), ImageLoaderFactory {
 
     override fun newImageLoader(): ImageLoader {
         val cacheSize = dataStore[MaxImageCacheSizeKey]
-
-        if (cacheSize == 0) {
-            return ImageLoader.Builder(this)
-                .crossfade(true)
-                .respectCacheHeaders(false)
-                .allowHardware(Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
-                .diskCachePolicy(CachePolicy.DISABLED)
-                .components {
-                    add(com.cgens67.avidtune.local.LocalMediaArtworkFetcher.Factory(this@App))
-                    if (Build.VERSION.SDK_INT >= 28) {
-                        add(ImageDecoderDecoder.Factory())
-                    } else {
-                        add(GifDecoder.Factory())
+        val imageDispatcher = Dispatcher().apply {
+            maxRequests = 64
+            maxRequestsPerHost = 24
+        }
+        val imageHttpClient = OkHttpClient.Builder()
+            .dispatcher(imageDispatcher)
+            .connectionPool(ConnectionPool(16, 5, TimeUnit.MINUTES))
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(15, TimeUnit.SECONDS)
+            .proxy(YouTube.proxy)
+            .apply {
+                YouTube.proxyAuth?.let { auth ->
+                    proxyAuthenticator { _, response ->
+                        response.request.newBuilder()
+                            .header("Proxy-Authorization", auth)
+                            .build()
                     }
                 }
-                .build()
-        }
+            }
+            .build()
 
-        return ImageLoader.Builder(this)
-            .crossfade(true)
+        val builder = ImageLoader.Builder(this)
+            .okHttpClient(imageHttpClient)
+            .crossfade(120)
             .respectCacheHeaders(false)
             .allowHardware(Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
+            .memoryCache {
+                MemoryCache.Builder(this)
+                    .maxSizePercent(0.25)
+                    .build()
+            }
             .components {
                 add(com.cgens67.avidtune.local.LocalMediaArtworkFetcher.Factory(this@App))
                 if (Build.VERSION.SDK_INT >= 28) {
@@ -210,6 +224,14 @@ class App : Application(), ImageLoaderFactory {
                     add(GifDecoder.Factory())
                 }
             }
+
+        if (cacheSize == 0) {
+            return builder
+                .diskCachePolicy(CachePolicy.DISABLED)
+                .build()
+        }
+
+        return builder
             .diskCache(
                 DiskCache.Builder()
                     .directory(cacheDir.resolve("coil"))

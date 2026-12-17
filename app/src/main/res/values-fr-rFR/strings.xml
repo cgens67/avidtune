@@ -2119,4 +2119,17 @@
     <string name="hide_system_bars_desc">Masquer la barre d\'état supérieure et la barre de navigation inférieure pour un affichage plein écran bord à bord. Balayez depuis le bord supérieur ou inférieur pour les afficher temporairement.</string>
     <string name="artist_latest_release">Dernière sortie</string>
     <string name="artist_about_name">À propos de %1$s</string>
+    <string name="about_app_description">AvidTune lit les flux YouTube Music et vos fichiers audio locaux sur Android. Enregistrez des titres hors ligne, affichez les paroles synchronisées, ignorez les segments SponsorBlock et réglez le son avec l\'égaliseur. Vos playlists et votre historique restent sur votre appareil avec synchronisation facultative de votre compte YouTube.</string>
+    <string name="client_desc_web_kids">Client web YouTube Kids ; secours fiable en flux direct sans connexion</string>
+    <string name="client_desc_android_kids">Client Android YouTube Kids ; secours léger pour la lecture restreinte</string>
+    <string name="client_desc_ios_producer">Client iOS YouTube Studio ; point de terminaison de secours en flux progressif</string>
+    <string name="client_desc_tvhtml5_samsung">Client Samsung Smart TV ; secours direct en flux HTML5</string>
+    <string name="client_name_web_remix">YouTube Music Web</string>
+    <string name="client_name_tvhtml5_simply">Smart TV (Simplifié)</string>
+    <string name="client_name_web_creator">YouTube Studio Web</string>
+    <string name="client_name_web_kids">YouTube Kids Web</string>
+    <string name="client_name_android_kids">YouTube Kids Android</string>
+    <string name="client_name_ios_producer">YouTube Studio iOS</string>
+    <string name="client_name_tvhtml5_samsung">Samsung Smart TV</string>
+    <string name="client_name_visionos">Apple VisionOS</string>
 </resources>

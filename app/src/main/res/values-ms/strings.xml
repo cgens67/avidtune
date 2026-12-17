@@ -1880,4 +1880,17 @@
     <string name="hide_system_bars_desc">Sembunyikan bar status atas dan bar navigasi bawah untuk penggunaan skrin penuh hujung ke hujung. Leret dari tepi atas atau bawah untuk memaparkannya buat sementara.</string>
     <string name="artist_latest_release">Keluaran Terkini</string>
     <string name="artist_about_name">Tentang %1$s</string>
+    <string name="about_app_description">AvidTune memainkan strim YouTube Music dan fail audio setempat pada Android. Simpan lagu untuk didengar di luar talian, baca lirik disegerakkan, langkau segmen SponsorBlock dan laraskan audio dengan penyama. Senarai main serta sejarah pendengaran anda kekal pada peranti dengan penyegerakan akaun YouTube pilihan.</string>
+    <string name="client_desc_web_kids">Klien web YouTube Kids; sandaran strim terus yang stabil tanpa log masuk</string>
+    <string name="client_desc_android_kids">Klien Android YouTube Kids; sandaran ringan untuk main balik terhad</string>
+    <string name="client_desc_ios_producer">Klien iOS YouTube Studio; titik akhir sandaran strim progresif</string>
+    <string name="client_desc_tvhtml5_samsung">Klien Samsung Smart TV; sandaran strim HTML5 terus</string>
+    <string name="client_name_web_remix">YouTube Music Web</string>
+    <string name="client_name_tvhtml5_simply">TV Pintar (Ringkas)</string>
+    <string name="client_name_web_creator">YouTube Studio Web</string>
+    <string name="client_name_web_kids">YouTube Kids Web</string>
+    <string name="client_name_android_kids">YouTube Kids Android</string>
+    <string name="client_name_ios_producer">YouTube Studio iOS</string>
+    <string name="client_name_tvhtml5_samsung">Samsung Smart TV</string>
+    <string name="client_name_visionos">Apple VisionOS</string>
 </resources>
