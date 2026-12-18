@@ -52,7 +52,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -718,7 +719,7 @@ internal fun FullscreenVideoPlayer(
                         }
                     }
                     .windowInsetsPadding(WindowInsets.displayCutout)
-                    .navigationBarsPadding()
+                    .windowInsetsPadding(com.cgens67.avidtune.rememberAppSystemBarsInsets().only(WindowInsetsSides.Bottom))
                     .padding(horizontal = 24.dp, vertical = 16.dp),
             ) {
                 // Expressive Top Header & Floating Pill Action Cluster
@@ -1639,7 +1640,7 @@ internal fun VideoQualitySheet(onDismiss: () -> Unit) {
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = maxSheetHeight)
-                .navigationBarsPadding()
+                .windowInsetsPadding(com.cgens67.avidtune.rememberAppSystemBarsInsets().only(WindowInsetsSides.Bottom))
                 .padding(horizontal = 20.dp)
                 .padding(bottom = if (isLandscape) 16.dp else 24.dp),
         ) {

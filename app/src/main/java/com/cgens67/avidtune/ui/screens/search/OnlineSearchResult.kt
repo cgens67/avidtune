@@ -23,9 +23,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import com.cgens67.avidtune.rememberAppSystemBarsInsets
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -351,7 +351,7 @@ fun OnlineSearchResult(
             tonalElevation = 0.dp,
             shadowElevation = 1.dp,
             modifier = Modifier
-                .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top).add(WindowInsets(top = AppBarHeight)))
+                .windowInsetsPadding(rememberAppSystemBarsInsets().only(WindowInsetsSides.Top).add(WindowInsets(top = AppBarHeight)))
                 .fillMaxWidth()
         ) {
             ChipsRow(

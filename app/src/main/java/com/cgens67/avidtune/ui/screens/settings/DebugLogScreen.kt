@@ -158,12 +158,14 @@ fun DebugLogScreen(
         searchQuery = ""
     }
 
+    val appSystemBars = com.cgens67.avidtune.rememberAppSystemBarsInsets()
     Scaffold(
         modifier = Modifier
             .fillMaxSize()
             .nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
+                windowInsets = appSystemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                 title = {
                     AnimatedContent(
                         targetState = isSearchExpanded,

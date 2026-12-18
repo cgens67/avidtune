@@ -42,9 +42,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -1270,6 +1272,7 @@ fun LocalPlaylistScreen(
 
         // Top App Bar with floating pill styling
         TopAppBar(
+            windowInsets = com.cgens67.avidtune.rememberAppSystemBarsInsets().only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
             title = {
                 if (selection) {
                     val count = wrappedSongs.count { it.isSelected }

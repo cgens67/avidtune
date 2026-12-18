@@ -43,7 +43,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -970,8 +969,10 @@ fun AppleMusicTrendingScreen(
         modifier = Modifier
             .fillMaxSize()
             .nestedScroll(scrollBehavior.nestedScrollConnection),
+        contentWindowInsets = com.cgens67.avidtune.rememberAppSystemBarsInsets(),
         topBar = {
             TopAppBar(
+                windowInsets = com.cgens67.avidtune.rememberAppSystemBarsInsets().only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                 title = {
                     Text(
                         text = stringResource(R.string.trending),
@@ -1042,7 +1043,7 @@ fun AppleMusicTrendingScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
+                        .windowInsetsPadding(com.cgens67.avidtune.rememberAppSystemBarsInsets().only(WindowInsetsSides.Horizontal))
                         .padding(horizontal = 24.dp),
                     horizontalArrangement = Arrangement.spacedBy(20.dp)
                 ) {

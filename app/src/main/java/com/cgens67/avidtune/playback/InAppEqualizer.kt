@@ -219,9 +219,12 @@ fun AvidTuneEqScreen(bck:()->Unit,vm:AvidTuneEqViewModel=hiltViewModel()){
     val sys=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()){}
     val ply=LocalPlayerConnection.current
     
+    val appSystemBars = com.cgens67.avidtune.rememberAppSystemBarsInsets()
     Scaffold(
+        contentWindowInsets = appSystemBars,
         topBar = {
             TopAppBar(
+                windowInsets = appSystemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                 title = { Text(sR(R.string.avidtune_equalizer)) },
                 navigationIcon = {
                     com.cgens67.avidtune.ui.component.IconButton(

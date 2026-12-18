@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.palette.graphics.Palette
 import com.cgens67.avidtune.R
@@ -51,77 +52,77 @@ private fun interTypography(default: Typography): Typography = Typography(
     displayLarge = default.displayLarge.copy(
         fontFamily = interFontFamily,
         fontWeight = FontWeight.W800,
-        letterSpacing = (-0.5).sp,
+        letterSpacing = (-0.022).em,
     ),
     displayMedium = default.displayMedium.copy(
         fontFamily = interFontFamily,
         fontWeight = FontWeight.W800,
-        letterSpacing = (-0.45).sp,
+        letterSpacing = (-0.022).em,
     ),
     displaySmall = default.displaySmall.copy(
         fontFamily = interFontFamily,
         fontWeight = FontWeight.W800,
-        letterSpacing = (-0.4).sp,
+        letterSpacing = (-0.021).em,
     ),
     headlineLarge = default.headlineLarge.copy(
         fontFamily = interFontFamily,
         fontWeight = FontWeight.W800,
-        letterSpacing = (-0.4).sp,
+        letterSpacing = (-0.021).em,
     ),
     headlineMedium = default.headlineMedium.copy(
         fontFamily = interFontFamily,
         fontWeight = FontWeight.W700,
-        letterSpacing = (-0.25).sp,
+        letterSpacing = (-0.020).em,
     ),
     headlineSmall = default.headlineSmall.copy(
         fontFamily = interFontFamily,
         fontWeight = FontWeight.W700,
-        letterSpacing = (-0.2).sp,
+        letterSpacing = (-0.019).em,
     ),
     titleLarge = default.titleLarge.copy(
         fontFamily = interFontFamily,
         fontWeight = FontWeight.W700,
-        letterSpacing = (-0.2).sp,
+        letterSpacing = (-0.018).em,
     ),
     titleMedium = default.titleMedium.copy(
         fontFamily = interFontFamily,
         fontWeight = FontWeight.W600,
-        letterSpacing = 0.05.sp,
+        letterSpacing = (-0.020).em,
     ),
     titleSmall = default.titleSmall.copy(
         fontFamily = interFontFamily,
         fontWeight = FontWeight.W600,
-        letterSpacing = 0.05.sp,
+        letterSpacing = (-0.011).em,
     ),
     bodyLarge = default.bodyLarge.copy(
         fontFamily = interFontFamily,
         fontWeight = FontWeight.W400,
-        letterSpacing = 0.2.sp,
+        letterSpacing = (-0.020).em,
     ),
     bodyMedium = default.bodyMedium.copy(
         fontFamily = interFontFamily,
         fontWeight = FontWeight.W400,
-        letterSpacing = 0.3.sp,
+        letterSpacing = (-0.011).em,
     ),
     bodySmall = default.bodySmall.copy(
         fontFamily = interFontFamily,
         fontWeight = FontWeight.W400,
-        letterSpacing = 0.3.sp,
+        letterSpacing = 0.0.em,
     ),
     labelLarge = default.labelLarge.copy(
         fontFamily = interFontFamily,
         fontWeight = FontWeight.W600,
-        letterSpacing = 0.15.sp,
+        letterSpacing = (-0.011).em,
     ),
     labelMedium = default.labelMedium.copy(
         fontFamily = interFontFamily,
         fontWeight = FontWeight.W600,
-        letterSpacing = 0.25.sp,
+        letterSpacing = 0.0.em,
     ),
     labelSmall = default.labelSmall.copy(
         fontFamily = interFontFamily,
         fontWeight = FontWeight.W600,
-        letterSpacing = 0.3.sp,
+        letterSpacing = 0.005.em,
     ),
 )
 val googleSansBold = FontFamily(Font(R.font.googlesansbold))

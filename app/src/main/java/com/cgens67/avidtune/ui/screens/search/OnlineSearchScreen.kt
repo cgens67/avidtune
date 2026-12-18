@@ -39,6 +39,7 @@ import androidx.navigation.NavController
 import com.cgens67.avidtune.LocalDatabase
 import com.cgens67.avidtune.LocalPlayerConnection
 import com.cgens67.avidtune.R
+import com.cgens67.avidtune.rememberAppSystemBarsInsets
 import com.cgens67.avidtune.extensions.togglePlayPause
 import com.cgens67.avidtune.models.toMediaMetadata
 import com.cgens67.avidtune.playback.queues.YouTubeQueue
@@ -201,7 +202,7 @@ fun OnlineSearchScreen(
             state = lazyListState,
             contentPadding = PaddingValues(
                 top = 0.dp,
-                bottom = WindowInsets.systemBars.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
+                bottom = rememberAppSystemBarsInsets().only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
             ),
             modifier = Modifier
                 .fillMaxSize()

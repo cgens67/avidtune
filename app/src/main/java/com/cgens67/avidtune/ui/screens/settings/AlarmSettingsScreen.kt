@@ -88,6 +88,7 @@ import com.cgens67.avidtune.LocalDatabase
 import com.cgens67.avidtune.LocalDownloadUtil
 import com.cgens67.avidtune.LocalPlayerAwareWindowInsets
 import com.cgens67.avidtune.LocalPlayerConnection
+import com.cgens67.avidtune.rememberAppSystemBarsInsets
 import com.cgens67.avidtune.R
 import com.cgens67.avidtune.alarm.AlarmManagerHelper
 import com.cgens67.avidtune.alarm.AlarmState
@@ -121,8 +122,9 @@ fun AlarmSettingsScreen(
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
+    val appSystemBarsInsets = rememberAppSystemBarsInsets()
     val playerBottom = LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding()
-    val systemBottom = WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
+    val systemBottom = appSystemBarsInsets.asPaddingValues().calculateBottomPadding()
     val fabOffset = if (playerBottom > systemBottom) playerBottom - systemBottom else 0.dp
 
     var alarms by remember { mutableStateOf(AlarmManagerHelper.getAlarms(context)) }
@@ -234,11 +236,13 @@ fun AlarmSettingsScreen(
     }
 
     Scaffold(
+        contentWindowInsets = appSystemBarsInsets,
         modifier = Modifier
             .fillMaxSize()
             .nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
+                windowInsets = appSystemBarsInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                 title = {
                     Text(
                         text = stringResource(R.string.alarms),
@@ -295,7 +299,7 @@ fun AlarmSettingsScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
-                    .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
+                    .windowInsetsPadding(appSystemBarsInsets.only(WindowInsetsSides.Horizontal))
                     .padding(horizontal = 24.dp),
                 horizontalArrangement = Arrangement.spacedBy(20.dp)
             ) {
@@ -1614,12 +1618,15 @@ fun EditAlarmScreen(
         navController.navigateUp()
     }
 
+    val editSystemBarsInsets = rememberAppSystemBarsInsets()
     Scaffold(
+        contentWindowInsets = editSystemBarsInsets,
         modifier = Modifier
             .fillMaxSize()
             .nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
+                windowInsets = editSystemBarsInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                 title = {
                     Text(
                         text = if (isNew) stringResource(R.string.create_alarm) else stringResource(R.string.edit_alarm),
@@ -1653,7 +1660,7 @@ fun EditAlarmScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
-                    .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
+                    .windowInsetsPadding(editSystemBarsInsets.only(WindowInsetsSides.Horizontal))
                     .imePadding()
                     .padding(horizontal = 24.dp),
                 horizontalArrangement = Arrangement.spacedBy(24.dp)

@@ -148,6 +148,7 @@ import com.cgens67.avidtune.LocalDownloadUtil
 import com.cgens67.avidtune.LocalPlayerAwareWindowInsets
 import com.cgens67.avidtune.LocalPlayerConnection
 import com.cgens67.avidtune.R
+import com.cgens67.avidtune.rememberAppSystemBarsInsets
 import com.cgens67.avidtune.constants.HistorySource
 import com.cgens67.avidtune.constants.InnerTubeCookieKey
 import com.cgens67.avidtune.constants.ListItemHeight
@@ -206,8 +207,9 @@ fun HistoryScreen(
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
+    val appSystemBarsInsets = rememberAppSystemBarsInsets()
     val playerBottom = LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding()
-    val systemBottom = WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
+    val systemBottom = appSystemBarsInsets.asPaddingValues().calculateBottomPadding()
     val fabOffset = if (playerBottom > systemBottom) playerBottom - systemBottom else 0.dp
 
     val historySource by viewModel.historySource.collectAsState()
@@ -781,11 +783,13 @@ fun HistoryScreen(
     )
 
     Scaffold(
+        contentWindowInsets = appSystemBarsInsets,
         modifier = Modifier
             .fillMaxSize()
             .nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
+                windowInsets = appSystemBarsInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                 title = {
                     AnimatedContent(
                         targetState = Triple(selection, isSearching, selectedCount),
@@ -971,7 +975,7 @@ fun HistoryScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
+                        .windowInsetsPadding(appSystemBarsInsets.only(WindowInsetsSides.Horizontal))
                         .padding(horizontal = 24.dp),
                     horizontalArrangement = Arrangement.spacedBy(20.dp)
                 ) {

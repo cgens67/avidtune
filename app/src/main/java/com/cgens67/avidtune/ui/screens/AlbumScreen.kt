@@ -145,6 +145,7 @@ import com.cgens67.avidtune.LocalDownloadUtil
 import com.cgens67.avidtune.LocalPlayerAwareWindowInsets
 import com.cgens67.avidtune.LocalPlayerConnection
 import com.cgens67.avidtune.R
+import com.cgens67.avidtune.rememberAppSystemBarsInsets
 import com.cgens67.avidtune.constants.CoverResolution
 import com.cgens67.avidtune.constants.CoverResolutionKey
 import com.cgens67.avidtune.constants.EnableDescriptionsKey
@@ -514,7 +515,7 @@ fun AlbumScreen(
             }
             item(key = "other_versions_list") {
                 LazyRow(
-                    contentPadding = WindowInsets.systemBars.only(WindowInsetsSides.Horizontal).asPaddingValues(),
+                    contentPadding = rememberAppSystemBarsInsets().only(WindowInsetsSides.Horizontal).asPaddingValues(),
                 ) {
                     items(
                         items = otherVersions.distinctBy { it.id },
@@ -879,7 +880,8 @@ fun AlbumScreen(
         }
 
         // Floating Sticky Top Header (matching ArtistScreen)
-        val statusBarTop = WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
+        val appSystemBarsInsets = rememberAppSystemBarsInsets()
+        val statusBarTop = appSystemBarsInsets.asPaddingValues().calculateTopPadding()
         val showTopBarTitle by remember(isLandscape) {
             derivedStateOf {
                 !isLandscape && (
@@ -920,7 +922,7 @@ fun AlbumScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
+                    .windowInsetsPadding(appSystemBarsInsets.only(WindowInsetsSides.Horizontal))
                     .padding(top = statusBarTop + 8.dp, bottom = 8.dp, start = 14.dp, end = 14.dp),
             ) {
                 Surface(

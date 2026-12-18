@@ -59,7 +59,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -67,6 +66,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import com.cgens67.avidtune.rememberAppSystemBarsInsets
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -520,6 +520,7 @@ fun SettingsScreen(
         onClearSearchHistory = {},
     )
 
+    val appSystemBarsInsets = rememberAppSystemBarsInsets()
     Scaffold(
         topBar = {
             AnimatedVisibility(
@@ -556,6 +557,7 @@ fun SettingsScreen(
                             )
                         }
                     },
+                    windowInsets = appSystemBarsInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                     scrollBehavior = scrollBehavior,
                     colors = TopAppBarDefaults.largeTopAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
@@ -2500,7 +2502,7 @@ fun UpdateDownloadDialog(
                 .animateContentSize(animationSpec = spring(stiffness = Spring.StiffnessMediumLow))
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 32.dp)
-                .navigationBarsPadding(),
+                .windowInsetsPadding(rememberAppSystemBarsInsets().only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             val iconTint = if (isBeta) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary

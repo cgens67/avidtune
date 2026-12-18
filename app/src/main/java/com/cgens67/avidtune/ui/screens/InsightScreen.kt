@@ -26,9 +26,11 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -527,10 +529,13 @@ fun InsightScreen(navController: NavController) {
         }
     }
 
+    val appSystemBars = com.cgens67.avidtune.rememberAppSystemBarsInsets()
     WrappedBackground(modifier = Modifier.fillMaxSize(), useDarkTheme = useDarkTheme) {
         Scaffold(
+            contentWindowInsets = appSystemBars,
             topBar = {
                 TopAppBar(
+                    windowInsets = appSystemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                     title = { },
                     navigationIcon = {
                         IconButton(onClick = onClose) {

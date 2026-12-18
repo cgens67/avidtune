@@ -1278,6 +1278,14 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
 
     fun isAudioFadingEnabled(): Boolean = audioFadingEnabled
 
+    fun isFadingVolume(): Boolean = isFadingVolume
+
+    fun cancelVolumeFade() {
+        fadeJob?.cancel()
+        fadeJob = null
+        isFadingVolume = false
+    }
+
     fun togglePlayPauseWithFade() {
         val target = if (::multiDeviceController.isInitialized) multiDeviceController.activePlayerFlow.value else player
         val newPlayWhenReady = !target.playWhenReady
@@ -1291,8 +1299,9 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         }
 
         fadeJob?.cancel()
+        isFadingVolume = true
         fadeJob = scope.launch {
-            isFadingVolume = true
+            val currentJob = kotlinx.coroutines.currentCoroutineContext()[Job]
             val targetVol = playerVolume.value.coerceIn(0f, 1f)
             try {
                 if (!newPlayWhenReady) {
@@ -1334,7 +1343,9 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                     player.volume = targetVol
                 }
             } finally {
-                isFadingVolume = false
+                if (fadeJob === currentJob) {
+                    isFadingVolume = false
+                }
             }
         }
     }
@@ -1349,8 +1360,9 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             return
         }
         fadeJob?.cancel()
+        isFadingVolume = true
         fadeJob = scope.launch {
-            isFadingVolume = true
+            val currentJob = kotlinx.coroutines.currentCoroutineContext()[Job]
             val targetVol = playerVolume.value.coerceIn(0f, 1f)
             try {
                 val startVol = player.volume.coerceIn(0f, targetVol)
@@ -1383,7 +1395,9 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                 }
                 player.volume = targetVol
             } finally {
-                isFadingVolume = false
+                if (fadeJob === currentJob) {
+                    isFadingVolume = false
+                }
             }
         }
     }
@@ -1398,8 +1412,9 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             return
         }
         fadeJob?.cancel()
+        isFadingVolume = true
         fadeJob = scope.launch {
-            isFadingVolume = true
+            val currentJob = kotlinx.coroutines.currentCoroutineContext()[Job]
             val targetVol = playerVolume.value.coerceIn(0f, 1f)
             try {
                 val startVol = player.volume.coerceIn(0f, targetVol)
@@ -1432,7 +1447,9 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                 }
                 player.volume = targetVol
             } finally {
-                isFadingVolume = false
+                if (fadeJob === currentJob) {
+                    isFadingVolume = false
+                }
             }
         }
     }

@@ -49,6 +49,7 @@ import coil.request.ImageRequest
 import com.cgens67.avidtune.LocalPlayerConnection
 import com.cgens67.avidtune.R
 import com.cgens67.avidtune.constants.*
+import com.cgens67.avidtune.rememberAppSystemBarsInsets
 import com.cgens67.avidtune.ui.component.AppConfig
 import com.cgens67.avidtune.ui.utils.resize
 import com.cgens67.avidtune.utils.rememberEnumPreference
@@ -135,7 +136,9 @@ fun Thumbnail(
             visible = error == null,
             enter = fadeIn(),
             exit = fadeOut(),
-            modifier = Modifier.fillMaxSize().statusBarsPadding()
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(rememberAppSystemBarsInsets().only(WindowInsetsSides.Top))
         ) {
             Column(
                 modifier = Modifier.fillMaxSize(),
@@ -321,7 +324,7 @@ fun Thumbnail(
             modifier = Modifier
                 .align(Alignment.Center)
                 .padding(horizontal = 16.dp)
-                .statusBarsPadding()
+                .windowInsetsPadding(rememberAppSystemBarsInsets().only(WindowInsetsSides.Top))
         ) {
             error?.let { err ->
                 PlaybackError(

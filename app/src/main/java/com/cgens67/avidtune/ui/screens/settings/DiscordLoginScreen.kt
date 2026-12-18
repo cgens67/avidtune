@@ -13,8 +13,10 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -200,9 +202,12 @@ fun DiscordLoginScreen(navController: NavController) {
         }
     }
 
+    val appSystemBars = com.cgens67.avidtune.rememberAppSystemBarsInsets()
     Scaffold(
+        contentWindowInsets = appSystemBars,
         topBar = {
             TopAppBar(
+                windowInsets = appSystemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                 title = { Text(stringResource(R.string.action_login)) },
                 navigationIcon = {
                     IconButton(

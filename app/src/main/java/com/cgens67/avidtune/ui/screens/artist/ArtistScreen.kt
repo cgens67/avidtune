@@ -119,6 +119,7 @@ import com.cgens67.avidtune.LocalDatabase
 import com.cgens67.avidtune.LocalPlayerAwareWindowInsets
 import com.cgens67.avidtune.LocalPlayerConnection
 import com.cgens67.avidtune.R
+import com.cgens67.avidtune.rememberAppSystemBarsInsets
 import com.cgens67.avidtune.constants.EnableArtistCanvasKey
 import com.cgens67.avidtune.constants.EnableDescriptionsKey
 import com.cgens67.avidtune.db.entities.Artist
@@ -541,7 +542,8 @@ fun ArtistScreen(
         }
 
         if (isLandscape) {
-            val statusBarTop = WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
+            val appSystemBarsInsets = rememberAppSystemBarsInsets()
+            val statusBarTop = appSystemBarsInsets.asPaddingValues().calculateTopPadding()
             val awareBottom = LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding()
             val isCompactHeight = configuration.screenHeightDp < 480
             val landscapeArtworkSize = if (isCompactHeight) 96.dp else 156.dp
@@ -571,7 +573,7 @@ fun ArtistScreen(
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 modifier = Modifier
                     .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
+                    .windowInsetsPadding(appSystemBarsInsets.only(WindowInsetsSides.Horizontal))
                     .padding(horizontal = 16.dp),
             ) {
                 // Left Zone: Sculpted Artist Hero Card + Bio + Section Jump Rail
@@ -1372,7 +1374,8 @@ fun ArtistScreen(
         }
 
         // Floating Sticky Top Header (Portrait & Landscape)
-        val statusBarTop = WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
+        val appSystemBarsInsets = rememberAppSystemBarsInsets()
+        val statusBarTop = appSystemBarsInsets.asPaddingValues().calculateTopPadding()
         val showTopBarTitle by remember(isLandscape) {
             derivedStateOf {
                 !isLandscape && (
@@ -1412,7 +1415,7 @@ fun ArtistScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
+                    .windowInsetsPadding(appSystemBarsInsets.only(WindowInsetsSides.Horizontal))
                     .padding(top = statusBarTop + 8.dp, bottom = 8.dp, start = 14.dp, end = 14.dp),
             ) {
                 Surface(

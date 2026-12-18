@@ -124,6 +124,7 @@ import com.cgens67.avidtune.LocalDatabase
 import com.cgens67.avidtune.LocalPlayerAwareWindowInsets
 import com.cgens67.avidtune.LocalPlayerConnection
 import com.cgens67.avidtune.R
+import com.cgens67.avidtune.rememberAppSystemBarsInsets
 import com.cgens67.avidtune.constants.AccountNameKey
 import com.cgens67.avidtune.constants.CoverResolution
 import com.cgens67.avidtune.constants.CoverResolutionKey
@@ -367,6 +368,7 @@ fun HomeScreen(
             SnapLayoutInfoProvider(lazyGridState = forgottenFavoritesLazyGridState, positionInLayout = { layoutSize, itemSize -> (layoutSize * horizontalLazyGridItemWidthFactor / 2f - itemSize / 2f) })
         }
 
+        val appSystemBarsInsets = rememberAppSystemBarsInsets()
         LazyColumn(
             state = lazylistState,
             contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues()
@@ -374,7 +376,7 @@ fun HomeScreen(
             item {
                 Row(
                     modifier = Modifier
-                        .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
+                        .windowInsetsPadding(appSystemBarsInsets.only(WindowInsetsSides.Horizontal))
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState())
                         .animateItem(),
@@ -437,7 +439,7 @@ fun HomeScreen(
                     LazyHorizontalStaggeredGrid(
                         state = rememberLazyStaggeredGridState(),
                         rows = StaggeredGridCells.Fixed(rows),
-                        contentPadding = WindowInsets.systemBars.only(WindowInsetsSides.Horizontal).asPaddingValues(),
+                        contentPadding = appSystemBarsInsets.only(WindowInsetsSides.Horizontal).asPaddingValues(),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height((GridThumbnailHeight + 74.dp) * rows)
@@ -463,7 +465,7 @@ fun HomeScreen(
                     )
                 }
                 item {
-                    LazyRow(contentPadding = WindowInsets.systemBars.only(WindowInsetsSides.Horizontal).asPaddingValues(), modifier = Modifier.animateItem()) {
+                    LazyRow(contentPadding = appSystemBarsInsets.only(WindowInsetsSides.Horizontal).asPaddingValues(), modifier = Modifier.animateItem()) {
                         items(accountPlaylists) { item -> ytGridItem(item) }
                     }
                 }
@@ -488,7 +490,7 @@ fun HomeScreen(
                     )
                 }
                 item {
-                    LazyRow(contentPadding = WindowInsets.systemBars.only(WindowInsetsSides.Horizontal).asPaddingValues(), modifier = Modifier.animateItem()) {
+                    LazyRow(contentPadding = appSystemBarsInsets.only(WindowInsetsSides.Horizontal).asPaddingValues(), modifier = Modifier.animateItem()) {
                         items(recommendation.items) { item -> ytGridItem(item) }
                     }
                 }
@@ -505,7 +507,7 @@ fun HomeScreen(
                     )
                 }
                 item {
-                    LazyRow(contentPadding = WindowInsets.systemBars.only(WindowInsetsSides.Horizontal).asPaddingValues(), modifier = Modifier.animateItem()) {
+                    LazyRow(contentPadding = appSystemBarsInsets.only(WindowInsetsSides.Horizontal).asPaddingValues(), modifier = Modifier.animateItem()) {
                         items(section.items) { item -> ytGridItem(item) }
                     }
                 }
@@ -514,7 +516,7 @@ fun HomeScreen(
             explorePage?.newReleaseAlbums?.let { newReleaseAlbums ->
                 item { NavigationTitle(title = stringResource(R.string.new_release_albums), onClick = { navController.navigate("new_release") }, modifier = Modifier.animateItem()) }
                 item {
-                    LazyRow(contentPadding = WindowInsets.systemBars.only(WindowInsetsSides.Horizontal).asPaddingValues(), modifier = Modifier.animateItem()) {
+                    LazyRow(contentPadding = appSystemBarsInsets.only(WindowInsetsSides.Horizontal).asPaddingValues(), modifier = Modifier.animateItem()) {
                         items(newReleaseAlbums) { album ->
                             YouTubeGridItem(
                                 item = album,
@@ -548,7 +550,7 @@ fun HomeScreen(
                         state = forgottenFavoritesLazyGridState,
                         rows = GridCells.Fixed(rows),
                         flingBehavior = rememberSnapFlingBehavior(forgottenFavoritesSnapLayoutInfoProvider),
-                        contentPadding = WindowInsets.systemBars.only(WindowInsetsSides.Horizontal).asPaddingValues(),
+                        contentPadding = appSystemBarsInsets.only(WindowInsetsSides.Horizontal).asPaddingValues(),
                         modifier = Modifier.fillMaxWidth().height(ListItemHeight * rows).animateItem()
                     ) {
                         items(forgottenFavorites) { originalSong ->

@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -50,6 +49,7 @@ import com.cgens67.innertube.models.YTItem
 import com.cgens67.avidtune.LocalPlayerAwareWindowInsets
 import com.cgens67.avidtune.LocalPlayerConnection
 import com.cgens67.avidtune.R
+import com.cgens67.avidtune.rememberAppSystemBarsInsets
 import com.cgens67.avidtune.constants.ListItemHeight
 import com.cgens67.avidtune.extensions.togglePlayPause
 import com.cgens67.avidtune.models.toMediaMetadata
@@ -106,7 +106,7 @@ fun YouTubeBrowseScreen(
                                 state = songsLazyGridState,
                                 rows = GridCells.Fixed(5),
                                 flingBehavior = rememberSnapFlingBehavior(snapLayoutInfoProviderSongs),
-                                contentPadding = WindowInsets.systemBars.only(WindowInsetsSides.Horizontal).asPaddingValues(),
+                                contentPadding = rememberAppSystemBarsInsets().only(WindowInsetsSides.Horizontal).asPaddingValues(),
                                 modifier = Modifier.fillMaxWidth().height(ListItemHeight * 5),
                             ) {
                                 items(items = resultItem.items) { song ->
@@ -197,6 +197,7 @@ fun YouTubeBrowseScreen(
     }
     TopAppBar(
         title = { Text(browseResult?.title.orEmpty()) },
+        windowInsets = rememberAppSystemBarsInsets().only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         navigationIcon = {
             IconButton(onClick = navController::navigateUp, onLongClick = navController::backToMain) {
                 Icon(painterResource(R.drawable.arrow_back), contentDescription = null)

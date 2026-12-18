@@ -69,16 +69,18 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
@@ -621,9 +623,14 @@ class MainActivity : ComponentActivity() {
                 ) {
                     val focusManager = LocalFocusManager.current
                     val currentDensity = LocalDensity.current
-                    val windowsInsets = WindowInsets.systemBars
+                    val (hideSystemBars) = rememberPreference(HideSystemBarsKey, defaultValue = false)
+                    val windowsInsets = if (hideSystemBars) {
+                        WindowInsets.displayCutout.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+                    } else {
+                        WindowInsets.systemBars
+                    }
                     val bottomInset = with(currentDensity) { windowsInsets.getBottom(currentDensity).toDp() }
-                    val bottomInsetDp = WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
+                    val bottomInsetDp = windowsInsets.asPaddingValues().calculateBottomPadding()
 
                     val navController = rememberNavController()
                     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -631,7 +638,6 @@ class MainActivity : ComponentActivity() {
 
                     val navigationItems = remember { Screens.MainScreens }
                     val (slimNav) = rememberPreference(SlimNavBarKey, defaultValue = false)
-                    val (hideSystemBars) = rememberPreference(HideSystemBarsKey, defaultValue = false)
                     val defaultOpenTab =
                         remember {
                             dataStore[DefaultOpenTabKey].toEnum(defaultValue = NavigationTab.HOME)
@@ -731,7 +737,8 @@ class MainActivity : ComponentActivity() {
 
                     val playerAwareWindowInsets =
                         remember(
-                            animatedBottomPadding
+                            animatedBottomPadding,
+                            windowsInsets,
                         ) {
                             windowsInsets
                                 .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)
@@ -959,6 +966,7 @@ class MainActivity : ComponentActivity() {
                         LocalDatabase provides database,
                         LocalContentColor provides contentColorFor(MaterialTheme.colorScheme.surface),
                         LocalPlayerConnection provides playerConnection,
+                        LocalHideSystemBars provides hideSystemBars,
                         LocalPlayerAwareWindowInsets provides playerAwareWindowInsets,
                         LocalDownloadUtil provides downloadUtil,
                         LocalShimmerTheme provides ShimmerTheme,
@@ -974,7 +982,7 @@ class MainActivity : ComponentActivity() {
                                 exit = shrinkHorizontally() + slideOutHorizontally { -it } + fadeOut()
                             ) {
                                 NavigationRail(
-                                    modifier = Modifier.zIndex(1f).windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical)),
+                                    modifier = Modifier.zIndex(1f).windowInsetsPadding(windowsInsets.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical)),
                                     containerColor = MaterialTheme.colorScheme.surface,
                                 ) {
                                     Spacer(modifier = Modifier.height(32.dp))
@@ -1020,6 +1028,7 @@ class MainActivity : ComponentActivity() {
 
                             Box(modifier = Modifier.weight(1f)) {
                                 Scaffold(
+                                    contentWindowInsets = windowsInsets,
                                     topBar = {
                                         val playerBackground by rememberEnumPreference(
                                             key = PlayerBackgroundStyleKey,
@@ -1277,6 +1286,7 @@ class MainActivity : ComponentActivity() {
                                                         }
                                                     },
                                                     scrollBehavior = searchBarScrollBehavior,
+                                                    windowInsets = windowsInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                                                     colors = TopAppBarDefaults.topAppBarColors(
                                                         containerColor = Color.Transparent
                                                     )
@@ -1326,6 +1336,7 @@ class MainActivity : ComponentActivity() {
                                                 onSearch = onSearch,
                                                 active = active,
                                                 onActiveChange = onActiveChange,
+                                                windowInsets = windowsInsets.union(WindowInsets.ime),
                                                 placeholder = {
                                                     Text(
                                                         text = stringResource(
@@ -1436,7 +1447,7 @@ class MainActivity : ComponentActivity() {
                                                                 0.dp
                                                             }
                                                         )
-                                                        .navigationBarsPadding(),
+                                                        .windowInsetsPadding(windowsInsets.only(WindowInsetsSides.Bottom)),
                                                 ) { currentSearchSource ->
                                                     when (currentSearchSource) {
                                                         SearchSource.LOCAL -> LocalSearchScreen(
@@ -1597,18 +1608,20 @@ class MainActivity : ComponentActivity() {
                                                         .padding(bottom = 12.dp)
                                                 )
 
-                                                Box(
-                                                    modifier = Modifier
-                                                        .drawBehind {
-                                                            if (playerBottomSheetState.progress <= 0f) {
-                                                                drawRect(baseBg)
+                                                if (!hideSystemBars && bottomInsetDp > 0.dp) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .drawBehind {
+                                                                if (playerBottomSheetState.progress <= 0f) {
+                                                                    drawRect(baseBg)
+                                                                }
                                                             }
-                                                        }
-                                                        .fillMaxWidth()
-                                                        .align(Alignment.BottomCenter)
-                                                        .height(bottomInsetDp)
-                                                )
-                                            } else {
+                                                            .fillMaxWidth()
+                                                            .align(Alignment.BottomCenter)
+                                                            .height(bottomInsetDp)
+                                                    )
+                                                }
+                                            } else if (!hideSystemBars && bottomInsetDp > 0.dp) {
                                                 Box(
                                                     modifier = Modifier
                                                         .drawBehind {
@@ -1999,11 +2012,22 @@ class MainActivity : ComponentActivity() {
 val LocalDatabase = staticCompositionLocalOf<MusicDatabase> { error("No database provided") }
 val LocalPlayerConnection =
     staticCompositionLocalOf<PlayerConnection?> { error("No PlayerConnection provided") }
+val LocalHideSystemBars =
+    compositionLocalOf { false }
 val LocalPlayerAwareWindowInsets =
     compositionLocalOf<WindowInsets> { error("No WindowInsets provided") }
 val LocalDownloadUtil = staticCompositionLocalOf<DownloadUtil> { error("No DownloadUtil provided") }
 val LocalSyncUtils = staticCompositionLocalOf<SyncUtils> { error("No SyncUtils provided") }
 val LocalAudioExportManager = staticCompositionLocalOf<AudioExportManager> { error("No AudioExportManager provided") }
+
+@Composable
+fun rememberAppSystemBarsInsets(): WindowInsets {
+    return if (LocalHideSystemBars.current) {
+        WindowInsets.displayCutout.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+    } else {
+        WindowInsets.systemBars
+    }
+}
 
 @Composable
 fun NotificationPermissionPreference(

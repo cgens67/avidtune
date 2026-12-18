@@ -56,6 +56,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.cgens67.avidtune.LocalPlayerAwareWindowInsets
 import com.cgens67.avidtune.R
+import com.cgens67.avidtune.rememberAppSystemBarsInsets
 import com.cgens67.avidtune.constants.NewsLastReadTimestampKey
 import com.cgens67.avidtune.ui.component.IconButton as AppIconButton
 import com.cgens67.avidtune.ui.utils.backToMain
@@ -379,7 +380,7 @@ fun NewsScreen(
                 is NewsUiState.Error -> NewsErrorState(state.message, viewModel::fetchNews, Modifier.fillMaxSize())
                 is NewsUiState.Empty -> NewsEmptyState(searchQuery.isNotBlank() || filterImportant, Modifier.fillMaxSize())
                 is NewsUiState.Success -> {
-                    val sysTop = WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
+                    val sysTop = rememberAppSystemBarsInsets().asPaddingValues().calculateTopPadding()
                     
                     LazyVerticalStaggeredGrid(
                         columns = StaggeredGridCells.Adaptive(320.dp),
@@ -575,7 +576,7 @@ fun NewsScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = WindowInsets.systemBars.asPaddingValues().calculateTopPadding() + 8.dp)
+                    .padding(top = rememberAppSystemBarsInsets().asPaddingValues().calculateTopPadding() + 8.dp)
                     .padding(horizontal = 16.dp)
                     .align(Alignment.TopCenter)
             ) {
@@ -936,7 +937,7 @@ fun ViewNewsScreen(
                                 }
                             } else {
                                 // Text only header
-                                Column(modifier = Modifier.fillMaxWidth().padding(top = WindowInsets.systemBars.asPaddingValues().calculateTopPadding() + 60.dp, start = 24.dp, end = 24.dp, bottom = 24.dp)) {
+                                Column(modifier = Modifier.fillMaxWidth().padding(top = rememberAppSystemBarsInsets().asPaddingValues().calculateTopPadding() + 60.dp, start = 24.dp, end = 24.dp, bottom = 24.dp)) {
                                     Text(newsItem?.title ?: "", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onBackground)
                                     Spacer(Modifier.height(16.dp))
                                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -967,7 +968,7 @@ fun ViewNewsScreen(
                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(top = WindowInsets.systemBars.asPaddingValues().calculateTopPadding() + 16.dp, start = 16.dp)
+                    .padding(top = rememberAppSystemBarsInsets().asPaddingValues().calculateTopPadding() + 16.dp, start = 16.dp)
                     .size(48.dp)
             ) {
                 AppIconButton(

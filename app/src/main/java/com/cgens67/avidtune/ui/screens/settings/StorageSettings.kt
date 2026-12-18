@@ -29,10 +29,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -230,11 +232,14 @@ fun StorageSettings(
     val totalUsedBytes = downloadCacheSize + playerCacheSize + videoCacheSize + imageCacheSize + apkCacheSize
     val videoAccentColor = lerp(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary, 0.52f)
 
+    val appSystemBars = com.cgens67.avidtune.rememberAppSystemBarsInsets()
     CompositionLocalProvider(LocalHighlightedSettingKey provides highlightKey) {
         Scaffold(
             modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+            contentWindowInsets = appSystemBars,
             topBar = {
                 TopAppBar(
+                    windowInsets = appSystemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                     title = {
                         Text(
                             text = stringResource(R.string.storage),

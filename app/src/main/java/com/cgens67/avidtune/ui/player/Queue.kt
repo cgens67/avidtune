@@ -47,6 +47,7 @@ import coil.request.ImageRequest
 import com.cgens67.avidtune.LocalPlayerConnection
 import com.cgens67.avidtune.R
 import com.cgens67.avidtune.constants.*
+import com.cgens67.avidtune.rememberAppSystemBarsInsets
 import com.cgens67.avidtune.extensions.*
 import com.cgens67.avidtune.models.MediaMetadata
 import com.cgens67.avidtune.ui.component.*
@@ -237,7 +238,7 @@ fun Queue(
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)),
+                    .windowInsetsPadding(rememberAppSystemBarsInsets().only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -256,10 +257,11 @@ fun Queue(
         val lazyListState = rememberLazyListState()
         var dragInfo by remember { mutableStateOf<Pair<Int, Int>?>(null) }
         val headerItems = 1
+        val appSystemBarsInsets = rememberAppSystemBarsInsets()
 
         val reorderableState = rememberReorderableLazyListState(
             lazyListState,
-            scrollThresholdPadding = WindowInsets.systemBars.add(WindowInsets(top = ListItemHeight, bottom = ListItemHeight)).asPaddingValues()
+            scrollThresholdPadding = appSystemBarsInsets.add(WindowInsets(top = ListItemHeight, bottom = ListItemHeight)).asPaddingValues()
         ) { from, to ->
             if (from.index >= headerItems && to.index >= headerItems) {
                 dragInfo = (dragInfo?.first ?: from.index) to to.index
@@ -549,7 +551,7 @@ fun Queue(
             }
         }
 
-        val systemBottomInset = WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
+        val systemBottomInset = appSystemBarsInsets.asPaddingValues().calculateBottomPadding()
 
         Box(modifier = Modifier.fillMaxSize().background(sheetBgColor).testTag("queue_sheet_root")) {
             if (isLandscape) {
@@ -592,7 +594,7 @@ fun Queue(
                             )
 
                             QueueItemsList(
-                                contentPadding = WindowInsets.systemBars
+                                contentPadding = appSystemBarsInsets
                                     .only(WindowInsetsSides.Bottom + WindowInsetsSides.End)
                                     .add(WindowInsets(bottom = ListItemHeight + if (selection) 88.dp else 12.dp))
                                     .asPaddingValues(),
@@ -624,7 +626,7 @@ fun Queue(
                     )
 
                     QueueItemsList(
-                        contentPadding = WindowInsets.systemBars
+                        contentPadding = appSystemBarsInsets
                             .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
                             .add(WindowInsets(bottom = ListItemHeight + if (selection) 88.dp else 8.dp))
                             .asPaddingValues(),
@@ -726,7 +728,7 @@ fun CurrentSongHeader(
         modifier = Modifier
             .fillMaxWidth()
             .background(backgroundColor)
-            .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+            .windowInsetsPadding(rememberAppSystemBarsInsets().only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
             .padding(horizontal = 16.dp)
             .padding(top = 20.dp, bottom = 8.dp)
     ) {
@@ -903,7 +905,7 @@ private fun LandscapeQueueInfoPane(
         modifier = modifier
             .background(backgroundColor)
             .windowInsetsPadding(
-                WindowInsets.systemBars.only(
+                rememberAppSystemBarsInsets().only(
                     WindowInsetsSides.Top + WindowInsetsSides.Start + WindowInsetsSides.Bottom
                 )
             )
@@ -1075,7 +1077,7 @@ private fun LandscapeQueueListHeader(
         modifier = Modifier
             .fillMaxWidth()
             .background(backgroundColor)
-            .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.End))
+            .windowInsetsPadding(rememberAppSystemBarsInsets().only(WindowInsetsSides.Top + WindowInsetsSides.End))
             .padding(horizontal = 16.dp)
             .padding(top = 14.dp, bottom = 10.dp)
     ) {

@@ -498,9 +498,11 @@ fun PalettePickerScreen(
         )
     }
 
+    val appSystemBars = com.cgens67.avidtune.rememberAppSystemBarsInsets()
     Scaffold(
         topBar = {
             TopAppBar(
+                windowInsets = appSystemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                 title = { Text(stringResource(R.string.color_palette), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     AppIconButton(

@@ -144,6 +144,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import com.cgens67.avidtune.rememberAppSystemBarsInsets
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -370,7 +371,7 @@ private fun LibraryFilterPillStrip(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
+            .windowInsetsPadding(rememberAppSystemBarsInsets().only(WindowInsetsSides.Horizontal))
             .horizontalFadingEdge(
                 fadeWidth = 14.dp,
                 fadeStart = scrollState.canScrollBackward,
@@ -3085,8 +3086,9 @@ fun CachePlaylistScreen(
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     val layoutDirection = LocalLayoutDirection.current
 
+    val appSystemBarsInsets = rememberAppSystemBarsInsets()
     val playerBottom = LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding()
-    val systemBottom = WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
+    val systemBottom = appSystemBarsInsets.asPaddingValues().calculateBottomPadding()
     val fabOffset = if (playerBottom > systemBottom) playerBottom - systemBottom else 0.dp
 
     val surfaceColor = MaterialTheme.colorScheme.surface
@@ -3356,6 +3358,7 @@ fun CachePlaylistScreen(
         Scaffold(
             topBar = {
                 TopAppBar(
+                    windowInsets = appSystemBarsInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                     title = {
                         when {
                             selection -> {

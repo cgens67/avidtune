@@ -40,6 +40,7 @@ import coil.compose.AsyncImage
 import com.cgens67.avidtune.LocalDatabase
 import com.cgens67.avidtune.LocalPlayerConnection
 import com.cgens67.avidtune.R
+import com.cgens67.avidtune.rememberAppSystemBarsInsets
 import com.cgens67.avidtune.db.entities.LyricsEntity
 import com.cgens67.avidtune.extensions.togglePlayPause
 import com.cgens67.avidtune.playback.PlayerConnection
@@ -206,10 +207,11 @@ fun SyncLyricsContent(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .systemBarsPadding()
+                .windowInsetsPadding(rememberAppSystemBarsInsets())
         ) {
             // Top Bar
             CenterAlignedTopAppBar(
+                windowInsets = WindowInsets(0, 0, 0, 0),
                 title = {
                     Text(
                         stringResource(R.string.sync_lyrics),

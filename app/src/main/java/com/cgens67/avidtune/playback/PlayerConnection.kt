@@ -823,6 +823,7 @@ class PlayerConnection(
 
     fun setVolume(volume: Float) {
         try {
+            service.cancelVolumeFade()
             val target = activePlayer
             val clampedVolume = volume.coerceIn(0.0f, 1.0f)
             Log.d(TAG, "Setting volume to: $clampedVolume")
@@ -840,6 +841,7 @@ class PlayerConnection(
 
     fun toggleMute() {
         try {
+            service.cancelVolumeFade()
             val target = activePlayer
             val newMuteState = !_isMuted.value
             Log.d(TAG, "Toggling mute to: $newMuteState")
@@ -962,6 +964,7 @@ class PlayerConnection(
     }
 
     override fun onVolumeChanged(volume: Float) {
+        if (service.isFadingVolume()) return
         _volume.value = volume
         _isMuted.value = volume == 0.0f
     }

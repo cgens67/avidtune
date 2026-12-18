@@ -109,6 +109,7 @@ import androidx.compose.runtime.withFrameMillis
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
@@ -118,6 +119,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import com.cgens67.avidtune.rememberAppSystemBarsInsets
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shadow
@@ -1152,10 +1154,11 @@ fun Lyrics(
             }
         }
 
+        val appSystemBarsInsets = rememberAppSystemBarsInsets()
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(WindowInsets.systemBars.asPaddingValues())
+                .padding(appSystemBarsInsets.asPaddingValues())
         ) {
             Box(
                 modifier = Modifier
@@ -1171,9 +1174,7 @@ fun Lyrics(
                         .fillMaxSize()
                 ) {
                     val isPromptOverlayVisible = showLyricsTranslatePrompt && showTranslatePrompt && !isTranslating && !showTranslated && displayedLines.isNotEmpty()
-                    val baseTopPadding = with(LocalDensity.current) {
-                        100.dp + WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-                    }
+                    val baseTopPadding = if (isFullscreen) 64.dp else 100.dp
                     val animatedTopPadding by animateDpAsState(
                         targetValue = if (isPromptOverlayVisible) baseTopPadding + 48.dp else baseTopPadding,
                         animationSpec = tween(250),
@@ -1415,12 +1416,39 @@ fun Lyrics(
 
                     val isDarkBackdrop = textColor.luminance() > 0.5f
 
+                    if (isFullscreen) {
+                        Surface(
+                            onClick = { onNavigateBack?.invoke() },
+                            shape = CircleShape,
+                            color = textColor.copy(alpha = 0.14f),
+                            contentColor = textColor,
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(top = 4.dp)
+                                .size(48.dp)
+                                .testTag("lyrics_v1_back_button")
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    painter = painterResource(R.drawable.arrow_back),
+                                    contentDescription = stringResource(R.string.back),
+                                    tint = textColor,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+                    }
+
                     LyricsTranslatingPillOverlay(
                         visible = isTranslating && displayedLines.isNotEmpty(),
                         isDarkBackdrop = isDarkBackdrop,
                         modifier = Modifier
                             .align(Alignment.TopCenter)
-                            .padding(top = 4.dp, start = 8.dp, end = 8.dp),
+                            .padding(
+                                top = 4.dp,
+                                start = if (isFullscreen) 56.dp else 8.dp,
+                                end = if (isFullscreen) 56.dp else 8.dp
+                            ),
                         tag = "lyrics_v1_translating_indicator"
                     )
 
@@ -1433,7 +1461,11 @@ fun Lyrics(
                         onConfirm = { toggleTranslation() },
                         modifier = Modifier
                             .align(Alignment.TopCenter)
-                            .padding(top = 4.dp, start = 4.dp, end = 4.dp),
+                            .padding(
+                                top = 4.dp,
+                                start = if (isFullscreen) 56.dp else 4.dp,
+                                end = if (isFullscreen) 56.dp else 4.dp
+                            ),
                         promptTag = "lyrics_v1_translate_prompt",
                         dismissTag = "lyrics_v1_translate_dismiss",
                         confirmTag = "lyrics_v1_translate_confirm"
@@ -1961,9 +1993,11 @@ private fun LyricsFullscreenFooter(
                             .clickable {
                                 if (playbackState == androidx.media3.common.Player.STATE_ENDED) {
                                     playerConnection.player.seekTo(0, 0)
-                                    playerConnection.player.playWhenReady = true
+                                    if (!playerConnection.player.playWhenReady) {
+                                        playerConnection.togglePlayPause()
+                                    }
                                 } else {
-                                    if (isPlaying) playerConnection.player.pause() else playerConnection.player.play()
+                                    playerConnection.togglePlayPause()
                                 }
                             }
                     ) {

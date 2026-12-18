@@ -2054,7 +2054,7 @@ private fun FloatingReactionsOverlay(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .navigationBarsPadding(),
+            .windowInsetsPadding(com.cgens67.avidtune.rememberAppSystemBarsInsets().only(WindowInsetsSides.Bottom)),
         contentAlignment = Alignment.BottomCenter
     ) {
         activeReactions.forEach { reaction ->
@@ -2766,6 +2766,7 @@ fun MusicTogetherScreen(
             }
 
             TopAppBar(
+                windowInsets = com.cgens67.avidtune.rememberAppSystemBarsInsets().only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                 title = { Text(stringResource(R.string.music_together)) },
                 navigationIcon = {
                     AtIconButton(onClick = handleBack, onLongClick = { handleBack(); navController.backToMain() }) {
@@ -4335,7 +4336,7 @@ private fun SearchAndRequestTrackDialog(
                 .fillMaxHeight(0.85f)
                 .nestedScroll(nestedScrollConnection)
                 .imePadding()
-                .navigationBarsPadding()
+                .windowInsetsPadding(com.cgens67.avidtune.rememberAppSystemBarsInsets().only(WindowInsetsSides.Bottom))
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 20.dp)
         ) {

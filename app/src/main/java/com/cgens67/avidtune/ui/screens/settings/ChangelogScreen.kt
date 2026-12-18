@@ -499,10 +499,12 @@ fun ChangelogScreen(
         searchQuery = ""
     }
 
+    val appSystemBars = com.cgens67.avidtune.rememberAppSystemBarsInsets()
     Scaffold(
         modifier = Modifier
             .fillMaxSize()
             .nestedScroll(scrollBehavior.nestedScrollConnection),
+        contentWindowInsets = appSystemBars,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
         topBar = {
             AnimatedContent(
@@ -554,11 +556,13 @@ fun ChangelogScreen(
                         onExpandedChange = {},
                         modifier = Modifier
                             .fillMaxWidth()
+                            .windowInsetsPadding(appSystemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
                             .padding(horizontal = 16.dp)
                             .padding(top = 8.dp, bottom = 4.dp)
                     ) {}
                 } else {
                     LargeTopAppBar(
+                        windowInsets = appSystemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                         title = { 
                             Text(
                                 text = stringResource(R.string.Changelog),

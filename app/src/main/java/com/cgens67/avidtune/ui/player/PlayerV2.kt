@@ -8,15 +8,18 @@
 package com.cgens67.avidtune.ui.player
 
 import android.content.res.Configuration
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -39,15 +42,28 @@ import androidx.compose.material3.SliderColors
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.CompositingStrategy as LayerCompositingStrategy
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -55,6 +71,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
@@ -86,6 +103,7 @@ import com.cgens67.avidtune.extensions.togglePlayPause
 import com.cgens67.avidtune.extensions.toggleRepeatMode
 import com.cgens67.avidtune.models.MediaMetadata
 import com.cgens67.avidtune.models.toMediaMetadata
+import com.cgens67.avidtune.rememberAppSystemBarsInsets
 import com.cgens67.avidtune.together.TogetherRole
 import com.cgens67.avidtune.together.TogetherSessionState
 import com.cgens67.avidtune.ui.component.*
@@ -115,6 +133,234 @@ internal sealed interface CachedEpisodeHost {
 
 internal val explicitStatusCache = ConcurrentHashMap<String, Boolean>()
 internal val episodeHostCache = ConcurrentHashMap<String, CachedEpisodeHost>()
+
+private const val V2_CHROME_ALPHA_DROP = 0.14f
+private val V2VibrantChromeInk = Color(0xFF9E9E9E).copy(alpha = 1f - V2_CHROME_ALPHA_DROP)
+private val V2BrightChromeInk = Color(0xFFAEAEAE)
+private const val V2_VIBRANT_CHROME_FLOOR = 0.12f
+
+private fun v2Ink(lightInk: Boolean, baseAlpha: Float = 1f): Color =
+    (if (lightInk) Color.White else Color.Black).copy(alpha = baseAlpha.coerceIn(0f, 1f))
+
+private fun v2ChromeBlendMode(): BlendMode =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) BlendMode.ColorDodge else BlendMode.Plus
+
+private fun Modifier.v2AdditiveChrome(
+    enabled: Boolean,
+    inkColor: Color = V2BrightChromeInk,
+): Modifier {
+    if (!enabled) return this
+    return this.drawWithCache {
+        val chromeLayer = obtainGraphicsLayer().apply {
+            compositingStrategy = LayerCompositingStrategy.Offscreen
+            colorFilter = ColorFilter.tint(inkColor, BlendMode.SrcIn)
+            blendMode = v2ChromeBlendMode()
+        }
+        onDrawWithContent {
+            chromeLayer.record {
+                this@onDrawWithContent.drawContent()
+            }
+            drawLayer(chromeLayer)
+        }
+    }
+}
+
+private fun Modifier.v2VibrantChrome(
+    enabled: Boolean,
+    inkColor: Color = V2VibrantChromeInk,
+    floorAlpha: Float = V2_VIBRANT_CHROME_FLOOR,
+): Modifier {
+    if (!enabled) return this
+    return this.drawWithCache {
+        val floorLayer = if (floorAlpha > 0f) {
+            obtainGraphicsLayer().apply {
+                compositingStrategy = LayerCompositingStrategy.Offscreen
+                colorFilter = ColorFilter.tint(Color.White.copy(alpha = floorAlpha), BlendMode.SrcIn)
+            }
+        } else {
+            null
+        }
+        val chromeLayer = obtainGraphicsLayer().apply {
+            compositingStrategy = LayerCompositingStrategy.Offscreen
+            colorFilter = ColorFilter.tint(inkColor, BlendMode.SrcIn)
+            blendMode = v2ChromeBlendMode()
+        }
+        onDrawWithContent {
+            if (floorLayer != null) {
+                floorLayer.record {
+                    this@onDrawWithContent.drawContent()
+                }
+                drawLayer(floorLayer)
+            }
+            chromeLayer.record {
+                this@onDrawWithContent.drawContent()
+            }
+            drawLayer(chromeLayer)
+        }
+    }
+}
+
+@Composable
+private fun PlayerV2CircleGlyph(
+    painter: Painter,
+    contentDescription: String,
+    onClick: () -> Unit,
+    lightInk: Boolean,
+    useChrome: Boolean,
+    immersiveArtwork: Boolean,
+    modifier: Modifier = Modifier,
+    visualSize: Dp = 36.dp,
+    iconSize: Dp = 20.dp,
+    tintOverride: Color? = null,
+    containerOverride: Color? = null,
+    enabled: Boolean = true,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.86f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "v2CircleGlyphScale",
+    )
+    val containerColor = containerOverride ?: when {
+        immersiveArtwork -> Color.Black.copy(alpha = 0.28f)
+        useChrome -> Color.White.copy(alpha = 0.14f)
+        lightInk -> Color.White.copy(alpha = 0.12f)
+        else -> MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.82f)
+    }
+    val glyphTint = tintOverride ?: v2Ink(lightInk, if (immersiveArtwork) 0.94f else 0.90f)
+    val applyChrome = useChrome && tintOverride == null
+
+    Box(
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .size(visualSize)
+                .clip(CircleShape)
+                .background(containerColor)
+                .indication(interactionSource, LocalIndication.current),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = painter,
+                contentDescription = contentDescription,
+                tint = glyphTint,
+                modifier = Modifier
+                    .size(iconSize)
+                    .v2VibrantChrome(enabled = applyChrome),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlayerV2BottomGlyph(
+    painter: Painter,
+    contentDescription: String,
+    active: Boolean,
+    onClick: () -> Unit,
+    lightInk: Boolean,
+    useChrome: Boolean,
+    immersiveArtwork: Boolean,
+    modifier: Modifier = Modifier,
+    tileSize: Dp = 40.dp,
+    iconSize: Dp = 24.dp,
+    enabled: Boolean = true,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.86f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "v2BottomGlyphScale",
+    )
+    val activeTileColor = when {
+        immersiveArtwork -> Color.White.copy(alpha = 0.90f)
+        useChrome -> Color.White.copy(alpha = 0.84f)
+        lightInk -> Color.White.copy(alpha = 0.86f)
+        else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f)
+    }
+    val inactiveTint = v2Ink(
+        lightInk = lightInk,
+        baseAlpha = when {
+            !enabled -> 0.38f
+            immersiveArtwork -> 0.82f
+            else -> 0.72f
+        },
+    )
+
+    Box(
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .size(tileSize)
+                .clip(RoundedCornerShape(12.dp))
+                .indication(interactionSource, LocalIndication.current)
+                .then(
+                    if (active) {
+                        Modifier
+                            .graphicsLayer {
+                                compositingStrategy = CompositingStrategy.Offscreen
+                            }
+                            .drawWithContent {
+                                drawContent()
+                                drawRoundRect(
+                                    color = activeTileColor,
+                                    cornerRadius = CornerRadius(12.dp.toPx(), 12.dp.toPx()),
+                                    blendMode = BlendMode.SrcOut,
+                                )
+                            }
+                    } else {
+                        Modifier
+                    }
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = painter,
+                contentDescription = contentDescription,
+                tint = if (active) Color.Black else inactiveTint,
+                modifier = Modifier
+                    .size(iconSize)
+                    .v2VibrantChrome(enabled = useChrome && !active),
+            )
+        }
+    }
+}
 
 private fun cleanPlayerArtists(
     artists: List<MediaMetadata.Artist>?,
@@ -1328,6 +1574,9 @@ private fun PlayerV2Landscape(
     val menuState = LocalMenuState.current
     val bottomSheetPageState = LocalBottomSheetPageState.current
     val coverRadius = thumbnailCornerRadius.dp
+    val lightInk = playerBackground != PlayerBackgroundStyle.DEFAULT || isDarkTheme
+    val useChrome = playerBackground != PlayerBackgroundStyle.DEFAULT && playerBackground != PlayerBackgroundStyle.IMMERSIVE_ARTWORK
+    val immersiveArtwork = playerBackground == PlayerBackgroundStyle.IMMERSIVE_ARTWORK
     val isAppleMusicBg = playerBackground == PlayerBackgroundStyle.APPLE_MUSIC || playerBackground == PlayerBackgroundStyle.IMMERSIVE_ARTWORK
     val showsVideo = rememberShowsMusicVideo(mediaMetadata)
     var videoRendered by remember(mediaMetadata?.id) { mutableStateOf(false) }
@@ -1379,7 +1628,7 @@ private fun PlayerV2Landscape(
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.systemBars)
+                .windowInsetsPadding(rememberAppSystemBarsInsets())
                 .padding(horizontal = 20.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(20.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -1581,22 +1830,24 @@ private fun PlayerV2Landscape(
                         }
 
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            IconButton(
+                            PlayerV2CircleGlyph(
+                                painter = painterResource(if (isLiked) R.drawable.favorite else R.drawable.favorite_border),
+                                contentDescription = if (isLiked) stringResource(R.string.remove_from_library) else stringResource(R.string.add_to_library),
                                 onClick = playerConnection::toggleLike,
-                                modifier = Modifier.size(if (minimalPlayerDesign) 32.dp else 36.dp)
-                            ) {
-                                Icon(
-                                    painter = painterResource(if (isLiked) R.drawable.favorite else R.drawable.favorite_border),
-                                    contentDescription = null,
-                                    tint = if (isLiked) MaterialTheme.colorScheme.error else buttonAccentColor,
-                                    modifier = Modifier.size(if (minimalPlayerDesign) 20.dp else 22.dp)
-                                )
-                            }
+                                lightInk = lightInk,
+                                useChrome = useChrome,
+                                immersiveArtwork = immersiveArtwork,
+                                visualSize = if (minimalPlayerDesign) 32.dp else 36.dp,
+                                iconSize = if (minimalPlayerDesign) 18.dp else 20.dp,
+                                tintOverride = if (isLiked) MaterialTheme.colorScheme.error else null,
+                            )
 
-                            IconButton(
+                            PlayerV2CircleGlyph(
+                                painter = painterResource(R.drawable.more_horiz),
+                                contentDescription = stringResource(R.string.more_options),
                                 onClick = {
                                     menuState.show {
                                         PlayerMenu(
@@ -1616,16 +1867,32 @@ private fun PlayerV2Landscape(
                                         )
                                     }
                                 },
-                                modifier = Modifier.size(if (minimalPlayerDesign) 32.dp else 36.dp)
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.more_horiz),
-                                    contentDescription = stringResource(R.string.more_options),
-                                    tint = buttonAccentColor,
-                                    modifier = Modifier.size(if (minimalPlayerDesign) 20.dp else 22.dp)
-                                )
-                            }
+                                lightInk = lightInk,
+                                useChrome = useChrome,
+                                immersiveArtwork = immersiveArtwork,
+                                visualSize = if (minimalPlayerDesign) 32.dp else 36.dp,
+                                iconSize = if (minimalPlayerDesign) 18.dp else 20.dp,
+                            )
                         }
+                    }
+
+                    val titleShadow = if (immersiveArtwork) {
+                        Shadow(
+                            color = Color.Black.copy(alpha = 0.45f),
+                            offset = Offset(0f, 1.5f),
+                            blurRadius = 6f,
+                        )
+                    } else {
+                        Shadow.None
+                    }
+                    val artistShadow = if (immersiveArtwork) {
+                        Shadow(
+                            color = Color.Black.copy(alpha = 0.40f),
+                            offset = Offset(0f, 1f),
+                            blurRadius = 4f,
+                        )
+                    } else {
+                        Shadow.None
                     }
 
                     Column(
@@ -1659,10 +1926,14 @@ private fun PlayerV2Landscape(
                         }
                         FadingMarqueeText(
                             text = mediaMetadata?.title ?: stringResource(R.string.unknown),
-                            style = (if (minimalPlayerDesign) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge).copy(fontWeight = FontWeight.Bold),
-                            color = adaptivePrimary,
+                            style = (if (minimalPlayerDesign) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge).copy(
+                                fontWeight = FontWeight.Bold,
+                                shadow = titleShadow,
+                            ),
+                            color = if (lightInk) v2Ink(true, if (immersiveArtwork) 0.96f else 1f) else adaptivePrimary,
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
                                 .clickable {
                                     if (com.cgens67.avidtune.local.isLocalMediaId(mediaMetadata?.id)) {
                                         val localAlbumTitle = mediaMetadata?.album?.title?.takeIf { it.isNotBlank() }
@@ -1682,19 +1953,25 @@ private fun PlayerV2Landscape(
                                         }
                                     }
                                 }
+                                .v2AdditiveChrome(enabled = useChrome, inkColor = V2BrightChromeInk)
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         PlayerV2ArtistDisplay(
                             artists = mediaMetadata?.artists.orEmpty(),
                             isExplicit = mediaMetadata?.explicit == true,
-                            textStyle = if (minimalPlayerDesign) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
-                            color = adaptiveSecondary,
+                            textStyle = (if (minimalPlayerDesign) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium).copy(
+                                fontWeight = FontWeight.Medium,
+                                shadow = artistShadow,
+                            ),
+                            color = if (lightInk) v2Ink(true, if (immersiveArtwork) 0.84f else 0.78f) else adaptiveSecondary,
                             state = state,
                             navController = navController,
                             onShowArtistChooser = onShowArtistChooser,
                             mediaId = mediaMetadata?.id,
-                            iconSize = if (minimalPlayerDesign) 14.dp else 16.dp,
-                            modifier = Modifier.fillMaxWidth()
+                            iconSize = if (minimalPlayerDesign) 14.dp else 15.dp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .v2VibrantChrome(enabled = useChrome)
                         )
                     }
 
@@ -1914,55 +2191,70 @@ private fun PlayerV2Landscape(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         val isQueueActive = playerState == PlayerInternalState.QUEUE
-                        IconButton(onClick = { onPlayerStateChange(if (isQueueActive) PlayerInternalState.COVER else PlayerInternalState.QUEUE) }) {
-                            Icon(
-                                painter = painterResource(R.drawable.queue_music),
-                                contentDescription = stringResource(R.string.queue),
-                                tint = if (isQueueActive) buttonAccentColor else secondaryButtonColor,
-                                modifier = Modifier.size(if (minimalPlayerDesign) 22.dp else 24.dp)
-                            )
-                        }
+                        PlayerV2BottomGlyph(
+                            painter = painterResource(R.drawable.queue_music),
+                            contentDescription = stringResource(R.string.queue),
+                            active = isQueueActive,
+                            onClick = { onPlayerStateChange(if (isQueueActive) PlayerInternalState.COVER else PlayerInternalState.QUEUE) },
+                            lightInk = lightInk,
+                            useChrome = useChrome,
+                            immersiveArtwork = immersiveArtwork,
+                            tileSize = if (minimalPlayerDesign) 34.dp else 38.dp,
+                            iconSize = if (minimalPlayerDesign) 20.dp else 22.dp,
+                        )
 
                         val isLyricsActive = playerState == PlayerInternalState.LYRICS
-                        IconButton(onClick = { onPlayerStateChange(if (isLyricsActive) PlayerInternalState.COVER else PlayerInternalState.LYRICS) }) {
-                            Icon(
-                                painter = painterResource(R.drawable.lyrics),
-                                contentDescription = stringResource(R.string.lyrics),
-                                tint = if (isLyricsActive) buttonAccentColor else secondaryButtonColor,
-                                modifier = Modifier.size(if (minimalPlayerDesign) 22.dp else 24.dp)
-                            )
-                        }
+                        PlayerV2BottomGlyph(
+                            painter = painterResource(R.drawable.lyrics),
+                            contentDescription = stringResource(R.string.lyrics),
+                            active = isLyricsActive,
+                            onClick = { onPlayerStateChange(if (isLyricsActive) PlayerInternalState.COVER else PlayerInternalState.LYRICS) },
+                            lightInk = lightInk,
+                            useChrome = useChrome,
+                            immersiveArtwork = immersiveArtwork,
+                            tileSize = if (minimalPlayerDesign) 34.dp else 38.dp,
+                            iconSize = if (minimalPlayerDesign) 20.dp else 22.dp,
+                        )
 
                         if (!mediaMetadata?.id.isNullOrBlank() && !com.cgens67.avidtune.local.isLocalMediaId(mediaMetadata?.id)) {
-                            IconButton(
+                            PlayerV2BottomGlyph(
+                                painter = painterResource(R.drawable.chat_msg),
+                                contentDescription = stringResource(R.string.comments),
+                                active = showCommentsSheet,
                                 onClick = onOpenComments,
-                                modifier = Modifier.testTag("player_v2_comments_button_landscape")
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.chat_msg),
-                                    contentDescription = stringResource(R.string.comments),
-                                    tint = if (showCommentsSheet) buttonAccentColor else secondaryButtonColor,
-                                    modifier = Modifier.size(if (minimalPlayerDesign) 22.dp else 24.dp)
-                                )
-                            }
-                        }
-
-                        IconButton(
-                            onClick = { playerConnection.player.toggleRepeatMode() },
-                            enabled = !isListenTogetherGuest
-                        ) {
-                            Icon(
-                                painter = painterResource(
-                                    when (repeatMode) {
-                                        Player.REPEAT_MODE_ONE -> R.drawable.repeat_one
-                                        else -> R.drawable.repeat
-                                    }
-                                ),
-                                contentDescription = null,
-                                tint = if (repeatMode != Player.REPEAT_MODE_OFF) buttonAccentColor else secondaryButtonColor.copy(alpha = 0.85f),
-                                modifier = Modifier.size(if (minimalPlayerDesign) 22.dp else 24.dp)
+                                lightInk = lightInk,
+                                useChrome = useChrome,
+                                immersiveArtwork = immersiveArtwork,
+                                tileSize = if (minimalPlayerDesign) 34.dp else 38.dp,
+                                iconSize = if (minimalPlayerDesign) 20.dp else 22.dp,
+                                modifier = Modifier.testTag("player_v2_comments_button_landscape"),
                             )
                         }
+
+                        val isRepeatActive = repeatMode != Player.REPEAT_MODE_OFF
+                        PlayerV2BottomGlyph(
+                            painter = painterResource(
+                                when (repeatMode) {
+                                    Player.REPEAT_MODE_ONE -> R.drawable.repeat_one
+                                    else -> R.drawable.repeat
+                                }
+                            ),
+                            contentDescription = stringResource(
+                                when (repeatMode) {
+                                    Player.REPEAT_MODE_ONE -> R.string.repeat_mode_one
+                                    Player.REPEAT_MODE_ALL -> R.string.repeat_mode_all
+                                    else -> R.string.repeat_mode_off
+                                }
+                            ),
+                            active = isRepeatActive,
+                            onClick = { playerConnection.player.toggleRepeatMode() },
+                            lightInk = lightInk,
+                            useChrome = useChrome,
+                            immersiveArtwork = immersiveArtwork,
+                            tileSize = if (minimalPlayerDesign) 34.dp else 38.dp,
+                            iconSize = if (minimalPlayerDesign) 20.dp else 22.dp,
+                            enabled = !isListenTogetherGuest,
+                        )
                     }
                 }
             } else {
@@ -2299,6 +2591,9 @@ private fun PlayerV2Portrait(
 
     val isLiked = currentSong?.song?.liked == true
     val coverRadius = thumbnailCornerRadius.dp
+    val lightInk = playerBackground != PlayerBackgroundStyle.DEFAULT || isDarkTheme
+    val useChrome = playerBackground != PlayerBackgroundStyle.DEFAULT && playerBackground != PlayerBackgroundStyle.IMMERSIVE_ARTWORK
+    val immersiveArtwork = playerBackground == PlayerBackgroundStyle.IMMERSIVE_ARTWORK
     val isAppleMusicBg = playerBackground == PlayerBackgroundStyle.APPLE_MUSIC || playerBackground == PlayerBackgroundStyle.IMMERSIVE_ARTWORK
     val showsVideo = rememberShowsMusicVideo(mediaMetadata)
     var videoRendered by remember(mediaMetadata?.id) { mutableStateOf(false) }
@@ -2352,11 +2647,12 @@ private fun PlayerV2Portrait(
             )
         }
 
+        val appSystemBars = rememberAppSystemBarsInsets().asPaddingValues()
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = WindowInsets.systemBars.asPaddingValues().calculateTopPadding())
-                .padding(bottom = WindowInsets.systemBars.asPaddingValues().calculateBottomPadding())
+                .padding(top = appSystemBars.calculateTopPadding())
+                .padding(bottom = appSystemBars.calculateBottomPadding())
         ) {
             Column(
                 modifier = Modifier
@@ -2602,6 +2898,25 @@ private fun PlayerV2Portrait(
 
                             Spacer(modifier = Modifier.height(8.dp))
 
+                            val titleShadow = if (immersiveArtwork) {
+                                Shadow(
+                                    color = Color.Black.copy(alpha = 0.45f),
+                                    offset = Offset(0f, 1.5f),
+                                    blurRadius = 6f,
+                                )
+                            } else {
+                                Shadow.None
+                            }
+                            val artistShadow = if (immersiveArtwork) {
+                                Shadow(
+                                    color = Color.Black.copy(alpha = 0.40f),
+                                    offset = Offset(0f, 1f),
+                                    blurRadius = 4f,
+                                )
+                            } else {
+                                Shadow.None
+                            }
+
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -2610,8 +2925,11 @@ private fun PlayerV2Portrait(
                                 Column(modifier = Modifier.weight(1f)) {
                                     FadingMarqueeText(
                                         text = mediaMetadata?.title ?: stringResource(R.string.unknown),
-                                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = adaptivePrimary,
+                                        style = MaterialTheme.typography.headlineSmall.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            shadow = titleShadow,
+                                        ),
+                                        color = if (lightInk) v2Ink(true, if (immersiveArtwork) 0.96f else 1f) else adaptivePrimary,
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .sharedBounds(
@@ -2621,6 +2939,7 @@ private fun PlayerV2Portrait(
                                                     tween(durationMillis = 500, easing = FastOutSlowInEasing)
                                                 }
                                             )
+                                            .clip(RoundedCornerShape(8.dp))
                                             .clickable {
                                                 if (com.cgens67.avidtune.local.isLocalMediaId(mediaMetadata?.id)) {
                                                     val localAlbumTitle = mediaMetadata?.album?.title?.takeIf { it.isNotBlank() }
@@ -2640,18 +2959,22 @@ private fun PlayerV2Portrait(
                                                     }
                                                 }
                                             }
+                                            .v2AdditiveChrome(enabled = useChrome, inkColor = V2BrightChromeInk)
                                     )
-                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Spacer(modifier = Modifier.height(2.dp))
                                     PlayerV2ArtistDisplay(
                                         artists = mediaMetadata?.artists.orEmpty(),
                                         isExplicit = mediaMetadata?.explicit == true,
-                                        textStyle = MaterialTheme.typography.titleMedium,
-                                        color = adaptiveSecondary,
+                                        textStyle = MaterialTheme.typography.titleMedium.copy(
+                                            fontWeight = FontWeight.Medium,
+                                            shadow = artistShadow,
+                                        ),
+                                        color = if (lightInk) v2Ink(true, if (immersiveArtwork) 0.84f else 0.78f) else adaptiveSecondary,
                                         state = state,
                                         navController = navController,
                                         onShowArtistChooser = onShowArtistChooser,
                                         mediaId = mediaMetadata?.id,
-                                        iconSize = 18.dp,
+                                        iconSize = 15.dp,
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .sharedBounds(
@@ -2661,11 +2984,13 @@ private fun PlayerV2Portrait(
                                                     tween(durationMillis = 500, easing = FastOutSlowInEasing)
                                                 }
                                             )
+                                            .v2VibrantChrome(enabled = useChrome)
                                     )
                                 }
 
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                                     modifier = Modifier.sharedBounds(
                                         rememberSharedContentState(key = "actionButtons"),
                                         animatedVisibilityScope = this@AnimatedContent,
@@ -2674,103 +2999,46 @@ private fun PlayerV2Portrait(
                                         }
                                     )
                                 ) {
-                                    if (minimalPlayerDesign) {
-                                        IconButton(
-                                            onClick = playerConnection::toggleLike,
-                                            modifier = Modifier.size(36.dp)
-                                        ) {
-                                            Icon(
-                                                painter = painterResource(if (isLiked) R.drawable.favorite else R.drawable.favorite_border),
-                                                contentDescription = if (isLiked) stringResource(R.string.remove_from_library) else stringResource(R.string.add_to_library),
-                                                tint = if (isLiked) MaterialTheme.colorScheme.error else buttonAccentColor,
-                                                modifier = Modifier.size(22.dp)
-                                            )
-                                        }
+                                    PlayerV2CircleGlyph(
+                                        painter = painterResource(if (isLiked) R.drawable.favorite else R.drawable.favorite_border),
+                                        contentDescription = if (isLiked) stringResource(R.string.remove_from_library) else stringResource(R.string.add_to_library),
+                                        onClick = playerConnection::toggleLike,
+                                        lightInk = lightInk,
+                                        useChrome = useChrome,
+                                        immersiveArtwork = immersiveArtwork,
+                                        visualSize = if (minimalPlayerDesign) 36.dp else 40.dp,
+                                        iconSize = if (minimalPlayerDesign) 20.dp else 22.dp,
+                                        tintOverride = if (isLiked) MaterialTheme.colorScheme.error else null,
+                                    )
 
-                                        Spacer(modifier = Modifier.width(4.dp))
-
-                                        IconButton(
-                                            onClick = {
-                                                menuState.show {
-                                                    PlayerMenu(
-                                                        mediaMetadata = mediaMetadata,
-                                                        navController = navController,
-                                                        playerBottomSheetState = state,
-                                                        onShowDetailsDialog = {
-                                                            mediaMetadata?.id?.let {
-                                                                bottomSheetPageState.show {
-                                                                    ShowMediaInfo(it) {
-                                                                        bottomSheetPageState.dismiss()
-                                                                    }
+                                    PlayerV2CircleGlyph(
+                                        painter = painterResource(R.drawable.more_horiz),
+                                        contentDescription = stringResource(R.string.more_options),
+                                        onClick = {
+                                            menuState.show {
+                                                PlayerMenu(
+                                                    mediaMetadata = mediaMetadata,
+                                                    navController = navController,
+                                                    playerBottomSheetState = state,
+                                                    onShowDetailsDialog = {
+                                                        mediaMetadata?.id?.let {
+                                                            bottomSheetPageState.show {
+                                                                ShowMediaInfo(it) {
+                                                                    bottomSheetPageState.dismiss()
                                                                 }
                                                             }
-                                                        },
-                                                        onDismiss = menuState::dismiss
-                                                    )
-                                                }
-                                            },
-                                            modifier = Modifier.size(36.dp)
-                                        ) {
-                                            Icon(
-                                                painter = painterResource(R.drawable.more_horiz),
-                                                contentDescription = stringResource(R.string.more_options),
-                                                tint = buttonAccentColor,
-                                                modifier = Modifier.size(22.dp)
-                                            )
-                                        }
-                                    } else {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(40.dp)
-                                                .background(tonalPillBgColor, CircleShape),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            IconButton(onClick = playerConnection::toggleLike) {
-                                                Icon(
-                                                    painter = painterResource(if (isLiked) R.drawable.favorite else R.drawable.favorite_border),
-                                                    contentDescription = if (isLiked) stringResource(R.string.remove_from_library) else stringResource(R.string.add_to_library),
-                                                    tint = if (isLiked) MaterialTheme.colorScheme.error else tonalPillContentColor,
+                                                        }
+                                                    },
+                                                    onDismiss = menuState::dismiss
                                                 )
                                             }
-                                        }
-
-                                        Spacer(modifier = Modifier.width(8.dp))
-
-                                        Box(
-                                            modifier = Modifier
-                                                .size(40.dp)
-                                                .background(tonalPillBgColor, CircleShape),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            IconButton(
-                                                onClick = {
-                                                    menuState.show {
-                                                        PlayerMenu(
-                                                            mediaMetadata = mediaMetadata,
-                                                            navController = navController,
-                                                            playerBottomSheetState = state,
-                                                            onShowDetailsDialog = {
-                                                                mediaMetadata?.id?.let {
-                                                                    bottomSheetPageState.show {
-                                                                        ShowMediaInfo(it) {
-                                                                            bottomSheetPageState.dismiss()
-                                                                        }
-                                                                    }
-                                                                }
-                                                            },
-                                                            onDismiss = menuState::dismiss
-                                                        )
-                                                    }
-                                                }
-                                            ) {
-                                                Icon(
-                                                    painter = painterResource(R.drawable.more_vert),
-                                                    contentDescription = stringResource(R.string.more_options),
-                                                    tint = tonalPillContentColor,
-                                                )
-                                            }
-                                        }
-                                    }
+                                        },
+                                        lightInk = lightInk,
+                                        useChrome = useChrome,
+                                        immersiveArtwork = immersiveArtwork,
+                                        visualSize = if (minimalPlayerDesign) 36.dp else 40.dp,
+                                        iconSize = if (minimalPlayerDesign) 20.dp else 22.dp,
+                                    )
                                 }
                             }
                         }
@@ -3320,95 +3588,76 @@ private fun PlayerV2Portrait(
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        val activeTabPill = if (playerButtonsStyle != PlayerButtonsStyle.DEFAULT) tonalPillBgColor else Color.Transparent
                         val isQueueActive = playerState == PlayerInternalState.QUEUE
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(if (isQueueActive) activeTabPill else Color.Transparent),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            IconButton(
-                                onClick = {
-                                    onPlayerStateChange(if (isQueueActive) PlayerInternalState.COVER else PlayerInternalState.QUEUE)
-                                }
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.queue_music),
-                                    contentDescription = stringResource(R.string.queue),
-                                    tint = if (isQueueActive) tonalPillContentColor else secondaryButtonColor,
-                                    modifier = Modifier.size(if (minimalPlayerDesign) 24.dp else 28.dp)
-                                )
-                            }
-                        }
+                        PlayerV2BottomGlyph(
+                            painter = painterResource(R.drawable.queue_music),
+                            contentDescription = stringResource(R.string.queue),
+                            active = isQueueActive,
+                            onClick = {
+                                onPlayerStateChange(if (isQueueActive) PlayerInternalState.COVER else PlayerInternalState.QUEUE)
+                            },
+                            lightInk = lightInk,
+                            useChrome = useChrome,
+                            immersiveArtwork = immersiveArtwork,
+                            tileSize = if (minimalPlayerDesign) 38.dp else 42.dp,
+                            iconSize = if (minimalPlayerDesign) 24.dp else 26.dp,
+                        )
 
                         val isLyricsActive = playerState == PlayerInternalState.LYRICS
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(if (isLyricsActive) activeTabPill else Color.Transparent),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            IconButton(
-                                onClick = {
-                                    onPlayerStateChange(if (isLyricsActive) PlayerInternalState.COVER else PlayerInternalState.LYRICS)
-                                }
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.lyrics),
-                                    contentDescription = stringResource(R.string.lyrics),
-                                    tint = if (isLyricsActive) tonalPillContentColor else secondaryButtonColor,
-                                    modifier = Modifier.size(if (minimalPlayerDesign) 24.dp else 28.dp)
-                                )
-                            }
-                        }
+                        PlayerV2BottomGlyph(
+                            painter = painterResource(R.drawable.lyrics),
+                            contentDescription = stringResource(R.string.lyrics),
+                            active = isLyricsActive,
+                            onClick = {
+                                onPlayerStateChange(if (isLyricsActive) PlayerInternalState.COVER else PlayerInternalState.LYRICS)
+                            },
+                            lightInk = lightInk,
+                            useChrome = useChrome,
+                            immersiveArtwork = immersiveArtwork,
+                            tileSize = if (minimalPlayerDesign) 38.dp else 42.dp,
+                            iconSize = if (minimalPlayerDesign) 24.dp else 26.dp,
+                        )
 
                         if (!mediaMetadata?.id.isNullOrBlank() && !com.cgens67.avidtune.local.isLocalMediaId(mediaMetadata?.id)) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(if (showCommentsSheet) activeTabPill else Color.Transparent),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                IconButton(
-                                    onClick = onOpenComments,
-                                    modifier = Modifier.testTag("player_v2_comments_button")
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.chat_msg),
-                                        contentDescription = stringResource(R.string.comments),
-                                        tint = if (showCommentsSheet) tonalPillContentColor else secondaryButtonColor,
-                                        modifier = Modifier.size(if (minimalPlayerDesign) 24.dp else 28.dp)
-                                    )
-                                }
-                            }
+                            PlayerV2BottomGlyph(
+                                painter = painterResource(R.drawable.chat_msg),
+                                contentDescription = stringResource(R.string.comments),
+                                active = showCommentsSheet,
+                                onClick = onOpenComments,
+                                lightInk = lightInk,
+                                useChrome = useChrome,
+                                immersiveArtwork = immersiveArtwork,
+                                tileSize = if (minimalPlayerDesign) 38.dp else 42.dp,
+                                iconSize = if (minimalPlayerDesign) 24.dp else 26.dp,
+                                modifier = Modifier.testTag("player_v2_comments_button"),
+                            )
                         }
 
                         val repeatMode by playerConnection.repeatMode.collectAsState()
                         val isRepeatActive = repeatMode != Player.REPEAT_MODE_OFF
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(if (isRepeatActive) activeTabPill else Color.Transparent),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            IconButton(
-                                onClick = { playerConnection.player.toggleRepeatMode() },
-                                enabled = !isListenTogetherGuest
-                            ) {
-                                Icon(
-                                    painter = painterResource(
-                                        when (repeatMode) {
-                                            Player.REPEAT_MODE_ONE -> R.drawable.repeat_one
-                                            else -> R.drawable.repeat
-                                        }
-                                    ),
-                                    contentDescription = null,
-                                    tint = if (isRepeatActive) tonalPillContentColor else secondaryButtonColor.copy(alpha = 0.85f),
-                                    modifier = Modifier.size(if (minimalPlayerDesign) 24.dp else 28.dp)
-                                )
-                            }
-                        }
+                        PlayerV2BottomGlyph(
+                            painter = painterResource(
+                                when (repeatMode) {
+                                    Player.REPEAT_MODE_ONE -> R.drawable.repeat_one
+                                    else -> R.drawable.repeat
+                                }
+                            ),
+                            contentDescription = stringResource(
+                                when (repeatMode) {
+                                    Player.REPEAT_MODE_ONE -> R.string.repeat_mode_one
+                                    Player.REPEAT_MODE_ALL -> R.string.repeat_mode_all
+                                    else -> R.string.repeat_mode_off
+                                }
+                            ),
+                            active = isRepeatActive,
+                            onClick = { playerConnection.player.toggleRepeatMode() },
+                            lightInk = lightInk,
+                            useChrome = useChrome,
+                            immersiveArtwork = immersiveArtwork,
+                            tileSize = if (minimalPlayerDesign) 38.dp else 42.dp,
+                            iconSize = if (minimalPlayerDesign) 24.dp else 26.dp,
+                            enabled = !isListenTogetherGuest,
+                        )
                     }
                 }
             }

@@ -61,10 +61,9 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import com.cgens67.avidtune.rememberAppSystemBarsInsets
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -440,8 +439,9 @@ fun BottomSheetPlayer(
         } ?: run { showDetailsDialog = false }
     }
 
+    val appSystemBarsInsets = rememberAppSystemBarsInsets()
     val queueSheetState = rememberBottomSheetState(
-        dismissedBound = QueuePeekHeight + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding(),
+        dismissedBound = QueuePeekHeight + appSystemBarsInsets.asPaddingValues().calculateBottomPadding(),
         expandedBound = state.expandedBound,
     )
 
@@ -675,7 +675,7 @@ fun BottomSheetPlayer(
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
+                        .windowInsetsPadding(appSystemBarsInsets.only(WindowInsetsSides.Horizontal))
                         .padding(bottom = queueSheetState.collapsedBound)
                 ) {
                     Box(
@@ -703,7 +703,7 @@ fun BottomSheetPlayer(
                             .weight(1.1f)
                             .fillMaxHeight()
                             .padding(end = 24.dp)
-                            .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top)),
+                            .windowInsetsPadding(appSystemBarsInsets.only(WindowInsetsSides.Top)),
                     ) {
                         (resolvedV1Metadata ?: mediaMetadata)?.let { currentMetadata ->
                             val queueTitle by playerConnection.queueTitle.collectAsState()
@@ -879,7 +879,7 @@ fun BottomSheetPlayer(
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
-                        .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
+                        .windowInsetsPadding(appSystemBarsInsets.only(WindowInsetsSides.Horizontal))
                         .padding(bottom = queueSheetState.collapsedBound),
                 ) {
                     Box(
@@ -2742,7 +2742,7 @@ private fun PlayerV1Artwork(
             exit = fadeOut(),
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
+                .windowInsetsPadding(rememberAppSystemBarsInsets().only(WindowInsetsSides.Top))
         ) {
             Column(
                 modifier = Modifier.fillMaxSize(),
@@ -2961,7 +2961,7 @@ private fun PlayerV1Artwork(
             modifier = Modifier
                 .align(Alignment.Center)
                 .padding(horizontal = 16.dp)
-                .statusBarsPadding()
+                .windowInsetsPadding(rememberAppSystemBarsInsets().only(WindowInsetsSides.Top))
         ) {
             error?.let { err ->
                 PlaybackError(

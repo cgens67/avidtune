@@ -52,7 +52,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -174,8 +173,9 @@ fun StatsScreen(
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     val horizontalInset = if (isLandscape) 0.dp else 20.dp
 
+    val appSystemBars = com.cgens67.avidtune.rememberAppSystemBarsInsets()
     val playerBottom = LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding()
-    val systemBottom = WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
+    val systemBottom = appSystemBars.asPaddingValues().calculateBottomPadding()
     val fabOffset = if (playerBottom > systemBottom) playerBottom - systemBottom else 0.dp
 
     val indexChips by viewModel.indexChips.collectAsState()
@@ -600,6 +600,7 @@ fun StatsScreen(
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.stats)) },
+                windowInsets = appSystemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                 navigationIcon = {
                     AtIconButton(
                         onClick = navController::navigateUp,
@@ -665,7 +666,7 @@ fun StatsScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
+                        .windowInsetsPadding(appSystemBars.only(WindowInsetsSides.Horizontal))
                         .padding(horizontal = 24.dp),
                     horizontalArrangement = Arrangement.spacedBy(20.dp)
                 ) {

@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.cgens67.avidtune.LocalPlayerAwareWindowInsets
 import com.cgens67.avidtune.R
+import com.cgens67.avidtune.rememberAppSystemBarsInsets
 import com.cgens67.avidtune.ui.utils.backToMain
 
 @ExperimentalMaterial3Api
@@ -88,6 +89,7 @@ fun SettingsTopAppBar(title: String, navController: NavController, scrollBehavio
                 )
             }
         },
+        windowInsets = rememberAppSystemBarsInsets().only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         modifier = Modifier
             .clip(RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp)),
         scrollBehavior = scrollBehavior

@@ -58,6 +58,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import com.cgens67.avidtune.rememberAppSystemBarsInsets
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
@@ -144,7 +145,9 @@ fun AboutScreen(
 ) {
     val uriHandler = LocalUriHandler.current
 
+    val appSystemBarsInsets = rememberAppSystemBarsInsets()
     Scaffold(
+        contentWindowInsets = appSystemBarsInsets,
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             TopAppBar(
@@ -167,6 +170,7 @@ fun AboutScreen(
                         )
                     }
                 },
+                windowInsets = appSystemBarsInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                 scrollBehavior = scrollBehavior,
             )
         },
