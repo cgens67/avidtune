@@ -16,6 +16,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -54,20 +55,22 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.layer.CompositingStrategy as LayerCompositingStrategy
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -143,9 +146,6 @@ private const val V2_VIBRANT_CHROME_FLOOR = 0.12f
 private fun v2Ink(lightInk: Boolean, baseAlpha: Float = 1f): Color =
     (if (lightInk) Color.White else Color.Black).copy(alpha = baseAlpha.coerceIn(0f, 1f))
 
-private fun v2ChromeBlendMode(): BlendMode =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) BlendMode.ColorDodge else BlendMode.Plus
-
 private fun Modifier.v2AdditiveChrome(enabled: Boolean): Modifier =
     if (!enabled) this else this.drawWithCache {
         val layer = obtainGraphicsLayer().apply { blendMode = BlendMode.Plus }
@@ -155,40 +155,26 @@ private fun Modifier.v2AdditiveChrome(enabled: Boolean): Modifier =
         }
     }
 
-private fun Modifier.v2VibrantChrome(
-    enabled: Boolean,
-    inkColor: Color = V2VibrantChromeInk,
-    floorAlpha: Float = V2_VIBRANT_CHROME_FLOOR,
-): Modifier {
-    if (!enabled) return this
-    return this.drawWithCache {
-        val floorLayer = if (floorAlpha > 0f) {
-            obtainGraphicsLayer().apply {
-                compositingStrategy = LayerCompositingStrategy.Offscreen
-                colorFilter = ColorFilter.tint(Color.White.copy(alpha = floorAlpha), BlendMode.SrcIn)
+private fun Modifier.v2VibrantChrome(enabled: Boolean): Modifier =
+    if (!enabled || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+        v2AdditiveChrome(enabled)
+    } else {
+        drawWithCache {
+            val floor = obtainGraphicsLayer().apply {
+                blendMode = BlendMode.Plus
+                alpha = V2_VIBRANT_CHROME_FLOOR // 0.12f
             }
-        } else {
-            null
-        }
-        val chromeLayer = obtainGraphicsLayer().apply {
-            compositingStrategy = LayerCompositingStrategy.Offscreen
-            colorFilter = ColorFilter.tint(inkColor, BlendMode.SrcIn)
-            blendMode = v2ChromeBlendMode()
-        }
-        onDrawWithContent {
-            if (floorLayer != null) {
-                floorLayer.record {
-                    this@onDrawWithContent.drawContent()
-                }
-                drawLayer(floorLayer)
+            val dodge = obtainGraphicsLayer().apply {
+                blendMode = BlendMode.ColorDodge
             }
-            chromeLayer.record {
-                this@onDrawWithContent.drawContent()
+            onDrawWithContent {
+                floor.record { this@onDrawWithContent.drawContent() }
+                dodge.record { this@onDrawWithContent.drawContent() }
+                drawLayer(floor)
+                drawLayer(dodge)
             }
-            drawLayer(chromeLayer)
         }
     }
-}
 
 @Composable
 private fun PlayerV2CircleGlyph(
@@ -260,6 +246,12 @@ private fun PlayerV2CircleGlyph(
     }
 }
 
+private val BOTTOM_ACTION_SIZE = 44.dp
+private val BOTTOM_ICON_SIZE = 24.dp
+private val BOTTOM_ACTIVE_TILE_SIZE = 34.dp
+private val BOTTOM_ACTIVE_TILE_CORNER = 7.dp
+private val PILL_SEGMENT_WIDTH = 62.dp
+
 @Composable
 private fun PlayerV2BottomGlyph(
     painter: Painter,
@@ -270,67 +262,76 @@ private fun PlayerV2BottomGlyph(
     useChrome: Boolean,
     immersiveArtwork: Boolean,
     modifier: Modifier = Modifier,
-    tileSize: Dp = 40.dp,
-    iconSize: Dp = 24.dp,
     enabled: Boolean = true,
 ) {
+    val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.86f else 1f,
+        targetValue = if (isPressed && enabled) 0.88f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMedium,
         ),
         label = "v2BottomGlyphScale",
     )
-    val activeTileColor = when {
-        immersiveArtwork -> Color.White.copy(alpha = 0.90f)
-        useChrome -> Color.White.copy(alpha = 0.84f)
-        lightInk -> Color.White.copy(alpha = 0.86f)
-        else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f)
+    val tileDodged = useChrome && lightInk && !immersiveArtwork
+    val tileColor = when {
+        tileDodged -> V2BrightChromeInk
+        immersiveArtwork -> Color.White.copy(alpha = 0.88f)
+        lightInk -> Color.White.copy(alpha = 0.65f)
+        else -> MaterialTheme.colorScheme.primary
     }
-    val inactiveTint = v2Ink(
-        lightInk = lightInk,
-        baseAlpha = when {
-            !enabled -> 0.38f
-            immersiveArtwork -> 0.82f
-            else -> 0.72f
-        },
-    )
+    val applyInactiveChrome = useChrome && lightInk && !immersiveArtwork
+    val inactiveTint = when {
+        applyInactiveChrome -> V2BrightChromeInk
+        immersiveArtwork -> Color.White.copy(alpha = 0.90f)
+        lightInk -> Color.White.copy(alpha = 0.78f)
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
 
     Box(
         modifier = modifier
             .minimumInteractiveComponentSize()
+            .size(BOTTOM_ACTION_SIZE)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
                 enabled = enabled,
                 role = Role.Button,
-                onClick = onClick,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onClick()
+                },
             ),
         contentAlignment = Alignment.Center,
     ) {
         Box(
             modifier = Modifier
+                .size(BOTTOM_ACTION_SIZE)
                 .graphicsLayer {
                     scaleX = scale
                     scaleY = scale
                 }
-                .size(tileSize)
-                .clip(RoundedCornerShape(12.dp))
-                .indication(interactionSource, LocalIndication.current)
                 .then(
                     if (active) {
-                        Modifier
+                        (if (tileDodged) {
+                            Modifier.v2VibrantChrome(true)
+                        } else {
+                            Modifier
+                        })
                             .graphicsLayer {
                                 compositingStrategy = CompositingStrategy.Offscreen
                             }
                             .drawWithContent {
                                 drawContent()
+                                val side = BOTTOM_ACTIVE_TILE_SIZE.toPx()
+                                val corner = BOTTOM_ACTIVE_TILE_CORNER.toPx()
                                 drawRoundRect(
-                                    color = activeTileColor,
-                                    cornerRadius = CornerRadius(12.dp.toPx(), 12.dp.toPx()),
+                                    color = tileColor,
+                                    topLeft = Offset((size.width - side) / 2f, (size.height - side) / 2f),
+                                    size = Size(side, side),
+                                    cornerRadius = CornerRadius(corner, corner),
                                     blendMode = BlendMode.SrcOut,
                                 )
                             }
@@ -343,10 +344,265 @@ private fun PlayerV2BottomGlyph(
             Icon(
                 painter = painter,
                 contentDescription = contentDescription,
-                tint = if (active) Color.Black else inactiveTint,
+                tint = if (active) {
+                    if (lightInk) Color.White else MaterialTheme.colorScheme.onPrimary
+                } else {
+                    inactiveTint
+                },
                 modifier = Modifier
-                    .size(iconSize)
-                    .v2VibrantChrome(enabled = useChrome && !active),
+                    .size(BOTTOM_ICON_SIZE)
+                    .then(
+                        if (!active) {
+                            Modifier
+                                .v2VibrantChrome(applyInactiveChrome)
+                                .alpha(if (enabled) 1f else 0.38f)
+                        } else {
+                            Modifier
+                        }
+                    ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlayerV2CapsulePill(
+    lightInk: Boolean,
+    immersiveArtwork: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val pillTint = when {
+        immersiveArtwork -> Color.Black.copy(alpha = 0.34f)
+        lightInk -> Color.White.copy(alpha = 0.14f)
+        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f)
+    }
+    val borderBrush = if (lightInk) {
+        Brush.verticalGradient(
+            0f to Color.White.copy(alpha = 0.32f),
+            1f to Color.White.copy(alpha = 0.10f),
+        )
+    } else {
+        Brush.verticalGradient(
+            0f to MaterialTheme.colorScheme.outline.copy(alpha = 0.28f),
+            1f to MaterialTheme.colorScheme.outline.copy(alpha = 0.12f),
+        )
+    }
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .height(BOTTOM_ACTION_SIZE)
+            .clip(CircleShape)
+            .background(pillTint)
+            .border(width = 1.dp, brush = borderBrush, shape = CircleShape)
+            .animateContentSize(
+                animationSpec = spring(
+                    dampingRatio = 0.82f,
+                    stiffness = Spring.StiffnessMediumLow,
+                )
+            ),
+        content = content,
+    )
+}
+
+@Composable
+private fun PlayerV2PillDivider(
+    lightInk: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .width(1.dp)
+            .fillMaxHeight()
+            .background(
+                if (lightInk) Color.White.copy(alpha = 0.20f)
+                else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+            )
+    )
+}
+
+@Composable
+private fun PlayerV2PillSegment(
+    painter: Painter,
+    contentDescription: String,
+    highlighted: Boolean,
+    onClick: () -> Unit,
+    lightInk: Boolean,
+    useChrome: Boolean,
+    immersiveArtwork: Boolean,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val haptic = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed && enabled) 0.90f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "v2PillSegmentScale",
+    )
+    val segmentFill = when {
+        highlighted && immersiveArtwork -> Color.White.copy(alpha = 0.22f)
+        highlighted && lightInk -> Color.White.copy(alpha = 0.16f)
+        highlighted -> MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+        else -> Color.Transparent
+    }
+    val applyChrome = useChrome && lightInk && !immersiveArtwork && !highlighted
+    val iconTint = when {
+        applyChrome -> V2BrightChromeInk
+        !highlighted && immersiveArtwork -> Color.White.copy(alpha = 0.88f)
+        !highlighted && lightInk -> Color.White.copy(alpha = 0.78f)
+        !highlighted -> MaterialTheme.colorScheme.onSurfaceVariant
+        lightInk -> Color.White
+        else -> MaterialTheme.colorScheme.primary
+    }
+
+    Box(
+        modifier = modifier
+            .width(PILL_SEGMENT_WIDTH)
+            .height(BOTTOM_ACTION_SIZE)
+            .background(segmentFill)
+            .alpha(if (enabled) 1f else 0.38f)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onClick()
+                },
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painter = painter,
+            contentDescription = contentDescription,
+            tint = iconTint,
+            modifier = Modifier
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .size(22.dp)
+                .then(if (applyChrome) Modifier.v2VibrantChrome(true) else Modifier),
+        )
+    }
+}
+
+@Composable
+private fun PlayerV2BottomActionRow(
+    mediaMetadata: MediaMetadata?,
+    playerState: PlayerInternalState,
+    onPlayerStateChange: (PlayerInternalState) -> Unit,
+    showCommentsSheet: Boolean,
+    onOpenComments: () -> Unit,
+    repeatMode: Int,
+    onToggleRepeat: () -> Unit,
+    isListenTogetherGuest: Boolean,
+    lightInk: Boolean,
+    useChrome: Boolean,
+    immersiveArtwork: Boolean,
+    commentsTestTag: String,
+    modifier: Modifier = Modifier,
+) {
+    val showComments = !mediaMetadata?.id.isNullOrBlank() &&
+        !com.cgens67.avidtune.local.isLocalMediaId(mediaMetadata?.id)
+    val isQueueActive = playerState == PlayerInternalState.QUEUE
+    val isLyricsActive = playerState == PlayerInternalState.LYRICS
+    val isRepeatActive = repeatMode != Player.REPEAT_MODE_OFF
+
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val centerWidth = if (showComments) PILL_SEGMENT_WIDTH * 2 + 1.dp else BOTTOM_ACTION_SIZE
+        val edgeInset = ((maxWidth - BOTTOM_ACTION_SIZE * 2 - centerWidth) / 4).coerceAtLeast(0.dp)
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = edgeInset),
+            contentAlignment = Alignment.Center,
+        ) {
+            // Left: Lyrics
+            PlayerV2BottomGlyph(
+                painter = painterResource(R.drawable.lyrics),
+                contentDescription = stringResource(R.string.lyrics),
+                active = isLyricsActive,
+                onClick = {
+                    onPlayerStateChange(if (isLyricsActive) PlayerInternalState.COVER else PlayerInternalState.LYRICS)
+                },
+                lightInk = lightInk,
+                useChrome = useChrome,
+                immersiveArtwork = immersiveArtwork,
+                modifier = Modifier.align(Alignment.CenterStart),
+            )
+
+            // Center: [ Comments | Loop ] capsule pill (collapses to standalone Loop when local)
+            val repeatPainter = painterResource(
+                if (repeatMode == Player.REPEAT_MODE_ONE) R.drawable.repeat_one else R.drawable.repeat
+            )
+            val repeatDescription = stringResource(
+                when (repeatMode) {
+                    Player.REPEAT_MODE_ONE -> R.string.repeat_mode_one
+                    Player.REPEAT_MODE_ALL -> R.string.repeat_mode_all
+                    else -> R.string.repeat_mode_off
+                }
+            )
+            if (showComments) {
+                PlayerV2CapsulePill(
+                    lightInk = lightInk,
+                    immersiveArtwork = immersiveArtwork,
+                ) {
+                    PlayerV2PillSegment(
+                        painter = painterResource(R.drawable.chat_msg),
+                        contentDescription = stringResource(R.string.comments),
+                        highlighted = showCommentsSheet,
+                        onClick = onOpenComments,
+                        lightInk = lightInk,
+                        useChrome = useChrome,
+                        immersiveArtwork = immersiveArtwork,
+                        modifier = Modifier.testTag(commentsTestTag),
+                    )
+                    PlayerV2PillDivider(lightInk = lightInk)
+                    PlayerV2PillSegment(
+                        painter = repeatPainter,
+                        contentDescription = repeatDescription,
+                        highlighted = isRepeatActive,
+                        onClick = onToggleRepeat,
+                        lightInk = lightInk,
+                        useChrome = useChrome,
+                        immersiveArtwork = immersiveArtwork,
+                        enabled = !isListenTogetherGuest,
+                    )
+                }
+            } else {
+                PlayerV2BottomGlyph(
+                    painter = repeatPainter,
+                    contentDescription = repeatDescription,
+                    active = isRepeatActive,
+                    onClick = onToggleRepeat,
+                    lightInk = lightInk,
+                    useChrome = useChrome,
+                    immersiveArtwork = immersiveArtwork,
+                    enabled = !isListenTogetherGuest,
+                )
+            }
+
+            // Right: Queue
+            PlayerV2BottomGlyph(
+                painter = painterResource(R.drawable.queue_music),
+                contentDescription = stringResource(R.string.queue),
+                active = isQueueActive,
+                onClick = {
+                    onPlayerStateChange(if (isQueueActive) PlayerInternalState.COVER else PlayerInternalState.QUEUE)
+                },
+                lightInk = lightInk,
+                useChrome = useChrome,
+                immersiveArtwork = immersiveArtwork,
+                modifier = Modifier.align(Alignment.CenterEnd),
             )
         }
     }
@@ -1404,33 +1660,39 @@ fun PlayerV2(
         onTranslatedStateChange = { isLyricsTranslatedV2 = it },
     )
 
+    val v2PlaybackState = PlayerV2PlaybackState(
+        isPlaying = isPlaying,
+        position = position,
+        duration = duration,
+        sliderPosition = sliderPosition,
+        onSliderPositionChange = { sliderPosition = it },
+        onSeekTo = { pos ->
+            playerConnection.player.seekTo(pos)
+            position = pos
+            sliderPosition = null
+        },
+        playerState = playerState,
+        onPlayerStateChange = { playerState = it },
+        controlsVisible = controlsVisible,
+        onToggleControlsVisible = { controlsVisible = !controlsVisible },
+        onShowArtistChooser = onShowArtistChooser,
+        canSkipPrevious = canSkipPrevious,
+        canSkipNext = canSkipNext,
+        isListenTogetherGuest = isListenTogetherGuest,
+        isMuted = isMuted,
+        playerVolume = playerVolume,
+        originLabel = originLabel,
+        queueTitle = queueTitle,
+        currentSkipSegments = currentSkipSegments,
+    )
+
     if (isLandscape) {
         PlayerV2Landscape(
             state = state,
             navController = navController,
             mediaMetadata = displayMetadata,
             currentSong = currentSong,
-            isPlaying = isPlaying,
-            position = position,
-            duration = duration,
-            sliderPosition = sliderPosition,
-            onSliderPositionChange = { sliderPosition = it },
-            onSeekTo = { pos ->
-                playerConnection.player.seekTo(pos)
-                position = pos
-                sliderPosition = null
-            },
-            playerState = playerState,
-            onPlayerStateChange = { playerState = it },
-            onShowArtistChooser = onShowArtistChooser,
-            canSkipPrevious = canSkipPrevious,
-            canSkipNext = canSkipNext,
-            isListenTogetherGuest = isListenTogetherGuest,
-            isMuted = isMuted,
-            playerVolume = playerVolume,
-            originLabel = originLabel,
-            queueTitle = queueTitle,
-            currentSkipSegments = currentSkipSegments,
+            playback = v2PlaybackState,
             preferences = v2Preferences,
             colors = v2Colors,
             lyricsState = v2LandscapeLyricsState,
@@ -1443,29 +1705,7 @@ fun PlayerV2(
             navController = navController,
             mediaMetadata = displayMetadata,
             currentSong = currentSong,
-            isPlaying = isPlaying,
-            position = position,
-            duration = duration,
-            sliderPosition = sliderPosition,
-            onSliderPositionChange = { sliderPosition = it },
-            onSeekTo = { pos ->
-                playerConnection.player.seekTo(pos)
-                position = pos
-                sliderPosition = null
-            },
-            playerState = playerState,
-            onPlayerStateChange = { playerState = it },
-            controlsVisible = controlsVisible,
-            onToggleControlsVisible = { controlsVisible = !controlsVisible },
-            onShowArtistChooser = onShowArtistChooser,
-            canSkipPrevious = canSkipPrevious,
-            canSkipNext = canSkipNext,
-            isListenTogetherGuest = isListenTogetherGuest,
-            isMuted = isMuted,
-            playerVolume = playerVolume,
-            originLabel = originLabel,
-            queueTitle = queueTitle,
-            currentSkipSegments = currentSkipSegments,
+            playback = v2PlaybackState,
             preferences = v2Preferences,
             colors = v2Colors,
             lyricsState = v2PortraitLyricsState,
@@ -1591,35 +1831,58 @@ private data class PlayerV2VideoActions(
     val onOpenComments: () -> Unit = {},
 )
 
+private data class PlayerV2PlaybackState(
+    val isPlaying: Boolean,
+    val position: Long,
+    val duration: Long,
+    val sliderPosition: Long?,
+    val onSliderPositionChange: (Long) -> Unit,
+    val onSeekTo: (Long) -> Unit,
+    val playerState: PlayerInternalState,
+    val onPlayerStateChange: (PlayerInternalState) -> Unit,
+    val controlsVisible: Boolean,
+    val onToggleControlsVisible: () -> Unit,
+    val onShowArtistChooser: (List<MediaMetadata.Artist>) -> Unit,
+    val canSkipPrevious: Boolean,
+    val canSkipNext: Boolean,
+    val isListenTogetherGuest: Boolean,
+    val isMuted: Boolean,
+    val playerVolume: Float,
+    val originLabel: String?,
+    val queueTitle: String?,
+    val currentSkipSegments: List<Pair<Long, Long>>,
+)
+
 @Composable
 private fun PlayerV2Landscape(
     state: BottomSheetState,
     navController: NavController,
     mediaMetadata: MediaMetadata?,
     currentSong: Song?,
-    isPlaying: Boolean,
-    position: Long,
-    duration: Long,
-    sliderPosition: Long?,
-    onSliderPositionChange: (Long) -> Unit,
-    onSeekTo: (Long) -> Unit,
-    playerState: PlayerInternalState,
-    onPlayerStateChange: (PlayerInternalState) -> Unit,
-    onShowArtistChooser: (List<MediaMetadata.Artist>) -> Unit,
-    canSkipPrevious: Boolean,
-    canSkipNext: Boolean,
-    isListenTogetherGuest: Boolean,
-    isMuted: Boolean,
-    playerVolume: Float,
-    originLabel: String?,
-    queueTitle: String?,
-    currentSkipSegments: List<Pair<Long, Long>>,
+    playback: PlayerV2PlaybackState,
     preferences: PlayerV2Preferences,
     colors: PlayerV2Colors,
     lyricsState: PlayerV2LyricsState,
     videoActions: PlayerV2VideoActions,
     modifier: Modifier = Modifier
 ) {
+    val isPlaying = playback.isPlaying
+    val position = playback.position
+    val duration = playback.duration
+    val sliderPosition = playback.sliderPosition
+    val onSliderPositionChange = playback.onSliderPositionChange
+    val onSeekTo = playback.onSeekTo
+    val playerState = playback.playerState
+    val onPlayerStateChange = playback.onPlayerStateChange
+    val onShowArtistChooser = playback.onShowArtistChooser
+    val canSkipPrevious = playback.canSkipPrevious
+    val canSkipNext = playback.canSkipNext
+    val isListenTogetherGuest = playback.isListenTogetherGuest
+    val isMuted = playback.isMuted
+    val playerVolume = playback.playerVolume
+    val originLabel = playback.originLabel
+    val queueTitle = playback.queueTitle
+    val currentSkipSegments = playback.currentSkipSegments
     val sliderStyle = preferences.sliderStyle
     val playerBackground = preferences.playerBackground
     val isDarkTheme = preferences.isDarkTheme
@@ -2282,77 +2545,21 @@ private fun PlayerV2Landscape(
                         }
                     }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = if (minimalPlayerDesign) 2.dp else 4.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val isQueueActive = playerState == PlayerInternalState.QUEUE
-                        PlayerV2BottomGlyph(
-                            painter = painterResource(R.drawable.queue_music),
-                            contentDescription = stringResource(R.string.queue),
-                            active = isQueueActive,
-                            onClick = { onPlayerStateChange(if (isQueueActive) PlayerInternalState.COVER else PlayerInternalState.QUEUE) },
-                            lightInk = lightInk,
-                            useChrome = useChrome,
-                            immersiveArtwork = immersiveArtwork,
-                            tileSize = if (minimalPlayerDesign) 34.dp else 38.dp,
-                            iconSize = if (minimalPlayerDesign) 20.dp else 22.dp,
-                        )
-
-                        val isLyricsActive = playerState == PlayerInternalState.LYRICS
-                        PlayerV2BottomGlyph(
-                            painter = painterResource(R.drawable.lyrics),
-                            contentDescription = stringResource(R.string.lyrics),
-                            active = isLyricsActive,
-                            onClick = { onPlayerStateChange(if (isLyricsActive) PlayerInternalState.COVER else PlayerInternalState.LYRICS) },
-                            lightInk = lightInk,
-                            useChrome = useChrome,
-                            immersiveArtwork = immersiveArtwork,
-                            tileSize = if (minimalPlayerDesign) 34.dp else 38.dp,
-                            iconSize = if (minimalPlayerDesign) 20.dp else 22.dp,
-                        )
-
-                        if (!mediaMetadata?.id.isNullOrBlank() && !com.cgens67.avidtune.local.isLocalMediaId(mediaMetadata?.id)) {
-                            PlayerV2BottomGlyph(
-                                painter = painterResource(R.drawable.chat_msg),
-                                contentDescription = stringResource(R.string.comments),
-                                active = showCommentsSheet,
-                                onClick = onOpenComments,
-                                lightInk = lightInk,
-                                useChrome = useChrome,
-                                immersiveArtwork = immersiveArtwork,
-                                tileSize = if (minimalPlayerDesign) 34.dp else 38.dp,
-                                iconSize = if (minimalPlayerDesign) 20.dp else 22.dp,
-                                modifier = Modifier.testTag("player_v2_comments_button_landscape"),
-                            )
-                        }
-
-                        val isRepeatActive = repeatMode != Player.REPEAT_MODE_OFF
-                        PlayerV2BottomGlyph(
-                            painter = painterResource(
-                                when (repeatMode) {
-                                    Player.REPEAT_MODE_ONE -> R.drawable.repeat_one
-                                    else -> R.drawable.repeat
-                                }
-                            ),
-                            contentDescription = stringResource(
-                                when (repeatMode) {
-                                    Player.REPEAT_MODE_ONE -> R.string.repeat_mode_one
-                                    Player.REPEAT_MODE_ALL -> R.string.repeat_mode_all
-                                    else -> R.string.repeat_mode_off
-                                }
-                            ),
-                            active = isRepeatActive,
-                            onClick = { playerConnection.player.toggleRepeatMode() },
-                            lightInk = lightInk,
-                            useChrome = useChrome,
-                            immersiveArtwork = immersiveArtwork,
-                            tileSize = if (minimalPlayerDesign) 34.dp else 38.dp,
-                            iconSize = if (minimalPlayerDesign) 20.dp else 22.dp,
-                            enabled = !isListenTogetherGuest,
-                        )
-                    }
+                    PlayerV2BottomActionRow(
+                        mediaMetadata = mediaMetadata,
+                        playerState = playerState,
+                        onPlayerStateChange = onPlayerStateChange,
+                        showCommentsSheet = showCommentsSheet,
+                        onOpenComments = onOpenComments,
+                        repeatMode = repeatMode,
+                        onToggleRepeat = { playerConnection.player.toggleRepeatMode() },
+                        isListenTogetherGuest = isListenTogetherGuest,
+                        lightInk = lightInk,
+                        useChrome = useChrome,
+                        immersiveArtwork = immersiveArtwork,
+                        commentsTestTag = "player_v2_comments_button_landscape",
+                        modifier = Modifier.padding(vertical = if (minimalPlayerDesign) 2.dp else 4.dp),
+                    )
                 }
             } else {
                 Column(
@@ -2626,31 +2833,32 @@ private fun PlayerV2Portrait(
     navController: NavController,
     mediaMetadata: MediaMetadata?,
     currentSong: Song?,
-    isPlaying: Boolean,
-    position: Long,
-    duration: Long,
-    sliderPosition: Long?,
-    onSliderPositionChange: (Long) -> Unit,
-    onSeekTo: (Long) -> Unit,
-    playerState: PlayerInternalState,
-    onPlayerStateChange: (PlayerInternalState) -> Unit,
-    controlsVisible: Boolean,
-    onToggleControlsVisible: () -> Unit,
-    onShowArtistChooser: (List<MediaMetadata.Artist>) -> Unit,
-    canSkipPrevious: Boolean,
-    canSkipNext: Boolean,
-    isListenTogetherGuest: Boolean,
-    isMuted: Boolean,
-    playerVolume: Float,
-    originLabel: String?,
-    queueTitle: String?,
-    currentSkipSegments: List<Pair<Long, Long>>,
+    playback: PlayerV2PlaybackState,
     preferences: PlayerV2Preferences,
     colors: PlayerV2Colors,
     lyricsState: PlayerV2LyricsState,
     videoActions: PlayerV2VideoActions,
     modifier: Modifier = Modifier
 ) {
+    val isPlaying = playback.isPlaying
+    val position = playback.position
+    val duration = playback.duration
+    val sliderPosition = playback.sliderPosition
+    val onSliderPositionChange = playback.onSliderPositionChange
+    val onSeekTo = playback.onSeekTo
+    val playerState = playback.playerState
+    val onPlayerStateChange = playback.onPlayerStateChange
+    val controlsVisible = playback.controlsVisible
+    val onToggleControlsVisible = playback.onToggleControlsVisible
+    val onShowArtistChooser = playback.onShowArtistChooser
+    val canSkipPrevious = playback.canSkipPrevious
+    val canSkipNext = playback.canSkipNext
+    val isListenTogetherGuest = playback.isListenTogetherGuest
+    val isMuted = playback.isMuted
+    val playerVolume = playback.playerVolume
+    val originLabel = playback.originLabel
+    val queueTitle = playback.queueTitle
+    val currentSkipSegments = playback.currentSkipSegments
     val sliderStyle = preferences.sliderStyle
     val playerBackground = preferences.playerBackground
     val isDarkTheme = preferences.isDarkTheme
@@ -3710,87 +3918,22 @@ private fun PlayerV2Portrait(
                         }
                     }
 
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(
-                                horizontal = 16.dp,
-                                vertical = if (minimalPlayerDesign) 12.dp else 16.dp
-                            ),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val isQueueActive = playerState == PlayerInternalState.QUEUE
-                        PlayerV2BottomGlyph(
-                            painter = painterResource(R.drawable.queue_music),
-                            contentDescription = stringResource(R.string.queue),
-                            active = isQueueActive,
-                            onClick = {
-                                onPlayerStateChange(if (isQueueActive) PlayerInternalState.COVER else PlayerInternalState.QUEUE)
-                            },
-                            lightInk = lightInk,
-                            useChrome = useChrome,
-                            immersiveArtwork = immersiveArtwork,
-                            tileSize = if (minimalPlayerDesign) 38.dp else 42.dp,
-                            iconSize = if (minimalPlayerDesign) 24.dp else 26.dp,
-                        )
-
-                        val isLyricsActive = playerState == PlayerInternalState.LYRICS
-                        PlayerV2BottomGlyph(
-                            painter = painterResource(R.drawable.lyrics),
-                            contentDescription = stringResource(R.string.lyrics),
-                            active = isLyricsActive,
-                            onClick = {
-                                onPlayerStateChange(if (isLyricsActive) PlayerInternalState.COVER else PlayerInternalState.LYRICS)
-                            },
-                            lightInk = lightInk,
-                            useChrome = useChrome,
-                            immersiveArtwork = immersiveArtwork,
-                            tileSize = if (minimalPlayerDesign) 38.dp else 42.dp,
-                            iconSize = if (minimalPlayerDesign) 24.dp else 26.dp,
-                        )
-
-                        if (!mediaMetadata?.id.isNullOrBlank() && !com.cgens67.avidtune.local.isLocalMediaId(mediaMetadata?.id)) {
-                            PlayerV2BottomGlyph(
-                                painter = painterResource(R.drawable.chat_msg),
-                                contentDescription = stringResource(R.string.comments),
-                                active = showCommentsSheet,
-                                onClick = onOpenComments,
-                                lightInk = lightInk,
-                                useChrome = useChrome,
-                                immersiveArtwork = immersiveArtwork,
-                                tileSize = if (minimalPlayerDesign) 38.dp else 42.dp,
-                                iconSize = if (minimalPlayerDesign) 24.dp else 26.dp,
-                                modifier = Modifier.testTag("player_v2_comments_button"),
-                            )
-                        }
-
-                        val repeatMode by playerConnection.repeatMode.collectAsState()
-                        val isRepeatActive = repeatMode != Player.REPEAT_MODE_OFF
-                        PlayerV2BottomGlyph(
-                            painter = painterResource(
-                                when (repeatMode) {
-                                    Player.REPEAT_MODE_ONE -> R.drawable.repeat_one
-                                    else -> R.drawable.repeat
-                                }
-                            ),
-                            contentDescription = stringResource(
-                                when (repeatMode) {
-                                    Player.REPEAT_MODE_ONE -> R.string.repeat_mode_one
-                                    Player.REPEAT_MODE_ALL -> R.string.repeat_mode_all
-                                    else -> R.string.repeat_mode_off
-                                }
-                            ),
-                            active = isRepeatActive,
-                            onClick = { playerConnection.player.toggleRepeatMode() },
-                            lightInk = lightInk,
-                            useChrome = useChrome,
-                            immersiveArtwork = immersiveArtwork,
-                            tileSize = if (minimalPlayerDesign) 38.dp else 42.dp,
-                            iconSize = if (minimalPlayerDesign) 24.dp else 26.dp,
-                            enabled = !isListenTogetherGuest,
-                        )
-                    }
+                    val repeatMode by playerConnection.repeatMode.collectAsState()
+                    PlayerV2BottomActionRow(
+                        mediaMetadata = mediaMetadata,
+                        playerState = playerState,
+                        onPlayerStateChange = onPlayerStateChange,
+                        showCommentsSheet = showCommentsSheet,
+                        onOpenComments = onOpenComments,
+                        repeatMode = repeatMode,
+                        onToggleRepeat = { playerConnection.player.toggleRepeatMode() },
+                        isListenTogetherGuest = isListenTogetherGuest,
+                        lightInk = lightInk,
+                        useChrome = useChrome,
+                        immersiveArtwork = immersiveArtwork,
+                        commentsTestTag = "player_v2_comments_button",
+                        modifier = Modifier.padding(vertical = if (minimalPlayerDesign) 12.dp else 16.dp),
+                    )
                 }
             }
         }

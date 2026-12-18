@@ -104,3 +104,11 @@
 
 ## Rules for Ktor
 -dontwarn java.lang.management.**
+
+## Prevent R8 from unboxing/flattening PlayerV2 parameter holder classes into a 60+
+## parameter method signature that triggers an ART VerifyError in release builds.
+-keep class com.cgens67.avidtune.ui.player.PlayerV2Colors { *; }
+-keep class com.cgens67.avidtune.ui.player.PlayerV2Preferences { *; }
+-keep class com.cgens67.avidtune.ui.player.PlayerV2LyricsState { *; }
+-keep class com.cgens67.avidtune.ui.player.PlayerV2VideoActions { *; }
+-keep class com.cgens67.avidtune.ui.player.PlayerV2PlaybackState { *; }
