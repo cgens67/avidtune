@@ -111,6 +111,7 @@ import com.cgens67.avidtune.ui.menu.LyricsMenu
 import com.cgens67.avidtune.ui.menu.PlayerMenu
 import com.cgens67.avidtune.ui.menu.ShowMediaInfo
 import com.cgens67.avidtune.ui.screens.CommentSheet
+import com.cgens67.avidtune.ui.screens.settings.PlayerTextAlignment
 import com.cgens67.avidtune.ui.utils.resize
 import com.cgens67.avidtune.utils.makeTimeString
 import com.cgens67.avidtune.utils.rememberEnumPreference
@@ -145,25 +146,14 @@ private fun v2Ink(lightInk: Boolean, baseAlpha: Float = 1f): Color =
 private fun v2ChromeBlendMode(): BlendMode =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) BlendMode.ColorDodge else BlendMode.Plus
 
-private fun Modifier.v2AdditiveChrome(
-    enabled: Boolean,
-    inkColor: Color = V2BrightChromeInk,
-): Modifier {
-    if (!enabled) return this
-    return this.drawWithCache {
-        val chromeLayer = obtainGraphicsLayer().apply {
-            compositingStrategy = LayerCompositingStrategy.Offscreen
-            colorFilter = ColorFilter.tint(inkColor, BlendMode.SrcIn)
-            blendMode = v2ChromeBlendMode()
-        }
+private fun Modifier.v2AdditiveChrome(enabled: Boolean): Modifier =
+    if (!enabled) this else this.drawWithCache {
+        val layer = obtainGraphicsLayer().apply { blendMode = BlendMode.Plus }
         onDrawWithContent {
-            chromeLayer.record {
-                this@onDrawWithContent.drawContent()
-            }
-            drawLayer(chromeLayer)
+            layer.record { this@onDrawWithContent.drawContent() }
+            drawLayer(layer)
         }
     }
-}
 
 private fun Modifier.v2VibrantChrome(
     enabled: Boolean,
@@ -840,6 +830,7 @@ fun PlayerV2ArtistDisplay(
     modifier: Modifier = Modifier,
     mediaId: String? = null,
     iconSize: Dp = 16.dp,
+    centered: Boolean = false,
     marqueeVelocity: Dp = 30.dp,
     marqueeInitialDelay: Int = 2000
 ) {
@@ -913,6 +904,7 @@ fun PlayerV2ArtistDisplay(
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = if (centered) Arrangement.Center else Arrangement.Start,
         modifier = modifier
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -1125,6 +1117,11 @@ fun PlayerV2(
     val showPlayerThumbnailShadow by rememberPreference(ShowPlayerThumbnailShadowKey, defaultValue = false)
     val playerThumbnailShadowElevation by rememberPreference(PlayerThumbnailShadowElevationKey, defaultValue = 8f)
     val hidePlayerThumbnail by rememberPreference(HidePlayerThumbnailKey, false)
+    val swipeThumbnail by rememberPreference(SwipeThumbnailKey, true)
+    val playerTextAlignment by rememberEnumPreference(
+        key = PlayerTextAlignmentKey,
+        defaultValue = PlayerTextAlignment.SIDED
+    )
     val playerButtonsStyle by rememberEnumPreference(
         key = PlayerButtonsStyleKey,
         defaultValue = PlayerButtonsStyle.DEFAULT
@@ -1341,6 +1338,8 @@ fun PlayerV2(
             canSkipPrevious = canSkipPrevious,
             canSkipNext = canSkipNext,
             isListenTogetherGuest = isListenTogetherGuest,
+            swipeThumbnail = swipeThumbnail,
+            playerTextAlignment = playerTextAlignment,
             isMuted = isMuted,
             playerVolume = playerVolume,
             sliderStyle = sliderStyle,
@@ -1403,6 +1402,8 @@ fun PlayerV2(
             canSkipPrevious = canSkipPrevious,
             canSkipNext = canSkipNext,
             isListenTogetherGuest = isListenTogetherGuest,
+            swipeThumbnail = swipeThumbnail,
+            playerTextAlignment = playerTextAlignment,
             isMuted = isMuted,
             playerVolume = playerVolume,
             sliderStyle = sliderStyle,
@@ -1533,6 +1534,8 @@ private fun PlayerV2Landscape(
     canSkipPrevious: Boolean,
     canSkipNext: Boolean,
     isListenTogetherGuest: Boolean,
+    swipeThumbnail: Boolean = true,
+    playerTextAlignment: PlayerTextAlignment = PlayerTextAlignment.SIDED,
     isMuted: Boolean,
     playerVolume: Float,
     sliderStyle: SliderStyle,
@@ -1699,7 +1702,7 @@ private fun PlayerV2Landscape(
                                     )
                                 }
                                 .SwipeGesture(
-                                    enabled = !isListenTogetherGuest,
+                                    enabled = swipeThumbnail && !state.isCollapsed && !isListenTogetherGuest,
                                     onSwipeLeft = { if (canSkipNext) playerConnection.seekToNext() },
                                     onSwipeRight = { if (canSkipPrevious) playerConnection.seekToPrevious() }
                                 )
@@ -1895,16 +1898,17 @@ private fun PlayerV2Landscape(
                         Shadow.None
                     }
 
+                    val isTextCentered = playerTextAlignment == PlayerTextAlignment.CENTER
                     Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.Start
+                        horizontalAlignment = if (isTextCentered) Alignment.CenterHorizontally else Alignment.Start
                     ) {
                         if (!originLabel.isNullOrBlank()) {
                             PlayingFromOriginCaption(
                                 originLabel = originLabel,
                                 playerBackground = playerBackground,
                                 isDarkTheme = isDarkTheme,
-                                textAlign = TextAlign.Start,
+                                textAlign = if (isTextCentered) TextAlign.Center else TextAlign.Start,
                                 onClick = {
                                     navigateFromOriginCaption(
                                         metadata = mediaMetadata,
@@ -1924,55 +1928,65 @@ private fun PlayerV2Landscape(
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                         }
-                        FadingMarqueeText(
-                            text = mediaMetadata?.title ?: stringResource(R.string.unknown),
-                            style = (if (minimalPlayerDesign) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge).copy(
-                                fontWeight = FontWeight.Bold,
-                                shadow = titleShadow,
-                            ),
-                            color = if (lightInk) v2Ink(true, if (immersiveArtwork) 0.96f else 1f) else adaptivePrimary,
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable {
-                                    if (com.cgens67.avidtune.local.isLocalMediaId(mediaMetadata?.id)) {
-                                        val localAlbumTitle = mediaMetadata?.album?.title?.takeIf { it.isNotBlank() }
-                                        if (localAlbumTitle != null) {
-                                            state.collapseSoft()
-                                            navController.navigate(com.cgens67.avidtune.local.localAlbumRoute(localAlbumTitle))
-                                        }
-                                    } else {
-                                        mediaMetadata?.album?.id?.takeIf { it.isNotBlank() }?.let { albumId ->
-                                            state.collapseSoft()
-                                            val dest = if (albumId.startsWith("MPSP")) {
-                                                "online_playlist/$albumId"
-                                            } else {
-                                                "album/$albumId"
+                                .v2AdditiveChrome(enabled = useChrome && lightInk && !immersiveArtwork),
+                            horizontalAlignment = if (isTextCentered) Alignment.CenterHorizontally else Alignment.Start
+                        ) {
+                            FadingMarqueeText(
+                                text = mediaMetadata?.title ?: stringResource(R.string.unknown),
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 21.sp,
+                                    lineHeight = 26.sp,
+                                    shadow = titleShadow,
+                                ),
+                                color = if (lightInk) Color.White else MaterialTheme.colorScheme.onSurface,
+                                centered = isTextCentered,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable {
+                                        if (com.cgens67.avidtune.local.isLocalMediaId(mediaMetadata?.id)) {
+                                            val localAlbumTitle = mediaMetadata?.album?.title?.takeIf { it.isNotBlank() }
+                                            if (localAlbumTitle != null) {
+                                                state.collapseSoft()
+                                                navController.navigate(com.cgens67.avidtune.local.localAlbumRoute(localAlbumTitle))
                                             }
-                                            navController.navigate(dest)
+                                        } else {
+                                            mediaMetadata?.album?.id?.takeIf { it.isNotBlank() }?.let { albumId ->
+                                                state.collapseSoft()
+                                                val dest = if (albumId.startsWith("MPSP")) {
+                                                    "online_playlist/$albumId"
+                                                } else {
+                                                    "album/$albumId"
+                                                }
+                                                navController.navigate(dest)
+                                            }
                                         }
                                     }
-                                }
-                                .v2AdditiveChrome(enabled = useChrome, inkColor = V2BrightChromeInk)
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        PlayerV2ArtistDisplay(
-                            artists = mediaMetadata?.artists.orEmpty(),
-                            isExplicit = mediaMetadata?.explicit == true,
-                            textStyle = (if (minimalPlayerDesign) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium).copy(
-                                fontWeight = FontWeight.Medium,
-                                shadow = artistShadow,
-                            ),
-                            color = if (lightInk) v2Ink(true, if (immersiveArtwork) 0.84f else 0.78f) else adaptiveSecondary,
-                            state = state,
-                            navController = navController,
-                            onShowArtistChooser = onShowArtistChooser,
-                            mediaId = mediaMetadata?.id,
-                            iconSize = if (minimalPlayerDesign) 14.dp else 15.dp,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .v2VibrantChrome(enabled = useChrome)
-                        )
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            PlayerV2ArtistDisplay(
+                                artists = mediaMetadata?.artists.orEmpty(),
+                                isExplicit = mediaMetadata?.explicit == true,
+                                textStyle = MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 16.sp,
+                                    lineHeight = 20.sp,
+                                    shadow = artistShadow,
+                                ),
+                                color = if (immersiveArtwork) Color.White.copy(alpha = 0.84f) else if (lightInk) Color.White.copy(alpha = 0.68f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                state = state,
+                                navController = navController,
+                                onShowArtistChooser = onShowArtistChooser,
+                                mediaId = mediaMetadata?.id,
+                                iconSize = 15.dp,
+                                centered = isTextCentered,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
 
                     Column(modifier = Modifier.fillMaxWidth()) {
@@ -2544,6 +2558,8 @@ private fun PlayerV2Portrait(
     canSkipPrevious: Boolean,
     canSkipNext: Boolean,
     isListenTogetherGuest: Boolean,
+    swipeThumbnail: Boolean = true,
+    playerTextAlignment: PlayerTextAlignment = PlayerTextAlignment.SIDED,
     isMuted: Boolean,
     playerVolume: Float,
     sliderStyle: SliderStyle,
@@ -2791,7 +2807,7 @@ private fun PlayerV2Portrait(
                                                 )
                                             }
                                             .SwipeGesture(
-                                                enabled = !isListenTogetherGuest,
+                                                enabled = swipeThumbnail && !state.isCollapsed && !isListenTogetherGuest,
                                                 onSwipeLeft = { if (canSkipNext) playerConnection.seekToNext() },
                                                 onSwipeRight = { if (canSkipPrevious) playerConnection.seekToPrevious() }
                                             )
@@ -2917,19 +2933,23 @@ private fun PlayerV2Portrait(
                                 Shadow.None
                             }
 
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
+                            val isTextCentered = playerTextAlignment == PlayerTextAlignment.CENTER
+                            val portraitTitleAndArtist: @Composable (Modifier) -> Unit = { colModifier ->
+                                Column(
+                                    modifier = colModifier
+                                        .v2AdditiveChrome(enabled = useChrome && lightInk && !immersiveArtwork),
+                                    horizontalAlignment = if (isTextCentered) Alignment.CenterHorizontally else Alignment.Start
+                                ) {
                                     FadingMarqueeText(
                                         text = mediaMetadata?.title ?: stringResource(R.string.unknown),
-                                        style = MaterialTheme.typography.headlineSmall.copy(
+                                        style = MaterialTheme.typography.titleLarge.copy(
                                             fontWeight = FontWeight.Bold,
+                                            fontSize = 21.sp,
+                                            lineHeight = 26.sp,
                                             shadow = titleShadow,
                                         ),
-                                        color = if (lightInk) v2Ink(true, if (immersiveArtwork) 0.96f else 1f) else adaptivePrimary,
+                                        color = if (lightInk) Color.White else MaterialTheme.colorScheme.onSurface,
+                                        centered = isTextCentered,
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .sharedBounds(
@@ -2959,7 +2979,6 @@ private fun PlayerV2Portrait(
                                                     }
                                                 }
                                             }
-                                            .v2AdditiveChrome(enabled = useChrome, inkColor = V2BrightChromeInk)
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
                                     PlayerV2ArtistDisplay(
@@ -2967,14 +2986,17 @@ private fun PlayerV2Portrait(
                                         isExplicit = mediaMetadata?.explicit == true,
                                         textStyle = MaterialTheme.typography.titleMedium.copy(
                                             fontWeight = FontWeight.Medium,
+                                            fontSize = 16.sp,
+                                            lineHeight = 20.sp,
                                             shadow = artistShadow,
                                         ),
-                                        color = if (lightInk) v2Ink(true, if (immersiveArtwork) 0.84f else 0.78f) else adaptiveSecondary,
+                                        color = if (immersiveArtwork) Color.White.copy(alpha = 0.84f) else if (lightInk) Color.White.copy(alpha = 0.68f) else MaterialTheme.colorScheme.onSurfaceVariant,
                                         state = state,
                                         navController = navController,
                                         onShowArtistChooser = onShowArtistChooser,
                                         mediaId = mediaMetadata?.id,
                                         iconSize = 15.dp,
+                                        centered = isTextCentered,
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .sharedBounds(
@@ -2984,13 +3006,13 @@ private fun PlayerV2Portrait(
                                                     tween(durationMillis = 500, easing = FastOutSlowInEasing)
                                                 }
                                             )
-                                            .v2VibrantChrome(enabled = useChrome)
                                     )
                                 }
-
+                            }
+                            val portraitActionButtons: @Composable () -> Unit = {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(if (isTextCentered) 8.dp else 2.dp),
                                     modifier = Modifier.sharedBounds(
                                         rememberSharedContentState(key = "actionButtons"),
                                         animatedVisibilityScope = this@AnimatedContent,
@@ -3039,6 +3061,26 @@ private fun PlayerV2Portrait(
                                         visualSize = if (minimalPlayerDesign) 36.dp else 40.dp,
                                         iconSize = if (minimalPlayerDesign) 20.dp else 22.dp,
                                     )
+                                }
+                            }
+
+                            if (isTextCentered) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    portraitTitleAndArtist(Modifier.fillMaxWidth())
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    portraitActionButtons()
+                                }
+                            } else {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    portraitTitleAndArtist(Modifier.weight(1f))
+                                    portraitActionButtons()
                                 }
                             }
                         }

@@ -161,6 +161,7 @@ val LastFMUseNowPlaying = booleanPreferencesKey("lastFMUseNowPlaying")
 val AudioOffload = booleanPreferencesKey("audioOffload")
 
 val PlayerTextAlignmentKey = stringPreferencesKey("playerTextAlignment")
+val PlayerTextAlignmentResetDoneKey = booleanPreferencesKey("playerTextAlignmentResetV1")
 
 val SwipeToSongKey = booleanPreferencesKey("SwipeToSong")
 val SwipeToRemoveSongKey = booleanPreferencesKey("SwipeToRemoveSong")

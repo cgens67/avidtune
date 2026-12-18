@@ -26,6 +26,8 @@ import com.cgens67.avidtune.constants.DataSyncIdKey
 import com.cgens67.avidtune.constants.InnerTubeCookieKey
 import com.cgens67.avidtune.constants.LanguageCodeToName
 import com.cgens67.avidtune.constants.MaxImageCacheSizeKey
+import com.cgens67.avidtune.constants.PlayerTextAlignmentKey
+import com.cgens67.avidtune.constants.PlayerTextAlignmentResetDoneKey
 import com.cgens67.avidtune.constants.ProxyEnabledKey
 import com.cgens67.avidtune.constants.ProxyTypeKey
 import com.cgens67.avidtune.constants.ProxyUrlKey
@@ -66,6 +68,14 @@ class App : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        if (dataStore[PlayerTextAlignmentResetDoneKey] != true) {
+            runBlocking(Dispatchers.IO) {
+                dataStore.edit { settings ->
+                    settings.remove(PlayerTextAlignmentKey)
+                    settings[PlayerTextAlignmentResetDoneKey] = true
+                }
+            }
+        }
         GlobalScope.launch(Dispatchers.IO) {
             runCatching { database.cleanupInvalidArtists() }
                 .onFailure { Timber.w(it, "Failed to cleanup invalid artists") }

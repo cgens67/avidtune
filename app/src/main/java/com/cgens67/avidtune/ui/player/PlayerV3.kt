@@ -146,6 +146,8 @@ import com.cgens67.avidtune.constants.CoverResolutionKey
 import com.cgens67.avidtune.constants.DarkModeKey
 import com.cgens67.avidtune.constants.PlayerBackgroundStyle
 import com.cgens67.avidtune.constants.PlayerBackgroundStyleKey
+import com.cgens67.avidtune.constants.PlayerTextAlignmentKey
+import com.cgens67.avidtune.constants.SwipeThumbnailKey
 import com.cgens67.avidtune.extensions.currentMetadata
 import com.cgens67.avidtune.extensions.metadata
 import com.cgens67.avidtune.local.isLocalMediaId
@@ -164,9 +166,11 @@ import com.cgens67.avidtune.ui.component.WavyPlayerSlider
 import com.cgens67.avidtune.ui.menu.PlayerMenu
 import com.cgens67.avidtune.ui.menu.ShowMediaInfo
 import com.cgens67.avidtune.ui.screens.settings.DarkMode
+import com.cgens67.avidtune.ui.screens.settings.PlayerTextAlignment
 import com.cgens67.avidtune.ui.utils.resize
 import com.cgens67.avidtune.utils.makeTimeString
 import com.cgens67.avidtune.utils.rememberEnumPreference
+import com.cgens67.avidtune.utils.rememberPreference
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlin.math.roundToInt
@@ -327,6 +331,13 @@ fun PlayerV3(
         key = CoverResolutionKey,
         defaultValue = CoverResolution.RES_1080
     )
+    val swipeThumbnail by rememberPreference(SwipeThumbnailKey, true)
+    val isSwipeToSkipEnabled = swipeThumbnail && !state.isCollapsed && !playerConnection.isGuestPlaybackRestricted
+    val playerTextAlignment by rememberEnumPreference(
+        key = PlayerTextAlignmentKey,
+        defaultValue = PlayerTextAlignment.SIDED
+    )
+    val isTextCentered = playerTextAlignment == PlayerTextAlignment.CENTER
 
     var thumbnailCornerRadius by remember { mutableFloatStateOf(24f) }
     LaunchedEffect(Unit) {
@@ -434,6 +445,7 @@ fun PlayerV3(
                         isAppleMusicStyle = isAppleMusicStyle,
                         canSkipPrevious = canSkipPrevious,
                         canSkipNext = canSkipNext,
+                        swipeEnabled = isSwipeToSkipEnabled,
                         showSeekFeedback = showSeekFeedback,
                         seekDirectionText = seekDirectionText,
                         onOpenFullscreenLyrics = onOpenFullscreenLyrics,
@@ -555,7 +567,7 @@ fun PlayerV3(
                             originLabel = originLabel,
                             playerBackground = playerBackground,
                             isDarkTheme = isDarkTheme,
-                            textAlign = TextAlign.Start,
+                            textAlign = if (isTextCentered) TextAlign.Center else TextAlign.Start,
                             onClick = {
                                 navigateFromOriginCaption(
                                     metadata = currentMetadata,
@@ -581,7 +593,8 @@ fun PlayerV3(
                         onToggleShuffle = { playerConnection.toggleShuffle() },
                         onOpenFullscreenLyrics = onOpenFullscreenLyrics,
                         navController = navController,
-                        state = state
+                        state = state,
+                        isCentered = isTextCentered,
                     )
                 }
 
@@ -768,6 +781,7 @@ fun PlayerV3(
                         isAppleMusicStyle = isAppleMusicStyle,
                         canSkipPrevious = canSkipPrevious,
                         canSkipNext = canSkipNext,
+                        swipeEnabled = isSwipeToSkipEnabled,
                         showSeekFeedback = showSeekFeedback,
                         seekDirectionText = seekDirectionText,
                         onOpenFullscreenLyrics = onOpenFullscreenLyrics,
@@ -833,7 +847,8 @@ fun PlayerV3(
                 onToggleShuffle = { playerConnection.toggleShuffle() },
                 onOpenFullscreenLyrics = onOpenFullscreenLyrics,
                 navController = navController,
-                state = state
+                state = state,
+                isCentered = isTextCentered,
             )
 
             Spacer(Modifier.height(12.dp))
@@ -937,6 +952,7 @@ private fun ArtworkWithGestureBox(
     isAppleMusicStyle: Boolean,
     canSkipPrevious: Boolean,
     canSkipNext: Boolean,
+    swipeEnabled: Boolean,
     showSeekFeedback: Boolean,
     seekDirectionText: String,
     onOpenFullscreenLyrics: () -> Unit,
@@ -972,7 +988,7 @@ private fun ArtworkWithGestureBox(
                 )
             }
             .SwipeGesture(
-                enabled = true,
+                enabled = swipeEnabled,
                 onSwipeLeft = onSwipeNext,
                 onSwipeRight = onSwipePrevious
             ),
@@ -1051,23 +1067,46 @@ private fun TitleAndSquircleActionsRow(
     onToggleShuffle: () -> Unit,
     onOpenFullscreenLyrics: () -> Unit,
     navController: NavController,
-    state: BottomSheetState
+    state: BottomSheetState,
+    isCentered: Boolean = false,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
+    val isLocalTrack = isLocalMediaId(mediaMetadata?.id)
+    val artistsList = mediaMetadata?.artists.orEmpty()
+    val annotatedArtistString = remember(artistsList, adaptiveSecondary, isLocalTrack) {
+        buildAnnotatedString {
+            artistsList.forEachIndexed { index, artist ->
+                val annotationValue = if (isLocalTrack) artist.name else artist.id.orEmpty()
+                pushStringAnnotation(tag = "artist_$index", annotation = annotationValue)
+                withStyle(SpanStyle(color = adaptiveSecondary, fontSize = 14.sp, fontWeight = FontWeight.Medium)) {
+                    append(artist.name)
+                }
+                pop()
+                if (index != artistsList.lastIndex) {
+                    append(", ")
+                }
+            }
+        }
+    }
+
+    val isExplicit = mediaMetadata?.explicit == true
+    val explicitTransitionState = remember { MutableTransitionState(isExplicit) }
+    LaunchedEffect(isExplicit) {
+        explicitTransitionState.targetState = isExplicit
+    }
+
+    var layoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
+    var clickOffset by remember { mutableStateOf<Offset?>(null) }
+
+    val titleAndArtistColumn: @Composable (Modifier) -> Unit = { colModifier ->
         Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(end = 12.dp)
+            modifier = colModifier,
+            horizontalAlignment = if (isCentered) Alignment.CenterHorizontally else Alignment.Start
         ) {
-            val isLocalTrack = isLocalMediaId(mediaMetadata?.id)
             FadingMarqueeText(
                 text = mediaMetadata?.title ?: stringResource(R.string.unknown),
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                 color = adaptivePrimary,
+                centered = isCentered,
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(
@@ -1096,34 +1135,9 @@ private fun TitleAndSquircleActionsRow(
             )
             Spacer(Modifier.height(3.dp))
 
-            val artistsList = mediaMetadata?.artists.orEmpty()
-            val annotatedArtistString = remember(artistsList, adaptiveSecondary, isLocalTrack) {
-                buildAnnotatedString {
-                    artistsList.forEachIndexed { index, artist ->
-                        val annotationValue = if (isLocalTrack) artist.name else artist.id.orEmpty()
-                        pushStringAnnotation(tag = "artist_$index", annotation = annotationValue)
-                        withStyle(SpanStyle(color = adaptiveSecondary, fontSize = 14.sp, fontWeight = FontWeight.Medium)) {
-                            append(artist.name)
-                        }
-                        pop()
-                        if (index != artistsList.lastIndex) {
-                            append(", ")
-                        }
-                    }
-                }
-            }
-
-            val isExplicit = mediaMetadata?.explicit == true
-            val explicitTransitionState = remember { MutableTransitionState(isExplicit) }
-            LaunchedEffect(isExplicit) {
-                explicitTransitionState.targetState = isExplicit
-            }
-
-            var layoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
-            var clickOffset by remember { mutableStateOf<Offset?>(null) }
-
             Row(
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = if (isCentered) Arrangement.Center else Arrangement.Start,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 AnimatedVisibility(
@@ -1171,7 +1185,7 @@ private fun TitleAndSquircleActionsRow(
 
                 Box(
                     modifier = Modifier
-                        .weight(1f)
+                        .weight(1f, fill = false)
                         .basicMarquee()
                 ) {
                     Text(
@@ -1260,8 +1274,13 @@ private fun TitleAndSquircleActionsRow(
                 }
             }
         }
+    }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val actionsRow: @Composable () -> Unit = {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(if (isCentered) 12.dp else 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             // 1. Like Button
             MorphingSurface(
                 onClick = onToggleLike,
@@ -1309,6 +1328,30 @@ private fun TitleAndSquircleActionsRow(
                     modifier = Modifier.size(20.dp)
                 )
             }
+        }
+    }
+
+    if (isCentered) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            titleAndArtistColumn(Modifier.fillMaxWidth())
+            Spacer(Modifier.height(10.dp))
+            actionsRow()
+        }
+    } else {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            titleAndArtistColumn(
+                Modifier
+                    .weight(1f)
+                    .padding(end = 12.dp)
+            )
+            actionsRow()
         }
     }
 }

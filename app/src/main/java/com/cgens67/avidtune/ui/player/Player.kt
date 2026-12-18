@@ -230,8 +230,9 @@ fun BottomSheetPlayer(
 
     val playerTextAlignment by rememberEnumPreference(
         PlayerTextAlignmentKey,
-        PlayerTextAlignment.CENTER
+        PlayerTextAlignment.SIDED
     )
+    val isPlayerTextCentered = playerTextAlignment == PlayerTextAlignment.CENTER
 
     val minimalPlayerDesign by rememberPreference(MinimalPlayerDesignKey, false)
     val disableBlur by rememberPreference(DisableBlurKey, false)
@@ -716,7 +717,7 @@ fun BottomSheetPlayer(
                                     originLabel = originLabel,
                                     playerBackground = playerBackground,
                                     isDarkTheme = useDarkTheme,
-                                    textAlign = TextAlign.Start,
+                                    textAlign = if (isPlayerTextCentered) TextAlign.Center else TextAlign.Start,
                                     onClick = {
                                         navigateFromOriginCaption(
                                             metadata = currentMetadata,
@@ -736,70 +737,136 @@ fun BottomSheetPlayer(
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                             }
-                            Row(
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = PlayerHorizontalPadding),
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
+                            if (isPlayerTextCentered) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = PlayerHorizontalPadding),
+                                ) {
                                     PlayerTitleSection(
                                         mediaMetadata = currentMetadata,
                                         textBackgroundColor = TextBackgroundColor,
                                         secondaryTextColor = secondaryTextBackgroundColor,
                                         navController = navController,
-                                        state = state
+                                        state = state,
+                                        isCentered = true,
                                     )
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    if (minimalPlayerDesign) {
+                                        PlayerTopActionsV3(
+                                            mediaMetadata = currentMetadata,
+                                            textBackgroundColor = TextBackgroundColor,
+                                            currentSongLiked = currentSongLiked,
+                                            context = context,
+                                            playerConnection = playerConnection,
+                                            onMoreOptions = {
+                                                menuState.show {
+                                                    PlayerMenu(
+                                                        mediaMetadata = currentMetadata,
+                                                        navController = navController,
+                                                        playerBottomSheetState = state,
+                                                        onShowDetailsDialog = { showDetailsDialog = true },
+                                                        onDismiss = menuState::dismiss,
+                                                    )
+                                                }
+                                            }
+                                        )
+                                    } else {
+                                        PlayerTopActionsV4(
+                                            mediaMetadata = currentMetadata,
+                                            textBackgroundColor = TextBackgroundColor,
+                                            currentSongLiked = currentSongLiked,
+                                            onShare = {
+                                                ShareUtils.shareSong(
+                                                    context = context,
+                                                    videoId = currentMetadata.id,
+                                                    title = currentMetadata.title,
+                                                    positionMs = if (isLivePlayback) 0L else position
+                                                )
+                                            },
+                                            onToggleLike = { playerConnection.toggleLike() },
+                                            onMoreOptions = {
+                                                menuState.show {
+                                                    PlayerMenu(
+                                                        mediaMetadata = currentMetadata,
+                                                        navController = navController,
+                                                        playerBottomSheetState = state,
+                                                        onShowDetailsDialog = { showDetailsDialog = true },
+                                                        onDismiss = menuState::dismiss,
+                                                    )
+                                                }
+                                            }
+                                        )
+                                    }
                                 }
+                            } else {
+                                Row(
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = PlayerHorizontalPadding),
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        PlayerTitleSection(
+                                            mediaMetadata = currentMetadata,
+                                            textBackgroundColor = TextBackgroundColor,
+                                            secondaryTextColor = secondaryTextBackgroundColor,
+                                            navController = navController,
+                                            state = state,
+                                            isCentered = false,
+                                        )
+                                    }
 
-                                Spacer(modifier = Modifier.width(12.dp))
+                                    Spacer(modifier = Modifier.width(12.dp))
 
-                                if (minimalPlayerDesign) {
-                                    PlayerTopActionsV3(
-                                        mediaMetadata = currentMetadata,
-                                        textBackgroundColor = TextBackgroundColor,
-                                        currentSongLiked = currentSongLiked,
-                                        context = context,
-                                        playerConnection = playerConnection,
-                                        onMoreOptions = {
-                                            menuState.show {
-                                                PlayerMenu(
-                                                    mediaMetadata = currentMetadata,
-                                                    navController = navController,
-                                                    playerBottomSheetState = state,
-                                                    onShowDetailsDialog = { showDetailsDialog = true },
-                                                    onDismiss = menuState::dismiss,
-                                                )
+                                    if (minimalPlayerDesign) {
+                                        PlayerTopActionsV3(
+                                            mediaMetadata = currentMetadata,
+                                            textBackgroundColor = TextBackgroundColor,
+                                            currentSongLiked = currentSongLiked,
+                                            context = context,
+                                            playerConnection = playerConnection,
+                                            onMoreOptions = {
+                                                menuState.show {
+                                                    PlayerMenu(
+                                                        mediaMetadata = currentMetadata,
+                                                        navController = navController,
+                                                        playerBottomSheetState = state,
+                                                        onShowDetailsDialog = { showDetailsDialog = true },
+                                                        onDismiss = menuState::dismiss,
+                                                    )
+                                                }
                                             }
-                                        }
-                                    )
-                                } else {
-                                    PlayerTopActionsV4(
-                                        mediaMetadata = currentMetadata,
-                                        textBackgroundColor = TextBackgroundColor,
-                                        currentSongLiked = currentSongLiked,
-                                        onShare = {
-                                            ShareUtils.shareSong(
-                                                context = context,
-                                                videoId = currentMetadata.id,
-                                                title = currentMetadata.title,
-                                                positionMs = if (isLivePlayback) 0L else position
-                                            )
-                                        },
-                                        onToggleLike = { playerConnection.toggleLike() },
-                                        onMoreOptions = {
-                                            menuState.show {
-                                                PlayerMenu(
-                                                    mediaMetadata = currentMetadata,
-                                                    navController = navController,
-                                                    playerBottomSheetState = state,
-                                                    onShowDetailsDialog = { showDetailsDialog = true },
-                                                    onDismiss = menuState::dismiss,
+                                        )
+                                    } else {
+                                        PlayerTopActionsV4(
+                                            mediaMetadata = currentMetadata,
+                                            textBackgroundColor = TextBackgroundColor,
+                                            currentSongLiked = currentSongLiked,
+                                            onShare = {
+                                                ShareUtils.shareSong(
+                                                    context = context,
+                                                    videoId = currentMetadata.id,
+                                                    title = currentMetadata.title,
+                                                    positionMs = if (isLivePlayback) 0L else position
                                                 )
+                                            },
+                                            onToggleLike = { playerConnection.toggleLike() },
+                                            onMoreOptions = {
+                                                menuState.show {
+                                                    PlayerMenu(
+                                                        mediaMetadata = currentMetadata,
+                                                        navController = navController,
+                                                        playerBottomSheetState = state,
+                                                        onShowDetailsDialog = { showDetailsDialog = true },
+                                                        onDismiss = menuState::dismiss,
+                                                    )
+                                                }
                                             }
-                                        }
-                                    )
+                                        )
+                                    }
                                 }
                             }
 
@@ -902,70 +969,136 @@ fun BottomSheetPlayer(
                     Spacer(Modifier.height(10.dp))
 
                     (resolvedV1Metadata ?: mediaMetadata)?.let { currentMetadata ->
-                        Row(
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp),
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
+                        if (isPlayerTextCentered) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp),
+                            ) {
                                 PlayerTitleSection(
                                     mediaMetadata = currentMetadata,
                                     textBackgroundColor = TextBackgroundColor,
                                     secondaryTextColor = secondaryTextBackgroundColor,
                                     navController = navController,
-                                    state = state
+                                    state = state,
+                                    isCentered = true,
                                 )
+                                Spacer(modifier = Modifier.height(12.dp))
+                                if (minimalPlayerDesign) {
+                                    PlayerTopActionsV3(
+                                        mediaMetadata = currentMetadata,
+                                        textBackgroundColor = TextBackgroundColor,
+                                        currentSongLiked = currentSongLiked,
+                                        context = context,
+                                        playerConnection = playerConnection,
+                                        onMoreOptions = {
+                                            menuState.show {
+                                                PlayerMenu(
+                                                    mediaMetadata = currentMetadata,
+                                                    navController = navController,
+                                                    playerBottomSheetState = state,
+                                                    onShowDetailsDialog = { showDetailsDialog = true },
+                                                    onDismiss = menuState::dismiss,
+                                                )
+                                            }
+                                        }
+                                    )
+                                } else {
+                                    PlayerTopActionsV4(
+                                        mediaMetadata = currentMetadata,
+                                        textBackgroundColor = TextBackgroundColor,
+                                        currentSongLiked = currentSongLiked,
+                                        onShare = {
+                                            ShareUtils.shareSong(
+                                                context = context,
+                                                videoId = currentMetadata.id,
+                                                title = currentMetadata.title,
+                                                positionMs = if (isLivePlayback) 0L else position
+                                            )
+                                        },
+                                        onToggleLike = { playerConnection.toggleLike() },
+                                        onMoreOptions = {
+                                            menuState.show {
+                                                PlayerMenu(
+                                                    mediaMetadata = currentMetadata,
+                                                    navController = navController,
+                                                    playerBottomSheetState = state,
+                                                    onShowDetailsDialog = { showDetailsDialog = true },
+                                                    onDismiss = menuState::dismiss,
+                                                )
+                                            }
+                                        }
+                                    )
+                                }
                             }
+                        } else {
+                            Row(
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp),
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    PlayerTitleSection(
+                                        mediaMetadata = currentMetadata,
+                                        textBackgroundColor = TextBackgroundColor,
+                                        secondaryTextColor = secondaryTextBackgroundColor,
+                                        navController = navController,
+                                        state = state,
+                                        isCentered = false,
+                                    )
+                                }
 
-                            Spacer(modifier = Modifier.width(12.dp))
+                                Spacer(modifier = Modifier.width(12.dp))
 
-                            if (minimalPlayerDesign) {
-                                PlayerTopActionsV3(
-                                    mediaMetadata = currentMetadata,
-                                    textBackgroundColor = TextBackgroundColor,
-                                    currentSongLiked = currentSongLiked,
-                                    context = context,
-                                    playerConnection = playerConnection,
-                                    onMoreOptions = {
-                                        menuState.show {
-                                            PlayerMenu(
-                                                mediaMetadata = currentMetadata,
-                                                navController = navController,
-                                                playerBottomSheetState = state,
-                                                onShowDetailsDialog = { showDetailsDialog = true },
-                                                onDismiss = menuState::dismiss,
-                                            )
+                                if (minimalPlayerDesign) {
+                                    PlayerTopActionsV3(
+                                        mediaMetadata = currentMetadata,
+                                        textBackgroundColor = TextBackgroundColor,
+                                        currentSongLiked = currentSongLiked,
+                                        context = context,
+                                        playerConnection = playerConnection,
+                                        onMoreOptions = {
+                                            menuState.show {
+                                                PlayerMenu(
+                                                    mediaMetadata = currentMetadata,
+                                                    navController = navController,
+                                                    playerBottomSheetState = state,
+                                                    onShowDetailsDialog = { showDetailsDialog = true },
+                                                    onDismiss = menuState::dismiss,
+                                                )
+                                            }
                                         }
-                                    }
-                                )
-                            } else {
-                                PlayerTopActionsV4(
-                                    mediaMetadata = currentMetadata,
-                                    textBackgroundColor = TextBackgroundColor,
-                                    currentSongLiked = currentSongLiked,
-                                    onShare = {
-                                        ShareUtils.shareSong(
-                                            context = context,
-                                            videoId = currentMetadata.id,
-                                            title = currentMetadata.title,
-                                            positionMs = if (isLivePlayback) 0L else position
-                                        )
-                                    },
-                                    onToggleLike = { playerConnection.toggleLike() },
-                                    onMoreOptions = {
-                                        menuState.show {
-                                            PlayerMenu(
-                                                mediaMetadata = currentMetadata,
-                                                navController = navController,
-                                                playerBottomSheetState = state,
-                                                onShowDetailsDialog = { showDetailsDialog = true },
-                                                onDismiss = menuState::dismiss,
+                                    )
+                                } else {
+                                    PlayerTopActionsV4(
+                                        mediaMetadata = currentMetadata,
+                                        textBackgroundColor = TextBackgroundColor,
+                                        currentSongLiked = currentSongLiked,
+                                        onShare = {
+                                            ShareUtils.shareSong(
+                                                context = context,
+                                                videoId = currentMetadata.id,
+                                                title = currentMetadata.title,
+                                                positionMs = if (isLivePlayback) 0L else position
                                             )
+                                        },
+                                        onToggleLike = { playerConnection.toggleLike() },
+                                        onMoreOptions = {
+                                            menuState.show {
+                                                PlayerMenu(
+                                                    mediaMetadata = currentMetadata,
+                                                    navController = navController,
+                                                    playerBottomSheetState = state,
+                                                    onShowDetailsDialog = { showDetailsDialog = true },
+                                                    onDismiss = menuState::dismiss,
+                                                )
+                                            }
                                         }
-                                    }
-                                )
+                                    )
+                                }
                             }
                         }
 
@@ -1816,6 +1949,7 @@ fun PlayerTitleSection(
     secondaryTextColor: Color = textBackgroundColor.copy(alpha = 0.65f),
     navController: NavController,
     state: BottomSheetState,
+    isCentered: Boolean = false,
 ) {
     val clipboardManager = androidx.compose.ui.platform.LocalClipboardManager.current
     val context = LocalContext.current
@@ -1824,6 +1958,7 @@ fun PlayerTitleSection(
         text = mediaMetadata.title,
         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
         color = textBackgroundColor,
+        centered = isCentered,
         modifier = Modifier
             .fillMaxWidth()
             .combinedClickable(
@@ -1880,6 +2015,7 @@ fun PlayerTitleSection(
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = if (isCentered) Arrangement.Center else Arrangement.Start,
         modifier = Modifier.fillMaxWidth()
     ) {
         AnimatedVisibility(
@@ -1927,7 +2063,7 @@ fun PlayerTitleSection(
 
         Box(
             modifier = Modifier
-                .weight(1f)
+                .weight(1f, fill = false)
                 .basicMarquee()
         ) {
             var layoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }

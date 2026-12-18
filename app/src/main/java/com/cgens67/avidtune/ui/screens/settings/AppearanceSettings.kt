@@ -164,7 +164,7 @@ fun AppearanceSettings(
     val (playerTextAlignment, onPlayerTextAlignmentChange) =
         rememberEnumPreference(
             PlayerTextAlignmentKey,
-            defaultValue = PlayerTextAlignment.CENTER,
+            defaultValue = PlayerTextAlignment.SIDED,
         )
 
     val (darkMode, onDarkModeChange) = rememberEnumPreference(

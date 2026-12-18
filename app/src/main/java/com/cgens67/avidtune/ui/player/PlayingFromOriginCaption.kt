@@ -64,6 +64,7 @@ internal fun FadingMarqueeText(
     style: TextStyle,
     color: Color,
     modifier: Modifier = Modifier,
+    centered: Boolean = false,
     initialDelayMillis: Long = 2000L,
     gapWidth: Dp = 44.dp,
     velocity: Dp = 28.dp,
@@ -94,9 +95,11 @@ internal fun FadingMarqueeText(
                 text = text,
                 style = style,
                 color = color,
+                textAlign = if (centered) TextAlign.Center else TextAlign.Start,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Clip,
+                modifier = if (centered) Modifier.fillMaxWidth() else Modifier,
             )
         } else {
             val gapPx = with(density) { gapWidth.toPx() }
