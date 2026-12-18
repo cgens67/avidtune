@@ -167,11 +167,7 @@ class AlarmActivity : ComponentActivity() {
         val customThemeColor = dataStore.get(CustomThemeColorKey) ?: ThemePalettes.Default.id
         val useSystemFont = dataStore.get(UseSystemFontKey) ?: false
         val appFontStr = dataStore.get(AppFontKey) ?: ""
-        val appFont = if (appFontStr.isNotEmpty()) {
-            runCatching { AppFont.valueOf(appFontStr) }.getOrDefault(AppFont.SYSTEM)
-        } else {
-            if (useSystemFont) AppFont.SYSTEM else AppFont.SF_PRO
-        }
+        val appFont = AppFont.fromPreference(appFontStr, useSystemFont)
 
         setContent {
             val isSystemDark = isSystemInDarkTheme()

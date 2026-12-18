@@ -163,11 +163,7 @@ object ShareUtils {
         val customThemeColor = context.dataStore.get(CustomThemeColorKey) ?: ThemePalettes.Default.id
         val useSystemFont = context.dataStore.get(UseSystemFontKey) ?: false
         val appFontStr = context.dataStore.get(AppFontKey) ?: ""
-        val appFont = if (appFontStr.isNotEmpty()) {
-            runCatching { AppFont.valueOf(appFontStr) }.getOrDefault(AppFont.SYSTEM)
-        } else {
-            if (useSystemFont) AppFont.SYSTEM else AppFont.SF_PRO
-        }
+        val appFont = AppFont.fromPreference(appFontStr, useSystemFont)
 
         val seedPalette: ThemeSeedPalette?
         val themeColor: Color

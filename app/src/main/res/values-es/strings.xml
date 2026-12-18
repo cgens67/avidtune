@@ -1226,7 +1226,7 @@
     <string name="resolution_300">300 × 300 (Mínima)</string>
     <string name="app_font">Fuente de la aplicación</string>
     <string name="font_system">Fuente del sistema</string>
-    <string name="font_sf_pro">SF Pro</string>
+    <string name="font_inter">Inter</string>
     <string name="font_google_sans">Google Sans</string>
     <string name="font_space_grotesk">Space Grotesk</string>
     <string name="last_updated_version">Última actualización: %1$s</string>

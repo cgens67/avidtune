@@ -189,6 +189,11 @@ class App : Application(), ImageLoaderFactory {
             maxRequests = 64
             maxRequestsPerHost = 24
         }
+        val ytimgFallbackOrder = listOf("maxresdefault.jpg", "sddefault.jpg", "hqdefault.jpg", "mqdefault.jpg")
+        val ytimgRegex = Regex(
+            """^(https?://i\d*\.ytimg\.com/vi/)([^/]+)/(maxresdefault\.jpg|sddefault\.jpg|hqdefault\.jpg|mqdefault\.jpg)(\?.*)?$""",
+            RegexOption.IGNORE_CASE,
+        )
         val imageHttpClient = OkHttpClient.Builder()
             .dispatcher(imageDispatcher)
             .connectionPool(ConnectionPool(16, 5, TimeUnit.MINUTES))
@@ -203,6 +208,34 @@ class App : Application(), ImageLoaderFactory {
                             .build()
                     }
                 }
+            }
+            .addInterceptor { chain ->
+                val request = chain.request()
+                val response = chain.proceed(request)
+                if (response.isSuccessful) return@addInterceptor response
+
+                val match = ytimgRegex.find(request.url.toString())
+                if (match == null || (response.code != 404 && response.code != 410)) {
+                    return@addInterceptor response
+                }
+
+                val prefix = match.groupValues[1]
+                val videoId = match.groupValues[2]
+                val startIdx = ytimgFallbackOrder.indexOf(match.groupValues[3].lowercase())
+                if (startIdx == -1 || startIdx >= ytimgFallbackOrder.lastIndex) {
+                    return@addInterceptor response
+                }
+
+                response.close()
+                var lastFailure: okhttp3.Response? = null
+                for (idx in (startIdx + 1) until ytimgFallbackOrder.size) {
+                    lastFailure?.close()
+                    val candidateUrl = "$prefix$videoId/${ytimgFallbackOrder[idx]}"
+                    val candidateResponse = chain.proceed(request.newBuilder().url(candidateUrl).build())
+                    if (candidateResponse.isSuccessful) return@addInterceptor candidateResponse
+                    lastFailure = candidateResponse
+                }
+                lastFailure ?: chain.proceed(request)
             }
             .build()
 

@@ -47,7 +47,26 @@ enum class AppTextSize {
 }
 
 enum class AppFont {
-    SYSTEM, SF_PRO, GOOGLE_SANS, SPACE_GROTESK
+    INTER,
+    SYSTEM,
+    GOOGLE_SANS,
+    SPACE_GROTESK,
+    ;
+
+    companion object {
+        fun fromPreference(storedValue: String?, useSystemFont: Boolean): AppFont {
+            if (storedValue.isNullOrBlank()) {
+                return if (useSystemFont) SYSTEM else INTER
+            }
+            return when (storedValue.trim().uppercase()) {
+                "SF_PRO", "INTER" -> INTER
+                "SYSTEM" -> SYSTEM
+                "GOOGLE_SANS" -> GOOGLE_SANS
+                "SPACE_GROTESK" -> SPACE_GROTESK
+                else -> INTER
+            }
+        }
+    }
 }
 
 val PlayerVersionKey = stringPreferencesKey("playerVersion")

@@ -38,89 +38,88 @@ import kotlinx.coroutines.withContext
 
 val DefaultThemeColor = Color(0xFF4285F4)
 
-val sfProDisplay = FontFamily(
-    Font(R.font.sfprodisplayregular, FontWeight.W400),
-    Font(R.font.sfprodisplaymedium, FontWeight.W500),
-    Font(R.font.sfprodisplaysemibold, FontWeight.W600),
-    Font(R.font.sfprodisplaybold, FontWeight.W700),
-    Font(R.font.sfprodisplaybold, FontWeight.W800),
-    Font(R.font.sfprodisplayheavy, FontWeight.W900),
+val interFontFamily = FontFamily(
+    Font(R.font.inter, FontWeight.W400),
+    Font(R.font.inter_medium, FontWeight.W500),
+    Font(R.font.inter_semibold, FontWeight.W600),
+    Font(R.font.inter_bold, FontWeight.W700),
+    Font(R.font.inter_bold, FontWeight.W800),
+    Font(R.font.inter_heavy, FontWeight.W900),
 )
-val sfProDisplayBold = FontFamily(Font(R.font.sfprodisplaybold))
 
-private fun sfProTypography(default: Typography): Typography = Typography(
+private fun interTypography(default: Typography): Typography = Typography(
     displayLarge = default.displayLarge.copy(
-        fontFamily = sfProDisplay,
+        fontFamily = interFontFamily,
         fontWeight = FontWeight.W800,
         letterSpacing = (-0.5).sp,
     ),
     displayMedium = default.displayMedium.copy(
-        fontFamily = sfProDisplay,
+        fontFamily = interFontFamily,
         fontWeight = FontWeight.W800,
         letterSpacing = (-0.45).sp,
     ),
     displaySmall = default.displaySmall.copy(
-        fontFamily = sfProDisplay,
+        fontFamily = interFontFamily,
         fontWeight = FontWeight.W800,
         letterSpacing = (-0.4).sp,
     ),
     headlineLarge = default.headlineLarge.copy(
-        fontFamily = sfProDisplay,
+        fontFamily = interFontFamily,
         fontWeight = FontWeight.W800,
         letterSpacing = (-0.4).sp,
     ),
     headlineMedium = default.headlineMedium.copy(
-        fontFamily = sfProDisplay,
+        fontFamily = interFontFamily,
         fontWeight = FontWeight.W700,
         letterSpacing = (-0.25).sp,
     ),
     headlineSmall = default.headlineSmall.copy(
-        fontFamily = sfProDisplay,
+        fontFamily = interFontFamily,
         fontWeight = FontWeight.W700,
         letterSpacing = (-0.2).sp,
     ),
     titleLarge = default.titleLarge.copy(
-        fontFamily = sfProDisplay,
+        fontFamily = interFontFamily,
         fontWeight = FontWeight.W700,
         letterSpacing = (-0.2).sp,
     ),
     titleMedium = default.titleMedium.copy(
-        fontFamily = sfProDisplay,
+        fontFamily = interFontFamily,
         fontWeight = FontWeight.W600,
         letterSpacing = 0.05.sp,
     ),
     titleSmall = default.titleSmall.copy(
-        fontFamily = sfProDisplay,
+        fontFamily = interFontFamily,
         fontWeight = FontWeight.W600,
         letterSpacing = 0.05.sp,
     ),
     bodyLarge = default.bodyLarge.copy(
-        fontFamily = sfProDisplay,
+        fontFamily = interFontFamily,
         fontWeight = FontWeight.W400,
         letterSpacing = 0.2.sp,
     ),
     bodyMedium = default.bodyMedium.copy(
-        fontFamily = sfProDisplay,
+        fontFamily = interFontFamily,
         fontWeight = FontWeight.W400,
         letterSpacing = 0.3.sp,
     ),
     bodySmall = default.bodySmall.copy(
-        fontFamily = sfProDisplay,
+        fontFamily = interFontFamily,
         fontWeight = FontWeight.W400,
         letterSpacing = 0.3.sp,
     ),
     labelLarge = default.labelLarge.copy(
-        fontFamily = sfProDisplay,
+        fontFamily = interFontFamily,
         fontWeight = FontWeight.W600,
         letterSpacing = 0.15.sp,
     ),
     labelMedium = default.labelMedium.copy(
-        fontFamily = sfProDisplay,
+        fontFamily = interFontFamily,
         fontWeight = FontWeight.W600,
         letterSpacing = 0.25.sp,
     ),
     labelSmall = default.labelSmall.copy(
-        fontFamily = sfProDisplay,
+        fontFamily = interFontFamily,
         fontWeight = FontWeight.W600,
         letterSpacing = 0.3.sp,
     ),
@@ -228,7 +227,7 @@ fun AvidTuneTheme(
     expressive: Boolean = true,
     themeColor: Color = DefaultThemeColor,
     seedPalette: ThemeSeedPalette? = null,
-    appFont: AppFont = AppFont.SYSTEM,
+    appFont: AppFont = AppFont.INTER,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -275,7 +274,7 @@ fun AvidTuneTheme(
         val default = Typography()
         when (appFont) {
             AppFont.SYSTEM -> default
-            AppFont.SF_PRO -> sfProTypography(default)
+            AppFont.INTER -> interTypography(default)
             AppFont.GOOGLE_SANS, AppFont.SPACE_GROTESK -> {
                 val customFontFamily = if (appFont == AppFont.GOOGLE_SANS) googleSansBold else spaceGroteskBold
                 val titleLetterSpacing = if (appFont == AppFont.GOOGLE_SANS) (-0.4).sp else (-0.5).sp

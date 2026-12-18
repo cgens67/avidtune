@@ -36,8 +36,27 @@ fun String.resize(
         return this.replaceLast(sMatch.value, "${sMatch.groupValues[1]}s${width ?: height}")
     }
 
+    val ytimgMatch = YTD_THUMBNAIL_REGEX.find(this)
+    if (ytimgMatch != null) {
+        val hostPrefix = ytimgMatch.groupValues[1]
+        val videoId = ytimgMatch.groupValues[3]
+        val maxDim = maxOf(width ?: 0, height ?: 0)
+        val preset = when {
+            maxDim >= 720 -> "maxresdefault.jpg"
+            maxDim >= 480 -> "sddefault.jpg"
+            maxDim >= 320 -> "hqdefault.jpg"
+            else -> "mqdefault.jpg"
+        }
+        return "${hostPrefix}vi/$videoId/$preset"
+    }
+
     return this
 }
+
+private val YTD_THUMBNAIL_REGEX = Regex(
+    """^(https?://i\d*\.ytimg\.com/)(vi(?:_webp)?)/([^/]+)/([^/?]+)(\?.*)?$""",
+    RegexOption.IGNORE_CASE,
+)
 
 private fun String.replaceLast(oldValue: String, newValue: String): String {
     val lastIndex = this.lastIndexOf(oldValue)

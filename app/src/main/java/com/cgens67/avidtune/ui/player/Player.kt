@@ -1087,7 +1087,7 @@ fun PlayerBackground(
                         Box(modifier = Modifier.fillMaxSize()) {
                             AsyncImage(
                                 model = ImageRequest.Builder(context)
-                                    .data(thumbnailUrl)
+                                    .data(if (disableBlur) thumbnailUrl.resize(1200, 1200) else thumbnailUrl)
                                     .size(if (disableBlur) 512 else 128)
                                     .allowHardware(true)
                                     .build(),
@@ -1169,7 +1169,7 @@ fun PlayerBackground(
                         Box(modifier = Modifier.fillMaxSize()) {
                             AsyncImage(
                                 model = ImageRequest.Builder(context)
-                                    .data(thumbnailUrl)
+                                    .data(thumbnailUrl.resize(1200, 1200))
                                     .allowHardware(true)
                                     .build(),
                                 contentDescription = null,
@@ -1403,7 +1403,7 @@ fun PlayerBackground(
                                 ) {
                                     AsyncImage(
                                         model = ImageRequest.Builder(context)
-                                            .data(thumbnailUrl)
+                                            .data(thumbnailUrl.resize(1200, 1200))
                                             .crossfade(600)
                                             .allowHardware(true)
                                             .build(),
@@ -1479,7 +1479,7 @@ fun PlayerBackground(
                                 ) {
                                     AsyncImage(
                                         model = ImageRequest.Builder(context)
-                                            .data(thumbnailUrl)
+                                            .data(thumbnailUrl.resize(1200, 1200))
                                             .crossfade(600)
                                             .allowHardware(true)
                                             .build(),

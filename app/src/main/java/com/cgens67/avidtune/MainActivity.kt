@@ -471,11 +471,7 @@ class MainActivity : ComponentActivity() {
             val appFontStr by rememberPreference(AppFontKey, defaultValue = "")
             
             val appFont = remember(useSystemFont, appFontStr) {
-                if (appFontStr.isNotEmpty()) {
-                    try { AppFont.valueOf(appFontStr) } catch(e: Exception) { AppFont.SYSTEM }
-                } else {
-                    if (useSystemFont) AppFont.SYSTEM else AppFont.SF_PRO
-                }
+                AppFont.fromPreference(appFontStr, useSystemFont)
             }
 
             LaunchedEffect(playerConnection, enableDynamicTheme, useDarkTheme, customThemeColor) {

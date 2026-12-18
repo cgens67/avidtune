@@ -137,7 +137,7 @@ import com.cgens67.avidtune.ui.component.ThumbnailCornerRadiusSelectorButton
 import com.cgens67.avidtune.ui.component.WavyPlayerSlider
 import com.cgens67.avidtune.ui.component.highlightSetting
 import com.cgens67.avidtune.ui.theme.googleSansBold
-import com.cgens67.avidtune.ui.theme.sfProDisplay
+import com.cgens67.avidtune.ui.theme.interFontFamily
 import com.cgens67.avidtune.ui.theme.spaceGroteskBold
 import com.cgens67.avidtune.utils.dataStore
 import com.cgens67.avidtune.utils.rememberEnumPreference
@@ -192,11 +192,7 @@ fun AppearanceSettings(
     val (appFontStr, onAppFontStrChange) = rememberPreference(AppFontKey, defaultValue = "")
 
     val appFont = remember(useSystemFont, appFontStr) {
-        if (appFontStr.isNotEmpty()) {
-            try { AppFont.valueOf(appFontStr) } catch (e: Exception) { AppFont.SYSTEM }
-        } else {
-            if (useSystemFont) AppFont.SYSTEM else AppFont.SF_PRO
-        }
+        AppFont.fromPreference(appFontStr, useSystemFont)
     }
 
     val onAppFontChange: (AppFont) -> Unit = { newFont ->
@@ -956,8 +952,8 @@ fun AppFontSelectorButton(
     PreferenceEntry(
         title = { Text(stringResource(R.string.app_font)) },
         description = when (currentFont) {
+            AppFont.INTER -> stringResource(R.string.font_inter)
             AppFont.SYSTEM -> stringResource(R.string.font_system)
-            AppFont.SF_PRO -> stringResource(R.string.font_sf_pro)
             AppFont.GOOGLE_SANS -> stringResource(R.string.font_google_sans)
             AppFont.SPACE_GROTESK -> stringResource(R.string.font_space_grotesk)
         },
@@ -1028,8 +1024,8 @@ fun AppFontBottomSheet(
                 items(fonts) { font ->
                     val isSelected = font == selectedFont
                     val fontFamily = when (font) {
+                        AppFont.INTER -> interFontFamily
                         AppFont.SYSTEM -> FontFamily.Default
-                        AppFont.SF_PRO -> sfProDisplay
                         AppFont.GOOGLE_SANS -> googleSansBold
                         AppFont.SPACE_GROTESK -> spaceGroteskBold
                     }
@@ -1055,8 +1051,8 @@ fun AppFontBottomSheet(
                         )
                         Text(
                             text = when (font) {
+                                AppFont.INTER -> stringResource(R.string.font_inter)
                                 AppFont.SYSTEM -> stringResource(R.string.font_system)
-                                AppFont.SF_PRO -> stringResource(R.string.font_sf_pro)
                                 AppFont.GOOGLE_SANS -> stringResource(R.string.font_google_sans)
                                 AppFont.SPACE_GROTESK -> stringResource(R.string.font_space_grotesk)
                             },

@@ -32,12 +32,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -501,22 +498,26 @@ private fun ContributorsGroup(
     contributors: List<Contributor>,
     onContributorClick: (String) -> Unit,
 ) {
-    val listColors = ListItemDefaults.colors(
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-    )
-
     Column(
-        verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        contributors.forEachIndexed { index, contributor ->
-            SegmentedListItem(
+        contributors.forEach { contributor ->
+            Surface(
                 onClick = { onContributorClick(contributor.profileUrl) },
-                shapes = ListItemDefaults.segmentedShapes(index = index, count = contributors.size),
-                colors = listColors,
+                shape = RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier
-                    .heightIn(min = 64.dp)
+                    .fillMaxWidth()
                     .testTag("about_developer_card"),
-                leadingContent = {
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 68.dp)
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
                     AsyncImage(
                         model = contributor.avatarUrl,
                         contentDescription = contributor.name,
@@ -525,50 +526,58 @@ private fun ContributorsGroup(
                             .size(44.dp)
                             .clip(MaterialShapes.Cookie12Sided.toShape()),
                     )
-                },
-                supportingContent = {
-                    Text(
-                        text = stringResource(contributor.roleRes),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                trailingContent = {
+
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = contributor.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = stringResource(contributor.roleRes),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+
                     Icon(
                         painter = painterResource(R.drawable.arrow_forward),
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(18.dp),
                     )
-                },
-                content = {
-                    Text(
-                        text = contributor.name,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-            )
+                }
+            }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun LicenseCard(onLicenseClick: () -> Unit) {
-    val listColors = ListItemDefaults.colors(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-    )
-
-    SegmentedListItem(
+    Surface(
         onClick = onLicenseClick,
-        shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
-        colors = listColors,
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier
-            .heightIn(min = 64.dp)
+            .fillMaxWidth()
             .testTag("about_license_card"),
-        leadingContent = {
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 68.dp)
+                .padding(horizontal = 20.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
             Box(
                 modifier = Modifier
                     .size(40.dp)
@@ -583,31 +592,36 @@ private fun LicenseCard(onLicenseClick: () -> Unit) {
                     modifier = Modifier.size(20.dp),
                 )
             }
-        },
-        supportingContent = {
-            Text(
-                text = stringResource(R.string.view_license),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
-        trailingContent = {
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.gpl_3_license),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = stringResource(R.string.view_license),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
             Icon(
                 painter = painterResource(R.drawable.arrow_forward),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(18.dp),
             )
-        },
-        content = {
-            Text(
-                text = stringResource(R.string.gpl_3_license),
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
-    )
+        }
+    }
 }
 
 @Composable

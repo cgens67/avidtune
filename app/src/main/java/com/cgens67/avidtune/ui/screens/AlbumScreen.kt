@@ -20,6 +20,7 @@ import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
@@ -56,6 +57,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
@@ -74,13 +76,12 @@ import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -111,6 +112,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -876,31 +878,57 @@ fun AlbumScreen(
             }
         }
 
-        // Top App Bar - Completely transparent with floating pill shapes
-        TopAppBar(
-            title = {
-                if (selection) {
-                    val count = wrappedSongs.count { it.isSelected }
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-                        modifier = Modifier.padding(vertical = 4.dp)
-                    ) {
-                        Text(
-                            text = pluralStringResource(R.plurals.n_song, count, count),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-                        )
-                    }
-                }
-            },
-            navigationIcon = {
+        // Floating Sticky Top Header (matching ArtistScreen)
+        val statusBarTop = WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
+        val showTopBarTitle by remember(isLandscape) {
+            derivedStateOf {
+                !isLandscape && (
+                    lazyListState.firstVisibleItemIndex > 0 ||
+                        lazyListState.firstVisibleItemScrollOffset > 460
+                    )
+            }
+        }
+        val topBarAlpha by animateFloatAsState(
+            targetValue = if (showTopBarTitle || selection) 1f else 0f,
+            animationSpec = tween(durationMillis = 220),
+            label = "albumTopBarAlpha",
+        )
+        val selectedCount = wrappedSongs.count { it.isSelected }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.TopCenter),
+        ) {
+            if (topBarAlpha > 0f) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .alpha(topBarAlpha)
+                        .background(surfaceColor.copy(alpha = 0.96f)),
+                )
+                HorizontalDivider(
+                    thickness = 0.5.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .alpha(topBarAlpha),
+                )
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
+                    .padding(top = statusBarTop + 8.dp, bottom = 8.dp, start = 14.dp, end = 14.dp),
+            ) {
                 Surface(
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    modifier = Modifier.padding(start = 8.dp)
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f),
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("album_back_button"),
                 ) {
                     com.cgens67.avidtune.ui.component.IconButton(
                         onClick = {
@@ -921,53 +949,80 @@ fun AlbumScreen(
                             painter = painterResource(
                                 if (selection) R.drawable.close else R.drawable.arrow_back
                             ),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            contentDescription = stringResource(
+                                if (selection) R.string.close else R.string.back
+                            ),
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                 }
-            },
-            actions = {
-                val enterTransition = fadeIn(tween(350)) + 
-                    expandHorizontally(spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)) + 
+
+                Text(
+                    text = if (selection) {
+                        pluralStringResource(R.plurals.n_song, selectedCount, selectedCount)
+                    } else {
+                        albumData?.album?.title.orEmpty()
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 12.dp)
+                        .alpha(if (selection) 1f else if (isLandscape) 0f else topBarAlpha),
+                )
+
+                val enterTransition = fadeIn(tween(350)) +
+                    expandHorizontally(spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)) +
                     scaleIn(initialScale = 0.3f, animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow))
-                    
-                val exitTransition = fadeOut(tween(200)) + 
-                    shrinkHorizontally(spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)) + 
+
+                val exitTransition = fadeOut(tween(200)) +
+                    shrinkHorizontally(spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)) +
                     scaleOut(targetScale = 0.3f, animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow))
 
                 AnimatedVisibility(
                     visible = selection,
                     enter = enterTransition,
-                    exit = exitTransition
+                    exit = exitTransition,
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        val count = wrappedSongs.count { it.isSelected }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         Surface(
                             shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                            modifier = Modifier.padding(end = 6.dp)
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f),
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("album_select_all_button"),
                         ) {
                             IconButton(
                                 onClick = {
-                                    val selectAll = count != wrappedSongs.size
+                                    val selectAll = selectedCount != wrappedSongs.size
                                     wrappedSongs.forEach { it.isSelected = selectAll }
                                 },
                             ) {
                                 Icon(
                                     painter = painterResource(
-                                        if (count == wrappedSongs.size) R.drawable.deselect else R.drawable.select_all
+                                        if (selectedCount == wrappedSongs.size) R.drawable.deselect else R.drawable.select_all
                                     ),
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    contentDescription = stringResource(R.string.select_all),
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(20.dp),
                                 )
                             }
                         }
 
                         Surface(
                             shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                            modifier = Modifier.padding(end = 8.dp)
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f),
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("album_selection_more_button"),
                         ) {
                             IconButton(
                                 onClick = {
@@ -985,8 +1040,9 @@ fun AlbumScreen(
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.more_vert),
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    contentDescription = stringResource(R.string.more_options),
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(20.dp),
                                 )
                             }
                         }
@@ -996,40 +1052,41 @@ fun AlbumScreen(
                 AnimatedVisibility(
                     visible = !selection,
                     enter = enterTransition,
-                    exit = exitTransition
+                    exit = exitTransition,
                 ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                        modifier = Modifier.padding(end = 8.dp)
-                    ) {
-                        IconButton(
-                            onClick = {
-                                albumData?.let {
+                    if (albumData != null) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f),
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("album_share_button"),
+                        ) {
+                            IconButton(
+                                onClick = {
                                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    val clip = ClipData.newPlainText(context.getString(R.string.clip_album_link), "https://music.youtube.com/playlist?list=${it.album.playlistId}")
+                                    val clip = ClipData.newPlainText(
+                                        context.getString(R.string.clip_album_link),
+                                        "https://music.youtube.com/playlist?list=${albumData.album.playlistId}"
+                                    )
                                     clipboard.setPrimaryClip(clip)
                                     Toast.makeText(context, R.string.link_copied, Toast.LENGTH_SHORT).show()
-                                }
-                            },
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.link),
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                                },
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.link),
+                                    contentDescription = stringResource(R.string.copy_link),
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
                         }
+                    } else {
+                        Spacer(modifier = Modifier.size(48.dp))
                     }
                 }
-            },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = Color.Transparent,
-                scrolledContainerColor = Color.Transparent,
-                titleContentColor = MaterialTheme.colorScheme.onSurface,
-                navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
-                actionIconContentColor = MaterialTheme.colorScheme.onSurface
-            )
-        )
+            }
+        }
     }
 }
 
