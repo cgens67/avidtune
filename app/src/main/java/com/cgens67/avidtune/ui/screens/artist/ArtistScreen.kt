@@ -548,16 +548,25 @@ fun ArtistScreen(
             val isCompactHeight = configuration.screenHeightDp < 480
             val landscapeArtworkSize = if (isCompactHeight) 96.dp else 156.dp
 
-            val topSongsSection = artistPage?.sections?.firstOrNull { s -> s.items.all { it is SongItem } }
+            val fromYourLibraryItems = remember(artistPage) {
+                artistPage?.sections
+                    ?.filter { it.isFromYourLibrarySection() }
+                    ?.flatMap { it.items }
+                    ?.distinctBy { it.id }
+                    .orEmpty()
+            }
+            val topSongsSection = artistPage?.sections?.firstOrNull { s ->
+                !s.isFromYourLibrarySection() && s.items.all { it is SongItem }
+            }
             val jumpEntries = remember(librarySongs, artistPage) {
                 buildList<Pair<String, Int>> {
                     var currentIndex = 0
-                    if (librarySongs.isNotEmpty()) {
+                    if (librarySongs.isNotEmpty() || fromYourLibraryItems.isNotEmpty()) {
                         add("" to currentIndex)
                         currentIndex += 1
                     }
                     artistPage?.sections?.forEach { section ->
-                        if (section.items.isNotEmpty()) {
+                        if (section.items.isNotEmpty() && !section.isFromYourLibrarySection()) {
                             add(section.title to currentIndex)
                             currentIndex += if (section === topSongsSection) {
                                 1 + section.items.distinctBy { it.id }.chunked(2).size
@@ -870,7 +879,9 @@ fun ArtistScreen(
             }
         } else {
             val topSongsSection = remember(artistPage) {
-                artistPage?.sections?.firstOrNull { s -> s.items.all { it is SongItem } }
+                artistPage?.sections?.firstOrNull { s ->
+                    !s.isFromYourLibrarySection() && s.items.all { it is SongItem }
+                }
             }
             val topSongs = remember(topSongsSection) {
                 topSongsSection?.items
@@ -1939,10 +1950,26 @@ private fun LazyListScope.artistLandscapeSectionsContent(
     haptic: HapticFeedback,
     coroutineScope: CoroutineScope,
 ) {
-    // 1. Library Songs Card (2-column grid of tracks)
-    if (librarySongs.isNotEmpty()) {
+    val fromYourLibrarySections = artistPage?.sections?.filter { it.isFromYourLibrarySection() }.orEmpty()
+    val fromYourLibraryItems = fromYourLibrarySections.flatMap { it.items }.distinctBy { it.id }
+    val localSongIds = librarySongs.map { it.id }.toSet()
+    val remoteLibrarySongs = fromYourLibraryItems
+        .filterIsInstance<SongItem>()
+        .filter { it.id !in localSongIds }
+    val remoteLibraryOtherItems = fromYourLibraryItems.filter { it !is SongItem }
+    val fromYourLibraryMoreEndpoint = fromYourLibrarySections.firstNotNullOfOrNull { it.moreEndpoint }
+    val mergedLibrarySongs: List<MergedLibrarySong> =
+        librarySongs.map { MergedLibrarySong.Local(it) } +
+            remoteLibrarySongs.map { MergedLibrarySong.Remote(it) }
+    val mergedLibraryMediaItems =
+        librarySongs.map { it.toMediaItem() } +
+            remoteLibrarySongs.map { it.toMediaItem() }
+    val mergedLibraryQueueTitle = libraryArtist?.artist?.name ?: artistName
+
+    // 1. Merged Library Card (2-column grid of tracks + any non-song library items)
+    if (mergedLibrarySongs.isNotEmpty() || remoteLibraryOtherItems.isNotEmpty()) {
         item(key = "landscape_library_card") {
-            val previewSongs = librarySongs.take(6)
+            val previewSongs = mergedLibrarySongs.take(6)
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.85f),
                 shape = RoundedCornerShape(22.dp),
@@ -1954,10 +1981,23 @@ private fun LazyListScope.artistLandscapeSectionsContent(
                         .padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    val moreClick: (() -> Unit)? = when {
+                        librarySongs.isNotEmpty() -> {
+                            { navController.navigate("artist/$artistId/songs") }
+                        }
+                        fromYourLibraryMoreEndpoint != null -> {
+                            {
+                                navController.navigate(
+                                    "artist/$artistId/items?browseId=${fromYourLibraryMoreEndpoint.browseId}?params=${fromYourLibraryMoreEndpoint.params}",
+                                )
+                            }
+                        }
+                        else -> null
+                    }
                     ArtistLandscapeSectionHeader(
                         title = stringResource(R.string.filter_library),
-                        count = librarySongs.size,
-                        onMoreClick = { navController.navigate("artist/$artistId/songs") },
+                        count = mergedLibrarySongs.size + remoteLibraryOtherItems.size,
+                        onMoreClick = moreClick,
                     )
 
                     previewSongs.chunked(2).forEachIndexed { rowIdx, pair ->
@@ -1965,9 +2005,9 @@ private fun LazyListScope.artistLandscapeSectionsContent(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            pair.forEachIndexed { colIdx, song ->
+                            pair.forEachIndexed { colIdx, entry ->
                                 val songIndex = rowIdx * 2 + colIdx
-                                val active = song.id == mediaMetadata?.id
+                                val active = entry.id == mediaMetadata?.id
                                 Surface(
                                     color = if (active) {
                                         MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f)
@@ -1984,55 +2024,111 @@ private fun LazyListScope.artistLandscapeSectionsContent(
                                         .weight(1f)
                                         .clip(RoundedCornerShape(14.dp)),
                                 ) {
-                                    SongListItem(
-                                        song = song,
-                                        showInLibraryIcon = true,
-                                        isActive = active,
-                                        isPlaying = isPlaying,
-                                        trailingContent = {
-                                            IconButton(
-                                                onClick = {
-                                                    menuState.show {
-                                                        SongMenu(
-                                                            originalSong = song,
-                                                            navController = navController,
-                                                            onDismiss = menuState::dismiss,
+                                    when (entry) {
+                                        is MergedLibrarySong.Local -> {
+                                            val song = entry.song
+                                            SongListItem(
+                                                song = song,
+                                                showInLibraryIcon = true,
+                                                isActive = active,
+                                                isPlaying = isPlaying,
+                                                trailingContent = {
+                                                    IconButton(
+                                                        onClick = {
+                                                            menuState.show {
+                                                                SongMenu(
+                                                                    originalSong = song,
+                                                                    navController = navController,
+                                                                    onDismiss = menuState::dismiss,
+                                                                )
+                                                            }
+                                                        },
+                                                    ) {
+                                                        Icon(
+                                                            painter = painterResource(R.drawable.more_vert),
+                                                            contentDescription = null,
                                                         )
                                                     }
                                                 },
-                                            ) {
-                                                Icon(
-                                                    painter = painterResource(R.drawable.more_vert),
-                                                    contentDescription = null,
-                                                )
-                                            }
-                                        },
-                                        modifier = Modifier.combinedClickable(
-                                            onClick = {
-                                                if (song.id == mediaMetadata?.id) {
-                                                    playerConnection.player.togglePlayPause()
-                                                } else {
-                                                    playerConnection.playQueue(
-                                                        ListQueue(
-                                                            title = libraryArtist?.artist?.name ?: artistName,
-                                                            items = librarySongs.map { it.toMediaItem() },
-                                                            startIndex = songIndex
+                                                modifier = Modifier.combinedClickable(
+                                                    onClick = {
+                                                        if (song.id == mediaMetadata?.id) {
+                                                            playerConnection.player.togglePlayPause()
+                                                        } else {
+                                                            playerConnection.playQueue(
+                                                                ListQueue(
+                                                                    title = mergedLibraryQueueTitle,
+                                                                    items = mergedLibraryMediaItems,
+                                                                    startIndex = songIndex
+                                                                )
+                                                            )
+                                                        }
+                                                    },
+                                                    onLongClick = {
+                                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                        menuState.show {
+                                                            SongMenu(
+                                                                originalSong = song,
+                                                                navController = navController,
+                                                                onDismiss = menuState::dismiss,
+                                                            )
+                                                        }
+                                                    },
+                                                ),
+                                            )
+                                        }
+                                        is MergedLibrarySong.Remote -> {
+                                            val song = entry.song
+                                            YouTubeListItem(
+                                                item = song,
+                                                isActive = active,
+                                                isPlaying = isPlaying,
+                                                trailingContent = {
+                                                    IconButton(
+                                                        onClick = {
+                                                            menuState.show {
+                                                                YouTubeSongMenu(
+                                                                    song = song,
+                                                                    navController = navController,
+                                                                    onDismiss = menuState::dismiss,
+                                                                )
+                                                            }
+                                                        },
+                                                    ) {
+                                                        Icon(
+                                                            painter = painterResource(R.drawable.more_vert),
+                                                            contentDescription = null,
                                                         )
-                                                    )
-                                                }
-                                            },
-                                            onLongClick = {
-                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                menuState.show {
-                                                    SongMenu(
-                                                        originalSong = song,
-                                                        navController = navController,
-                                                        onDismiss = menuState::dismiss,
-                                                    )
-                                                }
-                                            },
-                                        ),
-                                    )
+                                                    }
+                                                },
+                                                modifier = Modifier.combinedClickable(
+                                                    onClick = {
+                                                        if (song.id == mediaMetadata?.id) {
+                                                            playerConnection.player.togglePlayPause()
+                                                        } else {
+                                                            playerConnection.playQueue(
+                                                                ListQueue(
+                                                                    title = mergedLibraryQueueTitle,
+                                                                    items = mergedLibraryMediaItems,
+                                                                    startIndex = songIndex
+                                                                )
+                                                            )
+                                                        }
+                                                    },
+                                                    onLongClick = {
+                                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                        menuState.show {
+                                                            YouTubeSongMenu(
+                                                                song = song,
+                                                                navController = navController,
+                                                                onDismiss = menuState::dismiss,
+                                                            )
+                                                        }
+                                                    },
+                                                ),
+                                            )
+                                        }
+                                    }
                                 }
                             }
                             if (pair.size == 1) {
@@ -2041,9 +2137,103 @@ private fun LazyListScope.artistLandscapeSectionsContent(
                         }
                     }
 
-                    if (librarySongs.size > 6) {
+                    if (remoteLibraryOtherItems.isNotEmpty()) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            remoteLibraryOtherItems.forEach { item ->
+                                YouTubeGridItem(
+                                    item = item,
+                                    isActive = when (item) {
+                                        is SongItem -> mediaMetadata?.id == item.id
+                                        is AlbumItem -> mediaMetadata?.album?.id == item.id
+                                        is EpisodeItem -> mediaMetadata?.id == item.id
+                                        else -> false
+                                    },
+                                    isPlaying = isPlaying,
+                                    coroutineScope = coroutineScope,
+                                    modifier = Modifier.combinedClickable(
+                                        onClick = {
+                                            when (item) {
+                                                is SongItem ->
+                                                    playerConnection.playQueue(
+                                                        YouTubeQueue(
+                                                            WatchEndpoint(videoId = item.id),
+                                                            item.toMediaMetadata(),
+                                                            fallbackTitle = artistName.ifBlank { null },
+                                                        ),
+                                                    )
+                                                is EpisodeItem ->
+                                                    playerConnection.playQueue(
+                                                        YouTubeQueue(
+                                                            WatchEndpoint(videoId = item.id),
+                                                            item.asSongItem().toMediaMetadata(),
+                                                            fallbackTitle = artistName.ifBlank { null },
+                                                        ),
+                                                    )
+                                                is AlbumItem -> navController.navigate("album/${item.id}")
+                                                is ArtistItem -> navController.navigate("artist/${item.id}")
+                                                is PlaylistItem -> navController.navigate("online_playlist/${item.id}")
+                                                is PodcastItem -> navController.navigate("online_playlist/${item.id}")
+                                            }
+                                        },
+                                        onLongClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            menuState.show {
+                                                when (item) {
+                                                    is SongItem -> YouTubeSongMenu(
+                                                        song = item,
+                                                        navController = navController,
+                                                        onDismiss = menuState::dismiss,
+                                                    )
+                                                    is AlbumItem -> YouTubeAlbumMenu(
+                                                        albumItem = item,
+                                                        navController = navController,
+                                                        onDismiss = menuState::dismiss,
+                                                    )
+                                                    is ArtistItem -> YouTubeArtistMenu(
+                                                        artist = item,
+                                                        onDismiss = menuState::dismiss,
+                                                    )
+                                                    is PlaylistItem -> YouTubePlaylistMenu(
+                                                        playlist = item,
+                                                        coroutineScope = coroutineScope,
+                                                        onDismiss = menuState::dismiss,
+                                                    )
+                                                    is EpisodeItem -> YouTubeSongMenu(
+                                                        song = item.asSongItem(),
+                                                        navController = navController,
+                                                        onDismiss = menuState::dismiss,
+                                                    )
+                                                    is PodcastItem -> YouTubePlaylistMenu(
+                                                        playlist = item.asPlaylistItem(),
+                                                        coroutineScope = coroutineScope,
+                                                        onDismiss = menuState::dismiss,
+                                                    )
+                                                }
+                                            }
+                                        },
+                                    ),
+                                )
+                            }
+                        }
+                    }
+
+                    val canViewAll = librarySongs.size > 6 ||
+                        (mergedLibrarySongs.size > 6 && fromYourLibraryMoreEndpoint != null)
+                    if (canViewAll) {
                         Surface(
-                            onClick = { navController.navigate("artist/$artistId/songs") },
+                            onClick = {
+                                if (librarySongs.size > 6) {
+                                    navController.navigate("artist/$artistId/songs")
+                                } else if (fromYourLibraryMoreEndpoint != null) {
+                                    navController.navigate(
+                                        "artist/$artistId/items?browseId=${fromYourLibraryMoreEndpoint.browseId}?params=${fromYourLibraryMoreEndpoint.params}",
+                                    )
+                                }
+                            },
                             shape = RoundedCornerShape(12.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
                             modifier = Modifier.fillMaxWidth(),
@@ -2065,10 +2255,12 @@ private fun LazyListScope.artistLandscapeSectionsContent(
     }
 
     // 2. YouTube Sections
-    val topSongsSection = artistPage?.sections?.firstOrNull { s -> s.items.all { it is SongItem } }
+    val topSongsSection = artistPage?.sections?.firstOrNull { s ->
+        !s.isFromYourLibrarySection() && s.items.all { it is SongItem }
+    }
 
     artistPage?.sections?.fastForEachIndexed { sectionIndex, section ->
-        if (section.items.isNotEmpty()) {
+        if (section.items.isNotEmpty() && !section.isFromYourLibrarySection()) {
             val distinctItems = section.items.distinctBy { it.id }
 
             if (section === topSongsSection) {
@@ -2421,81 +2613,271 @@ private fun LazyListScope.artistSectionsContent(
     haptic: HapticFeedback,
     coroutineScope: CoroutineScope,
 ) {
-    // Local Songs Section
-    if (librarySongs.isNotEmpty()) {
+    val fromYourLibrarySections = artistPage?.sections?.filter { it.isFromYourLibrarySection() }.orEmpty()
+    val fromYourLibraryItems = fromYourLibrarySections.flatMap { it.items }.distinctBy { it.id }
+    val localSongIds = librarySongs.map { it.id }.toSet()
+    val remoteLibrarySongs = fromYourLibraryItems
+        .filterIsInstance<SongItem>()
+        .filter { it.id !in localSongIds }
+    val remoteLibraryOtherItems = fromYourLibraryItems.filter { it !is SongItem }
+    val fromYourLibraryMoreEndpoint = fromYourLibrarySections.firstNotNullOfOrNull { it.moreEndpoint }
+    val mergedLibrarySongs: List<MergedLibrarySong> =
+        librarySongs.map { MergedLibrarySong.Local(it) } +
+            remoteLibrarySongs.map { MergedLibrarySong.Remote(it) }
+    val mergedLibraryMediaItems =
+        librarySongs.map { it.toMediaItem() } +
+            remoteLibrarySongs.map { it.toMediaItem() }
+    val mergedLibraryQueueTitle = libraryArtist?.artist?.name ?: artistName
+
+    // Merged Library Section (local DB songs + YouTube Music "From your library" items)
+    if (mergedLibrarySongs.isNotEmpty() || remoteLibraryOtherItems.isNotEmpty()) {
         item(key = "library_songs_header") {
+            val headerClick: (() -> Unit)? = when {
+                librarySongs.isNotEmpty() -> {
+                    { navController.navigate("artist/$artistId/songs") }
+                }
+                fromYourLibraryMoreEndpoint != null -> {
+                    {
+                        navController.navigate(
+                            "artist/$artistId/items?browseId=${fromYourLibraryMoreEndpoint.browseId}?params=${fromYourLibraryMoreEndpoint.params}",
+                        )
+                    }
+                }
+                else -> null
+            }
             ArtistSectionHeader(
                 title = stringResource(R.string.filter_library),
-                onClick = {
-                    navController.navigate("artist/$artistId/songs")
-                },
+                onClick = headerClick,
             )
         }
 
         itemsIndexed(
-            items = librarySongs.take(5),
-            key = { _, item -> "local_song_${item.id}" },
-        ) { index, song ->
-            SongListItem(
-                song = song,
-                showInLibraryIcon = true,
-                isActive = song.id == mediaMetadata?.id,
-                isPlaying = isPlaying,
-                trailingContent = {
-                    IconButton(
-                        onClick = {
-                            menuState.show {
-                                SongMenu(
-                                    originalSong = song,
-                                    navController = navController,
-                                    onDismiss = menuState::dismiss,
+            items = mergedLibrarySongs.take(5),
+            key = { _, item ->
+                when (item) {
+                    is MergedLibrarySong.Local -> "local_song_${item.id}"
+                    is MergedLibrarySong.Remote -> "remote_library_song_${item.id}"
+                }
+            },
+        ) { index, entry ->
+            when (entry) {
+                is MergedLibrarySong.Local -> {
+                    val song = entry.song
+                    SongListItem(
+                        song = song,
+                        showInLibraryIcon = true,
+                        isActive = song.id == mediaMetadata?.id,
+                        isPlaying = isPlaying,
+                        trailingContent = {
+                            IconButton(
+                                onClick = {
+                                    menuState.show {
+                                        SongMenu(
+                                            originalSong = song,
+                                            navController = navController,
+                                            onDismiss = menuState::dismiss,
+                                        )
+                                    }
+                                },
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.more_vert),
+                                    contentDescription = null,
                                 )
                             }
                         },
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.more_vert),
-                            contentDescription = null,
-                        )
-                    }
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 6.dp)
-                    .combinedClickable(
-                        onClick = {
-                            if (song.id == mediaMetadata?.id) {
-                                playerConnection.player.togglePlayPause()
-                            } else {
-                                playerConnection.playQueue(
-                                    ListQueue(
-                                        title = libraryArtist?.artist?.name ?: artistName,
-                                        items = librarySongs.map { it.toMediaItem() },
-                                        startIndex = index
-                                    )
-                                )
-                            }
-                        },
-                        onLongClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            menuState.show {
-                                SongMenu(
-                                    originalSong = song,
-                                    navController = navController,
-                                    onDismiss = menuState::dismiss,
-                                )
-                            }
-                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 6.dp)
+                            .combinedClickable(
+                                onClick = {
+                                    if (song.id == mediaMetadata?.id) {
+                                        playerConnection.player.togglePlayPause()
+                                    } else {
+                                        playerConnection.playQueue(
+                                            ListQueue(
+                                                title = mergedLibraryQueueTitle,
+                                                items = mergedLibraryMediaItems,
+                                                startIndex = index
+                                            )
+                                        )
+                                    }
+                                },
+                                onLongClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    menuState.show {
+                                        SongMenu(
+                                            originalSong = song,
+                                            navController = navController,
+                                            onDismiss = menuState::dismiss,
+                                        )
+                                    }
+                                },
+                            )
+                            .animateItem(),
                     )
-                    .animateItem(),
-            )
+                }
+                is MergedLibrarySong.Remote -> {
+                    val song = entry.song
+                    YouTubeListItem(
+                        item = song,
+                        isActive = mediaMetadata?.id == song.id,
+                        isPlaying = isPlaying,
+                        trailingContent = {
+                            IconButton(
+                                onClick = {
+                                    menuState.show {
+                                        YouTubeSongMenu(
+                                            song = song,
+                                            navController = navController,
+                                            onDismiss = menuState::dismiss,
+                                        )
+                                    }
+                                },
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.more_vert),
+                                    contentDescription = null,
+                                )
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 6.dp)
+                            .combinedClickable(
+                                onClick = {
+                                    if (song.id == mediaMetadata?.id) {
+                                        playerConnection.player.togglePlayPause()
+                                    } else {
+                                        playerConnection.playQueue(
+                                            ListQueue(
+                                                title = mergedLibraryQueueTitle,
+                                                items = mergedLibraryMediaItems,
+                                                startIndex = index
+                                            )
+                                        )
+                                    }
+                                },
+                                onLongClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    menuState.show {
+                                        YouTubeSongMenu(
+                                            song = song,
+                                            navController = navController,
+                                            onDismiss = menuState::dismiss,
+                                        )
+                                    }
+                                },
+                            )
+                            .animateItem(),
+                    )
+                }
+            }
         }
 
-        if (librarySongs.size > 5) {
+        if (remoteLibraryOtherItems.isNotEmpty()) {
+            item(key = "library_remote_other_items") {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    items(
+                        items = remoteLibraryOtherItems,
+                        key = { item -> "library_other_${item.id}" },
+                    ) { item ->
+                        YouTubeGridItem(
+                            item = item,
+                            isActive = when (item) {
+                                is SongItem -> mediaMetadata?.id == item.id
+                                is AlbumItem -> mediaMetadata?.album?.id == item.id
+                                is EpisodeItem -> mediaMetadata?.id == item.id
+                                else -> false
+                            },
+                            isPlaying = isPlaying,
+                            coroutineScope = coroutineScope,
+                            modifier = Modifier
+                                .combinedClickable(
+                                    onClick = {
+                                        when (item) {
+                                            is SongItem ->
+                                                playerConnection.playQueue(
+                                                    YouTubeQueue(
+                                                        WatchEndpoint(videoId = item.id),
+                                                        item.toMediaMetadata(),
+                                                        fallbackTitle = artistName.ifBlank { null },
+                                                    ),
+                                                )
+                                            is EpisodeItem ->
+                                                playerConnection.playQueue(
+                                                    YouTubeQueue(
+                                                        WatchEndpoint(videoId = item.id),
+                                                        item.asSongItem().toMediaMetadata(),
+                                                        fallbackTitle = artistName.ifBlank { null },
+                                                    ),
+                                                )
+                                            is AlbumItem -> navController.navigate("album/${item.id}")
+                                            is ArtistItem -> navController.navigate("artist/${item.id}")
+                                            is PlaylistItem -> navController.navigate("online_playlist/${item.id}")
+                                            is PodcastItem -> navController.navigate("online_playlist/${item.id}")
+                                        }
+                                    },
+                                    onLongClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        menuState.show {
+                                            when (item) {
+                                                is SongItem -> YouTubeSongMenu(
+                                                    song = item,
+                                                    navController = navController,
+                                                    onDismiss = menuState::dismiss,
+                                                )
+                                                is AlbumItem -> YouTubeAlbumMenu(
+                                                    albumItem = item,
+                                                    navController = navController,
+                                                    onDismiss = menuState::dismiss,
+                                                )
+                                                is ArtistItem -> YouTubeArtistMenu(
+                                                    artist = item,
+                                                    onDismiss = menuState::dismiss,
+                                                )
+                                                is PlaylistItem -> YouTubePlaylistMenu(
+                                                    playlist = item,
+                                                    coroutineScope = coroutineScope,
+                                                    onDismiss = menuState::dismiss,
+                                                )
+                                                is EpisodeItem -> YouTubeSongMenu(
+                                                    song = item.asSongItem(),
+                                                    navController = navController,
+                                                    onDismiss = menuState::dismiss,
+                                                )
+                                                is PodcastItem -> YouTubePlaylistMenu(
+                                                    playlist = item.asPlaylistItem(),
+                                                    coroutineScope = coroutineScope,
+                                                    onDismiss = menuState::dismiss,
+                                                )
+                                            }
+                                        }
+                                    },
+                                )
+                                .animateItem(),
+                        )
+                    }
+                }
+            }
+        }
+
+        val canViewAll = librarySongs.size > 5 ||
+            (mergedLibrarySongs.size > 5 && fromYourLibraryMoreEndpoint != null)
+        if (canViewAll) {
             item(key = "library_songs_view_all") {
                 Surface(
                     onClick = {
-                        navController.navigate("artist/$artistId/songs")
+                        if (librarySongs.size > 5) {
+                            navController.navigate("artist/$artistId/songs")
+                        } else if (fromYourLibraryMoreEndpoint != null) {
+                            navController.navigate(
+                                "artist/$artistId/items?browseId=${fromYourLibraryMoreEndpoint.browseId}?params=${fromYourLibraryMoreEndpoint.params}",
+                            )
+                        }
                     },
                     shape = RoundedCornerShape(14.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
@@ -2518,10 +2900,12 @@ private fun LazyListScope.artistSectionsContent(
     }
 
     // YouTube/Remote content sections
-    val topSongsSection = artistPage?.sections?.firstOrNull { s -> s.items.all { it is SongItem } }
+    val topSongsSection = artistPage?.sections?.firstOrNull { s ->
+        !s.isFromYourLibrarySection() && s.items.all { it is SongItem }
+    }
 
     artistPage?.sections?.fastForEachIndexed { sectionIndex, section ->
-        if (section.items.isNotEmpty()) {
+        if (section.items.isNotEmpty() && !section.isFromYourLibrarySection()) {
             val distinctItems = section.items.distinctBy { it.id }
 
             item(
@@ -2874,9 +3258,25 @@ private fun LazyListScope.artistSectionsContent(
     }
 }
 
+private sealed interface MergedLibrarySong {
+    val id: String
+
+    data class Local(val song: Song) : MergedLibrarySong {
+        override val id: String get() = song.id
+    }
+
+    data class Remote(val song: SongItem) : MergedLibrarySong {
+        override val id: String get() = song.id
+    }
+}
+
+private fun com.cgens67.innertube.pages.ArtistSection.isFromYourLibrarySection(): Boolean =
+    title.equals("from your library", ignoreCase = true)
+
 @Composable
 private fun getTranslatedArtistSectionTitle(title: String): String {
     return when {
+        title.equals("from your library", ignoreCase = true) -> stringResource(R.string.from_your_library)
         title.equals("top songs", ignoreCase = true) -> stringResource(R.string.artist_top_songs)
         title.equals("albums", ignoreCase = true) -> stringResource(R.string.artist_albums)
         title.equals("singles & eps", ignoreCase = true) || title.equals("singles and eps", ignoreCase = true) -> stringResource(R.string.artist_singles_eps)
