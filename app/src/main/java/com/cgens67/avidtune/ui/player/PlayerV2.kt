@@ -1315,13 +1315,101 @@ fun PlayerV2(
             ?: displayMetadata?.album?.title?.takeIf { it.isNotBlank() }
     }
 
+    val v2Preferences = remember(
+        sliderStyle,
+        playerBackground,
+        isDarkTheme,
+        thumbnailCornerRadius,
+        coverResolution,
+        showPlayerThumbnailShadow,
+        playerThumbnailShadowElevation,
+        hidePlayerThumbnail,
+        minimalPlayerDesign,
+        swipeThumbnail,
+        playerTextAlignment,
+        sponsorBlockEnabled
+    ) {
+        PlayerV2Preferences(
+            sliderStyle = sliderStyle,
+            playerBackground = playerBackground,
+            isDarkTheme = isDarkTheme,
+            thumbnailCornerRadius = thumbnailCornerRadius,
+            coverResolution = coverResolution,
+            showPlayerThumbnailShadow = showPlayerThumbnailShadow,
+            playerThumbnailShadowElevation = playerThumbnailShadowElevation,
+            hidePlayerThumbnail = hidePlayerThumbnail,
+            minimalPlayerDesign = minimalPlayerDesign,
+            swipeThumbnail = swipeThumbnail,
+            playerTextAlignment = playerTextAlignment,
+            sponsorBlockEnabled = sponsorBlockEnabled,
+        )
+    }
+
+    val v2Colors = remember(
+        adaptivePrimary,
+        adaptiveSecondary,
+        adaptiveSurface,
+        playerButtonsStyle,
+        buttonAccentColor,
+        buttonContainerColor,
+        buttonContentColor,
+        secondaryButtonColor,
+        tonalPillBgColor,
+        tonalPillContentColor
+    ) {
+        PlayerV2Colors(
+            adaptivePrimary = adaptivePrimary,
+            adaptiveSecondary = adaptiveSecondary,
+            adaptiveSurface = adaptiveSurface,
+            playerButtonsStyle = playerButtonsStyle,
+            buttonAccentColor = buttonAccentColor,
+            buttonContainerColor = buttonContainerColor,
+            buttonContentColor = buttonContentColor,
+            secondaryButtonColor = secondaryButtonColor,
+            tonalPillBgColor = tonalPillBgColor,
+            tonalPillContentColor = tonalPillContentColor,
+        )
+    }
+
+    val v2VideoActions = remember(
+        isLivePlayback,
+        isLiveDvrSeekable,
+        showCommentsSheet
+    ) {
+        PlayerV2VideoActions(
+            isLive = isLivePlayback,
+            isLiveDvrSeekable = isLiveDvrSeekable,
+            onSeekToLiveEdge = playerConnection::seekToLiveEdge,
+            onOpenFullscreenVideo = onOpenFullscreenVideo,
+            onOpenVideoQuality = onOpenVideoQuality,
+            showCommentsSheet = showCommentsSheet,
+            onOpenComments = { showCommentsSheet = true },
+        )
+    }
+
+    val v2LandscapeLyricsState = PlayerV2LyricsState(
+        currentLyrics = currentLyrics,
+        showRomanized = isRomanizedV2,
+        translateTrigger = translateTriggerV2,
+        onTranslatedStateChange = { isLyricsTranslatedV2 = it },
+    )
+
+    val v2PortraitLyricsState = PlayerV2LyricsState(
+        currentLyrics = currentLyrics,
+        showRomanized = isRomanizedV2,
+        onToggleRomanized = { isRomanizedV2 = !isRomanizedV2 },
+        isLyricsTranslated = isLyricsTranslatedV2,
+        translateTrigger = translateTriggerV2,
+        onTranslateClick = { translateTriggerV2++ },
+        onTranslatedStateChange = { isLyricsTranslatedV2 = it },
+    )
+
     if (isLandscape) {
         PlayerV2Landscape(
             state = state,
             navController = navController,
             mediaMetadata = displayMetadata,
             currentSong = currentSong,
-            currentLyrics = currentLyrics,
             isPlaying = isPlaying,
             position = position,
             duration = duration,
@@ -1338,43 +1426,15 @@ fun PlayerV2(
             canSkipPrevious = canSkipPrevious,
             canSkipNext = canSkipNext,
             isListenTogetherGuest = isListenTogetherGuest,
-            swipeThumbnail = swipeThumbnail,
-            playerTextAlignment = playerTextAlignment,
             isMuted = isMuted,
             playerVolume = playerVolume,
-            sliderStyle = sliderStyle,
-            playerBackground = playerBackground,
-            isDarkTheme = isDarkTheme,
             originLabel = originLabel,
             queueTitle = queueTitle,
-            thumbnailCornerRadius = thumbnailCornerRadius,
-            coverResolution = coverResolution,
-            showPlayerThumbnailShadow = showPlayerThumbnailShadow,
-            playerThumbnailShadowElevation = playerThumbnailShadowElevation,
-            hidePlayerThumbnail = hidePlayerThumbnail,
-            minimalPlayerDesign = minimalPlayerDesign,
-            adaptivePrimary = adaptivePrimary,
-            adaptiveSecondary = adaptiveSecondary,
-            adaptiveSurface = adaptiveSurface,
-            playerButtonsStyle = playerButtonsStyle,
-            buttonAccentColor = buttonAccentColor,
-            buttonContainerColor = buttonContainerColor,
-            buttonContentColor = buttonContentColor,
-            secondaryButtonColor = secondaryButtonColor,
-            tonalPillBgColor = tonalPillBgColor,
-            tonalPillContentColor = tonalPillContentColor,
             currentSkipSegments = currentSkipSegments,
-            sponsorBlockEnabled = sponsorBlockEnabled,
-            showRomanized = isRomanizedV2,
-            translateTrigger = translateTriggerV2,
-            onTranslatedStateChange = { isLyricsTranslatedV2 = it },
-            onOpenFullscreenVideo = onOpenFullscreenVideo,
-            onOpenVideoQuality = onOpenVideoQuality,
-            showCommentsSheet = showCommentsSheet,
-            onOpenComments = { showCommentsSheet = true },
-            isLive = isLivePlayback,
-            isLiveDvrSeekable = isLiveDvrSeekable,
-            onSeekToLiveEdge = playerConnection::seekToLiveEdge,
+            preferences = v2Preferences,
+            colors = v2Colors,
+            lyricsState = v2LandscapeLyricsState,
+            videoActions = v2VideoActions,
             modifier = modifier
         )
     } else {
@@ -1383,7 +1443,6 @@ fun PlayerV2(
             navController = navController,
             mediaMetadata = displayMetadata,
             currentSong = currentSong,
-            currentLyrics = currentLyrics,
             isPlaying = isPlaying,
             position = position,
             duration = duration,
@@ -1402,46 +1461,15 @@ fun PlayerV2(
             canSkipPrevious = canSkipPrevious,
             canSkipNext = canSkipNext,
             isListenTogetherGuest = isListenTogetherGuest,
-            swipeThumbnail = swipeThumbnail,
-            playerTextAlignment = playerTextAlignment,
             isMuted = isMuted,
             playerVolume = playerVolume,
-            sliderStyle = sliderStyle,
-            playerBackground = playerBackground,
-            isDarkTheme = isDarkTheme,
             originLabel = originLabel,
             queueTitle = queueTitle,
-            thumbnailCornerRadius = thumbnailCornerRadius,
-            coverResolution = coverResolution,
-            showPlayerThumbnailShadow = showPlayerThumbnailShadow,
-            playerThumbnailShadowElevation = playerThumbnailShadowElevation,
-            hidePlayerThumbnail = hidePlayerThumbnail,
-            minimalPlayerDesign = minimalPlayerDesign,
-            adaptivePrimary = adaptivePrimary,
-            adaptiveSecondary = adaptiveSecondary,
-            adaptiveSurface = adaptiveSurface,
-            playerButtonsStyle = playerButtonsStyle,
-            buttonAccentColor = buttonAccentColor,
-            buttonContainerColor = buttonContainerColor,
-            buttonContentColor = buttonContentColor,
-            secondaryButtonColor = secondaryButtonColor,
-            tonalPillBgColor = tonalPillBgColor,
-            tonalPillContentColor = tonalPillContentColor,
             currentSkipSegments = currentSkipSegments,
-            sponsorBlockEnabled = sponsorBlockEnabled,
-            showRomanized = isRomanizedV2,
-            onToggleRomanized = { isRomanizedV2 = !isRomanizedV2 },
-            isLyricsTranslated = isLyricsTranslatedV2,
-            translateTrigger = translateTriggerV2,
-            onTranslateClick = { translateTriggerV2++ },
-            onTranslatedStateChange = { isLyricsTranslatedV2 = it },
-            onOpenFullscreenVideo = onOpenFullscreenVideo,
-            onOpenVideoQuality = onOpenVideoQuality,
-            showCommentsSheet = showCommentsSheet,
-            onOpenComments = { showCommentsSheet = true },
-            isLive = isLivePlayback,
-            isLiveDvrSeekable = isLiveDvrSeekable,
-            onSeekToLiveEdge = playerConnection::seekToLiveEdge,
+            preferences = v2Preferences,
+            colors = v2Colors,
+            lyricsState = v2PortraitLyricsState,
+            videoActions = v2VideoActions,
             modifier = modifier
         )
     }
@@ -1515,13 +1543,60 @@ fun PlayerV2(
     }
 }
 
+private data class PlayerV2Colors(
+    val adaptivePrimary: Color,
+    val adaptiveSecondary: Color,
+    val adaptiveSurface: Color,
+    val playerButtonsStyle: PlayerButtonsStyle = PlayerButtonsStyle.DEFAULT,
+    val buttonAccentColor: Color = adaptivePrimary,
+    val buttonContainerColor: Color = adaptivePrimary.copy(alpha = 0.15f),
+    val buttonContentColor: Color = adaptivePrimary,
+    val secondaryButtonColor: Color = adaptiveSecondary,
+    val tonalPillBgColor: Color = adaptivePrimary.copy(alpha = 0.1f),
+    val tonalPillContentColor: Color = adaptivePrimary,
+)
+
+private data class PlayerV2Preferences(
+    val sliderStyle: SliderStyle,
+    val playerBackground: PlayerBackgroundStyle,
+    val isDarkTheme: Boolean,
+    val thumbnailCornerRadius: Float,
+    val coverResolution: CoverResolution,
+    val showPlayerThumbnailShadow: Boolean,
+    val playerThumbnailShadowElevation: Float,
+    val hidePlayerThumbnail: Boolean,
+    val minimalPlayerDesign: Boolean,
+    val swipeThumbnail: Boolean = true,
+    val playerTextAlignment: PlayerTextAlignment = PlayerTextAlignment.SIDED,
+    val sponsorBlockEnabled: Boolean = false,
+)
+
+private data class PlayerV2LyricsState(
+    val currentLyrics: LyricsEntity? = null,
+    val showRomanized: Boolean = false,
+    val onToggleRomanized: () -> Unit = {},
+    val isLyricsTranslated: Boolean = false,
+    val translateTrigger: Int = 0,
+    val onTranslateClick: () -> Unit = {},
+    val onTranslatedStateChange: (Boolean) -> Unit = {},
+)
+
+private data class PlayerV2VideoActions(
+    val isLive: Boolean = false,
+    val isLiveDvrSeekable: Boolean = false,
+    val onSeekToLiveEdge: () -> Unit = {},
+    val onOpenFullscreenVideo: () -> Unit = {},
+    val onOpenVideoQuality: () -> Unit = {},
+    val showCommentsSheet: Boolean = false,
+    val onOpenComments: () -> Unit = {},
+)
+
 @Composable
 private fun PlayerV2Landscape(
     state: BottomSheetState,
     navController: NavController,
     mediaMetadata: MediaMetadata?,
     currentSong: Song?,
-    currentLyrics: LyricsEntity?,
     isPlaying: Boolean,
     position: Long,
     duration: Long,
@@ -1534,45 +1609,53 @@ private fun PlayerV2Landscape(
     canSkipPrevious: Boolean,
     canSkipNext: Boolean,
     isListenTogetherGuest: Boolean,
-    swipeThumbnail: Boolean = true,
-    playerTextAlignment: PlayerTextAlignment = PlayerTextAlignment.SIDED,
     isMuted: Boolean,
     playerVolume: Float,
-    sliderStyle: SliderStyle,
-    playerBackground: PlayerBackgroundStyle,
-    isDarkTheme: Boolean,
     originLabel: String?,
     queueTitle: String?,
-    thumbnailCornerRadius: Float,
-    coverResolution: CoverResolution,
-    showPlayerThumbnailShadow: Boolean,
-    playerThumbnailShadowElevation: Float,
-    hidePlayerThumbnail: Boolean,
-    minimalPlayerDesign: Boolean,
-    adaptivePrimary: Color,
-    adaptiveSecondary: Color,
-    adaptiveSurface: Color,
-    playerButtonsStyle: PlayerButtonsStyle = PlayerButtonsStyle.DEFAULT,
-    buttonAccentColor: Color = adaptivePrimary,
-    buttonContainerColor: Color = adaptivePrimary.copy(alpha = 0.15f),
-    buttonContentColor: Color = adaptivePrimary,
-    secondaryButtonColor: Color = adaptiveSecondary,
-    tonalPillBgColor: Color = adaptivePrimary.copy(alpha = 0.1f),
-    tonalPillContentColor: Color = adaptivePrimary,
-    currentSkipSegments: List<Pair<Long, Long>> = emptyList(),
-    sponsorBlockEnabled: Boolean = false,
-    showRomanized: Boolean = false,
-    translateTrigger: Int = 0,
-    onTranslatedStateChange: (Boolean) -> Unit = {},
-    onOpenFullscreenVideo: () -> Unit = {},
-    onOpenVideoQuality: () -> Unit = {},
-    showCommentsSheet: Boolean = false,
-    onOpenComments: () -> Unit = {},
-    isLive: Boolean = false,
-    isLiveDvrSeekable: Boolean = false,
-    onSeekToLiveEdge: () -> Unit = {},
+    currentSkipSegments: List<Pair<Long, Long>>,
+    preferences: PlayerV2Preferences,
+    colors: PlayerV2Colors,
+    lyricsState: PlayerV2LyricsState,
+    videoActions: PlayerV2VideoActions,
     modifier: Modifier = Modifier
 ) {
+    val sliderStyle = preferences.sliderStyle
+    val playerBackground = preferences.playerBackground
+    val isDarkTheme = preferences.isDarkTheme
+    val thumbnailCornerRadius = preferences.thumbnailCornerRadius
+    val coverResolution = preferences.coverResolution
+    val showPlayerThumbnailShadow = preferences.showPlayerThumbnailShadow
+    val playerThumbnailShadowElevation = preferences.playerThumbnailShadowElevation
+    val hidePlayerThumbnail = preferences.hidePlayerThumbnail
+    val minimalPlayerDesign = preferences.minimalPlayerDesign
+    val swipeThumbnail = preferences.swipeThumbnail
+    val playerTextAlignment = preferences.playerTextAlignment
+    val sponsorBlockEnabled = preferences.sponsorBlockEnabled
+
+    val adaptivePrimary = colors.adaptivePrimary
+    val adaptiveSecondary = colors.adaptiveSecondary
+    val adaptiveSurface = colors.adaptiveSurface
+    val playerButtonsStyle = colors.playerButtonsStyle
+    val buttonAccentColor = colors.buttonAccentColor
+    val buttonContainerColor = colors.buttonContainerColor
+    val buttonContentColor = colors.buttonContentColor
+    val secondaryButtonColor = colors.secondaryButtonColor
+    val tonalPillBgColor = colors.tonalPillBgColor
+    val tonalPillContentColor = colors.tonalPillContentColor
+
+    val currentLyrics = lyricsState.currentLyrics
+    val showRomanized = lyricsState.showRomanized
+    val translateTrigger = lyricsState.translateTrigger
+    val onTranslatedStateChange = lyricsState.onTranslatedStateChange
+
+    val isLive = videoActions.isLive
+    val isLiveDvrSeekable = videoActions.isLiveDvrSeekable
+    val onSeekToLiveEdge = videoActions.onSeekToLiveEdge
+    val onOpenFullscreenVideo = videoActions.onOpenFullscreenVideo
+    val onOpenVideoQuality = videoActions.onOpenVideoQuality
+    val showCommentsSheet = videoActions.showCommentsSheet
+    val onOpenComments = videoActions.onOpenComments
     val playerConnection = LocalPlayerConnection.current ?: return
     val menuState = LocalMenuState.current
     val bottomSheetPageState = LocalBottomSheetPageState.current
@@ -2543,7 +2626,6 @@ private fun PlayerV2Portrait(
     navController: NavController,
     mediaMetadata: MediaMetadata?,
     currentSong: Song?,
-    currentLyrics: LyricsEntity?,
     isPlaying: Boolean,
     position: Long,
     duration: Long,
@@ -2558,48 +2640,56 @@ private fun PlayerV2Portrait(
     canSkipPrevious: Boolean,
     canSkipNext: Boolean,
     isListenTogetherGuest: Boolean,
-    swipeThumbnail: Boolean = true,
-    playerTextAlignment: PlayerTextAlignment = PlayerTextAlignment.SIDED,
     isMuted: Boolean,
     playerVolume: Float,
-    sliderStyle: SliderStyle,
-    playerBackground: PlayerBackgroundStyle,
-    isDarkTheme: Boolean,
     originLabel: String?,
     queueTitle: String?,
-    thumbnailCornerRadius: Float,
-    coverResolution: CoverResolution,
-    showPlayerThumbnailShadow: Boolean,
-    playerThumbnailShadowElevation: Float,
-    hidePlayerThumbnail: Boolean,
-    minimalPlayerDesign: Boolean,
-    adaptivePrimary: Color,
-    adaptiveSecondary: Color,
-    adaptiveSurface: Color,
-    playerButtonsStyle: PlayerButtonsStyle = PlayerButtonsStyle.DEFAULT,
-    buttonAccentColor: Color = adaptivePrimary,
-    buttonContainerColor: Color = adaptivePrimary.copy(alpha = 0.15f),
-    buttonContentColor: Color = adaptivePrimary,
-    secondaryButtonColor: Color = adaptiveSecondary,
-    tonalPillBgColor: Color = adaptivePrimary.copy(alpha = 0.1f),
-    tonalPillContentColor: Color = adaptivePrimary,
-    currentSkipSegments: List<Pair<Long, Long>> = emptyList(),
-    sponsorBlockEnabled: Boolean = false,
-    showRomanized: Boolean = false,
-    onToggleRomanized: () -> Unit = {},
-    isLyricsTranslated: Boolean = false,
-    translateTrigger: Int = 0,
-    onTranslateClick: () -> Unit = {},
-    onTranslatedStateChange: (Boolean) -> Unit = {},
-    onOpenFullscreenVideo: () -> Unit = {},
-    onOpenVideoQuality: () -> Unit = {},
-    showCommentsSheet: Boolean = false,
-    onOpenComments: () -> Unit = {},
-    isLive: Boolean = false,
-    isLiveDvrSeekable: Boolean = false,
-    onSeekToLiveEdge: () -> Unit = {},
+    currentSkipSegments: List<Pair<Long, Long>>,
+    preferences: PlayerV2Preferences,
+    colors: PlayerV2Colors,
+    lyricsState: PlayerV2LyricsState,
+    videoActions: PlayerV2VideoActions,
     modifier: Modifier = Modifier
 ) {
+    val sliderStyle = preferences.sliderStyle
+    val playerBackground = preferences.playerBackground
+    val isDarkTheme = preferences.isDarkTheme
+    val thumbnailCornerRadius = preferences.thumbnailCornerRadius
+    val coverResolution = preferences.coverResolution
+    val showPlayerThumbnailShadow = preferences.showPlayerThumbnailShadow
+    val playerThumbnailShadowElevation = preferences.playerThumbnailShadowElevation
+    val hidePlayerThumbnail = preferences.hidePlayerThumbnail
+    val minimalPlayerDesign = preferences.minimalPlayerDesign
+    val swipeThumbnail = preferences.swipeThumbnail
+    val playerTextAlignment = preferences.playerTextAlignment
+    val sponsorBlockEnabled = preferences.sponsorBlockEnabled
+
+    val adaptivePrimary = colors.adaptivePrimary
+    val adaptiveSecondary = colors.adaptiveSecondary
+    val adaptiveSurface = colors.adaptiveSurface
+    val playerButtonsStyle = colors.playerButtonsStyle
+    val buttonAccentColor = colors.buttonAccentColor
+    val buttonContainerColor = colors.buttonContainerColor
+    val buttonContentColor = colors.buttonContentColor
+    val secondaryButtonColor = colors.secondaryButtonColor
+    val tonalPillBgColor = colors.tonalPillBgColor
+    val tonalPillContentColor = colors.tonalPillContentColor
+
+    val currentLyrics = lyricsState.currentLyrics
+    val showRomanized = lyricsState.showRomanized
+    val onToggleRomanized = lyricsState.onToggleRomanized
+    val isLyricsTranslated = lyricsState.isLyricsTranslated
+    val translateTrigger = lyricsState.translateTrigger
+    val onTranslateClick = lyricsState.onTranslateClick
+    val onTranslatedStateChange = lyricsState.onTranslatedStateChange
+
+    val isLive = videoActions.isLive
+    val isLiveDvrSeekable = videoActions.isLiveDvrSeekable
+    val onSeekToLiveEdge = videoActions.onSeekToLiveEdge
+    val onOpenFullscreenVideo = videoActions.onOpenFullscreenVideo
+    val onOpenVideoQuality = videoActions.onOpenVideoQuality
+    val showCommentsSheet = videoActions.showCommentsSheet
+    val onOpenComments = videoActions.onOpenComments
     val playerConnection = LocalPlayerConnection.current ?: return
     val menuState = LocalMenuState.current
     val bottomSheetPageState = LocalBottomSheetPageState.current
