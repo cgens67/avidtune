@@ -976,6 +976,10 @@
     <string name="turn_on_artist_canvas_desc">Displays animated video backgrounds on artist profiles.</string>
     <string name="enable_animated_artwork">Animated artwork</string>
     <string name="enable_animated_artwork_desc">Stream and loop community animated album covers in the player</string>
+    <string name="animated_artwork_cache">Animated artwork cache</string>
+    <string name="storage_desc_animated_artwork_cache">Cached .m3u8 and .mp4 animated album covers for smoother looping and lower battery usage</string>
+    <string name="clear_animated_artwork_cache">Clear animated artwork cache</string>
+    <string name="animated_artwork_cache_cleared">Animated artwork cache cleared</string>
     <string name="hide_music_videos">Hide music videos</string>
     <string name="premium_audio_fading">Premium audio fading</string>
     <string name="premium_audio_fading_desc">Smoothly fade volume in and out when pausing, playing, or skipping tracks</string>

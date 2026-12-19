@@ -976,6 +976,10 @@
     <string name="turn_on_artist_canvas_desc">فنکاروں کے پروفائلز پر اینیمیٹڈ ویڈیو بیک گراؤنڈز دکھاتا ہے۔</string>
     <string name="enable_animated_artwork">اینیمیٹڈ آرٹ ورک</string>
     <string name="enable_animated_artwork_desc">پلیئر میں کمیونٹی کے اینیمیٹڈ البم کورز کو اسٹریم اور لوپ کریں</string>
+    <string name="animated_artwork_cache">اینیمیٹڈ آرٹ ورک کیشے</string>
+    <string name="storage_desc_animated_artwork_cache">ہموار لوپنگ اور کم بیٹری استعمال کے لیے کیشے کردہ .m3u8 اور .mp4 اینیمیٹڈ البم کورز</string>
+    <string name="clear_animated_artwork_cache">اینیمیٹڈ آرٹ ورک کیشے صاف کریں</string>
+    <string name="animated_artwork_cache_cleared">اینیمیٹڈ آرٹ ورک کیشے صاف ہو گئی</string>
     <string name="hide_music_videos">میوزک ویڈیوز چھپائیں</string>
     <string name="premium_audio_fading">پریمیم آڈیو فیڈنگ</string>
     <string name="premium_audio_fading_desc">ٹریکس کو روکتے، چلاتے یا چھوڑتے وقت والیوم کو ہمواری سے فیڈ اِن اور آؤٹ کریں</string>

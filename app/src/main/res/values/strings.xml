@@ -1541,6 +1541,10 @@
     <string name="enable_apple_music_artist_canvas_desc">Display animated canvas loops from Apple Music</string>
     <string name="enable_animated_artwork">Animated artwork</string>
     <string name="enable_animated_artwork_desc">Stream and loop community animated album covers in the player</string>
+    <string name="animated_artwork_cache">Animated artwork cache</string>
+    <string name="storage_desc_animated_artwork_cache">Cached .m3u8 and .mp4 animated album covers for smoother looping and lower battery usage</string>
+    <string name="clear_animated_artwork_cache">Clear animated artwork cache</string>
+    <string name="animated_artwork_cache_cleared">Animated artwork cache cleared</string>
     
     <!-- Share Format & Providers -->
     <string name="share_format_avidtune">AvidTune (avidtune.vercel.app)</string>

@@ -89,7 +89,8 @@ object AnimatedArtworkHelper {
         "https://raw.githubusercontent.com/cgens67/avidtune-artworks/main/"
 
     private const val MISS_SENTINEL = ""
-    private const val MAX_DISK_CACHE_BYTES = 150L * 1024L * 1024L
+    const val MAX_DISK_CACHE_SIZE_BYTES = 150L * 1024L * 1024L
+    private const val MAX_DISK_CACHE_BYTES = MAX_DISK_CACHE_SIZE_BYTES
     private const val RELEASE_GRACE_MS = 15_000L
 
     internal const val RELEASE_DELAY_MS = RELEASE_GRACE_MS
@@ -115,17 +116,59 @@ object AnimatedArtworkHelper {
             .build()
     }
 
+    private fun cacheDir(context: Context): File =
+        File(context.applicationContext.cacheDir, "animated_artwork")
+
     internal fun getOrCreateDiskCache(context: Context): SimpleCache {
         artworkDiskCache?.let { return it }
         synchronized(this) {
             artworkDiskCache?.let { return it }
             val appContext = context.applicationContext
-            val cacheDir = File(appContext.cacheDir, "animated_artwork").apply { mkdirs() }
+            val dir = cacheDir(appContext).apply { mkdirs() }
             return SimpleCache(
-                cacheDir,
+                dir,
                 LeastRecentlyUsedCacheEvictor(MAX_DISK_CACHE_BYTES),
                 StandaloneDatabaseProvider(appContext),
             ).also { artworkDiskCache = it }
+        }
+    }
+
+    fun getDiskCacheSizeBytes(context: Context): Long {
+        artworkDiskCache?.let { cache ->
+            return runCatching { cache.cacheSpace }.getOrDefault(0L)
+        }
+        val dir = cacheDir(context)
+        if (!dir.exists()) return 0L
+        return runCatching {
+            dir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+        }.getOrDefault(0L)
+    }
+
+    fun getDiskCacheEntryCount(context: Context): Int {
+        artworkDiskCache?.let { cache ->
+            return runCatching { cache.keys.size }.getOrDefault(0)
+        }
+        val dir = cacheDir(context)
+        if (!dir.exists()) return 0
+        val hasFiles = runCatching { dir.listFiles()?.isNotEmpty() == true }.getOrDefault(false)
+        if (!hasFiles) return 0
+        return runCatching { getOrCreateDiskCache(context).keys.size }.getOrDefault(0)
+    }
+
+    fun clearDiskCache(context: Context) {
+        urlCache.clear()
+        val existingCache = artworkDiskCache
+        if (existingCache != null) {
+            synchronized(this) {
+                existingCache.keys.toList().forEach { key ->
+                    runCatching { existingCache.removeResource(key) }
+                }
+            }
+            return
+        }
+        val dir = cacheDir(context)
+        if (dir.exists()) {
+            runCatching { dir.deleteRecursively() }
         }
     }
 

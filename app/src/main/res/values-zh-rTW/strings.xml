@@ -1459,6 +1459,10 @@
     <string name="enable_avidcanvas_artist_canvas_desc">顯示來自 AvidCanvas 的動態畫布循環背景</string>
     <string name="enable_animated_artwork">動態封面</string>
     <string name="enable_animated_artwork_desc">在播放器中載入並循環播放社群動態專輯封面</string>
+    <string name="animated_artwork_cache">動態封面快取</string>
+    <string name="storage_desc_animated_artwork_cache">已快取的 .m3u8 與 .mp4 動態專輯封面，提供更流暢的循環播放與更低耗電</string>
+    <string name="clear_animated_artwork_cache">清除動態封面快取</string>
+    <string name="animated_artwork_cache_cleared">已清除動態封面快取</string>
     <string name="enable_apple_music_artist_canvas_desc">顯示來自 Apple Music 的動態畫布循環背景</string>
     <string name="share_format_avidtune">AvidTune (avidtune.vercel.app)</string>
     <string name="share_format_youtube_music">YouTube Music (music.youtube.com)</string>

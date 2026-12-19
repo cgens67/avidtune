@@ -143,8 +143,10 @@ import com.cgens67.avidtune.ui.theme.spaceGroteskBold
 import com.cgens67.avidtune.utils.dataStore
 import com.cgens67.avidtune.utils.rememberEnumPreference
 import com.cgens67.avidtune.utils.rememberPreference
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import timber.log.Timber
@@ -242,6 +244,12 @@ fun AppearanceSettings(
     val (enableAppleMusicCanvas, onEnableAppleMusicCanvasChange) = rememberPreference(EnableAppleMusicCanvasKey, true)
     val (enableAvidCanvas, onEnableAvidCanvasChange) = rememberPreference(EnableAvidCanvasKey, true)
     val (enableAnimatedArtwork, onEnableAnimatedArtworkChange) = rememberPreference(EnableAnimatedArtworkKey, true)
+    var animatedArtworkCacheSize by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
+    LaunchedEffect(enableAnimatedArtwork) {
+        animatedArtworkCacheSize = withContext(Dispatchers.IO) {
+            com.cgens67.avidtune.ui.component.AnimatedArtworkHelper.getDiskCacheSizeBytes(context)
+        }
+    }
 
     val defaultCanvasOrder = listOf("AvidCanvas", "Apple Music")
     val (canvasProviderOrderStr, onCanvasProviderOrderChange) = rememberPreference(ArtistCanvasProviderOrderKey, defaultCanvasOrder.joinToString(","))
@@ -870,6 +878,34 @@ fun AppearanceSettings(
                             com.cgens67.avidtune.ui.component.AnimatedArtworkHelper.clearCache()
                         }
                     )
+                    AnimatedVisibility(visible = enableAnimatedArtwork || animatedArtworkCacheSize > 0L) {
+                        Column {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(start = 76.dp, end = 20.dp),
+                                thickness = 0.5.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+                            )
+                            PreferenceEntry(
+                                modifier = Modifier.highlightSetting("clear_animated_artwork_cache"),
+                                title = { Text(stringResource(R.string.clear_animated_artwork_cache)) },
+                                description = formatStorageSize(animatedArtworkCacheSize),
+                                icon = { Icon(painterResource(R.drawable.delete), null) },
+                                onClick = {
+                                    coroutineScope.launch(Dispatchers.IO) {
+                                        com.cgens67.avidtune.ui.component.AnimatedArtworkHelper.clearDiskCache(context)
+                                        withContext(Dispatchers.Main) {
+                                            animatedArtworkCacheSize = 0L
+                                            android.widget.Toast.makeText(
+                                                context,
+                                                context.getString(R.string.animated_artwork_cache_cleared),
+                                                android.widget.Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                    }
+                                }
+                            )
+                        }
+                    }
                 },
                 {
                     EnumListPreference(

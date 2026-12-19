@@ -1488,6 +1488,10 @@
     <string name="enable_avidcanvas_artist_canvas_desc">Afficher les boucles de canvas animées d\'AvidCanvas</string>
     <string name="enable_animated_artwork">Pochette animée</string>
     <string name="enable_animated_artwork_desc">Lire en boucle les pochettes d\'albums animées de la communauté dans le lecteur</string>
+    <string name="animated_artwork_cache">Cache des pochettes animées</string>
+    <string name="storage_desc_animated_artwork_cache">Pochettes animées .m3u8 et .mp4 mises en cache pour une lecture fluide et moins de consommation de batterie</string>
+    <string name="clear_animated_artwork_cache">Vider le cache des pochettes animées</string>
+    <string name="animated_artwork_cache_cleared">Cache des pochettes animées vidé</string>
     <string name="enable_apple_music_artist_canvas_desc">Afficher les boucles de canvas animées d\'Apple Music</string>
     
     <!-- Share Format & Providers -->

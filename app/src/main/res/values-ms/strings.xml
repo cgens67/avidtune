@@ -1233,6 +1233,10 @@
     <string name="enable_avidcanvas_artist_canvas_desc">Paparkan gelung kanvas beranimasi daripada AvidCanvas</string>
     <string name="enable_animated_artwork">Karya seni beranimasi</string>
     <string name="enable_animated_artwork_desc">Strim dan ulangi kulit album beranimasi komuniti dalam pemain</string>
+    <string name="animated_artwork_cache">Cache karya seni beranimasi</string>
+    <string name="storage_desc_animated_artwork_cache">Kulit album beranimasi .m3u8 dan .mp4 yang dicache untuk ulangan lebih lancar dan penjimatan bateri</string>
+    <string name="clear_animated_artwork_cache">Kosongkan cache karya seni beranimasi</string>
+    <string name="animated_artwork_cache_cleared">Cache karya seni beranimasi dikosongkan</string>
     <string name="enable_apple_music_artist_canvas_desc">Paparkan gelung kanvas beranimasi daripada Apple Music</string>
     <string name="share_format_avidtune">AvidTune (avidtune.vercel.app)</string>
     <string name="share_format_youtube_music">YouTube Music (music.youtube.com)</string>

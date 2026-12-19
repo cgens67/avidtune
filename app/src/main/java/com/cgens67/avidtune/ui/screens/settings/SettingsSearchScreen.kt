@@ -588,6 +588,12 @@ private fun buildInternalItems(
             onClick = { navigateHighlighted("settings/appearance", "animated_artwork") }
         ),
         SettingsItem(
+            icon = painterResource(R.drawable.delete),
+            title = stringResource(R.string.clear_animated_artwork_cache),
+            keywords = listOf("clear", "delete", "animated", "artwork", "cache", "cover"),
+            onClick = { navigateHighlighted("settings/appearance", "clear_animated_artwork_cache") }
+        ),
+        SettingsItem(
             icon = painterResource(R.drawable.nav_bar),
             title = stringResource(R.string.default_open_tab),
             keywords = listOf("default", "open", "tab", "home", "explore", "library"),
@@ -996,6 +1002,12 @@ private fun buildInternalItems(
             title = stringResource(R.string.song_cache),
             keywords = listOf("song", "cache", "storage", "clear"),
             onClick = { navigateHighlighted("settings/storage", "song_cache") }
+        ),
+        SettingsItem(
+            icon = painterResource(R.drawable.slow_motion_video),
+            title = stringResource(R.string.animated_artwork_cache),
+            keywords = listOf("animated", "artwork", "cache", "storage", "clear", "delete", "cover"),
+            onClick = { navigateHighlighted("settings/storage", "animated_artwork_cache") }
         ),
         SettingsItem(
             icon = painterResource(R.drawable.image),

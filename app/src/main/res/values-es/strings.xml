@@ -1382,6 +1382,10 @@
     <string name="enable_avidcanvas_artist_canvas_desc">Mostrar bucles de lienzo animados de AvidCanvas</string>
     <string name="enable_animated_artwork">Portada animada</string>
     <string name="enable_animated_artwork_desc">Reproducir en bucle portadas de álbumes animadas de la comunidad en el reproductor</string>
+    <string name="animated_artwork_cache">Caché de portadas animadas</string>
+    <string name="storage_desc_animated_artwork_cache">Portadas animadas .m3u8 y .mp4 en caché para una reproducción más fluida y menor consumo de batería</string>
+    <string name="clear_animated_artwork_cache">Borrar caché de portadas animadas</string>
+    <string name="animated_artwork_cache_cleared">Caché de portadas animadas borrada</string>
     <string name="enable_apple_music_artist_canvas_desc">Mostrar bucles de lienzo animados de Apple Music</string>
     <string name="share_format_avidtune">AvidTune (avidtune.vercel.app)</string>
     <string name="share_format_youtube_music">YouTube Music (music.youtube.com)</string>

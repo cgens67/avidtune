@@ -1312,6 +1312,10 @@
     <string name="enable_avidcanvas_artist_canvas_desc">Exibir loops animados de canvas do AvidCanvas</string>
     <string name="enable_animated_artwork">Capa animada</string>
     <string name="enable_animated_artwork_desc">Reproduzir em loop capas de álbum animadas da comunidade no leitor</string>
+    <string name="animated_artwork_cache">Cache de capas animadas</string>
+    <string name="storage_desc_animated_artwork_cache">Capas animadas .m3u8 e .mp4 em cache para loops mais fluidos e menor consumo de bateria</string>
+    <string name="clear_animated_artwork_cache">Limpar cache de capas animadas</string>
+    <string name="animated_artwork_cache_cleared">Cache de capas animadas limpa</string>
     <string name="enable_apple_music_artist_canvas_desc">Exibir loops animados de canvas do Apple Music</string>
     <string name="share_format_avidtune">AvidTune (avidtune.vercel.app)</string>
     <string name="share_format_youtube_music">YouTube Music (music.youtube.com)</string>

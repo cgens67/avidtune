@@ -976,6 +976,10 @@
     <string name="turn_on_artist_canvas_desc">Nagpapakita ng mga animated na video background sa mga profile ng artist.</string>
     <string name="enable_animated_artwork">Animated na artwork</string>
     <string name="enable_animated_artwork_desc">Mag-stream at mag-loop ng mga animated na cover ng album mula sa komunidad sa player</string>
+    <string name="animated_artwork_cache">Cache ng animated na artwork</string>
+    <string name="storage_desc_animated_artwork_cache">Mga naka-cache na .m3u8 at .mp4 na animated na cover ng album para sa mas maayos na pag-loop at mas mababang konsumo ng baterya</string>
+    <string name="clear_animated_artwork_cache">I-clear ang cache ng animated na artwork</string>
+    <string name="animated_artwork_cache_cleared">Na-clear ang cache ng animated na artwork</string>
     <string name="hide_music_videos">Itago ang mga music video</string>
     <string name="premium_audio_fading">Premium na audio fading</string>
     <string name="premium_audio_fading_desc">Kinikinis ang fade ng volume papasok at palabas kapag naka-pause, nagpe-play, o nag-i-skip ng mga track</string>

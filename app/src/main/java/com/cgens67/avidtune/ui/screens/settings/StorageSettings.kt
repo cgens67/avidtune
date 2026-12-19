@@ -106,6 +106,7 @@ import com.cgens67.avidtune.constants.MaxSongCacheSizeKey
 import com.cgens67.avidtune.constants.MaxVideoCacheSizeKey
 import com.cgens67.avidtune.extensions.tryOrNull
 import com.cgens67.avidtune.playback.ExoDownloadService
+import com.cgens67.avidtune.ui.component.AnimatedArtworkHelper
 import com.cgens67.avidtune.ui.component.IconButton as AppIconButton
 import com.cgens67.avidtune.ui.component.ListPreference
 import com.cgens67.avidtune.ui.component.LocalHighlightedSettingKey
@@ -127,6 +128,7 @@ private enum class StorageInspectSheet {
     DOWNLOADS,
     SONGS,
     VIDEOS,
+    ANIMATED_ARTWORK,
     IMAGES,
     UPDATES,
 }
@@ -188,6 +190,8 @@ fun StorageSettings(
     var playerCacheCount by remember { mutableIntStateOf(0) }
     var videoCacheSize by remember { mutableLongStateOf(0L) }
     var videoCacheCount by remember { mutableIntStateOf(0) }
+    var animatedArtworkCacheSize by remember { mutableLongStateOf(0L) }
+    var animatedArtworkCacheCount by remember { mutableIntStateOf(0) }
     var downloadCacheSize by remember { mutableLongStateOf(tryOrNull { downloadCache.cacheSpace } ?: 0L) }
     var downloadCacheCount by remember { mutableIntStateOf(0) }
     var apkCacheSize by remember { mutableLongStateOf(0L) }
@@ -205,6 +209,8 @@ fun StorageSettings(
                 val pCount = tryOrNull { playerCache.keys.size } ?: 0
                 val vSize = tryOrNull { MusicVideoEngine.getVideoCacheSizeBytes(context) } ?: 0L
                 val vCount = tryOrNull { MusicVideoEngine.getVideoCacheEntries(context).size } ?: 0
+                val artSize = tryOrNull { AnimatedArtworkHelper.getDiskCacheSizeBytes(context) } ?: 0L
+                val artCount = tryOrNull { AnimatedArtworkHelper.getDiskCacheEntryCount(context) } ?: 0
                 val dSize = tryOrNull { downloadCache.cacheSpace } ?: 0L
                 val dCount = tryOrNull { downloadCache.keys.size } ?: 0
                 val downloadDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
@@ -219,6 +225,8 @@ fun StorageSettings(
                     playerCacheCount = pCount
                     videoCacheSize = vSize
                     videoCacheCount = vCount
+                    animatedArtworkCacheSize = artSize
+                    animatedArtworkCacheCount = artCount
                     downloadCacheSize = dSize
                     downloadCacheCount = dCount
                     apkCacheSize = aSize
@@ -229,8 +237,9 @@ fun StorageSettings(
         }
     }
 
-    val totalUsedBytes = downloadCacheSize + playerCacheSize + videoCacheSize + imageCacheSize + apkCacheSize
+    val totalUsedBytes = downloadCacheSize + playerCacheSize + videoCacheSize + animatedArtworkCacheSize + imageCacheSize + apkCacheSize
     val videoAccentColor = lerp(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary, 0.52f)
+    val animatedArtworkAccentColor = lerp(MaterialTheme.colorScheme.secondary, MaterialTheme.colorScheme.tertiary, 0.5f)
 
     val appSystemBars = com.cgens67.avidtune.rememberAppSystemBarsInsets()
     CompositionLocalProvider(LocalHighlightedSettingKey provides highlightKey) {
@@ -296,11 +305,14 @@ fun StorageSettings(
                     playerCount = playerCacheCount,
                     videoCacheSize = videoCacheSize,
                     videoCount = videoCacheCount,
+                    animatedArtworkCacheSize = animatedArtworkCacheSize,
+                    animatedArtworkCount = animatedArtworkCacheCount,
                     imageCacheSize = imageCacheSize,
                     imageCount = imageCacheCount,
                     apkCacheSize = apkCacheSize,
                     apkCount = apkCacheCount,
                     videoAccentColor = videoAccentColor,
+                    animatedArtworkAccentColor = animatedArtworkAccentColor,
                     onLegendClick = { activeInspectSheet = it },
                 )
 
@@ -471,6 +483,33 @@ fun StorageSettings(
                 )
 
                 ExpressiveStorageCategoryCard(
+                    modifier = Modifier.highlightSetting("animated_artwork_cache", cornerRadius = 28.dp),
+                    title = stringResource(R.string.animated_artwork_cache),
+                    description = stringResource(R.string.storage_desc_animated_artwork_cache),
+                    itemCountText = stringResource(R.string.storage_count_files, animatedArtworkCacheCount),
+                    icon = R.drawable.slow_motion_video,
+                    usedSize = animatedArtworkCacheSize,
+                    maxSize = AnimatedArtworkHelper.MAX_DISK_CACHE_SIZE_BYTES,
+                    accentColor = animatedArtworkAccentColor,
+                    testTagPrefix = "storage_animated_artwork_cache",
+                    onManageClick = null,
+                    onClearClick = {
+                        coroutineScope.launch(Dispatchers.IO) {
+                            AnimatedArtworkHelper.clearDiskCache(context)
+                            withContext(Dispatchers.Main) {
+                                animatedArtworkCacheSize = 0L
+                                animatedArtworkCacheCount = 0
+                                android.widget.Toast.makeText(
+                                    context,
+                                    context.getString(R.string.animated_artwork_cache_cleared),
+                                    android.widget.Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        }
+                    },
+                )
+
+                ExpressiveStorageCategoryCard(
                     modifier = Modifier.highlightSetting("image_cache", cornerRadius = 28.dp),
                     title = stringResource(R.string.image_cache),
                     description = stringResource(R.string.storage_desc_image_cache),
@@ -555,6 +594,49 @@ fun StorageSettings(
             viewModel = viewModel,
             onDismiss = { activeInspectSheet = null },
         )
+        StorageInspectSheet.ANIMATED_ARTWORK -> {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { activeInspectSheet = null },
+                title = { Text(stringResource(R.string.animated_artwork_cache)) },
+                text = {
+                    Text(
+                        "${formatStorageSize(animatedArtworkCacheSize)} · " +
+                            stringResource(R.string.storage_count_files, animatedArtworkCacheCount) +
+                            "\n\n" +
+                            stringResource(R.string.storage_desc_animated_artwork_cache)
+                    )
+                },
+                confirmButton = {
+                    androidx.compose.material3.TextButton(
+                        onClick = {
+                            activeInspectSheet = null
+                            coroutineScope.launch(Dispatchers.IO) {
+                                AnimatedArtworkHelper.clearDiskCache(context)
+                                withContext(Dispatchers.Main) {
+                                    animatedArtworkCacheSize = 0L
+                                    animatedArtworkCacheCount = 0
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        context.getString(R.string.animated_artwork_cache_cleared),
+                                        android.widget.Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }
+                        }
+                    ) {
+                        Text(
+                            text = stringResource(R.string.clear),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                },
+                dismissButton = {
+                    androidx.compose.material3.TextButton(onClick = { activeInspectSheet = null }) {
+                        Text(stringResource(android.R.string.cancel))
+                    }
+                },
+            )
+        }
         StorageInspectSheet.IMAGES -> ImageCacheGalleryBottomSheet(
             imageDiskCache = imageDiskCache,
             onDismiss = { activeInspectSheet = null },
@@ -732,11 +814,14 @@ private fun StorageDashboardCard(
     playerCount: Int,
     videoCacheSize: Long,
     videoCount: Int,
+    animatedArtworkCacheSize: Long,
+    animatedArtworkCount: Int,
     imageCacheSize: Long,
     imageCount: Int,
     apkCacheSize: Long,
     apkCount: Int,
     videoAccentColor: Color,
+    animatedArtworkAccentColor: Color,
     onLegendClick: (StorageInspectSheet) -> Unit,
 ) {
     Card(
@@ -764,9 +849,11 @@ private fun StorageDashboardCard(
                         downloadSize = downloadCacheSize,
                         songCacheSize = playerCacheSize,
                         videoCacheSize = videoCacheSize,
+                        animatedArtworkCacheSize = animatedArtworkCacheSize,
                         imageCacheSize = imageCacheSize,
                         apkCacheSize = apkCacheSize,
                         videoAccentColor = videoAccentColor,
+                        animatedArtworkAccentColor = animatedArtworkAccentColor,
                     )
                 }
 
@@ -839,6 +926,17 @@ private fun StorageDashboardCard(
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
                     )
                     LegendRow(
+                        label = stringResource(R.string.animated_artwork_cache),
+                        countLabel = stringResource(R.string.storage_count_files, animatedArtworkCount),
+                        size = animatedArtworkCacheSize,
+                        color = animatedArtworkAccentColor,
+                        onClick = { onLegendClick(StorageInspectSheet.ANIMATED_ARTWORK) },
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 14.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                    )
+                    LegendRow(
                         label = stringResource(R.string.image_cache),
                         countLabel = stringResource(R.string.storage_count_images, imageCount),
                         size = imageCacheSize,
@@ -873,7 +971,7 @@ private fun ExpressiveStorageCategoryCard(
     accentColor: Color,
     testTagPrefix: String,
     onClearClick: () -> Unit,
-    onManageClick: () -> Unit,
+    onManageClick: (() -> Unit)? = null,
     limitSelectionContent: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -1001,35 +1099,41 @@ private fun ExpressiveStorageCategoryCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
             ) {
-                FilledTonalButton(
-                    onClick = onManageClick,
-                    shapes = ButtonDefaults.shapes(
-                        shape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 6.dp, bottomEnd = 6.dp),
-                        pressedShape = RoundedCornerShape(12.dp),
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                        .testTag("${testTagPrefix}_manage"),
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.visibility),
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.storage_inspect),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        fontWeight = FontWeight.SemiBold,
-                    )
+                if (onManageClick != null) {
+                    FilledTonalButton(
+                        onClick = onManageClick,
+                        shapes = ButtonDefaults.shapes(
+                            shape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 6.dp, bottomEnd = 6.dp),
+                            pressedShape = RoundedCornerShape(12.dp),
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("${testTagPrefix}_manage"),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.visibility),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.storage_inspect),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
                 }
 
                 FilledTonalButton(
                     onClick = onClearClick,
                     shapes = ButtonDefaults.shapes(
-                        shape = RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 20.dp, bottomEnd = 20.dp),
+                        shape = if (onManageClick != null) {
+                            RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 20.dp, bottomEnd = 20.dp)
+                        } else {
+                            RoundedCornerShape(20.dp)
+                        },
                         pressedShape = RoundedCornerShape(12.dp),
                     ),
                     colors = ButtonDefaults.filledTonalButtonColors(
@@ -1064,17 +1168,20 @@ private fun AnimatedDonutChart(
     downloadSize: Long,
     songCacheSize: Long,
     videoCacheSize: Long,
+    animatedArtworkCacheSize: Long,
     imageCacheSize: Long,
     apkCacheSize: Long,
     videoAccentColor: Color,
+    animatedArtworkAccentColor: Color,
     modifier: Modifier = Modifier,
 ) {
     var selectedSegmentIndex by remember { mutableIntStateOf(-1) }
 
-    val total = downloadSize + songCacheSize + videoCacheSize + imageCacheSize + apkCacheSize
+    val total = downloadSize + songCacheSize + videoCacheSize + animatedArtworkCacheSize + imageCacheSize + apkCacheSize
     val dTarget = if (total > 0L) downloadSize.toFloat() / total else 0f
     val sTarget = if (total > 0L) songCacheSize.toFloat() / total else 0f
     val vTarget = if (total > 0L) videoCacheSize.toFloat() / total else 0f
+    val artTarget = if (total > 0L) animatedArtworkCacheSize.toFloat() / total else 0f
     val iTarget = if (total > 0L) imageCacheSize.toFloat() / total else 0f
     val aTarget = if (total > 0L) apkCacheSize.toFloat() / total else 0f
 
@@ -1082,14 +1189,16 @@ private fun AnimatedDonutChart(
     val dWeight by animateFloatAsState(dTarget, tween(1200, easing = easing), label = "dWeight")
     val sWeight by animateFloatAsState(sTarget, tween(1200, easing = easing), label = "sWeight")
     val vWeight by animateFloatAsState(vTarget, tween(1200, easing = easing), label = "vWeight")
+    val artWeight by animateFloatAsState(artTarget, tween(1200, easing = easing), label = "artWeight")
     val iWeight by animateFloatAsState(iTarget, tween(1200, easing = easing), label = "iWeight")
     val aWeight by animateFloatAsState(aTarget, tween(1200, easing = easing), label = "aWeight")
 
     val dStroke by animateFloatAsState(if (selectedSegmentIndex == 0) 22f else 14f, tween(350, easing = easing), label = "dStroke")
     val sStroke by animateFloatAsState(if (selectedSegmentIndex == 1) 22f else 14f, tween(350, easing = easing), label = "sStroke")
     val vStroke by animateFloatAsState(if (selectedSegmentIndex == 2) 22f else 14f, tween(350, easing = easing), label = "vStroke")
-    val iStroke by animateFloatAsState(if (selectedSegmentIndex == 3) 22f else 14f, tween(350, easing = easing), label = "iStroke")
-    val aStroke by animateFloatAsState(if (selectedSegmentIndex == 4) 22f else 14f, tween(350, easing = easing), label = "aStroke")
+    val artStroke by animateFloatAsState(if (selectedSegmentIndex == 3) 22f else 14f, tween(350, easing = easing), label = "artStroke")
+    val iStroke by animateFloatAsState(if (selectedSegmentIndex == 4) 22f else 14f, tween(350, easing = easing), label = "iStroke")
+    val aStroke by animateFloatAsState(if (selectedSegmentIndex == 5) 22f else 14f, tween(350, easing = easing), label = "aStroke")
 
     var animationPlayed by remember { mutableStateOf(false) }
     val sweepProgress by animateFloatAsState(
@@ -1131,16 +1240,18 @@ private fun AnimatedDonutChart(
         0 -> stringResource(R.string.downloaded_songs)
         1 -> stringResource(R.string.song_cache)
         2 -> stringResource(R.string.music_video_cache)
-        3 -> stringResource(R.string.image_cache)
-        4 -> stringResource(R.string.update_files)
+        3 -> stringResource(R.string.animated_artwork_cache)
+        4 -> stringResource(R.string.image_cache)
+        5 -> stringResource(R.string.update_files)
         else -> stringResource(R.string.storage_used)
     }
     val centerValue = when (selectedSegmentIndex) {
         0 -> formatStorageSize(downloadSize)
         1 -> formatStorageSize(songCacheSize)
         2 -> formatStorageSize(videoCacheSize)
-        3 -> formatStorageSize(imageCacheSize)
-        4 -> formatStorageSize(apkCacheSize)
+        3 -> formatStorageSize(animatedArtworkCacheSize)
+        4 -> formatStorageSize(imageCacheSize)
+        5 -> formatStorageSize(apkCacheSize)
         else -> formatStorageSize(total)
     }
 
@@ -1151,7 +1262,7 @@ private fun AnimatedDonutChart(
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
-                .pointerInput(rotationAngle, dWeight, sWeight, vWeight, iWeight, aWeight) {
+                .pointerInput(rotationAngle, dWeight, sWeight, vWeight, artWeight, iWeight, aWeight) {
                     detectTapGestures { offset ->
                         val centerX = size.width / 2f
                         val centerY = size.height / 2f
@@ -1167,14 +1278,15 @@ private fun AnimatedDonutChart(
                             val angle = (rawAngle + 360f) % 360f
                             val adjustedAngle = (angle - rotationAngle % 360f + 360f) % 360f
 
-                            val totalW = dWeight + sWeight + vWeight + iWeight + aWeight
+                            val totalW = dWeight + sWeight + vWeight + artWeight + iWeight + aWeight
                             if (totalW > 0f) {
                                 val activeSegments = listOf(
                                     0 to dWeight,
                                     1 to sWeight,
                                     2 to vWeight,
-                                    3 to iWeight,
-                                    4 to aWeight,
+                                    3 to artWeight,
+                                    4 to iWeight,
+                                    5 to aWeight,
                                 ).filter { it.second > 0f }
 
                                 val numSegments = activeSegments.size
@@ -1203,7 +1315,7 @@ private fun AnimatedDonutChart(
                     }
                 },
         ) {
-            val totalW = dWeight + sWeight + vWeight + iWeight + aWeight
+            val totalW = dWeight + sWeight + vWeight + artWeight + iWeight + aWeight
 
             if (totalW == 0f) {
                 drawArc(
@@ -1218,6 +1330,7 @@ private fun AnimatedDonutChart(
                     Triple(primaryColor, dWeight, dStroke),
                     Triple(secondaryColor, sWeight, sStroke),
                     Triple(videoAccentColor, vWeight, vStroke),
+                    Triple(animatedArtworkAccentColor, artWeight, artStroke),
                     Triple(tertiaryColor, iWeight, iStroke),
                     Triple(errorColor, aWeight, aStroke),
                 ).filter { it.second > 0f }
@@ -1266,8 +1379,9 @@ private fun AnimatedDonutChart(
                     0 -> primaryColor
                     1 -> secondaryColor
                     2 -> videoAccentColor
-                    3 -> tertiaryColor
-                    4 -> errorColor
+                    3 -> animatedArtworkAccentColor
+                    4 -> tertiaryColor
+                    5 -> errorColor
                     else -> onSurfaceColor
                 },
                 maxLines = 1,

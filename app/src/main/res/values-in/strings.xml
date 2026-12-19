@@ -1251,6 +1251,10 @@ sudah siap.</string>
     <string name="enable_avidcanvas_artist_canvas_desc">Tampilkan loop kanvas animasi dari AvidCanvas</string>
     <string name="enable_animated_artwork">Sampul animasi</string>
     <string name="enable_animated_artwork_desc">Putar berulang sampul album animasi komunitas di pemutar</string>
+    <string name="animated_artwork_cache">Cache sampul animasi</string>
+    <string name="storage_desc_animated_artwork_cache">Sampul album animasi .m3u8 dan .mp4 yang di-cache agar loop lebih mulus dan hemat baterai</string>
+    <string name="clear_animated_artwork_cache">Hapus cache sampul animasi</string>
+    <string name="animated_artwork_cache_cleared">Cache sampul animasi dihapus</string>
     <string name="enable_apple_music_artist_canvas_desc">Tampilkan loop kanvas animasi dari Apple Music</string>
     <string name="share_format_avidtune">AvidTune (avidtune.vercel.app)</string>
     <string name="share_format_youtube_music">YouTube Music (music.youtube.com)</string>

@@ -972,6 +972,10 @@
     <string name="turn_on_artist_canvas_desc">শিল্পীর প্রোফাইলে অ্যানিমেটেড ভিডিও ব্যাকগ্রাউন্ড প্রদর্শন করে।</string>
     <string name="enable_animated_artwork">অ্যানিমেটেড আর্টওয়ার্ক</string>
     <string name="enable_animated_artwork_desc">প্লেয়ারে কমিউনিটির অ্যানিমেটেড অ্যালবাম কভার স্ট্রিম ও লুপ করুন</string>
+    <string name="animated_artwork_cache">অ্যানিমেটেড আর্টওয়ার্ক ক্যাশে</string>
+    <string name="storage_desc_animated_artwork_cache">আরও মসৃণ লুপ এবং কম ব্যাটারি খরচের জন্য ক্যাশে করা .m3u8 ও .mp4 অ্যানিমেটেড অ্যালবাম কভার</string>
+    <string name="clear_animated_artwork_cache">অ্যানিমেটেড আর্টওয়ার্ক ক্যাশে মুছুন</string>
+    <string name="animated_artwork_cache_cleared">অ্যানিমেটেড আর্টওয়ার্ক ক্যাশে মুছে ফেলা হয়েছে</string>
     <string name="hide_music_videos">মিউজিক ভিডিও লুকান</string>
     <string name="premium_audio_fading">প্রিমিয়াম অডিও ফেডিং</string>
     <string name="premium_audio_fading_desc">পজ করা, প্লে করা বা ট্র্যাক স্কিপ করার সময় ভলিউম মসৃণভাবে ফেড ইন এবং ফেড আউট করুন</string>

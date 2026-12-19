@@ -1251,6 +1251,10 @@
     <string name="enable_avidcanvas_artist_canvas_desc">AvidCanvasのアニメーションキャンバスループを表示</string>
     <string name="enable_animated_artwork">アニメーションアートワーク</string>
     <string name="enable_animated_artwork_desc">プレーヤーでコミュニティの動くアルバムジャケットをストリーミングしてループ再生します</string>
+    <string name="animated_artwork_cache">アニメーションアートワークキャッシュ</string>
+    <string name="storage_desc_animated_artwork_cache">スムーズなループ再生と省電力のためにキャッシュされた .m3u8 および .mp4 のアニメーションアートワーク</string>
+    <string name="clear_animated_artwork_cache">アニメーションアートワークキャッシュを消去</string>
+    <string name="animated_artwork_cache_cleared">アニメーションアートワークキャッシュを消去しました</string>
     <string name="enable_apple_music_artist_canvas_desc">Apple Musicのアニメーションキャンバスループを表示</string>
     <string name="share_format_avidtune">AvidTune (avidtune.vercel.app)</string>
     <string name="share_format_youtube_music">YouTube Music (music.youtube.com)</string>

@@ -1505,6 +1505,10 @@
     <string name="enable_avidcanvas_artist_canvas_desc">Animierte Canvas-Schleifen von AvidCanvas anzeigen</string>
     <string name="enable_animated_artwork">Animiertes Cover</string>
     <string name="enable_animated_artwork_desc">Animierte Albumcover aus der Community im Player streamen und in Schleife abspielen</string>
+    <string name="animated_artwork_cache">Cache für animierte Cover</string>
+    <string name="storage_desc_animated_artwork_cache">Zwischengespeicherte animierte .m3u8- und .mp4-Albumcover für flüssigere Schleifen und geringeren Akkuverbrauch</string>
+    <string name="clear_animated_artwork_cache">Cache für animierte Cover leeren</string>
+    <string name="animated_artwork_cache_cleared">Cache für animierte Cover geleert</string>
     <string name="enable_apple_music_artist_canvas_desc">Animierte Canvas-Schleifen von Apple Music anzeigen</string>
     
     <!-- Share Format & Providers -->

@@ -1251,6 +1251,10 @@
     <string name="enable_avidcanvas_artist_canvas_desc">AvidCanvas의 움직이는 캔버스 루프 표시</string>
     <string name="enable_animated_artwork">움직이는 아트워크</string>
     <string name="enable_animated_artwork_desc">플레이어에서 커뮤니티 애니메이션 앨범 커버를 스트리밍하여 반복 재생합니다</string>
+    <string name="animated_artwork_cache">움직이는 아트워크 캐시</string>
+    <string name="storage_desc_animated_artwork_cache">더 부드러운 반복 재생과 배터리 절약을 위해 캐시된 .m3u8 및 .mp4 움직이는 앨범 커버</string>
+    <string name="clear_animated_artwork_cache">움직이는 아트워크 캐시 지우기</string>
+    <string name="animated_artwork_cache_cleared">움직이는 아트워크 캐시가 지워졌습니다</string>
     <string name="enable_apple_music_artist_canvas_desc">Apple Music의 움직이는 캔버스 루프 표시</string>
     <string name="share_format_avidtune">AvidTune (avidtune.vercel.app)</string>
     <string name="share_format_youtube_music">YouTube Music (music.youtube.com)</string>
