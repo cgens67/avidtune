@@ -97,6 +97,7 @@ import com.cgens67.avidtune.constants.ChipSortTypeKey
 import com.cgens67.avidtune.constants.DarkModeKey
 import com.cgens67.avidtune.constants.DefaultOpenTabKey
 import com.cgens67.avidtune.constants.DynamicThemeKey
+import com.cgens67.avidtune.constants.EnableAnimatedArtworkKey
 import com.cgens67.avidtune.constants.EnableAppleMusicCanvasKey
 import com.cgens67.avidtune.constants.EnableArtistCanvasKey
 import com.cgens67.avidtune.constants.EnableAvidCanvasKey
@@ -240,6 +241,7 @@ fun AppearanceSettings(
     )
     val (enableAppleMusicCanvas, onEnableAppleMusicCanvasChange) = rememberPreference(EnableAppleMusicCanvasKey, true)
     val (enableAvidCanvas, onEnableAvidCanvasChange) = rememberPreference(EnableAvidCanvasKey, true)
+    val (enableAnimatedArtwork, onEnableAnimatedArtworkChange) = rememberPreference(EnableAnimatedArtworkKey, true)
 
     val defaultCanvasOrder = listOf("AvidCanvas", "Apple Music")
     val (canvasProviderOrderStr, onCanvasProviderOrderChange) = rememberPreference(ArtistCanvasProviderOrderKey, defaultCanvasOrder.joinToString(","))
@@ -855,6 +857,19 @@ fun AppearanceSettings(
                             )
                         }
                     }
+                },
+                {
+                    SwitchPreference(
+                        modifier = Modifier.highlightSetting("animated_artwork"),
+                        title = { Text(stringResource(R.string.enable_animated_artwork)) },
+                        description = stringResource(R.string.enable_animated_artwork_desc),
+                        icon = { Icon(painterResource(R.drawable.slow_motion_video), null) },
+                        checked = enableAnimatedArtwork,
+                        onCheckedChange = {
+                            onEnableAnimatedArtworkChange(it)
+                            com.cgens67.avidtune.ui.component.AnimatedArtworkHelper.clearCache()
+                        }
+                    )
                 },
                 {
                     EnumListPreference(

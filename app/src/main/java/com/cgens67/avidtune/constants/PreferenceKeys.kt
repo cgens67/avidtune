@@ -211,6 +211,7 @@ val EnableArtistCanvasKey = booleanPreferencesKey("enableArtistCanvas")
 val EnableAppleMusicCanvasKey = booleanPreferencesKey("enableAppleMusicCanvas")
 val EnableAvidCanvasKey = booleanPreferencesKey("enableAvidCanvas")
 val ArtistCanvasProviderOrderKey = stringPreferencesKey("artistCanvasProviderOrder")
+val EnableAnimatedArtworkKey = booleanPreferencesKey("enableAnimatedArtwork")
 
 val LyricsScrollKey = booleanPreferencesKey("lyricsScrollKey")
 

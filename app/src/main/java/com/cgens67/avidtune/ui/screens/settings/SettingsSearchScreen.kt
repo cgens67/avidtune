@@ -582,6 +582,12 @@ private fun buildInternalItems(
             onClick = { navigateHighlighted("settings/appearance", "artist_canvas_priority") }
         ),
         SettingsItem(
+            icon = painterResource(R.drawable.slow_motion_video),
+            title = stringResource(R.string.enable_animated_artwork),
+            keywords = listOf("animated", "artwork", "cover", "album", "video", "loop", "avidtune"),
+            onClick = { navigateHighlighted("settings/appearance", "animated_artwork") }
+        ),
+        SettingsItem(
             icon = painterResource(R.drawable.nav_bar),
             title = stringResource(R.string.default_open_tab),
             keywords = listOf("default", "open", "tab", "home", "explore", "library"),

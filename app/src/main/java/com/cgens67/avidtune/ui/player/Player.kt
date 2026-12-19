@@ -153,6 +153,7 @@ import com.cgens67.avidtune.constants.CoverResolution
 import com.cgens67.avidtune.constants.CoverResolutionKey
 import com.cgens67.avidtune.constants.DarkModeKey
 import com.cgens67.avidtune.constants.DisableBlurKey
+import com.cgens67.avidtune.constants.EnableAnimatedArtworkKey
 import com.cgens67.avidtune.constants.MinimalPlayerDesignKey
 import com.cgens67.avidtune.constants.PlayerBackgroundStyle
 import com.cgens67.avidtune.constants.PlayerBackgroundStyleKey
@@ -172,6 +173,7 @@ import com.cgens67.avidtune.extensions.currentMetadata
 import com.cgens67.avidtune.extensions.metadata
 import com.cgens67.avidtune.models.MediaMetadata
 import com.cgens67.avidtune.playback.PlayerConnection
+import com.cgens67.avidtune.ui.component.AnimatedArtworkVideo
 import com.cgens67.avidtune.ui.component.AppConfig
 import com.cgens67.avidtune.ui.component.BottomSheet
 import com.cgens67.avidtune.ui.component.BottomSheetState
@@ -181,6 +183,7 @@ import com.cgens67.avidtune.ui.component.PlayerSliderTrack
 import com.cgens67.avidtune.ui.component.SlimPlayerSlider
 import com.cgens67.avidtune.ui.component.SponsorBlockOverlay
 import com.cgens67.avidtune.ui.component.WavyPlayerSlider
+import com.cgens67.avidtune.ui.component.rememberAnimatedArtworkUrl
 import com.cgens67.avidtune.ui.component.rememberBottomSheetState
 import com.cgens67.avidtune.ui.menu.MediaInfoBottomSheet
 import com.cgens67.avidtune.ui.menu.PlayerMenu
@@ -1291,6 +1294,12 @@ fun PlayerBackground(
                 }
             }
             PlayerBackgroundStyle.APPLE_MUSIC -> {
+                val enableAnimatedArtwork by rememberPreference(EnableAnimatedArtworkKey, true)
+                val showsVideo = rememberShowsMusicVideo(mediaMetadata)
+                val animatedArtworkUrl = rememberAnimatedArtworkUrl(
+                    mediaMetadata = mediaMetadata,
+                    enabled = enableAnimatedArtwork && !showsVideo
+                )
                 AnimatedContent(
                     targetState = mediaMetadata?.thumbnailUrl,
                     transitionSpec = {
@@ -1310,6 +1319,13 @@ fun PlayerBackground(
                                 filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
                                 modifier = Modifier.fillMaxSize()
                             )
+                            if (animatedArtworkUrl != null && !showsVideo) {
+                                AnimatedArtworkVideo(
+                                    videoUrl = animatedArtworkUrl,
+                                    isActive = isSheetVisibleProvider(),
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
                             AsyncImage(
                                 model = ImageRequest.Builder(context)
                                     .data(thumbnailUrl)
@@ -1356,6 +1372,12 @@ fun PlayerBackground(
                 }
             }
             PlayerBackgroundStyle.IMMERSIVE_ARTWORK -> {
+                val enableAnimatedArtwork by rememberPreference(EnableAnimatedArtworkKey, true)
+                val showsVideo = rememberShowsMusicVideo(mediaMetadata)
+                val animatedArtworkUrl = rememberAnimatedArtworkUrl(
+                    mediaMetadata = mediaMetadata,
+                    enabled = enableAnimatedArtwork && !showsVideo
+                )
                 val isBgAnimating by remember(isPlaying) {
                     derivedStateOf { isPlaying && isSheetVisibleProvider() }
                 }
@@ -1549,6 +1571,18 @@ fun PlayerBackground(
                                                 scaleY = coverScale
                                             }
                                     )
+                                    if (animatedArtworkUrl != null && !showsVideo) {
+                                        AnimatedArtworkVideo(
+                                            videoUrl = animatedArtworkUrl,
+                                            isActive = isSheetVisibleProvider(),
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .graphicsLayer {
+                                                    scaleX = coverScale
+                                                    scaleY = coverScale
+                                                }
+                                        )
+                                    }
                                 }
                             } else {
                                 // Layer 1: Full-Screen Blurred Backdrop
@@ -1625,6 +1659,18 @@ fun PlayerBackground(
                                                 scaleY = coverScale
                                             }
                                     )
+                                    if (animatedArtworkUrl != null && !showsVideo) {
+                                        AnimatedArtworkVideo(
+                                            videoUrl = animatedArtworkUrl,
+                                            isActive = isSheetVisibleProvider(),
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .graphicsLayer {
+                                                    scaleX = coverScale
+                                                    scaleY = coverScale
+                                                }
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -2847,6 +2893,12 @@ private fun PlayerV1Artwork(
     }
 
     val showsVideo = rememberShowsMusicVideo(mediaMetadata)
+    val enableAnimatedArtwork by rememberPreference(EnableAnimatedArtworkKey, true)
+    val animatedArtworkUrl = rememberAnimatedArtworkUrl(
+        mediaMetadata = mediaMetadata,
+        enabled = enableAnimatedArtwork && !isAppleMusicStyle && !showsVideo
+    )
+    val isFullscreenVideoActive = LocalIsFullscreenVideoActive.current
     val videoAspect by MusicVideoEngine.aspect.collectAsState()
     val animatedVideoAspect by animateFloatAsState(
         targetValue = if (showsVideo) videoAspect.coerceAtLeast(0.5f) else 1f,
@@ -3063,6 +3115,13 @@ private fun PlayerV1Artwork(
                                         }
                                     }
                                 )
+                                if (animatedArtworkUrl != null && !showVideoOverlay) {
+                                    AnimatedArtworkVideo(
+                                        videoUrl = animatedArtworkUrl,
+                                        isActive = isPlayerExpanded && !isFullscreenVideoActive,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
                             }
 
                             if (showVideoOverlay && currentMediaId != null) {

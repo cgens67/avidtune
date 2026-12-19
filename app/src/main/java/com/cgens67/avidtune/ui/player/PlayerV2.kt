@@ -1928,6 +1928,12 @@ private fun PlayerV2Landscape(
     val immersiveArtwork = playerBackground == PlayerBackgroundStyle.IMMERSIVE_ARTWORK
     val isAppleMusicBg = playerBackground == PlayerBackgroundStyle.APPLE_MUSIC || playerBackground == PlayerBackgroundStyle.IMMERSIVE_ARTWORK
     val showsVideo = rememberShowsMusicVideo(mediaMetadata)
+    val enableAnimatedArtwork by rememberPreference(EnableAnimatedArtworkKey, true)
+    val animatedArtworkUrl = rememberAnimatedArtworkUrl(
+        mediaMetadata = mediaMetadata,
+        enabled = enableAnimatedArtwork && !isAppleMusicBg && !hidePlayerThumbnail && !showsVideo
+    )
+    val isFullscreenVideoActive = LocalIsFullscreenVideoActive.current
     var videoRendered by remember(mediaMetadata?.id) { mutableStateOf(false) }
 
     val isLiked = currentSong?.song?.liked == true
@@ -2084,6 +2090,13 @@ private fun PlayerV2Landscape(
                                     modifier = Modifier.fillMaxSize(),
                                     contentScale = ContentScale.Crop
                                 )
+                                if (animatedArtworkUrl != null && !showsVideo) {
+                                    AnimatedArtworkVideo(
+                                        videoUrl = animatedArtworkUrl,
+                                        isActive = !state.isCollapsed && playerState == PlayerInternalState.COVER && !isFullscreenVideoActive,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
                             }
 
                             if (showsVideo && mediaMetadata != null) {
@@ -2910,6 +2923,12 @@ private fun PlayerV2Portrait(
     val immersiveArtwork = playerBackground == PlayerBackgroundStyle.IMMERSIVE_ARTWORK
     val isAppleMusicBg = playerBackground == PlayerBackgroundStyle.APPLE_MUSIC || playerBackground == PlayerBackgroundStyle.IMMERSIVE_ARTWORK
     val showsVideo = rememberShowsMusicVideo(mediaMetadata)
+    val enableAnimatedArtwork by rememberPreference(EnableAnimatedArtworkKey, true)
+    val animatedArtworkUrl = rememberAnimatedArtworkUrl(
+        mediaMetadata = mediaMetadata,
+        enabled = enableAnimatedArtwork && !isAppleMusicBg && !hidePlayerThumbnail && !showsVideo
+    )
+    val isFullscreenVideoActive = LocalIsFullscreenVideoActive.current
     var videoRendered by remember(mediaMetadata?.id) { mutableStateOf(false) }
     val error by playerConnection.error.collectAsState()
     var showSeekFeedback by remember { mutableStateOf(false) }
@@ -3141,6 +3160,13 @@ private fun PlayerV2Portrait(
                                                 modifier = Modifier.fillMaxSize(),
                                                 contentScale = ContentScale.Crop
                                             )
+                                            if (animatedArtworkUrl != null && !showsVideo) {
+                                                AnimatedArtworkVideo(
+                                                    videoUrl = animatedArtworkUrl,
+                                                    isActive = !state.isCollapsed && playerState == PlayerInternalState.COVER && !isFullscreenVideoActive,
+                                                    modifier = Modifier.fillMaxSize()
+                                                )
+                                            }
                                         }
 
                                         if (showsVideo && mediaMetadata != null) {

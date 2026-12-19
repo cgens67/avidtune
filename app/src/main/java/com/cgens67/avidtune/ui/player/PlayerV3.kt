@@ -144,6 +144,7 @@ import com.cgens67.avidtune.R
 import com.cgens67.avidtune.constants.CoverResolution
 import com.cgens67.avidtune.constants.CoverResolutionKey
 import com.cgens67.avidtune.constants.DarkModeKey
+import com.cgens67.avidtune.constants.EnableAnimatedArtworkKey
 import com.cgens67.avidtune.constants.PlayerBackgroundStyle
 import com.cgens67.avidtune.constants.PlayerBackgroundStyleKey
 import com.cgens67.avidtune.constants.PlayerTextAlignmentKey
@@ -156,6 +157,7 @@ import com.cgens67.avidtune.local.localArtistRoute
 import com.cgens67.avidtune.models.MediaMetadata
 import com.cgens67.avidtune.playback.AudioOutputKind
 import com.cgens67.avidtune.playback.EcosystemStatusUi
+import com.cgens67.avidtune.ui.component.AnimatedArtworkVideo
 import com.cgens67.avidtune.ui.component.AppConfig
 import com.cgens67.avidtune.ui.component.BottomSheetState
 import com.cgens67.avidtune.ui.component.DeviceOutputBottomSheet
@@ -163,6 +165,7 @@ import com.cgens67.avidtune.ui.component.LiveStatusBadge
 import com.cgens67.avidtune.ui.component.LocalBottomSheetPageState
 import com.cgens67.avidtune.ui.component.LocalMenuState
 import com.cgens67.avidtune.ui.component.WavyPlayerSlider
+import com.cgens67.avidtune.ui.component.rememberAnimatedArtworkUrl
 import com.cgens67.avidtune.ui.menu.PlayerMenu
 import com.cgens67.avidtune.ui.menu.ShowMediaInfo
 import com.cgens67.avidtune.ui.screens.settings.DarkMode
@@ -467,6 +470,7 @@ fun PlayerV3(
                         },
                         onOpenFullscreenVideo = onOpenFullscreenVideo,
                         onOpenVideoQuality = onOpenVideoQuality,
+                        isArtworkActive = !state.isCollapsed && !isFullscreenVideoActive,
                         modifier = Modifier.size(width = boxW, height = boxH)
                     )
                 }
@@ -803,6 +807,7 @@ fun PlayerV3(
                         },
                         onOpenFullscreenVideo = onOpenFullscreenVideo,
                         onOpenVideoQuality = onOpenVideoQuality,
+                        isArtworkActive = !state.isCollapsed && !isFullscreenVideoActive,
                         modifier = Modifier.size(width = artWidth, height = artHeight)
                     )
                 }
@@ -962,9 +967,15 @@ private fun ArtworkWithGestureBox(
     onDoubleTapForward: () -> Unit,
     onOpenFullscreenVideo: () -> Unit = {},
     onOpenVideoQuality: () -> Unit = {},
+    isArtworkActive: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val showsVideo = rememberShowsMusicVideo(mediaMetadata)
+    val enableAnimatedArtwork by rememberPreference(EnableAnimatedArtworkKey, true)
+    val animatedArtworkUrl = rememberAnimatedArtworkUrl(
+        mediaMetadata = mediaMetadata,
+        enabled = enableAnimatedArtwork && !isAppleMusicStyle && !showsVideo
+    )
     var videoRendered by remember(mediaMetadata?.id) { mutableStateOf(false) }
 
     Box(
@@ -1011,6 +1022,13 @@ private fun ArtworkWithGestureBox(
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop
             )
+            if (animatedArtworkUrl != null && !showsVideo) {
+                AnimatedArtworkVideo(
+                    videoUrl = animatedArtworkUrl,
+                    isActive = isArtworkActive,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
         }
 
         if (showsVideo && mediaMetadata != null) {

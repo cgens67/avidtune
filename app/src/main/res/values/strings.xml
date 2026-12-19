@@ -1539,6 +1539,8 @@
     <string name="player_design_expressive">Expressive (v3)</string>
     <string name="enable_avidcanvas_artist_canvas_desc">Display animated canvas loops from AvidCanvas</string>
     <string name="enable_apple_music_artist_canvas_desc">Display animated canvas loops from Apple Music</string>
+    <string name="enable_animated_artwork">Animated artwork</string>
+    <string name="enable_animated_artwork_desc">Stream and loop community animated album covers in the player</string>
     
     <!-- Share Format & Providers -->
     <string name="share_format_avidtune">AvidTune (avidtune.vercel.app)</string>
