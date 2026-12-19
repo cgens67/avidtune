@@ -1249,6 +1249,8 @@ sudah siap.</string>
     <string name="together_allow_reactions">Izinkan reaksi mengambang</string>
     <string name="player_design_expressive">Ekspresif (v3)</string>
     <string name="enable_avidcanvas_artist_canvas_desc">Tampilkan loop kanvas animasi dari AvidCanvas</string>
+    <string name="enable_animated_artwork">Sampul animasi</string>
+    <string name="enable_animated_artwork_desc">Putar berulang sampul album animasi komunitas di pemutar</string>
     <string name="enable_apple_music_artist_canvas_desc">Tampilkan loop kanvas animasi dari Apple Music</string>
     <string name="share_format_avidtune">AvidTune (avidtune.vercel.app)</string>
     <string name="share_format_youtube_music">YouTube Music (music.youtube.com)</string>

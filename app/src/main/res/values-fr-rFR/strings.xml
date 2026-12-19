@@ -1486,6 +1486,8 @@
     <!-- Conception du lecteur et paramètres de Canvas -->
     <string name="player_design_expressive">Expressif (v3)</string>
     <string name="enable_avidcanvas_artist_canvas_desc">Afficher les boucles de canvas animées d\'AvidCanvas</string>
+    <string name="enable_animated_artwork">Pochette animée</string>
+    <string name="enable_animated_artwork_desc">Lire en boucle les pochettes d\'albums animées de la communauté dans le lecteur</string>
     <string name="enable_apple_music_artist_canvas_desc">Afficher les boucles de canvas animées d\'Apple Music</string>
     
     <!-- Share Format & Providers -->

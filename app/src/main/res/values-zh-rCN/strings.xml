@@ -1488,6 +1488,8 @@
     <!-- 播放器样式与画布设置 -->
     <string name="player_design_expressive">灵动 (v3)</string>
     <string name="enable_avidcanvas_artist_canvas_desc">播放来自 AvidCanvas 的动态画布循环背景</string>
+    <string name="enable_animated_artwork">动态封面</string>
+    <string name="enable_animated_artwork_desc">在播放器中加载并循环播放社区动态专辑封面</string>
     <string name="enable_apple_music_artist_canvas_desc">播放来自 Apple Music 的动态画布循环背景</string>
     
     <!-- Share Format & Providers -->

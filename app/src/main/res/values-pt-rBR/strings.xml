@@ -1310,6 +1310,8 @@
     <string name="together_allow_reactions">Permitir reações flutuantes</string>
     <string name="player_design_expressive">Expressivo (v3)</string>
     <string name="enable_avidcanvas_artist_canvas_desc">Exibir loops animados de canvas do AvidCanvas</string>
+    <string name="enable_animated_artwork">Capa animada</string>
+    <string name="enable_animated_artwork_desc">Reproduzir em loop capas de álbum animadas da comunidade no player</string>
     <string name="enable_apple_music_artist_canvas_desc">Exibir loops animados de canvas do Apple Music</string>
     <string name="share_format_avidtune">AvidTune (avidtune.vercel.app)</string>
     <string name="share_format_youtube_music">YouTube Music (music.youtube.com)</string>

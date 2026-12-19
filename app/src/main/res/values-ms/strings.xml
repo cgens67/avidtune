@@ -1231,6 +1231,8 @@
     <string name="together_allow_reactions">Benarkan reaksi terapung</string>
     <string name="player_design_expressive">Ekspresif (v3)</string>
     <string name="enable_avidcanvas_artist_canvas_desc">Paparkan gelung kanvas beranimasi daripada AvidCanvas</string>
+    <string name="enable_animated_artwork">Karya seni beranimasi</string>
+    <string name="enable_animated_artwork_desc">Strim dan ulangi kulit album beranimasi komuniti dalam pemain</string>
     <string name="enable_apple_music_artist_canvas_desc">Paparkan gelung kanvas beranimasi daripada Apple Music</string>
     <string name="share_format_avidtune">AvidTune (avidtune.vercel.app)</string>
     <string name="share_format_youtube_music">YouTube Music (music.youtube.com)</string>

@@ -970,6 +970,8 @@
     <string name="double_tap_to_seek">সিক (seek) করতে দুবার ট্যাপ করুন</string>
     <string name="turn_on_artist_canvas">আর্টিস্ট ক্যানভাস চালু করুন</string>
     <string name="turn_on_artist_canvas_desc">শিল্পীর প্রোফাইলে অ্যানিমেটেড ভিডিও ব্যাকগ্রাউন্ড প্রদর্শন করে।</string>
+    <string name="enable_animated_artwork">অ্যানিমেটেড আর্টওয়ার্ক</string>
+    <string name="enable_animated_artwork_desc">প্লেয়ারে কমিউনিটির অ্যানিমেটেড অ্যালবাম কভার স্ট্রিম ও লুপ করুন</string>
     <string name="hide_music_videos">মিউজিক ভিডিও লুকান</string>
     <string name="premium_audio_fading">প্রিমিয়াম অডিও ফেডিং</string>
     <string name="premium_audio_fading_desc">পজ করা, প্লে করা বা ট্র্যাক স্কিপ করার সময় ভলিউম মসৃণভাবে ফেড ইন এবং ফেড আউট করুন</string>

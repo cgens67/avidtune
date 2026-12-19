@@ -1380,6 +1380,8 @@
     <string name="together_allow_reactions">Permitir reacciones flotantes</string>
     <string name="player_design_expressive">Expresivo (v3)</string>
     <string name="enable_avidcanvas_artist_canvas_desc">Mostrar bucles de lienzo animados de AvidCanvas</string>
+    <string name="enable_animated_artwork">Portada animada</string>
+    <string name="enable_animated_artwork_desc">Reproducir en bucle portadas de álbumes animadas de la comunidad en el reproductor</string>
     <string name="enable_apple_music_artist_canvas_desc">Mostrar bucles de lienzo animados de Apple Music</string>
     <string name="share_format_avidtune">AvidTune (avidtune.vercel.app)</string>
     <string name="share_format_youtube_music">YouTube Music (music.youtube.com)</string>

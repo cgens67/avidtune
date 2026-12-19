@@ -100,6 +100,7 @@ import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
@@ -1322,7 +1323,7 @@ fun PlayerBackground(
                             if (animatedArtworkUrl != null && !showsVideo) {
                                 AnimatedArtworkVideo(
                                     videoUrl = animatedArtworkUrl,
-                                    isActive = isSheetVisibleProvider(),
+                                    isActiveProvider = isSheetVisibleProvider,
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }
@@ -1525,56 +1526,125 @@ fun PlayerBackground(
                                 )
 
                                 // Layer 2: Clear Artwork on Left (Dissolves horizontally along smootherStep into backdrop)
-                                Box(
-                                    modifier = Modifier
-                                        .align(Alignment.CenterStart)
-                                        .fillMaxHeight()
-                                        .fillMaxWidth(0.58f)
-                                        .graphicsLayer {
-                                            clip = true
-                                            compositingStrategy = CompositingStrategy.Offscreen
-                                        }
-                                        .drawWithContent {
-                                            drawContent()
-                                            if (size.width <= 0f || size.height <= 0f) return@drawWithContent
-
-                                            val horizontalStops = buildList {
-                                                add(0f to Color.Black)
-                                                for (i in 0..16) {
-                                                    val t = i / 16f
-                                                    val pos = 0.58f + t * 0.42f
-                                                    add(pos to Color.Black.copy(alpha = 1f - smootherStep(t)))
+                                val hasLandscapeAnimatedArtwork = animatedArtworkUrl != null && !showsVideo
+                                if (hasLandscapeAnimatedArtwork) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.CenterStart)
+                                            .fillMaxHeight()
+                                            .fillMaxWidth(0.58f)
+                                            .clipToBounds()
+                                    ) {
+                                        AsyncImage(
+                                            model = ImageRequest.Builder(context)
+                                                .data(thumbnailUrl.resize(1200, 1200))
+                                                .crossfade(600)
+                                                .allowHardware(true)
+                                                .build(),
+                                            contentDescription = null,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .graphicsLayer {
+                                                    scaleX = coverScale
+                                                    scaleY = coverScale
                                                 }
-                                            }
-                                            drawRect(
-                                                brush = Brush.horizontalGradient(
-                                                    colorStops = horizontalStops.toTypedArray(),
-                                                    startX = 0f,
-                                                    endX = size.width,
-                                                ),
-                                                blendMode = BlendMode.DstIn
+                                        )
+                                        AnimatedArtworkVideo(
+                                            videoUrl = animatedArtworkUrl!!,
+                                            isActiveProvider = isSheetVisibleProvider,
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .graphicsLayer {
+                                                    scaleX = coverScale
+                                                    scaleY = coverScale
+                                                }
+                                        )
+                                        // Blurred dissolve overlay on top of TextureView (avoids Offscreen DstIn wrapping TextureView)
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .graphicsLayer {
+                                                    clip = true
+                                                    compositingStrategy = CompositingStrategy.Offscreen
+                                                }
+                                                .drawWithContent {
+                                                    drawContent()
+                                                    if (size.width <= 0f || size.height <= 0f) return@drawWithContent
+                                                    val fadeStops = buildList {
+                                                        add(0f to Color.Transparent)
+                                                        for (i in 0..16) {
+                                                            val t = i / 16f
+                                                            val pos = 0.58f + t * 0.42f
+                                                            add(pos to Color.Black.copy(alpha = smootherStep(t)))
+                                                        }
+                                                    }
+                                                    drawRect(
+                                                        brush = Brush.horizontalGradient(
+                                                            colorStops = fadeStops.toTypedArray(),
+                                                            startX = 0f,
+                                                            endX = size.width,
+                                                        ),
+                                                        blendMode = BlendMode.DstIn
+                                                    )
+                                                }
+                                        ) {
+                                            AsyncImage(
+                                                model = blurredRequest,
+                                                contentDescription = null,
+                                                contentScale = ContentScale.Crop,
+                                                alignment = Alignment.Center,
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .let { if (!disableBlur) it.blur(56.dp) else it }
+                                            )
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .background(Color.Black.copy(alpha = 0.36f))
                                             )
                                         }
-                                ) {
-                                    AsyncImage(
-                                        model = ImageRequest.Builder(context)
-                                            .data(thumbnailUrl.resize(1200, 1200))
-                                            .crossfade(600)
-                                            .allowHardware(true)
-                                            .build(),
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Crop,
+                                    }
+                                } else {
+                                    Box(
                                         modifier = Modifier
-                                            .fillMaxSize()
+                                            .align(Alignment.CenterStart)
+                                            .fillMaxHeight()
+                                            .fillMaxWidth(0.58f)
                                             .graphicsLayer {
-                                                scaleX = coverScale
-                                                scaleY = coverScale
+                                                clip = true
+                                                compositingStrategy = CompositingStrategy.Offscreen
                                             }
-                                    )
-                                    if (animatedArtworkUrl != null && !showsVideo) {
-                                        AnimatedArtworkVideo(
-                                            videoUrl = animatedArtworkUrl,
-                                            isActive = isSheetVisibleProvider(),
+                                            .drawWithContent {
+                                                drawContent()
+                                                if (size.width <= 0f || size.height <= 0f) return@drawWithContent
+
+                                                val horizontalStops = buildList {
+                                                    add(0f to Color.Black)
+                                                    for (i in 0..16) {
+                                                        val t = i / 16f
+                                                        val pos = 0.58f + t * 0.42f
+                                                        add(pos to Color.Black.copy(alpha = 1f - smootherStep(t)))
+                                                    }
+                                                }
+                                                drawRect(
+                                                    brush = Brush.horizontalGradient(
+                                                        colorStops = horizontalStops.toTypedArray(),
+                                                        startX = 0f,
+                                                        endX = size.width,
+                                                    ),
+                                                    blendMode = BlendMode.DstIn
+                                                )
+                                            }
+                                    ) {
+                                        AsyncImage(
+                                            model = ImageRequest.Builder(context)
+                                                .data(thumbnailUrl.resize(1200, 1200))
+                                                .crossfade(600)
+                                                .allowHardware(true)
+                                                .build(),
+                                            contentDescription = null,
+                                            contentScale = ContentScale.Crop,
                                             modifier = Modifier
                                                 .fillMaxSize()
                                                 .graphicsLayer {
@@ -1614,55 +1684,136 @@ fun PlayerBackground(
                                 )
 
                                 // Layer 2: Clear Artwork (Dissolves along smootherStep into backdrop)
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .fillMaxHeight(0.65f)
-                                        .graphicsLayer {
-                                            clip = true
-                                            compositingStrategy = CompositingStrategy.Offscreen
-                                        }
-                                        .drawWithContent {
-                                            drawContent()
-                                            if (size.width <= 0f || size.height <= 0f) return@drawWithContent
-
-                                            val verticalStops = buildList {
-                                                add(0f to Color.Black)
-                                                for (i in 0..16) {
-                                                    val t = i / 16f
-                                                    val pos = 0.58f + t * 0.42f
-                                                    add(pos to Color.Black.copy(alpha = 1f - smootherStep(t)))
+                                val hasPortraitAnimatedArtwork = animatedArtworkUrl != null && !showsVideo
+                                if (hasPortraitAnimatedArtwork) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .fillMaxHeight(0.65f)
+                                            .clipToBounds()
+                                    ) {
+                                        AsyncImage(
+                                            model = ImageRequest.Builder(context)
+                                                .data(thumbnailUrl.resize(1200, 1200))
+                                                .crossfade(600)
+                                                .allowHardware(true)
+                                                .build(),
+                                            contentDescription = null,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .graphicsLayer {
+                                                    scaleX = coverScale
+                                                    scaleY = coverScale
                                                 }
-                                            }
-                                            drawRect(
-                                                brush = Brush.verticalGradient(
-                                                    colorStops = verticalStops.toTypedArray(),
-                                                    startY = 0f,
-                                                    endY = size.height,
-                                                ),
-                                                blendMode = BlendMode.DstIn
-                                            )
-                                        }
-                                ) {
-                                    AsyncImage(
-                                        model = ImageRequest.Builder(context)
-                                            .data(thumbnailUrl.resize(1200, 1200))
-                                            .crossfade(600)
-                                            .allowHardware(true)
-                                            .build(),
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Crop,
+                                        )
+                                        AnimatedArtworkVideo(
+                                            videoUrl = animatedArtworkUrl!!,
+                                            isActiveProvider = isSheetVisibleProvider,
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .graphicsLayer {
+                                                    scaleX = coverScale
+                                                    scaleY = coverScale
+                                                }
+                                        )
+                                    }
+                                    // Full-screen blurred backdrop + scrim dissolve overlay on top of TextureView
+                                    Box(
                                         modifier = Modifier
                                             .fillMaxSize()
                                             .graphicsLayer {
-                                                scaleX = coverScale
-                                                scaleY = coverScale
+                                                clip = true
+                                                compositingStrategy = CompositingStrategy.Offscreen
                                             }
-                                    )
-                                    if (animatedArtworkUrl != null && !showsVideo) {
-                                        AnimatedArtworkVideo(
-                                            videoUrl = animatedArtworkUrl,
-                                            isActive = isSheetVisibleProvider(),
+                                            .drawWithContent {
+                                                drawContent()
+                                                if (size.width <= 0f || size.height <= 0f) return@drawWithContent
+                                                val fadeStops = buildList {
+                                                    add(0f to Color.Transparent)
+                                                    val startFrac = 0.65f * 0.58f
+                                                    val rangeFrac = 0.65f * 0.42f
+                                                    for (i in 0..16) {
+                                                        val t = i / 16f
+                                                        val pos = startFrac + t * rangeFrac
+                                                        add(pos to Color.Black.copy(alpha = smootherStep(t)))
+                                                    }
+                                                    add(1f to Color.Black)
+                                                }
+                                                drawRect(
+                                                    brush = Brush.verticalGradient(
+                                                        colorStops = fadeStops.toTypedArray(),
+                                                        startY = 0f,
+                                                        endY = size.height,
+                                                    ),
+                                                    blendMode = BlendMode.DstIn
+                                                )
+                                            }
+                                    ) {
+                                        AsyncImage(
+                                            model = ImageRequest.Builder(context)
+                                                .data(thumbnailUrl)
+                                                .size(128, 128)
+                                                .crossfade(600)
+                                                .allowHardware(false)
+                                                .build(),
+                                            contentDescription = null,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .let { if (!disableBlur) it.blur(100.dp) else it }
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .background(
+                                                    Brush.verticalGradient(
+                                                        0.00f to Color.Black.copy(alpha = 0.34f),
+                                                        0.55f to Color.Black.copy(alpha = 0.48f),
+                                                        1.00f to Color.Black.copy(alpha = 0.64f)
+                                                    )
+                                                )
+                                        )
+                                    }
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .fillMaxHeight(0.65f)
+                                            .graphicsLayer {
+                                                clip = true
+                                                compositingStrategy = CompositingStrategy.Offscreen
+                                            }
+                                            .drawWithContent {
+                                                drawContent()
+                                                if (size.width <= 0f || size.height <= 0f) return@drawWithContent
+
+                                                val verticalStops = buildList {
+                                                    add(0f to Color.Black)
+                                                    for (i in 0..16) {
+                                                        val t = i / 16f
+                                                        val pos = 0.58f + t * 0.42f
+                                                        add(pos to Color.Black.copy(alpha = 1f - smootherStep(t)))
+                                                    }
+                                                }
+                                                drawRect(
+                                                    brush = Brush.verticalGradient(
+                                                        colorStops = verticalStops.toTypedArray(),
+                                                        startY = 0f,
+                                                        endY = size.height,
+                                                    ),
+                                                    blendMode = BlendMode.DstIn
+                                                )
+                                            }
+                                    ) {
+                                        AsyncImage(
+                                            model = ImageRequest.Builder(context)
+                                                .data(thumbnailUrl.resize(1200, 1200))
+                                                .crossfade(600)
+                                                .allowHardware(true)
+                                                .build(),
+                                            contentDescription = null,
+                                            contentScale = ContentScale.Crop,
                                             modifier = Modifier
                                                 .fillMaxSize()
                                                 .graphicsLayer {

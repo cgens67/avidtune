@@ -1249,6 +1249,8 @@
     <string name="together_allow_reactions">フローティングリアクションを許可</string>
     <string name="player_design_expressive">Expressive（v3）</string>
     <string name="enable_avidcanvas_artist_canvas_desc">AvidCanvasのアニメーションキャンバスループを表示</string>
+    <string name="enable_animated_artwork">アニメーションアートワーク</string>
+    <string name="enable_animated_artwork_desc">プレーヤーでコミュニティの動くアルバムジャケットをストリーミングしてループ再生します</string>
     <string name="enable_apple_music_artist_canvas_desc">Apple Musicのアニメーションキャンバスループを表示</string>
     <string name="share_format_avidtune">AvidTune (avidtune.vercel.app)</string>
     <string name="share_format_youtube_music">YouTube Music (music.youtube.com)</string>

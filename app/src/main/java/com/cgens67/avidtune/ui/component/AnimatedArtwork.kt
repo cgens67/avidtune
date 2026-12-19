@@ -1,5 +1,6 @@
 package com.cgens67.avidtune.ui.component
 
+import android.content.Context
 import android.view.TextureView
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -33,10 +35,16 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
+import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import com.cgens67.avidtune.LocalDatabase
 import com.cgens67.avidtune.local.isLocalMediaId
 import com.cgens67.avidtune.models.MediaMetadata
@@ -47,10 +55,14 @@ import io.ktor.client.request.head
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
+import java.io.File
 import java.text.Normalizer
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
@@ -58,32 +70,40 @@ import kotlin.coroutines.coroutineContext
 import kotlin.math.roundToInt
 
 /**
- * Resolves community-driven looping animated album artworks (.mp4) from:
+ * Resolves community-driven looping animated album artworks (.m3u8 and .mp4) from:
  * https://github.com/cgens67/avidtune-artworks
  *
- * Hierarchy:
- * 1. albums/artists/{artist_slug}/{playlistId}.mp4  (OLAK5uy_... only, case-sensitive)
- * 2. albums/artists/{artist_slug}/{album_title_slug}.mp4
- * 3. albums/artists/{artist_slug}/{albumId}.mp4     (case-sensitive)
- * 4. albums/artists/{artist_slug}/{track_title_slug}.mp4 (for singles/EPs)
- * 5. albums/{playlistId}.mp4
- * 6. albums/{album_title_slug}.mp4
- * 7. albums/{albumId}.mp4
- * 8. albums/{track_title_slug}.mp4
+ * Hierarchy (checks .m3u8 first, then .mp4 for each candidate):
+ * 1. albums/artists/{artist_slug}/{playlistId}  (OLAK5uy_... only, case-sensitive)
+ * 2. albums/artists/{artist_slug}/{album_title_slug}
+ * 3. albums/artists/{artist_slug}/{albumId}     (case-sensitive)
+ * 4. albums/artists/{artist_slug}/{track_title_slug} (for singles/EPs)
+ * 5. albums/{playlistId}
+ * 6. albums/{album_title_slug}
+ * 7. albums/{albumId}
+ * 8. albums/{track_title_slug}
  */
+@OptIn(UnstableApi::class)
 object AnimatedArtworkHelper {
     private const val RAW_BASE_URL =
         "https://raw.githubusercontent.com/cgens67/avidtune-artworks/main/"
 
     private const val MISS_SENTINEL = ""
+    private const val MAX_DISK_CACHE_BYTES = 150L * 1024L * 1024L
+    private const val RELEASE_GRACE_MS = 15_000L
+
+    internal const val RELEASE_DELAY_MS = RELEASE_GRACE_MS
 
     private val urlCache = ConcurrentHashMap<String, String>()
+
+    @Volatile
+    private var artworkDiskCache: SimpleCache? = null
 
     private val client by lazy {
         HttpClient(OkHttp) {
             install(HttpTimeout) {
-                requestTimeoutMillis = 5000
-                connectTimeoutMillis = 4000
+                requestTimeoutMillis = 4000
+                connectTimeoutMillis = 3000
             }
             expectSuccess = false
         }
@@ -93,6 +113,20 @@ object AnimatedArtworkHelper {
         OkHttpClient.Builder()
             .followRedirects(true)
             .build()
+    }
+
+    internal fun getOrCreateDiskCache(context: Context): SimpleCache {
+        artworkDiskCache?.let { return it }
+        synchronized(this) {
+            artworkDiskCache?.let { return it }
+            val appContext = context.applicationContext
+            val cacheDir = File(appContext.cacheDir, "animated_artwork").apply { mkdirs() }
+            return SimpleCache(
+                cacheDir,
+                LeastRecentlyUsedCacheEvictor(MAX_DISK_CACHE_BYTES),
+                StandaloneDatabaseProvider(appContext),
+            ).also { artworkDiskCache = it }
+        }
     }
 
     fun clearCache() {
@@ -130,6 +164,17 @@ object AnimatedArtworkHelper {
         return trimmed.takeIf { it.startsWith("OLAK5uy_") }
     }
 
+    private suspend fun urlExists(url: String): Boolean {
+        return try {
+            val response = client.head(url)
+            response.status == HttpStatusCode.OK
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     suspend fun getAnimatedArtworkUrl(
         artistName: String?,
         albumId: String?,
@@ -163,32 +208,40 @@ object AnimatedArtworkHelper {
             return cached.takeIf { it != MISS_SENTINEL }
         }
 
-        val candidatePaths = buildList {
+        val candidateBases = buildList {
             if (artistSlug != null) {
-                validPlaylistId?.let { add("albums/artists/$artistSlug/$it.mp4") }
-                albumSlugs.forEach { add("albums/artists/$artistSlug/$it.mp4") }
-                cleanAlbumId?.let { add("albums/artists/$artistSlug/$it.mp4") }
-                trackSlugs.forEach { add("albums/artists/$artistSlug/$it.mp4") }
+                validPlaylistId?.let { add("albums/artists/$artistSlug/$it") }
+                albumSlugs.forEach { add("albums/artists/$artistSlug/$it") }
+                cleanAlbumId?.let { add("albums/artists/$artistSlug/$it") }
+                trackSlugs.forEach { add("albums/artists/$artistSlug/$it") }
             }
-            validPlaylistId?.let { add("albums/$it.mp4") }
-            albumSlugs.forEach { add("albums/$it.mp4") }
-            cleanAlbumId?.let { add("albums/$it.mp4") }
-            trackSlugs.forEach { add("albums/$it.mp4") }
+            validPlaylistId?.let { add("albums/$it") }
+            albumSlugs.forEach { add("albums/$it") }
+            cleanAlbumId?.let { add("albums/$it") }
+            trackSlugs.forEach { add("albums/$it") }
         }.distinct()
 
-        for (path in candidatePaths) {
+        for (base in candidateBases) {
             coroutineContext.ensureActive()
-            val url = "$RAW_BASE_URL$path"
-            try {
-                val response = client.head(url)
-                if (response.status == HttpStatusCode.OK) {
-                    urlCache[cacheKey] = url
-                    return url
+            val m3u8Url = "$RAW_BASE_URL$base.m3u8"
+            val mp4Url = "$RAW_BASE_URL$base.mp4"
+
+            val foundUrl = coroutineScope {
+                val m3u8Deferred = async { urlExists(m3u8Url) }
+                val mp4Deferred = async { urlExists(mp4Url) }
+                when {
+                    m3u8Deferred.await() -> {
+                        mp4Deferred.cancel()
+                        m3u8Url
+                    }
+                    mp4Deferred.await() -> mp4Url
+                    else -> null
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                // Ignore transient errors for individual paths and try next candidate.
+            }
+
+            if (foundUrl != null) {
+                urlCache[cacheKey] = foundUrl
+                return foundUrl
             }
         }
 
@@ -239,48 +292,27 @@ fun rememberAnimatedArtworkUrl(
 }
 
 /**
- * Silently streams and loops an animated cover artwork (.mp4) on top of the static cover.
- * Waits for the first decoded video frame before fading in over 500ms.
- * Does not intercept touch or swipe gestures.
+ * Silently streams, caches on disk, and loops an animated cover artwork (.m3u8 or .mp4)
+ * on top of the static cover.
+ *
+ * - Prefers highest quality up to 1080p for HLS (.m3u8) without downscaling MP4s.
+ * - Uses a dedicated 150 MB LRU disk cache so loops play locally with minimal battery/data usage.
+ * - Tracks visibility reactively via [isActiveProvider] and releases the hardware decoder
+ *   after a short grace period when collapsed or backgrounded.
+ * - Waits for the first decoded frame before fading in over 500ms.
+ * - Does not intercept touch or swipe gestures.
  */
 @OptIn(UnstableApi::class)
 @Composable
 fun AnimatedArtworkVideo(
     videoUrl: String,
     isActive: Boolean = true,
+    isActiveProvider: (() -> Boolean)? = null,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    var isVideoReady by remember(videoUrl) { mutableStateOf(false) }
-    var videoAspect by remember(videoUrl) { mutableFloatStateOf(0f) }
-
-    val exoPlayer = remember(context) {
-        val dataSourceFactory = DefaultDataSource.Factory(
-            context,
-            OkHttpDataSource.Factory(AnimatedArtworkHelper.mediaOkHttpClient)
-        )
-        val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory)
-        ExoPlayer.Builder(context)
-            .setMediaSourceFactory(mediaSourceFactory)
-            .build()
-            .apply {
-                setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(C.USAGE_MEDIA)
-                        .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
-                        .build(),
-                    false,
-                )
-                volume = 0f
-                trackSelectionParameters = trackSelectionParameters.buildUpon()
-                    .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
-                    .build()
-                repeatMode = Player.REPEAT_MODE_ONE
-                videoScalingMode = C.VIDEO_SCALING_MODE_SCALE_TO_FIT
-            }
-    }
-
     val lifecycleOwner = LocalLifecycleOwner.current
+
     var isLifecycleStarted by remember(lifecycleOwner) {
         mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
     }
@@ -297,6 +329,82 @@ fun AnimatedArtworkVideo(
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
         }
+    }
+
+    val isVisible by remember(isActiveProvider, isActive) {
+        derivedStateOf { isActiveProvider?.invoke() ?: isActive }
+    }
+    val shouldPlay = isLifecycleStarted && isVisible
+
+    var shouldHoldPlayer by remember { mutableStateOf(shouldPlay) }
+    LaunchedEffect(shouldPlay) {
+        if (shouldPlay) {
+            shouldHoldPlayer = true
+        } else {
+            delay(AnimatedArtworkHelper.RELEASE_DELAY_MS)
+            shouldHoldPlayer = false
+        }
+    }
+
+    if (!shouldHoldPlayer) {
+        return
+    }
+
+    var isVideoReady by remember(videoUrl) { mutableStateOf(false) }
+    var videoAspect by remember(videoUrl) { mutableFloatStateOf(0f) }
+
+    val exoPlayer = remember(context) {
+        val httpFactory = OkHttpDataSource.Factory(AnimatedArtworkHelper.mediaOkHttpClient)
+        val upstreamFactory = DefaultDataSource.Factory(context, httpFactory)
+        val cacheFactory = runCatching {
+            CacheDataSource.Factory()
+                .setCache(AnimatedArtworkHelper.getOrCreateDiskCache(context))
+                .setUpstreamDataSourceFactory(upstreamFactory)
+                .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+        }.getOrDefault(upstreamFactory)
+
+        val mediaSourceFactory = DefaultMediaSourceFactory(cacheFactory)
+
+        val trackSelector = DefaultTrackSelector(context).apply {
+            setParameters(
+                buildUponParameters()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
+                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                    .setTrackTypeDisabled(C.TRACK_TYPE_METADATA, true)
+                    .setMaxVideoSize(1920, 1080)
+                    .setForceHighestSupportedBitrate(true)
+            )
+        }
+
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(
+                2000,
+                8000,
+                500,
+                1500,
+            )
+            .setPrioritizeTimeOverSizeThresholds(true)
+            .build()
+
+        ExoPlayer.Builder(context)
+            .setMediaSourceFactory(mediaSourceFactory)
+            .setTrackSelector(trackSelector)
+            .setLoadControl(loadControl)
+            .setWakeMode(C.WAKE_MODE_NONE)
+            .setHandleAudioBecomingNoisy(false)
+            .build()
+            .apply {
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(C.USAGE_MEDIA)
+                        .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+                        .build(),
+                    false,
+                )
+                volume = 0f
+                repeatMode = Player.REPEAT_MODE_ONE
+                videoScalingMode = C.VIDEO_SCALING_MODE_SCALE_TO_FIT
+            }
     }
 
     DisposableEffect(exoPlayer) {
@@ -328,11 +436,21 @@ fun AnimatedArtworkVideo(
         }
     }
 
-    LaunchedEffect(videoUrl) {
+    LaunchedEffect(exoPlayer, videoUrl) {
         try {
+            val normalizedUrl = videoUrl.trim()
+            val cleanPath = normalizedUrl.substringBefore('?').substringBefore('#')
+            val mimeType = when {
+                cleanPath.endsWith(".m3u8", ignoreCase = true) -> MimeTypes.APPLICATION_M3U8
+                cleanPath.endsWith(".mp4", ignoreCase = true) -> MimeTypes.VIDEO_MP4
+                else -> null
+            }
+
             val mediaItem = MediaItem.Builder()
-                .setUri(videoUrl.trim())
-                .setMimeType(MimeTypes.VIDEO_MP4)
+                .setUri(normalizedUrl)
+                .apply {
+                    if (mimeType != null) setMimeType(mimeType)
+                }
                 .build()
 
             exoPlayer.stop()
@@ -340,14 +458,14 @@ fun AnimatedArtworkVideo(
             videoAspect = 0f
             exoPlayer.setMediaItem(mediaItem)
             exoPlayer.prepare()
-            exoPlayer.playWhenReady = isLifecycleStarted && isActive
+            exoPlayer.playWhenReady = shouldPlay
         } catch (_: Exception) {
             isVideoReady = false
         }
     }
 
-    LaunchedEffect(exoPlayer, isLifecycleStarted, isActive) {
-        exoPlayer.playWhenReady = isLifecycleStarted && isActive
+    LaunchedEffect(exoPlayer, shouldPlay) {
+        exoPlayer.playWhenReady = shouldPlay
     }
 
     val showVideo = isVideoReady && videoAspect > 0f
@@ -372,7 +490,9 @@ fun AnimatedArtworkVideo(
                 }
             },
             update = { textureView ->
-                textureView.alpha = videoAlpha
+                if (textureView.alpha != videoAlpha) {
+                    textureView.alpha = videoAlpha
+                }
             },
             onRelease = { textureView ->
                 exoPlayer.clearVideoTextureView(textureView)

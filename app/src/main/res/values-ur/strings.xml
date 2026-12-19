@@ -974,6 +974,8 @@
     <string name="double_tap_to_seek">آگے/پیچھے کرنے کے لیے دو بار تھپتھپائیں</string>
     <string name="turn_on_artist_canvas">آرٹسٹ کینوس (Canvas) آن کریں</string>
     <string name="turn_on_artist_canvas_desc">فنکاروں کے پروفائلز پر اینیمیٹڈ ویڈیو بیک گراؤنڈز دکھاتا ہے۔</string>
+    <string name="enable_animated_artwork">اینیمیٹڈ آرٹ ورک</string>
+    <string name="enable_animated_artwork_desc">پلیئر میں کمیونٹی کے اینیمیٹڈ البم کورز کو اسٹریم اور لوپ کریں</string>
     <string name="hide_music_videos">میوزک ویڈیوز چھپائیں</string>
     <string name="premium_audio_fading">پریمیم آڈیو فیڈنگ</string>
     <string name="premium_audio_fading_desc">ٹریکس کو روکتے، چلاتے یا چھوڑتے وقت والیوم کو ہمواری سے فیڈ اِن اور آؤٹ کریں</string>

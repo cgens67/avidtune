@@ -1503,6 +1503,8 @@
     <!-- Player-Design und Canvas-Einstellungen -->
     <string name="player_design_expressive">Expressiv (v3)</string>
     <string name="enable_avidcanvas_artist_canvas_desc">Animierte Canvas-Schleifen von AvidCanvas anzeigen</string>
+    <string name="enable_animated_artwork">Animiertes Cover</string>
+    <string name="enable_animated_artwork_desc">Animierte Albumcover aus der Community im Player streamen und in Schleife abspielen</string>
     <string name="enable_apple_music_artist_canvas_desc">Animierte Canvas-Schleifen von Apple Music anzeigen</string>
     
     <!-- Share Format & Providers -->
