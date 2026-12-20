@@ -27,6 +27,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.Player.EVENT_POSITION_DISCONTINUITY
 import androidx.media3.common.Player.EVENT_TIMELINE_CHANGED
@@ -35,6 +36,7 @@ import androidx.media3.common.Player.REPEAT_MODE_OFF
 import androidx.media3.common.Player.REPEAT_MODE_ONE
 import androidx.media3.common.Player.STATE_IDLE
 import androidx.media3.common.Timeline
+import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.SonicAudioProcessor
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
@@ -205,6 +207,9 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     @Inject
     lateinit var equalizerService: EqualizerService
 
+    private val gaplessBoundaryTrimAudioProcessor = GaplessBoundaryTrimAudioProcessor()
+    private val silenceSkippingAudioProcessor = SilenceSkippingAudioProcessor(2_000_000, 20_000, 256)
+    private val sonicAudioProcessor = SonicAudioProcessor()
     private val customEqualizerAudioProcessor = CustomEqualizerAudioProcessor()
 
     private lateinit var audioManager: AudioManager
@@ -2545,12 +2550,42 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             ) = DefaultAudioSink.Builder(this@MusicService)
                 .setEnableFloatOutput(enableFloatOutput)
                 .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                .setEnableOnAudioPositionAdvancingFix(true)
                 .setAudioProcessorChain(
-                    DefaultAudioSink.DefaultAudioProcessorChain(
-                        SilenceSkippingAudioProcessor(2_000_000, 20_000, 256),
-                        SonicAudioProcessor(),
-                        customEqualizerAudioProcessor
-                    ),
+                    object : DefaultAudioSink.AudioProcessorChain {
+                        private val processors: Array<AudioProcessor> = arrayOf(
+                            gaplessBoundaryTrimAudioProcessor,
+                            customEqualizerAudioProcessor,
+                            silenceSkippingAudioProcessor,
+                            sonicAudioProcessor,
+                        )
+
+                        override fun getAudioProcessors(): Array<AudioProcessor> = processors
+
+                        override fun applyPlaybackParameters(
+                            playbackParameters: PlaybackParameters,
+                        ): PlaybackParameters {
+                            sonicAudioProcessor.setSpeed(playbackParameters.speed)
+                            sonicAudioProcessor.setPitch(playbackParameters.pitch)
+                            return playbackParameters
+                        }
+
+                        override fun applySkipSilenceEnabled(skipSilenceEnabled: Boolean): Boolean {
+                            silenceSkippingAudioProcessor.setEnabled(skipSilenceEnabled)
+                            return skipSilenceEnabled
+                        }
+
+                        override fun getMediaDuration(playoutDuration: Long): Long =
+                            if (sonicAudioProcessor.isActive) {
+                                sonicAudioProcessor.getMediaDuration(playoutDuration)
+                            } else {
+                                playoutDuration
+                            }
+
+                        override fun getSkippedOutputFrameCount(): Long =
+                            gaplessBoundaryTrimAudioProcessor.getSkippedFrames() +
+                                silenceSkippingAudioProcessor.skippedFrames
+                    }
                 ).build()
         }
 

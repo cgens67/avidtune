@@ -900,7 +900,7 @@ class SuggestionsViewModel @Inject constructor(
     }
 }
 
-private enum class TrendingCategoryFilter { ALL, SONGS, ALBUMS, VIDEOS }
+internal enum class TrendingCategoryFilter { ALL, SONGS, ALBUMS, VIDEOS }
 
 // --- Main Screen (Material Design 3 Expressive) ---
 @Composable
@@ -1040,68 +1040,35 @@ fun AppleMusicTrendingScreen(
                 )
         ) {
             if (isLandscape) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .windowInsetsPadding(com.cgens67.avidtune.rememberAppSystemBarsInsets().only(WindowInsetsSides.Horizontal))
-                        .padding(horizontal = 24.dp),
-                    horizontalArrangement = Arrangement.spacedBy(20.dp)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .weight(0.38f)
-                            .fillMaxHeight()
-                            .verticalScroll(rememberScrollState())
-                            .padding(top = 8.dp, bottom = playerBottom + 24.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        suggestionTracks?.firstOrNull()?.let { topTrack ->
-                            TrendingSpotlightCard(
-                                regionName = resolvedRegionName,
-                                topTrack = topTrack,
-                                onClick = { onTrackClick(topTrack) }
-                            )
-                        }
-                        TrendingCategoryFilterBar(
-                            selected = selectedFilter,
-                            onSelect = { selectedFilter = it }
-                        )
-                    }
-
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier
-                            .weight(0.62f)
-                            .fillMaxHeight(),
-                        contentPadding = PaddingValues(top = 8.dp, bottom = playerBottom + 96.dp)
-                    ) {
-                        trendingContentItems(
-                            isLoading = isLoading,
-                            isTracksLoading = isTracksLoading,
-                            isAlbumsLoading = isAlbumsLoading,
-                            isVideosLoading = isVideosLoading,
-                            hasAnyContent = hasAnyContent,
-                            selectedFilter = selectedFilter,
-                            resolvedRegionCode = resolvedRegionCode,
-                            suggestionTracks = suggestionTracks,
-                            suggestionArtists = suggestionArtists,
-                            suggestionAlbums = suggestionAlbums,
-                            suggestionVideos = suggestionVideos,
-                            onTrackClick = onTrackClick,
-                            onMoreSongsClick = { uriHandler.openUri("https://music.apple.com/$resolvedRegionCode/charts") },
-                            onArtistClick = { artist ->
-                                Toast.makeText(context, context.getString(R.string.loading_item, artist.name), Toast.LENGTH_SHORT).show()
-                                viewModel.navigateToArtist(artist, navController)
-                            },
-                            onAlbumClick = onAlbumClick,
-                            onMoreAlbumsClick = { uriHandler.openUri("https://music.apple.com/$resolvedRegionCode/charts/albums") },
-                            onVideoClick = onVideoClick,
-                            onMoreVideosClick = { uriHandler.openUri("https://music.apple.com/$resolvedRegionCode/charts/videos") },
-                            onRefreshClick = { viewModel.refresh(regionCode, force = true) },
-                            horizontalInset = 0.dp
-                        )
-                    }
-                }
+                TrendingLandscapeContent(
+                    listState = listState,
+                    resolvedRegionName = resolvedRegionName,
+                    resolvedRegionCode = resolvedRegionCode,
+                    playerBottom = playerBottom,
+                    selectedFilter = selectedFilter,
+                    onSelectFilter = { selectedFilter = it },
+                    isLoading = isLoading,
+                    isTracksLoading = isTracksLoading,
+                    isAlbumsLoading = isAlbumsLoading,
+                    isVideosLoading = isVideosLoading,
+                    hasAnyContent = hasAnyContent,
+                    suggestionTracks = suggestionTracks,
+                    suggestionArtists = suggestionArtists,
+                    suggestionAlbums = suggestionAlbums,
+                    suggestionVideos = suggestionVideos,
+                    onTrackClick = onTrackClick,
+                    onShuffleClick = { suggestionTracks?.randomOrNull()?.let(onTrackClick) },
+                    onMoreSongsClick = { uriHandler.openUri("https://music.apple.com/$resolvedRegionCode/charts") },
+                    onArtistClick = { artist ->
+                        Toast.makeText(context, context.getString(R.string.loading_item, artist.name), Toast.LENGTH_SHORT).show()
+                        viewModel.navigateToArtist(artist, navController)
+                    },
+                    onAlbumClick = onAlbumClick,
+                    onMoreAlbumsClick = { uriHandler.openUri("https://music.apple.com/$resolvedRegionCode/charts/albums") },
+                    onVideoClick = onVideoClick,
+                    onMoreVideosClick = { uriHandler.openUri("https://music.apple.com/$resolvedRegionCode/charts/videos") },
+                    onRefreshClick = { viewModel.refresh(regionCode, force = true) },
+                )
             } else {
                 LazyColumn(
                     state = listState,
@@ -1171,7 +1138,7 @@ fun AppleMusicTrendingScreen(
             }
 
             HideOnScrollFAB(
-                visible = !suggestionTracks.isNullOrEmpty(),
+                visible = !isLandscape && !suggestionTracks.isNullOrEmpty(),
                 lazyListState = listState,
                 icon = R.drawable.shuffle,
                 onClick = { suggestionTracks?.randomOrNull()?.let(onTrackClick) }
@@ -1796,7 +1763,7 @@ private fun TrendingCategoryFilterBar(
 }
 
 @Composable
-private fun TrendingSongsSectionHeader(
+internal fun TrendingSongsSectionHeader(
     trackCount: Int,
     horizontalInset: Dp
 ) {
@@ -1893,7 +1860,7 @@ private fun TrendingSongsPagerSection(
 }
 
 @Composable
-private fun TrendingSongRow(
+internal fun TrendingSongRow(
     track: SuggestionTrack,
     shape: RoundedCornerShape,
     onClick: () -> Unit
@@ -1968,7 +1935,7 @@ private fun TrendingSongRow(
 }
 
 @Composable
-private fun ViewMoreAppleMusicCard(
+internal fun ViewMoreAppleMusicCard(
     shape: RoundedCornerShape,
     onClick: () -> Unit
 ) {
@@ -2001,7 +1968,7 @@ private fun ViewMoreAppleMusicCard(
 }
 
 @Composable
-private fun TrendingPagerDotsIndicator(
+internal fun TrendingPagerDotsIndicator(
     pageCount: Int,
     currentPage: Int,
     modifier: Modifier = Modifier
@@ -2060,7 +2027,7 @@ private fun TrendingPagerDotsIndicator(
 
 
 @Composable
-private fun TopArtistsSection(
+internal fun TopArtistsSection(
     artists: List<SuggestionArtist>,
     horizontalInset: Dp,
     onArtistClick: (SuggestionArtist) -> Unit
@@ -2138,7 +2105,7 @@ private fun TopArtistsSection(
 }
 
 @Composable
-private fun TrendingAlbumGridCard(
+internal fun TrendingAlbumGridCard(
     album: SuggestionAlbum,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -2262,7 +2229,7 @@ private fun TrendingVideosSection(
 }
 
 @Composable
-private fun TrendingVideoCard(
+internal fun TrendingVideoCard(
     video: SuggestionTrack,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -2329,7 +2296,7 @@ private fun TrendingVideoCard(
 }
 
 @Composable
-private fun TrendingSectionEmptyCard(
+internal fun TrendingSectionEmptyCard(
     onRefreshClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -2388,7 +2355,7 @@ private fun TrendingSectionEmptyCard(
 }
 
 @Composable
-private fun TrendingEmptyStateCard(
+internal fun TrendingEmptyStateCard(
     onRefreshClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
