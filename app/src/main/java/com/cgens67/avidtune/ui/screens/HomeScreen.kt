@@ -686,7 +686,7 @@ fun QuickPicksSection(
 
     HorizontalCenteredHeroCarousel(
         state = rememberCarouselState { distinctQuickPicks.size },
-        maxItemWidth = 250.dp,
+        preferredItemWidth = 250.dp,
         itemSpacing = 8.dp,
         contentPadding = PaddingValues(horizontal = 16.dp),
         modifier = modifier.fillMaxWidth().height(290.dp)

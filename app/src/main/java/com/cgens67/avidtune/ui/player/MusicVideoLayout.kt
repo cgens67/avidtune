@@ -1219,11 +1219,17 @@ internal fun FullscreenVideoPlayer(
                             label = "videoThumbHeight",
                         )
 
-                        Slider(
+                        val videoSliderState = com.cgens67.avidtune.ui.component.rememberSyncedSliderState(
                             value = displayPos,
                             valueRange = 0f..maxRange,
+                        )
+                        Slider(
+                            state = videoSliderState,
                             enabled = !playerConnection.isGuestPlaybackRestricted && maxRange > 0f,
-                            onValueChange = { sliderPosition = it.toLong() },
+                            onValueChange = { newValue ->
+                                videoSliderState.value = newValue
+                                sliderPosition = newValue.toLong()
+                            },
                             onValueChangeFinished = {
                                 sliderPosition?.let { pos ->
                                     playerConnection.seekTo(pos)

@@ -260,6 +260,8 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     @Volatile
     private var activeMediaId: String? = null
     @Volatile
+    private var currentPlayerMediaId: String? = null
+    @Volatile
     private var resolvingMediaId: String? = null
     private var nextTrackPrewarmJob: Job? = null
     private var activeTrackCacheJob: Job? = null
@@ -1094,6 +1096,8 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
 
         val preloadItem = queue.preloadItem
         if (preloadItem != null) {
+            currentPlayerMediaId = preloadItem.id
+            activeMediaId = preloadItem.id
             YTPlayerUtils.rememberTrackMetadata(preloadItem)
             preloadArtworkForNotification(preloadItem.thumbnailUrl)
             player.setMediaItem(preloadItem.toMediaItem())
@@ -1683,6 +1687,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
         val nextMediaId = mediaItem?.mediaId
+        currentPlayerMediaId = nextMediaId
         if (activeCachingMediaId != null && activeCachingMediaId != nextMediaId) {
             activeTrackCacheJob?.cancel()
             activeCachingMediaId = null
@@ -1770,6 +1775,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
 
         if (events.containsAny(EVENT_TIMELINE_CHANGED, EVENT_POSITION_DISCONTINUITY)) {
             val newMetadata = player.currentMetadata
+            currentPlayerMediaId = newMetadata?.id
             currentMediaMetadata.value = newMetadata
             if (activeMediaId != newMetadata?.id) {
                 syncActivePlaybackClient(newMetadata?.id)
@@ -2060,7 +2066,9 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                     liveMediaIds.add(nextId)
                     return@withContext
                 }
-                if (cachedUrl == null) {
+                var streamUrlToPrewarm = cachedUrl
+                var expectedContentLength = playerLen
+                if (streamUrlToPrewarm == null) {
                     val playbackData = YTPlayerUtils.playerResponseForPlayback(
                         nextId,
                         audioQuality = audioQuality,
@@ -2079,19 +2087,21 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                             playbackData.clientName,
                             playbackData.musicVideoType,
                         )
+                        return@withContext
                     } else {
                         MusicVideoEngine.onVideoTypeResolved(nextId, playbackData.musicVideoType)
                     }
                     YTPlayerUtils.rememberPlaybackClient(this@MusicService, nextId, playbackData.clientName)
                     songUrlCache[nextId] = resolvedUrl to System.currentTimeMillis() + (playbackData.streamExpiresInSeconds * 1000L)
+                    streamUrlToPrewarm = resolvedUrl
+                    expectedContentLength = format.contentLength ?: 0L
 
                     val prevFormat = runCatching { database.format(nextId).first() }.getOrNull()
                     val existingPlayerBytes = runCatching {
                         playerCache.getCachedBytes(nextId, 0L, Long.MAX_VALUE)
                     }.getOrDefault(0L)
-                    if (!isLive && existingPlayerBytes > 0L) {
-                        val expectedLength = format.contentLength ?: -1L
-                        val sameLen = playerLen > 0L && expectedLength > 0L && playerLen == expectedLength
+                    if (existingPlayerBytes > 0L) {
+                        val sameLen = playerLen > 0L && expectedContentLength > 0L && playerLen == expectedContentLength
                         val sameItag = prevFormat != null && prevFormat.itag == format.itag
                         if (!sameLen || !sameItag) {
                             runCatching { playerCache.removeResource(nextId) }
@@ -2115,6 +2125,43 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                             )
                         }
                         recoverSong(nextId, playbackData)
+                    }
+                }
+
+                // Pre-buffer opening bytes of the next track into playerCache for instant gapless handoff.
+                if (streamUrlToPrewarm != null &&
+                    (dataStore[MaxSongCacheSizeKey] ?: 1024) != 0 &&
+                    ::playerCacheDataSourceFactory.isInitialized &&
+                    !isCacheBlockedByWifiPreference()
+                ) {
+                    val prewarmTargetBytes = if (expectedContentLength > 0L) {
+                        minOf(expectedContentLength, NEXT_TRACK_PREWARM_BYTES)
+                    } else {
+                        NEXT_TRACK_PREWARM_BYTES
+                    }
+                    val alreadyPrewarmed = runCatching {
+                        playerCache.isCached(nextId, 0L, prewarmTargetBytes)
+                    }.getOrDefault(false)
+                    if (!alreadyPrewarmed && currentCoroutineContext().isActive && nextId != currentPlayerMediaId) {
+                        val spec = DataSpec.Builder()
+                            .setUri(streamUrlToPrewarm.toUri())
+                            .setKey(nextId)
+                            .setPosition(0L)
+                            .setLength(prewarmTargetBytes)
+                            .build()
+                        val writer = CacheWriter(
+                            playerCacheDataSourceFactory.createDataSource(),
+                            spec,
+                            null,
+                            null,
+                        )
+                        currentCoroutineContext().job.invokeOnCompletion {
+                            writer.cancel()
+                        }
+                        runCatching { writer.cache() }.onFailure { e ->
+                            if (e is CancellationException) throw e
+                            Timber.tag(TAG).d(e, "Next-track pre-buffer skipped for $nextId")
+                        }
                     }
                 }
             }
@@ -2146,7 +2193,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                             host.endsWith("googlevideo.com") -> {
                                 val clientHeaders = YTPlayerUtils.resolveMediaRequestHeaders(
                                     url = req.url,
-                                    activeMediaId = activeMediaId ?: resolvingMediaId,
+                                    activeMediaId = currentPlayerMediaId ?: activeMediaId ?: resolvingMediaId,
                                 )
                                 if (clientHeaders.isNotEmpty()) {
                                     val builder = req.newBuilder()
@@ -2191,9 +2238,37 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             progressiveFactory = progressiveFactory,
             hlsUpstreamFactory = hlsUpstream,
             resolveStreamKind = ::resolveStreamKindForMediaSource,
+            resolveStreamKindFast = ::peekResolvedStreamKindForMediaSource,
         ).setLoadErrorHandlingPolicy(
             DefaultLoadErrorHandlingPolicy(3)
         )
+    }
+
+    private fun peekResolvedStreamKindForMediaSource(mediaId: String): ResolvedStreamKind? {
+        if (mediaId.startsWith("local:") || mediaId.startsWith("content://") || mediaId.startsWith("file://")) {
+            return ResolvedStreamKind.Progressive
+        }
+        val cachedUrl = songUrlCache[mediaId]?.takeIf { it.second > System.currentTimeMillis() }?.first
+        if (cachedUrl != null) {
+            return if (isMediaLive(mediaId) || YTPlayerUtils.isHlsUrl(cachedUrl)) {
+                ResolvedStreamKind.HlsLive(cachedUrl)
+            } else {
+                ResolvedStreamKind.Progressive
+            }
+        }
+        val downloadContentLength = runCatching {
+            ContentMetadata.getContentLength(downloadCache.getContentMetadata(mediaId))
+        }.getOrDefault(0L)
+        if (downloadContentLength > 0L && runCatching { downloadCache.isCached(mediaId, 0L, downloadContentLength) }.getOrDefault(false)) {
+            return ResolvedStreamKind.Progressive
+        }
+        val playerContentLength = runCatching {
+            ContentMetadata.getContentLength(playerCache.getContentMetadata(mediaId))
+        }.getOrDefault(0L)
+        if (playerContentLength > 0L && runCatching { playerCache.isCached(mediaId, 0L, playerContentLength) }.getOrDefault(false)) {
+            return ResolvedStreamKind.Progressive
+        }
+        return null
     }
 
     private suspend fun resolveStreamKindForMediaSource(mediaId: String): ResolvedStreamKind {
@@ -2323,7 +2398,8 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             }
 
             YTPlayerUtils.rememberPlaybackClient(this@MusicService, mediaId, playbackData.clientName)
-            if (mediaId == activeMediaId || activeMediaId == null || mediaId == resolvingMediaId) {
+            val isCurrentTrack = mediaId == currentPlayerMediaId || currentPlayerMediaId == null
+            if (isCurrentTrack) {
                 activeMediaId = mediaId
                 currentPlaybackClient.value = playbackData.clientName
                 isCurrentMediaLive.value = isLive
@@ -2459,6 +2535,9 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
 
     private fun createRenderersFactory() =
         object : DefaultRenderersFactory(this) {
+            init {
+                setEnableDecoderFallback(true)
+            }
             override fun buildAudioSink(
                 context: Context,
                 enableFloatOutput: Boolean,
@@ -2766,6 +2845,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         const val ACTION_WIDGET_PLAY = "com.cgens67.avidtune.ACTION_WIDGET_PLAY"
         private const val MAX_GAIN_MB = 800
         private const val MIN_GAIN_MB = -800
+        private const val NEXT_TRACK_PREWARM_BYTES = 1_536_000L
         private const val TAG = "MusicService"
 
         @Volatile

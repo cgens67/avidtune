@@ -841,8 +841,8 @@ fun CurrentSongHeader(
             horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            val uc = ToggleButtonDefaults.toggleButtonColors(containerColor = onBackgroundColor.copy(0.12f), contentColor = onBackgroundColor)
-            val cc = ToggleButtonDefaults.toggleButtonColors(checkedContainerColor = onBackgroundColor.copy(0.22f), checkedContentColor = onBackgroundColor)
+            val uc = ToggleButtonDefaults.colors(containerColor = onBackgroundColor.copy(0.12f), contentColor = onBackgroundColor)
+            val cc = ToggleButtonDefaults.colors(checkedContainerColor = onBackgroundColor.copy(0.22f), checkedContentColor = onBackgroundColor)
 
             ToggleButton(
                 checked = shuffleModeEnabled,
@@ -1034,8 +1034,8 @@ private fun LandscapeQueueInfoPane(
             horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            val uc = ToggleButtonDefaults.toggleButtonColors(containerColor = onBackgroundColor.copy(0.12f), contentColor = onBackgroundColor)
-            val cc = ToggleButtonDefaults.toggleButtonColors(checkedContainerColor = onBackgroundColor.copy(0.22f), checkedContentColor = onBackgroundColor)
+            val uc = ToggleButtonDefaults.colors(containerColor = onBackgroundColor.copy(0.12f), contentColor = onBackgroundColor)
+            val cc = ToggleButtonDefaults.colors(checkedContainerColor = onBackgroundColor.copy(0.22f), checkedContentColor = onBackgroundColor)
 
             ToggleButton(
                 checked = shuffleModeEnabled,

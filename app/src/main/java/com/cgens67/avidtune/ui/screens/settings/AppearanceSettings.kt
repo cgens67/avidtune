@@ -457,10 +457,16 @@ fun AppearanceSettings(
                         )
 
                         var sliderValue by remember { mutableFloatStateOf(0.6f) }
-                        Slider(
+                        val previewSliderState = com.cgens67.avidtune.ui.component.rememberSyncedSliderState(
                             value = sliderValue,
                             valueRange = 0f..1f,
-                            onValueChange = { sliderValue = it },
+                        )
+                        Slider(
+                            state = previewSliderState,
+                            onValueChange = { newValue ->
+                                previewSliderState.value = newValue
+                                sliderValue = newValue
+                            },
                             interactionSource = trackInteractionSource,
                             thumb = { Spacer(modifier = Modifier.size(0.dp)) },
                             track = { sliderState ->

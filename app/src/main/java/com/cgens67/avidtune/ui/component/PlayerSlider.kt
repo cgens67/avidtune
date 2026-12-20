@@ -75,7 +75,7 @@ fun PlayerSliderTrack(
     val activeTrackColor = colors.activeTrackColor
     val inactiveTickColor = colors.inactiveTickColor
     val activeTickColor = colors.activeTickColor
-    val valueRange = sliderState.valueRange
+    val valueRange = sliderState.trackRange
     Canvas(
         modifier
             .fillMaxWidth()
@@ -300,10 +300,16 @@ fun WavyPlayerSlider(
     val thumbColor = if (enabled) colors.thumbColor else colors.disabledThumbColor
     val wavePath = remember { Path() }
 
-    Slider(
+    val sliderState = rememberSyncedSliderState(
         value = clampedValue,
         valueRange = safeRange,
-        onValueChange = onValueChange,
+    )
+    Slider(
+        state = sliderState,
+        onValueChange = { newValue ->
+            sliderState.value = newValue
+            onValueChange(newValue)
+        },
         onValueChangeFinished = onValueChangeFinished,
         enabled = enabled,
         interactionSource = interactionSource,
@@ -494,10 +500,16 @@ fun SlimPlayerSlider(
     val inactiveColor = if (enabled) colors.inactiveTrackColor else colors.disabledInactiveTrackColor
     val thumbColor = if (enabled) colors.thumbColor else colors.disabledThumbColor
 
-    Slider(
+    val slimSliderState = rememberSyncedSliderState(
         value = clampedValue,
         valueRange = safeRange,
-        onValueChange = onValueChange,
+    )
+    Slider(
+        state = slimSliderState,
+        onValueChange = { newValue ->
+            slimSliderState.value = newValue
+            onValueChange(newValue)
+        },
         onValueChangeFinished = onValueChangeFinished,
         enabled = enabled,
         interactionSource = interactionSource,
@@ -703,3 +715,23 @@ fun LiveStatusBadge(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun rememberSyncedSliderState(
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
+    steps: Int = 0,
+): SliderState {
+    val safeEnd = valueRange.endInclusive.coerceAtLeast(valueRange.start)
+    val safeRange = valueRange.start..safeEnd
+    val clamped = value.coerceIn(safeRange.start, safeRange.endInclusive)
+    val state = remember(safeRange, steps) {
+        SliderState(value = clamped, steps = steps, trackRange = safeRange)
+    }
+    LaunchedEffect(clamped, state) {
+        if (!state.isDragging) {
+            state.value = clamped
+        }
+    }
+    return state
+}

@@ -1534,88 +1534,106 @@ private fun PlayerV3ExpressiveBottomControls(
         val playInteraction = remember { MutableInteractionSource() }
         val nextInteraction = remember { MutableInteractionSource() }
         ButtonGroup(
+            overflowIndicator = { menuState ->
+                androidx.compose.material3.ButtonGroupDefaults.OverflowIndicator(menuState = menuState)
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(transportHeight),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            SquircleExpressiveButton(
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
-                    onSkipPrevious()
+            customItem(
+                buttonGroupContent = {
+                    SquircleExpressiveButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                            onSkipPrevious()
+                        },
+                        enabled = canSkipPrevious,
+                        containerColor = sideButtonContainerColor,
+                        restCornerRadius = 26.dp,
+                        pressedCornerRadius = 16.dp,
+                        interactionSource = prevInteraction,
+                        modifier = Modifier
+                            .weight(1f)
+                            .animateWidth(prevInteraction)
+                            .fillMaxHeight()
+                            .testTag("player_v3_prev_button"),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.skip_previous),
+                            contentDescription = null,
+                            tint = if (canSkipPrevious) sideButtonContentColor else sideButtonContentColor.copy(alpha = 0.38f),
+                            modifier = Modifier.size(30.dp),
+                        )
+                    }
                 },
-                enabled = canSkipPrevious,
-                containerColor = sideButtonContainerColor,
-                restCornerRadius = 26.dp,
-                pressedCornerRadius = 16.dp,
-                interactionSource = prevInteraction,
-                modifier = Modifier
-                    .weight(1f)
-                    .animateWidth(prevInteraction)
-                    .fillMaxHeight()
-                    .testTag("player_v3_prev_button"),
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.skip_previous),
-                    contentDescription = null,
-                    tint = if (canSkipPrevious) sideButtonContentColor else sideButtonContentColor.copy(alpha = 0.38f),
-                    modifier = Modifier.size(30.dp),
-                )
-            }
+                menuContent = {},
+            )
 
-            SquircleExpressiveButton(
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
-                    onPlayPauseToggle()
+            customItem(
+                buttonGroupContent = {
+                    SquircleExpressiveButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                            onPlayPauseToggle()
+                        },
+                        enabled = true,
+                        containerColor = playButtonContainerColor,
+                        restCornerRadius = 28.dp,
+                        pressedCornerRadius = 18.dp,
+                        interactionSource = playInteraction,
+                        modifier = Modifier
+                            .weight(1.32f)
+                            .animateWidth(playInteraction)
+                            .fillMaxHeight()
+                            .testTag("player_v3_play_pause_button"),
+                    ) {
+                        Icon(
+                            painter = painterResource(
+                                when {
+                                    playbackState == Player.STATE_ENDED -> R.drawable.replay
+                                    isPlaying -> R.drawable.pause
+                                    else -> R.drawable.play
+                                }
+                            ),
+                            contentDescription = null,
+                            tint = playButtonContentColor,
+                            modifier = Modifier.size(34.dp),
+                        )
+                    }
                 },
-                enabled = true,
-                containerColor = playButtonContainerColor,
-                restCornerRadius = 28.dp,
-                pressedCornerRadius = 18.dp,
-                interactionSource = playInteraction,
-                modifier = Modifier
-                    .weight(1.32f)
-                    .animateWidth(playInteraction)
-                    .fillMaxHeight()
-                    .testTag("player_v3_play_pause_button"),
-            ) {
-                Icon(
-                    painter = painterResource(
-                        when {
-                            playbackState == Player.STATE_ENDED -> R.drawable.replay
-                            isPlaying -> R.drawable.pause
-                            else -> R.drawable.play
-                        }
-                    ),
-                    contentDescription = null,
-                    tint = playButtonContentColor,
-                    modifier = Modifier.size(34.dp),
-                )
-            }
+                menuContent = {},
+            )
 
-            SquircleExpressiveButton(
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
-                    onSkipNext()
+            customItem(
+                buttonGroupContent = {
+                    SquircleExpressiveButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                            onSkipNext()
+                        },
+                        enabled = canSkipNext,
+                        containerColor = sideButtonContainerColor,
+                        restCornerRadius = 26.dp,
+                        pressedCornerRadius = 16.dp,
+                        interactionSource = nextInteraction,
+                        modifier = Modifier
+                            .weight(1f)
+                            .animateWidth(nextInteraction)
+                            .fillMaxHeight()
+                            .testTag("player_v3_next_button"),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.skip_next),
+                            contentDescription = null,
+                            tint = if (canSkipNext) sideButtonContentColor else sideButtonContentColor.copy(alpha = 0.38f),
+                            modifier = Modifier.size(30.dp),
+                        )
+                    }
                 },
-                enabled = canSkipNext,
-                containerColor = sideButtonContainerColor,
-                restCornerRadius = 26.dp,
-                pressedCornerRadius = 16.dp,
-                interactionSource = nextInteraction,
-                modifier = Modifier
-                    .weight(1f)
-                    .animateWidth(nextInteraction)
-                    .fillMaxHeight()
-                    .testTag("player_v3_next_button"),
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.skip_next),
-                    contentDescription = null,
-                    tint = if (canSkipNext) sideButtonContentColor else sideButtonContentColor.copy(alpha = 0.38f),
-                    modifier = Modifier.size(30.dp),
-                )
-            }
+                menuContent = {},
+            )
         }
 
         // 3. Capsule-in-Capsule Expressive Volume Bar with right-edge mute toggle

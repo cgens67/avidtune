@@ -2014,11 +2014,19 @@ fun PlayerSliderV4(
                 label = "trackScale"
             )
 
-            Slider(
+            val playerSliderState = com.cgens67.avidtune.ui.component.rememberSyncedSliderState(
                 value = effectiveValue,
                 valueRange = effectiveRange,
+            )
+            Slider(
+                state = playerSliderState,
                 enabled = sliderEnabled,
-                onValueChange = { if (sliderEnabled) onValueChange(it.toLong()) },
+                onValueChange = { newValue ->
+                    if (sliderEnabled) {
+                        playerSliderState.value = newValue
+                        onValueChange(newValue.toLong())
+                    }
+                },
                 onValueChangeFinished = { if (sliderEnabled) onValueChangeFinished() },
                 interactionSource = trackInteractionSource,
                 colors = sliderColors,

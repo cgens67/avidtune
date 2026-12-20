@@ -418,7 +418,7 @@ fun ColumnScope.ShowMediaInfo(videoId: String, onClose: () -> Unit) {
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .testTag("media_info_tab_${t.name.lowercase()}"),
-                            colors = ToggleButtonDefaults.toggleButtonColors(
+                            colors = ToggleButtonDefaults.colors(
                                 containerColor = Color.Transparent,
                                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                 checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,

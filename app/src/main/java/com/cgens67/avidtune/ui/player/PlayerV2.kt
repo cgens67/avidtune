@@ -952,11 +952,15 @@ fun PlayerV2Slider(
                 disabledThumbColor = expandingBaseColors.thumbColor,
             )
 
-            Slider(
+            val expandingSliderState = com.cgens67.avidtune.ui.component.rememberSyncedSliderState(
                 value = displayValue,
                 valueRange = 0f..maxRange,
+            )
+            Slider(
+                state = expandingSliderState,
                 onValueChange = { value ->
                     if (canDrag) {
+                        expandingSliderState.value = value
                         scrubbedValue = value
                         onValueChange(value.toLong())
                     }
@@ -2521,14 +2525,18 @@ private fun PlayerV2Landscape(
                                     }
                             )
                             Spacer(modifier = Modifier.width(12.dp))
-                            Slider(
+                            val compactVolSliderState = com.cgens67.avidtune.ui.component.rememberSyncedSliderState(
                                 value = currentEffectiveVolume.coerceIn(0f, 1f),
+                                valueRange = 0f..1f,
+                            )
+                            Slider(
+                                state = compactVolSliderState,
                                 onValueChange = { newValue ->
+                                    compactVolSliderState.value = newValue
                                     volumeSliderPosition = newValue
                                     playerConnection.setVolume(newValue)
                                 },
                                 onValueChangeFinished = { volumeSliderPosition = null },
-                                valueRange = 0f..1f,
                                 thumb = { Spacer(modifier = Modifier.size(0.dp)) },
                                 track = { sliderState ->
                                     PlayerSliderTrack(
@@ -3903,16 +3911,20 @@ private fun PlayerV2Portrait(
                                 )
                                 Spacer(modifier = Modifier.width(16.dp))
 
-                                Slider(
+                                val volSliderState = com.cgens67.avidtune.ui.component.rememberSyncedSliderState(
                                     value = currentEffectiveVolume.coerceIn(0f, 1f),
+                                    valueRange = 0f..1f,
+                                )
+                                Slider(
+                                    state = volSliderState,
                                     onValueChange = { newValue ->
+                                        volSliderState.value = newValue
                                         volumeSliderPosition = newValue
                                         playerConnection.setVolume(newValue)
                                     },
                                     onValueChangeFinished = {
                                         volumeSliderPosition = null
                                     },
-                                    valueRange = 0f..1f,
                                     interactionSource = volumeInteractionSource,
                                     thumb = { Spacer(modifier = Modifier.size(0.dp)) },
                                     track = { sliderState ->

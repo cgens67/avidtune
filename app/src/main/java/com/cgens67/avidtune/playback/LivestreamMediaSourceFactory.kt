@@ -38,6 +38,7 @@ internal class LivestreamMediaSourceFactory(
     private val progressiveFactory: DefaultMediaSourceFactory,
     private val hlsUpstreamFactory: DataSource.Factory,
     private val resolveStreamKind: suspend (mediaId: String) -> ResolvedStreamKind,
+    private val resolveStreamKindFast: ((mediaId: String) -> ResolvedStreamKind?)? = null,
 ) : MediaSource.Factory {
 
     private val hlsFactory: HlsMediaSource.Factory = HlsMediaSource.Factory(hlsUpstreamFactory)
@@ -77,6 +78,7 @@ internal class LivestreamMediaSourceFactory(
             progressiveFactory = progressiveFactory,
             hlsFactory = hlsFactory,
             resolveStreamKind = resolveStreamKind,
+            resolveStreamKindFast = resolveStreamKindFast,
         )
     }
 
@@ -85,6 +87,7 @@ internal class LivestreamMediaSourceFactory(
         private val progressiveFactory: DefaultMediaSourceFactory,
         private val hlsFactory: HlsMediaSource.Factory,
         private val resolveStreamKind: suspend (mediaId: String) -> ResolvedStreamKind,
+        private val resolveStreamKindFast: ((mediaId: String) -> ResolvedStreamKind?)?,
     ) : CompositeMediaSource<Int>() {
 
         private val resolverScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -103,6 +106,21 @@ internal class LivestreamMediaSourceFactory(
 
         override fun getMediaItem(): MediaItem = initialMediaItem
 
+        private fun buildChildSource(kind: ResolvedStreamKind): MediaSource =
+            when (kind) {
+                is ResolvedStreamKind.HlsLive -> {
+                    val hlsItem = initialMediaItem.buildUpon()
+                        .setUri(Uri.parse(kind.manifestUrl))
+                        .setMimeType(MimeTypes.APPLICATION_M3U8)
+                        .setCustomCacheKey(null)
+                        .build()
+                    hlsFactory.createMediaSource(hlsItem)
+                }
+                ResolvedStreamKind.Progressive -> {
+                    progressiveFactory.createMediaSource(initialMediaItem)
+                }
+            }
+
         override fun prepareSourceInternal(mediaTransferListener: TransferListener?) {
             super.prepareSourceInternal(mediaTransferListener)
             isReleased = false
@@ -119,25 +137,19 @@ internal class LivestreamMediaSourceFactory(
                 return
             }
 
+            // Fast synchronous path for local, downloaded, cached, or pre-warmed tracks.
+            val fastKind = runCatching { resolveStreamKindFast?.invoke(mediaId) }.getOrNull()
+            if (fastKind != null) {
+                attachChild(buildChildSource(fastKind))
+                return
+            }
+
             resolveJob = resolverScope.launch {
                 val result = runCatching { resolveStreamKind(mediaId) }
                 handler.post {
                     if (isReleased || generation != prepareGeneration) return@post
                     result.onSuccess { kind ->
-                        val child = when (kind) {
-                            is ResolvedStreamKind.HlsLive -> {
-                                val hlsItem = initialMediaItem.buildUpon()
-                                    .setUri(Uri.parse(kind.manifestUrl))
-                                    .setMimeType(MimeTypes.APPLICATION_M3U8)
-                                    .setCustomCacheKey(null)
-                                    .build()
-                                hlsFactory.createMediaSource(hlsItem)
-                            }
-                            ResolvedStreamKind.Progressive -> {
-                                progressiveFactory.createMediaSource(initialMediaItem)
-                            }
-                        }
-                        attachChild(child)
+                        attachChild(buildChildSource(kind))
                     }.onFailure { throwable ->
                         Timber.tag("LivestreamMediaSource").e(
                             throwable,

@@ -65,6 +65,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -353,38 +354,12 @@ fun MiniPlayer(
                             color = if (playerBackground == PlayerBackgroundStyle.LIVE_MESH) Color.Black else MaterialTheme.colorScheme.surfaceContainer
                         )
                 ) {
-                    if (playerBackground == PlayerBackgroundStyle.LIVE_MESH && mediaMetadata?.thumbnailUrl != null) {
-                        val rotation = if (isPlaying) {
-                            val infiniteTransition = rememberInfiniteTransition(label = "mini_mesh")
-                            val animatedRot by infiniteTransition.animateFloat(
-                                initialValue = 0f,
-                                targetValue = 360f,
-                                animationSpec = infiniteRepeatable(tween(60000, easing = LinearEasing)),
-                                label = "mini_mesh_rot"
-                            )
-                            animatedRot
-                        } else {
-                            0f
-                        }
-                        val saturationMatrix = remember { ColorMatrix().apply { setToSaturation(1.6f) } }
-
-                        Box(modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.5f; scaleY = 1.5f }) {
-                            AsyncImage(
-                                model = ImageRequest.Builder(LocalContext.current)
-                                    .data(mediaMetadata?.thumbnailUrl)
-                                    .size(64, 64)
-                                    .allowHardware(true)
-                                    .build(),
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                colorFilter = ColorFilter.colorMatrix(saturationMatrix),
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .blur(40.dp)
-                                    .graphicsLayer { rotationZ = rotation }
-                            )
-                            Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.3f)))
-                        }
+                    if (playerBackground == PlayerBackgroundStyle.LIVE_MESH) {
+                        MiniPlayerLiveMeshLayer(
+                            thumbnailUrl = mediaMetadata?.thumbnailUrl,
+                            isPlaying = isPlaying,
+                            overlayAlpha = 0.3f,
+                        )
                     }
 
                     NewMiniPlayerContent(
@@ -447,38 +422,12 @@ fun ModernMiniPlayerContent(
             .clip(RoundedCornerShape(32.dp))
             .background(color = backgroundColor)
     ) {
-        if (isLiveMesh && mediaMetadata?.thumbnailUrl != null) {
-            val rotation = if (isPlaying) {
-                val infiniteTransition = rememberInfiniteTransition(label = "mini_mesh")
-                val animatedRot by infiniteTransition.animateFloat(
-                    initialValue = 0f,
-                    targetValue = 360f,
-                    animationSpec = infiniteRepeatable(tween(60000, easing = LinearEasing)),
-                    label = "mini_mesh_rot"
-                )
-                animatedRot
-            } else {
-                0f
-            }
-            val saturationMatrix = remember { ColorMatrix().apply { setToSaturation(1.6f) } }
-
-            Box(modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.5f; scaleY = 1.5f }) {
-                AsyncImage(
-                    model = ImageRequest.Builder(LocalContext.current)
-                        .data(mediaMetadata?.thumbnailUrl)
-                        .size(64, 64)
-                        .allowHardware(true)
-                        .build(),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    colorFilter = ColorFilter.colorMatrix(saturationMatrix),
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .blur(40.dp)
-                        .graphicsLayer { rotationZ = rotation }
-                )
-                Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.3f)))
-            }
+        if (isLiveMesh) {
+            MiniPlayerLiveMeshLayer(
+                thumbnailUrl = mediaMetadata?.thumbnailUrl,
+                isPlaying = isPlaying,
+                overlayAlpha = 0.3f,
+            )
         }
 
         Row(
@@ -664,38 +613,12 @@ fun AppleMiniPlayerContent(
             .clip(RoundedCornerShape(8.dp))
             .background(color = backgroundColor)
     ) {
-        if (isLiveMesh && mediaMetadata?.thumbnailUrl != null) {
-            val rotation = if (isPlaying) {
-                val infiniteTransition = rememberInfiniteTransition(label = "mini_mesh")
-                val animatedRot by infiniteTransition.animateFloat(
-                    initialValue = 0f,
-                    targetValue = 360f,
-                    animationSpec = infiniteRepeatable(tween(60000, easing = LinearEasing)),
-                    label = "mini_mesh_rot"
-                )
-                animatedRot
-            } else {
-                0f
-            }
-            val saturationMatrix = remember { ColorMatrix().apply { setToSaturation(1.6f) } }
-
-            Box(modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.5f; scaleY = 1.5f }) {
-                AsyncImage(
-                    model = ImageRequest.Builder(LocalContext.current)
-                        .data(mediaMetadata?.thumbnailUrl)
-                        .size(64, 64)
-                        .allowHardware(true)
-                        .build(),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    colorFilter = ColorFilter.colorMatrix(saturationMatrix),
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .blur(40.dp)
-                        .graphicsLayer { rotationZ = rotation }
-                )
-                Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.3f)))
-            }
+        if (isLiveMesh) {
+            MiniPlayerLiveMeshLayer(
+                thumbnailUrl = mediaMetadata?.thumbnailUrl,
+                isPlaying = isPlaying,
+                overlayAlpha = 0.3f,
+            )
         }
 
         // Bottom Progress Bar
@@ -866,29 +789,36 @@ fun AppleMiniPlayerContent(
 private fun MiniPlayerLiveMeshLayer(
     thumbnailUrl: String?,
     isPlaying: Boolean,
+    overlayAlpha: Float = 0.32f,
 ) {
     if (thumbnailUrl == null) return
-    val rotation = if (isPlaying) {
-        val infiniteTransition = rememberInfiniteTransition(label = "mini_mesh_shared")
-        val animatedRot by infiniteTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec = infiniteRepeatable(tween(60000, easing = LinearEasing)),
-            label = "mini_mesh_shared_rot"
-        )
-        animatedRot
-    } else {
-        0f
+    val context = LocalContext.current
+    var rotation by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(isPlaying) {
+        if (!isPlaying) return@LaunchedEffect
+        var lastNanos = 0L
+        while (true) {
+            withFrameNanos { frameNanos ->
+                if (lastNanos != 0L) {
+                    val dtSec = ((frameNanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
+                    rotation = (rotation + dtSec * (360f / 60f)) % 360f
+                }
+                lastNanos = frameNanos
+            }
+        }
     }
     val saturationMatrix = remember { ColorMatrix().apply { setToSaturation(1.6f) } }
+    val imageRequest = remember(thumbnailUrl, context) {
+        ImageRequest.Builder(context)
+            .data(thumbnailUrl)
+            .size(64, 64)
+            .allowHardware(true)
+            .build()
+    }
 
     Box(modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.5f; scaleY = 1.5f }) {
         AsyncImage(
-            model = ImageRequest.Builder(LocalContext.current)
-                .data(thumbnailUrl)
-                .size(64, 64)
-                .allowHardware(true)
-                .build(),
+            model = imageRequest,
             contentDescription = null,
             contentScale = ContentScale.Crop,
             colorFilter = ColorFilter.colorMatrix(saturationMatrix),
@@ -897,7 +827,7 @@ private fun MiniPlayerLiveMeshLayer(
                 .blur(40.dp)
                 .graphicsLayer { rotationZ = rotation }
         )
-        Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.32f)))
+        Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = overlayAlpha)))
     }
 }
 

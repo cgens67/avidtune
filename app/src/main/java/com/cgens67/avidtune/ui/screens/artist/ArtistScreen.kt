@@ -1207,8 +1207,8 @@ fun ArtistScreen(
                                 ToggleButton(
                                     checked = isSubscribed,
                                     onCheckedChange = { onSubscribeClick() },
-                                    shapes = ToggleButtonDefaults.shapes(),
-                                    colors = ToggleButtonDefaults.toggleButtonColors(
+                                    shapes = ToggleButtonDefaults.shapesFor(ToggleButtonDefaults.MinHeight),
+                                    colors = ToggleButtonDefaults.colors(
                                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                                         contentColor = MaterialTheme.colorScheme.onSurface,
                                         checkedContainerColor = MaterialTheme.colorScheme.primary,
@@ -1721,7 +1721,7 @@ private fun ArtistActionButtons(
     val hasRadio = radioEndpoint != null
     val hasShuffle = shuffleEndpoint != null
 
-    val subscribeColors = ToggleButtonDefaults.toggleButtonColors(
+    val subscribeColors = ToggleButtonDefaults.colors(
         containerColor = if (isSubscribed) {
             MaterialTheme.colorScheme.primary
         } else {
@@ -1734,7 +1734,7 @@ private fun ArtistActionButtons(
         }
     )
 
-    val secondaryColors = ToggleButtonDefaults.toggleButtonColors(
+    val secondaryColors = ToggleButtonDefaults.colors(
         containerColor = MaterialTheme.colorScheme.surfaceVariant,
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant
     )
@@ -1750,7 +1750,7 @@ private fun ArtistActionButtons(
                 modifier = Modifier
                     .fillMaxWidth()
                     .semantics { role = Role.Button },
-                shapes = ToggleButtonDefaults.shapes(),
+                shapes = ToggleButtonDefaults.shapesFor(ToggleButtonDefaults.MinHeight),
                 colors = subscribeColors
             ) {
                 Icon(
@@ -1787,7 +1787,7 @@ private fun ArtistActionButtons(
                             shapes = if (hasShuffle) {
                                 ButtonGroupDefaults.connectedLeadingButtonShapes()
                             } else {
-                                ToggleButtonDefaults.shapes()
+                                ToggleButtonDefaults.shapesFor(ToggleButtonDefaults.MinHeight)
                             },
                             colors = secondaryColors
                         ) {
@@ -1817,7 +1817,7 @@ private fun ArtistActionButtons(
                             shapes = if (hasRadio) {
                                 ButtonGroupDefaults.connectedTrailingButtonShapes()
                             } else {
-                                ToggleButtonDefaults.shapes()
+                                ToggleButtonDefaults.shapesFor(ToggleButtonDefaults.MinHeight)
                             },
                             colors = secondaryColors
                         ) {
@@ -1853,7 +1853,7 @@ private fun ArtistActionButtons(
                 shapes = if (hasRadio || hasShuffle) {
                     ButtonGroupDefaults.connectedLeadingButtonShapes()
                 } else {
-                    ToggleButtonDefaults.shapes()
+                    ToggleButtonDefaults.shapesFor(ToggleButtonDefaults.MinHeight)
                 },
                 colors = subscribeColors
             ) {

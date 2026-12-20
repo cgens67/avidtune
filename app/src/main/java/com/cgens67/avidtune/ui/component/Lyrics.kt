@@ -2275,10 +2275,17 @@ private fun LyricsFullscreenFooter(
                     label = "trackScale"
                 )
 
-                Slider(
+                val lyricsSliderRange = 0f..(if (duration == C.TIME_UNSET || duration <= 0L) 0f else duration.toFloat())
+                val lyricsSliderState = rememberSyncedSliderState(
                     value = (sliderPosition ?: position).toFloat(),
-                    valueRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat()),
-                    onValueChange = { sliderPosition = it.toLong() },
+                    valueRange = lyricsSliderRange,
+                )
+                Slider(
+                    state = lyricsSliderState,
+                    onValueChange = { newValue ->
+                        lyricsSliderState.value = newValue
+                        sliderPosition = newValue.toLong()
+                    },
                     onValueChangeFinished = {
                         sliderPosition?.let { pos ->
                             playerConnection.player.seekTo(pos)
