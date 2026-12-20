@@ -8,6 +8,7 @@ package com.cgens67.avidtune.ui.screens.settings
 
 import android.os.Environment
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -32,6 +34,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -66,6 +69,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.media3.datasource.cache.Cache
 import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadService
@@ -78,6 +83,8 @@ import com.cgens67.avidtune.db.entities.Song
 import com.cgens67.avidtune.extensions.reversed
 import com.cgens67.avidtune.extensions.tryOrNull
 import com.cgens67.avidtune.playback.ExoDownloadService
+import com.cgens67.avidtune.ui.component.AnimatedArtworkHelper
+import com.cgens67.avidtune.ui.component.AnimatedArtworkVideo
 import com.cgens67.avidtune.ui.component.SortHeader
 import com.cgens67.avidtune.ui.player.MusicVideoEngine
 import com.cgens67.avidtune.viewmodels.HistoryViewModel
@@ -839,6 +846,7 @@ internal fun ImageCacheGalleryBottomSheet(
     val nestedScrollConnection = rememberSheetScrollGuard(sheetState)
     val coroutineScope = rememberCoroutineScope()
     var refreshTrigger by remember { mutableIntStateOf(0) }
+    var selectedImage by remember { mutableStateOf<CachedImageEntry?>(null) }
 
     val imageEntries by produceState<List<CachedImageEntry>>(
         initialValue = emptyList(),
@@ -894,7 +902,10 @@ internal fun ImageCacheGalleryBottomSheet(
                         onClick = {
                             coroutineScope.launch(Dispatchers.IO) {
                                 tryOrNull { imageDiskCache?.clear() }
-                                withContext(Dispatchers.Main) { refreshTrigger++ }
+                                withContext(Dispatchers.Main) {
+                                    selectedImage = null
+                                    refreshTrigger++
+                                }
                             }
                         },
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
@@ -934,7 +945,9 @@ internal fun ImageCacheGalleryBottomSheet(
                                 .fillMaxWidth()
                                 .aspectRatio(1f)
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .clickable { selectedImage = item }
+                                .testTag("cached_image_tile_${item.file.nameWithoutExtension}"),
                         ) {
                             AsyncImage(
                                 model = item.file,
@@ -957,6 +970,338 @@ internal fun ImageCacheGalleryBottomSheet(
                                 )
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    selectedImage?.let { entry ->
+        val dateFormat = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
+        ArtworkPreviewDialog(
+            title = stringResource(R.string.storage_sheet_images_title),
+            subtitle = "${formatStorageSize(entry.sizeBytes)} • ${dateFormat.format(Date(entry.modifiedAtMs))}",
+            onDismiss = { selectedImage = null },
+            onDelete = {
+                coroutineScope.launch(Dispatchers.IO) {
+                    tryOrNull {
+                        entry.file.delete()
+                        val metadataSibling = File(entry.file.parentFile, entry.file.name.removeSuffix(".1") + ".0")
+                        if (metadataSibling.exists()) metadataSibling.delete()
+                    }
+                    withContext(Dispatchers.Main) {
+                        selectedImage = null
+                        refreshTrigger++
+                    }
+                }
+            },
+            previewContent = {
+                AsyncImage(
+                    model = entry.file,
+                    contentDescription = entry.file.name,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerLowest),
+                )
+            },
+        )
+    }
+}
+
+@Composable
+internal fun AnimatedArtworkCacheBottomSheet(
+    onCacheChanged: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val sheetState = rememberModalBottomSheetState()
+    val nestedScrollConnection = rememberSheetScrollGuard(sheetState)
+    val coroutineScope = rememberCoroutineScope()
+    var refreshTrigger by remember { mutableIntStateOf(0) }
+    var selectedArtwork by remember {
+        mutableStateOf<AnimatedArtworkHelper.AnimatedArtworkCacheEntry?>(null)
+    }
+
+    val entries by produceState<List<AnimatedArtworkHelper.AnimatedArtworkCacheEntry>>(
+        initialValue = emptyList(),
+        key1 = refreshTrigger,
+    ) {
+        value = withContext(Dispatchers.IO) {
+            AnimatedArtworkHelper.getDiskCacheEntries(context)
+        }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        dragHandle = { SheetDragHandle() },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.storage_sheet_animated_artwork_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = stringResource(R.string.storage_count_files, entries.size) +
+                            " • " + stringResource(R.string.storage_sheet_animated_artwork_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (entries.isNotEmpty()) {
+                    FilledTonalIconButton(
+                        onClick = {
+                            coroutineScope.launch(Dispatchers.IO) {
+                                AnimatedArtworkHelper.clearDiskCache(context)
+                                withContext(Dispatchers.Main) {
+                                    selectedArtwork = null
+                                    refreshTrigger++
+                                    onCacheChanged()
+                                }
+                            }
+                        },
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.75f),
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                        ),
+                        modifier = Modifier.testTag("clear_all_animated_artwork_button"),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.delete),
+                            contentDescription = stringResource(R.string.clear_animated_artwork_cache),
+                        )
+                    }
+                }
+            }
+
+            if (entries.isEmpty()) {
+                SheetEmptyMessage(
+                    icon = R.drawable.slow_motion_video,
+                    message = stringResource(R.string.storage_sheet_empty_animated_artwork),
+                )
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(3),
+                    contentPadding = PaddingValues(bottom = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false)
+                        .nestedScroll(nestedScrollConnection)
+                        .testTag("animated_artwork_cache_grid"),
+                ) {
+                    items(entries, key = { it.cacheKey }) { item ->
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(1f)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .clickable { selectedArtwork = item }
+                                .testTag("animated_artwork_tile_${item.displayTitle}"),
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .padding(10.dp),
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.slow_motion_video),
+                                    contentDescription = item.displayTitle,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(28.dp),
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = item.displayTitle,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.9f),
+                                modifier = Modifier
+                                    .align(Alignment.TopStart)
+                                    .padding(6.dp),
+                            ) {
+                                Text(
+                                    text = item.formatLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.82f),
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(6.dp),
+                            ) {
+                                Text(
+                                    text = formatStorageSize(item.sizeBytes),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    selectedArtwork?.let { entry ->
+        val subtitle = buildList {
+            entry.subtitle?.let(::add)
+            add(entry.formatLabel)
+            add(formatStorageSize(entry.sizeBytes))
+        }.joinToString(" • ")
+
+        ArtworkPreviewDialog(
+            title = entry.displayTitle,
+            subtitle = subtitle,
+            onDismiss = { selectedArtwork = null },
+            onDelete = {
+                coroutineScope.launch(Dispatchers.IO) {
+                    AnimatedArtworkHelper.removeDiskCacheEntry(context, entry.relatedKeys)
+                    withContext(Dispatchers.Main) {
+                        selectedArtwork = null
+                        refreshTrigger++
+                        onCacheChanged()
+                    }
+                }
+            },
+            previewContent = {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerLowest),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.slow_motion_video),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
+                        modifier = Modifier.size(48.dp),
+                    )
+                    AnimatedArtworkVideo(
+                        videoUrl = entry.cacheKey,
+                        isActive = true,
+                        modifier = Modifier.matchParentSize(),
+                    )
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun ArtworkPreviewDialog(
+    title: String,
+    subtitle: String,
+    onDismiss: () -> Unit,
+    onDelete: () -> Unit,
+    previewContent: @Composable () -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 6.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .widthIn(max = 460.dp)
+                .testTag("artwork_preview_dialog"),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.testTag("artwork_preview_close_button"),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.close),
+                            contentDescription = stringResource(R.string.storage_preview_close),
+                        )
+                    }
+                }
+
+                previewContent()
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    FilledTonalIconButton(
+                        onClick = onDelete,
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.85f),
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                        ),
+                        modifier = Modifier.testTag("artwork_preview_delete_button"),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.delete),
+                            contentDescription = stringResource(R.string.storage_remove_item),
+                        )
                     }
                 }
             }

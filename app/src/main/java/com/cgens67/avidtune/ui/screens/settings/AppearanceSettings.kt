@@ -137,9 +137,9 @@ import com.cgens67.avidtune.ui.component.SwitchPreference
 import com.cgens67.avidtune.ui.component.ThumbnailCornerRadiusSelectorButton
 import com.cgens67.avidtune.ui.component.WavyPlayerSlider
 import com.cgens67.avidtune.ui.component.highlightSetting
-import com.cgens67.avidtune.ui.theme.googleSansBold
+import com.cgens67.avidtune.ui.theme.googleSansFontFamily
 import com.cgens67.avidtune.ui.theme.interFontFamily
-import com.cgens67.avidtune.ui.theme.spaceGroteskBold
+import com.cgens67.avidtune.ui.theme.spaceGroteskFontFamily
 import com.cgens67.avidtune.utils.dataStore
 import com.cgens67.avidtune.utils.rememberEnumPreference
 import com.cgens67.avidtune.utils.rememberPreference
@@ -1077,8 +1077,8 @@ fun AppFontBottomSheet(
                     val fontFamily = when (font) {
                         AppFont.INTER -> interFontFamily
                         AppFont.SYSTEM -> FontFamily.Default
-                        AppFont.GOOGLE_SANS -> googleSansBold
-                        AppFont.SPACE_GROTESK -> spaceGroteskBold
+                        AppFont.GOOGLE_SANS -> googleSansFontFamily
+                        AppFont.SPACE_GROTESK -> spaceGroteskFontFamily
                     }
 
                     Row(

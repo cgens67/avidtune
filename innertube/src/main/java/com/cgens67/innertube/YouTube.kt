@@ -436,6 +436,25 @@ object YouTube {
             SearchResult(items = items, continuation = if (items.isEmpty()) null else response.continuationContents?.musicShelfContinuation?.continuations?.getContinuation())
         }
 
+    private fun extractPlainTextAlbumArtist(runs: List<Run>?): List<Artist>? {
+        val segments = runs.orEmpty().splitBySeparator()
+        val yearRegex = Regex("^\\d{4}$")
+        val albumTypeWords = setOf(
+            "album", "álbum", "single", "singel", "sencillo", "ep", "lp", "mini album",
+            "专辑", "專輯", "单曲", "單曲", "迷你专辑", "迷你專輯",
+            "アルバム", "シングル", "앨범", "싱글", "정규",
+        )
+        for (segment in segments) {
+            val text = segment.joinToString("") { it.text }.trim()
+            if (text.isEmpty()) continue
+            if (yearRegex.matches(text)) continue
+            if (text.lowercase() in albumTypeWords) continue
+            if (PageHelper.isInvalidArtistToken(text)) continue
+            return listOf(Artist(text, null))
+        }
+        return null
+    }
+
     suspend fun album(browseId: String, withSongs: Boolean = true): Result<AlbumPage> =
         runCatching {
             val response = innerTube.browse(WEB_REMIX, browseId).decodeBody<BrowseResponse>("album")
@@ -443,9 +462,11 @@ object YouTube {
                 val detailHeader = response.header?.musicDetailHeaderRenderer ?: error("Missing detail header for album $browseId")
                 val playlistId = detailHeader.menu?.menuRenderer?.topLevelButtons?.firstOrNull()?.buttonRenderer?.navigationEndpoint?.watchPlaylistEndpoint?.playlistId
                     ?: error("Missing playlistId for album $browseId")
+                val headerArtists = PageHelper.extractArtists(detailHeader.subtitle.runs).takeIf { it.isNotEmpty() }
+                    ?: extractPlainTextAlbumArtist(detailHeader.subtitle.runs)
                 val albumItem = AlbumItem(
                     browseId = browseId, playlistId = playlistId, title = detailHeader.title.runs?.firstOrNull()?.text ?: error("Missing title for album $browseId"),
-                    artists = PageHelper.extractArtists(detailHeader.subtitle.runs).takeIf { it.isNotEmpty() },
+                    artists = headerArtists,
                     year = detailHeader.subtitle.runs?.lastOrNull()?.text?.toIntOrNull(),
                     thumbnail = detailHeader.thumbnail.croppedSquareThumbnailRenderer?.thumbnail?.thumbnails?.lastOrNull()?.url.orEmpty(), explicit = false
                 )
@@ -459,15 +480,29 @@ object YouTube {
                     ?: error("Missing playlistId for album $browseId")
                 val responsiveHeader = response.contents?.twoColumnBrowseResultsRenderer?.tabs?.firstOrNull()?.tabRenderer?.content?.sectionListRenderer?.contents?.firstOrNull()?.musicResponsiveHeaderRenderer
                     ?: error("Missing header for album $browseId")
+                val headerArtists = responsiveHeader.straplineTextOne?.runs?.let { runs ->
+                    PageHelper.extractArtists(runs).takeIf { it.isNotEmpty() }
+                        ?: extractPlainTextAlbumArtist(runs)
+                }
                 val albumItem = AlbumItem(
                     browseId = browseId, playlistId = playlistId, title = responsiveHeader.title.runs?.firstOrNull()?.text ?: error("Missing title for album $browseId"),
-                    artists = responsiveHeader.straplineTextOne?.runs?.let(PageHelper::extractArtists)?.takeIf { it.isNotEmpty() },
+                    artists = headerArtists,
                     year = responsiveHeader.subtitle.runs?.lastOrNull()?.text?.toIntOrNull(),
                     thumbnail = responsiveHeader.thumbnail?.musicThumbnailRenderer?.thumbnail?.thumbnails?.lastOrNull()?.url.orEmpty(), explicit = false
                 )
                 val albumSongsList = if (withSongs) albumSongs(playlistId, albumItem).getOrThrow() else emptyList()
                 val performer = albumSongsList.firstOrNull()?.artists?.firstOrNull()?.takeIf { first -> first.name.isNotBlank() && albumSongsList.all { it.artists.firstOrNull()?.name == first.name } }
-                val resolvedAlbum = if (performer != null && albumItem.artists?.any { it.name == performer.name } != true) albumItem.copy(artists = listOf(performer)) else albumItem
+                val distinctLeadArtistCount = albumSongsList
+                    .mapNotNull { it.artists.firstOrNull()?.name?.trim()?.lowercase()?.takeIf(String::isNotBlank) }
+                    .distinct()
+                    .size
+                val resolvedAlbum = when {
+                    performer != null && albumItem.artists?.any { it.name == performer.name } != true ->
+                        albumItem.copy(artists = listOf(performer))
+                    albumItem.artists.isNullOrEmpty() && distinctLeadArtistCount > 1 ->
+                        albumItem.copy(artists = listOf(Artist("Various Artists", null)))
+                    else -> albumItem
+                }
                 return@runCatching AlbumPage(
                     album = resolvedAlbum, songs = albumSongsList,
                     otherVersions = response.contents.twoColumnBrowseResultsRenderer.secondaryContents?.sectionListRenderer?.contents?.getOrNull(1)?.musicCarouselShelfRenderer?.contents?.mapNotNull { it.musicTwoRowItemRenderer }?.mapNotNull(NewReleaseAlbumPage::fromMusicTwoRowItemRenderer).orEmpty()

@@ -103,6 +103,7 @@ import com.cgens67.avidtune.constants.ShowWatchQuickActionsKey
 import com.cgens67.avidtune.constants.SimilarContent
 import com.cgens67.avidtune.constants.SkipSilenceKey
 import com.cgens67.avidtune.constants.SponsorBlockEnabledKey
+import com.cgens67.avidtune.constants.StopMusicOnTaskClearKey
 import com.cgens67.avidtune.db.MusicDatabase
 import com.cgens67.avidtune.db.entities.Event
 import com.cgens67.avidtune.db.entities.FormatEntity
@@ -148,9 +149,11 @@ import com.cgens67.innertube.YouTube
 import com.cgens67.innertube.models.SongItem
 import com.cgens67.innertube.models.WatchEndpoint
 import com.cgens67.jiosaavn.SaavnRepository
+import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -295,6 +298,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     lateinit var multiDeviceController: MultiDeviceController
     val activePlayerFlow get() = multiDeviceController.activePlayerFlow
     private lateinit var mediaSession: MediaLibrarySession
+    private var selfControllerFuture: ListenableFuture<MediaController>? = null
     private var isAudioEffectSessionOpened = false
     private var loudnessEnhancer: LoudnessEnhancer? = null
     private var discordRpc: DiscordRPC? = null
@@ -341,7 +345,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                     val safeCallback = MediaNotification.Provider.Callback { updatedNotification ->
                         if (isProcessForegroundOrFgs()) {
                             onNotificationChangedCallback.onNotificationChanged(updatedNotification)
-                        } else {
+                        } else if (player.playWhenReady && player.mediaItemCount > 0) {
                             runCatching {
                                 NotificationManagerCompat.from(this@MusicService)
                                     .notify(updatedNotification.notificationId, updatedNotification.notification)
@@ -450,8 +454,9 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
 
         val sessionToken = SessionToken(this, ComponentName(this, MusicService::class.java))
         val controllerFuture = MediaController.Builder(this, sessionToken).buildAsync()
+        selfControllerFuture = controllerFuture
         controllerFuture.addListener(
-            { controllerFuture.get() },
+            { runCatching { controllerFuture.get() } },
             MoreExecutors.directExecutor()
         )
 
@@ -754,7 +759,17 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         if (!startInForegroundRequired && !isProcessForegroundOrFgs() && !player.playWhenReady) {
             return
         }
-        super.onUpdateNotification(session, startInForegroundRequired)
+        try {
+            super.onUpdateNotification(session, startInForegroundRequired)
+        } catch (e: Exception) {
+            if ((Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && e is ForegroundServiceStartNotAllowedException) ||
+                e is IllegalStateException
+            ) {
+                Log.w(TAG, "onUpdateNotification suppressed while backgrounded", e)
+            } else {
+                throw e
+            }
+        }
     }
 
     private fun isProcessForegroundOrFgs(): Boolean {
@@ -1499,12 +1514,16 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         val wasPlayingSnapshot = if (isCurrentActive) active.playWhenReady else false
 
         if (wasDownloaded) {
-            DownloadService.sendRemoveDownload(
-                this,
-                ExoDownloadService::class.java,
-                targetId,
-                false,
-            )
+            runCatching {
+                DownloadService.sendRemoveDownload(
+                    this,
+                    ExoDownloadService::class.java,
+                    targetId,
+                    false,
+                )
+            }.onFailure {
+                Log.w(TAG, "Failed to enqueue remove download during refetch for $targetId", it)
+            }
         }
 
         scope.launch(Dispatchers.IO) {
@@ -1547,12 +1566,16 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                         .setCustomCacheKey(targetId)
                         .setData((currentItemSnapshot?.mediaMetadata?.title?.toString() ?: targetId).toByteArray())
                         .build()
-                    DownloadService.sendAddDownload(
-                        this@MusicService,
-                        ExoDownloadService::class.java,
-                        downloadReq,
-                        false,
-                    )
+                    runCatching {
+                        DownloadService.sendAddDownload(
+                            this@MusicService,
+                            ExoDownloadService::class.java,
+                            downloadReq,
+                            false,
+                        )
+                    }.onFailure {
+                        Log.w(TAG, "Failed to enqueue re-download during refetch for $targetId", it)
+                    }
                 }
             }
         }
@@ -2661,6 +2684,10 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     @RequiresApi(Build.VERSION_CODES.O)
     override fun onDestroy() {
         fadeJob?.cancel()
+        saveQueueJob?.cancel()
+        nextTrackPrewarmJob?.cancel()
+        activeTrackCacheJob?.cancel()
+        discordUpdateJob?.cancel()
         if (instance === this) {
             instance = null
         }
@@ -2676,6 +2703,14 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         }
         abandonAudioFocus()
         releaseLoudnessEnhancer()
+        selfControllerFuture?.let { future ->
+            runCatching { MediaController.releaseFuture(future) }
+        }
+        selfControllerFuture = null
+        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+        runCatching { NotificationManagerCompat.from(this).cancel(NOTIFICATION_ID) }
+        scope.cancel()
+        runCatching { player.stop() }
         mediaSession.release()
         player.removeListener(this)
         player.removeListener(sleepTimer)
@@ -2686,8 +2721,23 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     override fun onBind(intent: Intent?) = super.onBind(intent) ?: binder
 
     override fun onTaskRemoved(rootIntent: Intent?) {
+        val stopOnClear = dataStore.get(StopMusicOnTaskClearKey, false)
+        val shouldStop = stopOnClear || !player.playWhenReady
+        if (shouldStop) {
+            if (dataStore.get(PersistentQueueKey, true)) {
+                saveQueueToDisk()
+            }
+            runCatching {
+                player.playWhenReady = false
+                player.pause()
+                player.stop()
+            }
+            abandonAudioFocus()
+            runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+            runCatching { NotificationManagerCompat.from(this).cancel(NOTIFICATION_ID) }
+            stopSelf()
+        }
         super.onTaskRemoved(rootIntent)
-        stopSelf()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = mediaSession

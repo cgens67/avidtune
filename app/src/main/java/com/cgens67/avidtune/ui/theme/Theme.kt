@@ -125,8 +125,107 @@ private fun interTypography(default: Typography): Typography = Typography(
         letterSpacing = 0.005.em,
     ),
 )
-val googleSansBold = FontFamily(Font(R.font.googlesansbold))
-val spaceGroteskBold = FontFamily(Font(R.font.spacegroteskbold))
+val googleSansFontFamily = FontFamily(
+    Font(R.font.google_sans_regular, FontWeight.W400),
+    Font(R.font.google_sans_medium, FontWeight.W500),
+    Font(R.font.google_sans_semibold, FontWeight.W600),
+    Font(R.font.google_sans_bold, FontWeight.W700),
+    Font(R.font.google_sans_bold, FontWeight.W800),
+    Font(R.font.google_sans_bold, FontWeight.W900),
+)
+
+val spaceGroteskFontFamily = FontFamily(
+    Font(R.font.space_grotesk_light, FontWeight.W300),
+    Font(R.font.space_grotesk_regular, FontWeight.W400),
+    Font(R.font.space_grotesk_medium, FontWeight.W500),
+    Font(R.font.space_grotesk_semibold, FontWeight.W600),
+    Font(R.font.space_grotesk_bold, FontWeight.W700),
+    Font(R.font.space_grotesk_bold, FontWeight.W800),
+    Font(R.font.space_grotesk_bold, FontWeight.W900),
+)
+
+private fun customTypography(
+    default: Typography,
+    fontFamily: FontFamily,
+    titleLetterSpacing: androidx.compose.ui.unit.TextUnit,
+    bodyLetterSpacing: androidx.compose.ui.unit.TextUnit,
+): Typography = Typography(
+    displayLarge = default.displayLarge.copy(
+        fontFamily = fontFamily,
+        fontWeight = FontWeight.W700,
+        letterSpacing = titleLetterSpacing,
+    ),
+    displayMedium = default.displayMedium.copy(
+        fontFamily = fontFamily,
+        fontWeight = FontWeight.W700,
+        letterSpacing = titleLetterSpacing,
+    ),
+    displaySmall = default.displaySmall.copy(
+        fontFamily = fontFamily,
+        fontWeight = FontWeight.W700,
+        letterSpacing = titleLetterSpacing,
+    ),
+    headlineLarge = default.headlineLarge.copy(
+        fontFamily = fontFamily,
+        fontWeight = FontWeight.W700,
+        letterSpacing = titleLetterSpacing,
+    ),
+    headlineMedium = default.headlineMedium.copy(
+        fontFamily = fontFamily,
+        fontWeight = FontWeight.W700,
+        letterSpacing = titleLetterSpacing,
+    ),
+    headlineSmall = default.headlineSmall.copy(
+        fontFamily = fontFamily,
+        fontWeight = FontWeight.W600,
+        letterSpacing = titleLetterSpacing,
+    ),
+    titleLarge = default.titleLarge.copy(
+        fontFamily = fontFamily,
+        fontWeight = FontWeight.W700,
+        letterSpacing = titleLetterSpacing,
+    ),
+    titleMedium = default.titleMedium.copy(
+        fontFamily = fontFamily,
+        fontWeight = FontWeight.W600,
+        letterSpacing = titleLetterSpacing,
+    ),
+    titleSmall = default.titleSmall.copy(
+        fontFamily = fontFamily,
+        fontWeight = FontWeight.W600,
+        letterSpacing = bodyLetterSpacing,
+    ),
+    bodyLarge = default.bodyLarge.copy(
+        fontFamily = fontFamily,
+        fontWeight = FontWeight.W400,
+        letterSpacing = bodyLetterSpacing,
+    ),
+    bodyMedium = default.bodyMedium.copy(
+        fontFamily = fontFamily,
+        fontWeight = FontWeight.W400,
+        letterSpacing = bodyLetterSpacing,
+    ),
+    bodySmall = default.bodySmall.copy(
+        fontFamily = fontFamily,
+        fontWeight = FontWeight.W400,
+        letterSpacing = bodyLetterSpacing,
+    ),
+    labelLarge = default.labelLarge.copy(
+        fontFamily = fontFamily,
+        fontWeight = FontWeight.W600,
+        letterSpacing = bodyLetterSpacing,
+    ),
+    labelMedium = default.labelMedium.copy(
+        fontFamily = fontFamily,
+        fontWeight = FontWeight.W500,
+        letterSpacing = bodyLetterSpacing,
+    ),
+    labelSmall = default.labelSmall.copy(
+        fontFamily = fontFamily,
+        fontWeight = FontWeight.W500,
+        letterSpacing = bodyLetterSpacing,
+    ),
+)
 
 enum class PaletteStyle { Monochrome, Neutral, TonalSpot }
 
@@ -277,26 +376,14 @@ fun AvidTuneTheme(
             AppFont.SYSTEM -> default
             AppFont.INTER -> interTypography(default)
             AppFont.GOOGLE_SANS, AppFont.SPACE_GROTESK -> {
-                val customFontFamily = if (appFont == AppFont.GOOGLE_SANS) googleSansBold else spaceGroteskBold
+                val customFontFamily = if (appFont == AppFont.GOOGLE_SANS) googleSansFontFamily else spaceGroteskFontFamily
                 val titleLetterSpacing = if (appFont == AppFont.GOOGLE_SANS) (-0.4).sp else (-0.5).sp
                 val bodyLetterSpacing = if (appFont == AppFont.GOOGLE_SANS) 0.sp else (-0.2).sp
-
-                Typography(
-                    displayLarge = default.displayLarge.copy(fontFamily = customFontFamily, letterSpacing = titleLetterSpacing),
-                    displayMedium = default.displayMedium.copy(fontFamily = customFontFamily, letterSpacing = titleLetterSpacing),
-                    displaySmall = default.displaySmall.copy(fontFamily = customFontFamily, letterSpacing = titleLetterSpacing),
-                    headlineLarge = default.headlineLarge.copy(fontFamily = customFontFamily, letterSpacing = titleLetterSpacing),
-                    headlineMedium = default.headlineMedium.copy(fontFamily = customFontFamily, letterSpacing = titleLetterSpacing),
-                    headlineSmall = default.headlineSmall.copy(fontFamily = customFontFamily, letterSpacing = titleLetterSpacing),
-                    titleLarge = default.titleLarge.copy(fontFamily = customFontFamily, letterSpacing = titleLetterSpacing),
-                    titleMedium = default.titleMedium.copy(fontFamily = customFontFamily, letterSpacing = titleLetterSpacing),
-                    titleSmall = default.titleSmall.copy(fontFamily = customFontFamily, letterSpacing = titleLetterSpacing),
-                    bodyLarge = default.bodyLarge.copy(fontFamily = customFontFamily, letterSpacing = bodyLetterSpacing),
-                    bodyMedium = default.bodyMedium.copy(fontFamily = customFontFamily, letterSpacing = bodyLetterSpacing),
-                    bodySmall = default.bodySmall.copy(fontFamily = customFontFamily, letterSpacing = bodyLetterSpacing),
-                    labelLarge = default.labelLarge.copy(fontFamily = customFontFamily, letterSpacing = bodyLetterSpacing),
-                    labelMedium = default.labelMedium.copy(fontFamily = customFontFamily, letterSpacing = bodyLetterSpacing),
-                    labelSmall = default.labelSmall.copy(fontFamily = customFontFamily, letterSpacing = bodyLetterSpacing)
+                customTypography(
+                    default = default,
+                    fontFamily = customFontFamily,
+                    titleLetterSpacing = titleLetterSpacing,
+                    bodyLetterSpacing = bodyLetterSpacing,
                 )
             }
         }

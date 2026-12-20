@@ -290,6 +290,7 @@ class MainActivity : ComponentActivity() {
     lateinit var audioExportManager: AudioExportManager
 
     private var playerConnection by mutableStateOf<PlayerConnection?>(null)
+    private var isServiceBound = false
     private val serviceConnection =
         object : ServiceConnection {
             override fun onServiceConnected(
@@ -297,6 +298,7 @@ class MainActivity : ComponentActivity() {
                 service: IBinder?,
             ) {
                 if (service is MusicBinder) {
+                    playerConnection?.dispose()
                     playerConnection =
                         PlayerConnection(this@MainActivity, service, database, lifecycleScope)
                 }
@@ -313,30 +315,41 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        startService(Intent(this, MusicService::class.java))
-        bindService(
-            Intent(this, MusicService::class.java),
-            serviceConnection,
-            Context.BIND_AUTO_CREATE
-        )
+        val serviceIntent = Intent(this, MusicService::class.java)
+        isServiceBound = try {
+            bindService(
+                serviceIntent,
+                serviceConnection,
+                Context.BIND_AUTO_CREATE
+            )
+        } catch (e: Exception) {
+            reportException(e)
+            false
+        }
     }
 
     override fun onStop() {
-        unbindService(serviceConnection)
+        if (isServiceBound) {
+            runCatching { unbindService(serviceConnection) }
+            isServiceBound = false
+        }
         super.onStop()
     }
 
     override fun onDestroy() {
-        super.onDestroy()
-        if (dataStore.get(
-                StopMusicOnTaskClearKey,
-                false
-            ) && playerConnection?.isPlaying?.value == true && isFinishing
-        ) {
-            stopService(Intent(this, MusicService::class.java))
-            unbindService(serviceConnection)
-            playerConnection = null
+        val shouldStopMusic = dataStore.get(StopMusicOnTaskClearKey, false) &&
+            isFinishing &&
+            (playerConnection?.isPlaying?.value == true || MusicService.instance?.player?.isPlaying == true)
+        if (isServiceBound) {
+            runCatching { unbindService(serviceConnection) }
+            isServiceBound = false
         }
+        playerConnection?.dispose()
+        playerConnection = null
+        if (shouldStopMusic) {
+            runCatching { stopService(Intent(this, MusicService::class.java)) }
+        }
+        super.onDestroy()
     }
 
     override fun attachBaseContext(newBase: Context) {

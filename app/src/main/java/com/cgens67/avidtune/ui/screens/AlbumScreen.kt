@@ -413,12 +413,24 @@ fun AlbumScreen(
             val intent = Intent().apply {
                 action = Intent.ACTION_SEND
                 type = "text/plain"
+                val shareArtists = it.artists.takeIf { list -> list.isNotEmpty() }
+                    ?.joinToString { artist -> artist.name }
+                    ?: run {
+                        val leadArtists = it.songs
+                            .mapNotNull { song -> song.artists.firstOrNull()?.takeIf { artist -> artist.name.isNotBlank() } }
+                            .distinctBy { artist -> artist.name.trim().lowercase() }
+                        when {
+                            leadArtists.size == 1 -> leadArtists.first().name
+                            leadArtists.size > 1 -> context.getString(R.string.various_artists)
+                            else -> ""
+                        }
+                    }
                 putExtra(
                     Intent.EXTRA_TEXT,
                     context.getString(
                         R.string.check_out_album_share,
                         it.album.title,
-                        it.artists.joinToString { artist -> artist.name },
+                        shareArtists,
                         "https://music.youtube.com/playlist?list=${it.album.playlistId}"
                     )
                 )
@@ -1308,28 +1320,66 @@ private fun AlbumHeaderContent(
         }
 
         // Artists
-        Text(
-            text = buildAnnotatedString {
-                albumData.artists.fastForEachIndexed { index, artist ->
-                    val link = LinkAnnotation.Clickable(artist.id) {
-                        navController.navigate("artist/${artist.id}")
+        val fallbackLeadArtists = remember(albumData.artists, albumData.songs) {
+            if (albumData.artists.isNotEmpty()) {
+                emptyList()
+            } else {
+                albumData.songs
+                    .mapNotNull { song -> song.artists.firstOrNull()?.takeIf { artist -> artist.name.isNotBlank() } }
+                    .distinctBy { artist -> artist.name.trim().lowercase() }
+            }
+        }
+        val displayArtists = if (albumData.artists.isNotEmpty()) {
+            albumData.artists
+        } else if (fallbackLeadArtists.size == 1) {
+            fallbackLeadArtists
+        } else {
+            emptyList()
+        }
+        val showFallbackVariousArtists = displayArtists.isEmpty() && fallbackLeadArtists.size > 1
+        val variousArtistsLabel = stringResource(R.string.various_artists)
+        val hasClickableArtist = displayArtists.any { artist ->
+            artist.id.isNotBlank() && !(artist.isLocalArtist && artist.name.equals("Various Artists", ignoreCase = true))
+        }
+
+        if (displayArtists.isNotEmpty() || showFallbackVariousArtists) {
+            Text(
+                text = buildAnnotatedString {
+                    if (showFallbackVariousArtists) {
+                        append(variousArtistsLabel)
+                    } else {
+                        displayArtists.fastForEachIndexed { index, artist ->
+                            val isSyntheticVarious = artist.isLocalArtist &&
+                                artist.name.equals("Various Artists", ignoreCase = true)
+                            if (artist.id.isNotBlank() && !isSyntheticVarious) {
+                                val link = LinkAnnotation.Clickable(artist.id) {
+                                    navController.navigate("artist/${artist.id}")
+                                }
+                                withLink(link) {
+                                    append(artist.name)
+                                }
+                            } else {
+                                append(artist.name)
+                            }
+                            if (index != displayArtists.lastIndex) {
+                                append(", ")
+                            }
+                        }
                     }
-                    withLink(link) {
-                        append(artist.name)
-                    }
-                    if (index != albumData.artists.lastIndex) {
-                        append(", ")
-                    }
-                }
-            },
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.primary,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .padding(horizontal = horizontalPadding)
-                .padding(top = 4.dp)
-        )
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (hasClickableArtist) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .padding(horizontal = horizontalPadding)
+                    .padding(top = 4.dp)
+            )
+        }
 
         // Meta line
         val totalDuration = albumData.songs.sumOf { it.song.duration }

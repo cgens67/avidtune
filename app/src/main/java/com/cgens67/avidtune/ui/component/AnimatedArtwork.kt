@@ -155,6 +155,131 @@ object AnimatedArtworkHelper {
         return runCatching { getOrCreateDiskCache(context).keys.size }.getOrDefault(0)
     }
 
+    data class AnimatedArtworkCacheEntry(
+        val cacheKey: String,
+        val displayTitle: String,
+        val subtitle: String?,
+        val formatLabel: String,
+        val sizeBytes: Long,
+        val relatedKeys: List<String>,
+    )
+
+    private fun prettifySlug(raw: String): String =
+        raw.replace('_', ' ')
+            .trim()
+            .split(Regex("\\s+"))
+            .filter { it.isNotEmpty() }
+            .joinToString(" ") { word ->
+                if (word.startsWith("OLAK5uy_") || word.startsWith("MPREb_")) {
+                    word
+                } else {
+                    word.replaceFirstChar { ch ->
+                        if (ch.isLowerCase()) ch.titlecase(Locale.ROOT) else ch.toString()
+                    }
+                }
+            }
+
+    private fun parseAnimatedArtworkLabel(url: String): Pair<String, String?> {
+        val clean = url.substringBefore('?').substringBefore('#')
+        val marker = "/albums/"
+        val relative = if (clean.contains(marker)) clean.substringAfter(marker) else clean.substringAfterLast('/')
+        val parts = relative.split('/').filter { it.isNotBlank() }
+        val fileName = parts.lastOrNull().orEmpty().substringBeforeLast('.')
+        val title = prettifySlug(fileName).ifBlank { fileName.ifBlank { "Animated artwork" } }
+        val artistSubtitle = if (parts.size >= 3 && parts[0] == "artists") {
+            prettifySlug(parts[1]).takeIf { it.isNotBlank() }
+        } else {
+            null
+        }
+        return title to artistSubtitle
+    }
+
+    private fun cachedSizeForKey(cache: SimpleCache, key: String): Long =
+        runCatching {
+            cache.getCachedSpans(key).sumOf { it.length.coerceAtLeast(0L) }
+        }.getOrDefault(0L)
+
+    fun getDiskCacheEntries(context: Context): List<AnimatedArtworkCacheEntry> {
+        val dir = cacheDir(context)
+        val cache = artworkDiskCache ?: run {
+            if (!dir.exists() || dir.listFiles().isNullOrEmpty()) return emptyList()
+            runCatching { getOrCreateDiskCache(context) }.getOrNull() ?: return emptyList()
+        }
+
+        val allKeys = runCatching { cache.keys.toList() }.getOrDefault(emptyList())
+        if (allKeys.isEmpty()) return emptyList()
+
+        val keySizes = allKeys.associateWith { cachedSizeForKey(cache, it) }
+        val usedKeys = mutableSetOf<String>()
+        val entries = mutableListOf<AnimatedArtworkCacheEntry>()
+
+        // Standalone MP4 artworks
+        allKeys.filter {
+            it.substringBefore('?').substringBefore('#').endsWith(".mp4", ignoreCase = true)
+        }.forEach { key ->
+            usedKeys += key
+            val (title, subtitle) = parseAnimatedArtworkLabel(key)
+            entries += AnimatedArtworkCacheEntry(
+                cacheKey = key,
+                displayTitle = title,
+                subtitle = subtitle,
+                formatLabel = "MP4",
+                sizeBytes = keySizes[key] ?: 0L,
+                relatedKeys = listOf(key),
+            )
+        }
+
+        // HLS (.m3u8) artworks grouped with their sibling segments
+        val playlistKeys = allKeys.filter {
+            it !in usedKeys && it.substringBefore('?').substringBefore('#').endsWith(".m3u8", ignoreCase = true)
+        }
+        val groupedByBase = playlistKeys.groupBy { key ->
+            val clean = key.substringBefore('?').substringBefore('#')
+            clean.substringBeforeLast('.')
+        }
+        groupedByBase.forEach { (baseStem, playlists) ->
+            val primaryKey = playlists.first()
+            val dirPrefix = baseStem.substringBeforeLast('/', "")
+            val matchingSegments = if (dirPrefix.isNotEmpty() && !dirPrefix.endsWith("/albums") && !dirPrefix.endsWith("/artists")) {
+                val segmentStem = baseStem.substringAfterLast('/')
+                allKeys.filter { k ->
+                    k !in usedKeys && (
+                        k in playlists ||
+                            k.substringBefore('?').substringBefore('#').startsWith("$dirPrefix/$segmentStem")
+                        )
+                }
+            } else {
+                playlists
+            }
+            val groupKeys = (playlists + matchingSegments).distinct()
+            usedKeys += groupKeys
+            val totalSize = groupKeys.sumOf { keySizes[it] ?: 0L }
+            val (title, subtitle) = parseAnimatedArtworkLabel(primaryKey)
+            entries += AnimatedArtworkCacheEntry(
+                cacheKey = primaryKey,
+                displayTitle = title,
+                subtitle = subtitle,
+                formatLabel = "HLS",
+                sizeBytes = totalSize,
+                relatedKeys = groupKeys,
+            )
+        }
+
+        return entries.sortedByDescending { it.sizeBytes }
+    }
+
+    fun removeDiskCacheEntry(context: Context, keys: List<String>) {
+        if (keys.isEmpty()) return
+        val keySet = keys.toSet()
+        urlCache.entries.removeIf { it.value in keySet }
+        val existingCache = artworkDiskCache ?: runCatching { getOrCreateDiskCache(context) }.getOrNull() ?: return
+        synchronized(this) {
+            keys.forEach { key ->
+                runCatching { existingCache.removeResource(key) }
+            }
+        }
+    }
+
     fun clearDiskCache(context: Context) {
         urlCache.clear()
         val existingCache = artworkDiskCache

@@ -2086,14 +2086,19 @@
     <string name="storage_sheet_downloaded_title">Downloaded songs</string>
     <string name="storage_sheet_videos_title">Cached music videos</string>
     <string name="storage_sheet_images_title">Cached artwork preview</string>
-    <string name="storage_sheet_images_subtitle">Showing thumbnails currently saved in disk cache</string>
+    <string name="storage_sheet_images_subtitle">Tap any thumbnail to enlarge preview</string>
+    <string name="storage_sheet_animated_artwork_title">Animated artwork preview</string>
+    <string name="storage_sheet_animated_artwork_subtitle">Tap any item to preview looping playback</string>
     <string name="storage_sheet_updates_title">Update installer files</string>
     <string name="storage_sheet_empty_downloads">No downloaded songs stored yet</string>
     <string name="storage_sheet_empty_videos">No cached music videos stored yet</string>
     <string name="storage_sheet_empty_images">No cached images found on disk</string>
+    <string name="storage_sheet_empty_animated_artwork">No cached animated artworks found</string>
     <string name="storage_sheet_empty_updates">No APK installer files found</string>
+    <string name="storage_preview_close">Close preview</string>
     <string name="storage_remove_item">Remove</string>
     <string name="storage_video_resolution_tag">%1$dp • %2$s</string>
+    <string name="various_artists">Various Artists</string>
 
     <!-- Local Files Playback -->
     <string name="local_files">Local files</string>

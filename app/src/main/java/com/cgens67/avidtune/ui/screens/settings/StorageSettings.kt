@@ -492,7 +492,7 @@ fun StorageSettings(
                     maxSize = AnimatedArtworkHelper.MAX_DISK_CACHE_SIZE_BYTES,
                     accentColor = animatedArtworkAccentColor,
                     testTagPrefix = "storage_animated_artwork_cache",
-                    onManageClick = null,
+                    onManageClick = { activeInspectSheet = StorageInspectSheet.ANIMATED_ARTWORK },
                     onClearClick = {
                         coroutineScope.launch(Dispatchers.IO) {
                             AnimatedArtworkHelper.clearDiskCache(context)
@@ -594,49 +594,19 @@ fun StorageSettings(
             viewModel = viewModel,
             onDismiss = { activeInspectSheet = null },
         )
-        StorageInspectSheet.ANIMATED_ARTWORK -> {
-            androidx.compose.material3.AlertDialog(
-                onDismissRequest = { activeInspectSheet = null },
-                title = { Text(stringResource(R.string.animated_artwork_cache)) },
-                text = {
-                    Text(
-                        "${formatStorageSize(animatedArtworkCacheSize)} · " +
-                            stringResource(R.string.storage_count_files, animatedArtworkCacheCount) +
-                            "\n\n" +
-                            stringResource(R.string.storage_desc_animated_artwork_cache)
-                    )
-                },
-                confirmButton = {
-                    androidx.compose.material3.TextButton(
-                        onClick = {
-                            activeInspectSheet = null
-                            coroutineScope.launch(Dispatchers.IO) {
-                                AnimatedArtworkHelper.clearDiskCache(context)
-                                withContext(Dispatchers.Main) {
-                                    animatedArtworkCacheSize = 0L
-                                    animatedArtworkCacheCount = 0
-                                    android.widget.Toast.makeText(
-                                        context,
-                                        context.getString(R.string.animated_artwork_cache_cleared),
-                                        android.widget.Toast.LENGTH_SHORT
-                                    ).show()
-                                }
-                            }
-                        }
-                    ) {
-                        Text(
-                            text = stringResource(R.string.clear),
-                            color = MaterialTheme.colorScheme.error,
-                        )
+        StorageInspectSheet.ANIMATED_ARTWORK -> AnimatedArtworkCacheBottomSheet(
+            onCacheChanged = {
+                coroutineScope.launch(Dispatchers.IO) {
+                    val newSize = AnimatedArtworkHelper.getDiskCacheSizeBytes(context)
+                    val newCount = AnimatedArtworkHelper.getDiskCacheEntryCount(context)
+                    withContext(Dispatchers.Main) {
+                        animatedArtworkCacheSize = newSize
+                        animatedArtworkCacheCount = newCount
                     }
-                },
-                dismissButton = {
-                    androidx.compose.material3.TextButton(onClick = { activeInspectSheet = null }) {
-                        Text(stringResource(android.R.string.cancel))
-                    }
-                },
-            )
-        }
+                }
+            },
+            onDismiss = { activeInspectSheet = null },
+        )
         StorageInspectSheet.IMAGES -> ImageCacheGalleryBottomSheet(
             imageDiskCache = imageDiskCache,
             onDismiss = { activeInspectSheet = null },

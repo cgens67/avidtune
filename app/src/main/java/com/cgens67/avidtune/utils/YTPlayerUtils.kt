@@ -399,6 +399,7 @@ object YTPlayerUtils {
         val clientName: String = "",
         val musicVideoType: String? = null,
         val isLive: Boolean = false,
+        val streamHeaders: Map<String, String> = emptyMap(),
     )
 
     val LIVE_PREFERRED_CLIENTS = listOf(
@@ -481,8 +482,9 @@ object YTPlayerUtils {
         audioQuality: AudioQuality,
         connectivityManager: ConnectivityManager?,
         context: Context = App.instance,
+        requireProgressiveForDownload: Boolean = false,
     ): Result<PlaybackData> {
-        val requestKey = "$videoId|${audioQuality.name}"
+        val requestKey = "$videoId|${audioQuality.name}|dl=$requireProgressiveForDownload"
         val existingDeferred = inFlightPlaybackRequests[requestKey]
         if (existingDeferred != null && !existingDeferred.isCancelled) {
             return existingDeferred.await()
@@ -501,6 +503,7 @@ object YTPlayerUtils {
                 audioQuality = audioQuality,
                 connectivityManager = connectivityManager,
                 context = context,
+                requireProgressiveForDownload = requireProgressiveForDownload,
             )
             deferred.complete(result)
             result
@@ -519,6 +522,7 @@ object YTPlayerUtils {
         audioQuality: AudioQuality,
         connectivityManager: ConnectivityManager?,
         context: Context = App.instance,
+        requireProgressiveForDownload: Boolean = false,
     ): Result<PlaybackData> = runCatching {
         val saavnEnabled = runCatching { context.dataStore[EnableSaavnStreamingKey] ?: false }.getOrDefault(false)
         val saavnQuality = runCatching {
@@ -640,10 +644,10 @@ object YTPlayerUtils {
                 isLive = detectedLivestream.takeIf { it },
                 playbackClientOverrideId = clientKey,
             ).withStreamCapabilities(
-                allowHls = true,
+                allowHls = !requireProgressiveForDownload,
                 allowSabr = false,
                 allowBoundedRange = true,
-                allowProgressive = clientKey == "IOS_PRODUCER",
+                allowProgressive = requireProgressiveForDownload || clientKey == "IOS_PRODUCER",
                 allowWebmVideo = false,
             )
 
@@ -676,12 +680,22 @@ object YTPlayerUtils {
             }
 
             val audioUrl = stream.audioUrl.takeIf { it.isNotBlank() } ?: continue
-            val streamIsLive = meta?.isLive == true || isHlsUrl(audioUrl)
+            val isHls = isHlsUrl(audioUrl)
+            if (requireProgressiveForDownload && isHls) {
+                if (meta?.isLive == true) {
+                    detectedLivestream = true
+                }
+                Timber.tag(logTag).d("Skipping HLS stream from client $clientKey during download resolution for videoId: $videoId")
+                continue
+            }
+            val streamIsLive = meta?.isLive == true || isHls
             if (streamIsLive && !detectedLivestream) {
                 detectedLivestream = true
-                for (hlsClient in LIVE_PREFERRED_CLIENTS.asReversed()) {
-                    if (hlsClient !in effectiveExcluded && hlsClient !in attemptedClients) {
-                        pendingClients.addFirst(hlsClient)
+                if (!requireProgressiveForDownload) {
+                    for (hlsClient in LIVE_PREFERRED_CLIENTS.asReversed()) {
+                        if (hlsClient !in effectiveExcluded && hlsClient !in attemptedClients) {
+                            pendingClients.addFirst(hlsClient)
+                        }
                     }
                 }
             }
@@ -773,6 +787,7 @@ object YTPlayerUtils {
                 clientName = displayClientName,
                 musicVideoType = meta?.musicVideoType,
                 isLive = streamIsLive,
+                streamHeaders = probeHeaders,
             )
             break
         }
@@ -994,6 +1009,10 @@ object YTPlayerUtils {
                 streamExpiresInSeconds = 21600,
                 clientName = "JioSaavn (${resolved.tier.bitrateKbps} kbps)",
                 musicVideoType = null,
+                streamHeaders = mapOf(
+                    "Referer" to "https://www.jiosaavn.com/",
+                    "Origin" to "https://www.jiosaavn.com",
+                ),
             )
         } catch (t: Throwable) {
             SaavnDiagnostics.reportFailure(
