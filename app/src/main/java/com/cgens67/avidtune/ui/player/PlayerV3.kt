@@ -21,6 +21,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -95,13 +96,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -1975,22 +1979,40 @@ private fun PlayerV3CapsuleVolumeBar(
             .testTag("player_v3_volume_bar"),
         contentAlignment = Alignment.CenterStart,
     ) {
-        // Inset inner fill capsule
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(4.dp),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            if (visualFill > 0.001f) {
-                val fillWidth = (maxWidth * visualFill).coerceIn(0.dp, maxWidth)
-                Box(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .width(fillWidth)
-                        .clip(innerShape)
-                        .background(innerFillColor),
+        // Concentric clipped inner fill capsule (zero overflow or flat clipping at low volume)
+        val innerTrackPath = remember { Path() }
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val insetPx = 4.dp.toPx()
+            val innerW = (size.width - insetPx * 2f).coerceAtLeast(0f)
+            val innerH = (size.height - insetPx * 2f).coerceAtLeast(0f)
+            if (innerW <= 0f || innerH <= 0f) return@Canvas
+            val maxRadius = innerH / 2f
+            val innerR = innerCorner.toPx().coerceIn(0f, maxRadius)
+
+            innerTrackPath.reset()
+            innerTrackPath.addRoundRect(
+                RoundRect(
+                    left = insetPx,
+                    top = insetPx,
+                    right = insetPx + innerW,
+                    bottom = insetPx + innerH,
+                    cornerRadius = CornerRadius(innerR, innerR),
                 )
+            )
+
+            if (visualFill > 0.001f) {
+                clipPath(innerTrackPath) {
+                    val fillW = (innerW * visualFill).coerceIn(0f, innerW)
+                    val drawLeft = insetPx + (fillW - innerH).coerceAtMost(0f)
+                    val drawRight = insetPx + fillW
+                    val drawWidth = (drawRight - drawLeft).coerceAtLeast(0f)
+                    drawRoundRect(
+                        color = innerFillColor,
+                        topLeft = Offset(drawLeft, insetPx),
+                        size = Size(drawWidth, innerH),
+                        cornerRadius = CornerRadius(innerR, innerR),
+                    )
+                }
             }
         }
 
@@ -1998,8 +2020,8 @@ private fun PlayerV3CapsuleVolumeBar(
         Box(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .padding(end = 4.dp)
-                .size((barHeight - 8.dp).coerceAtLeast(40.dp))
+                .padding(end = 2.dp)
+                .size(48.dp)
                 .clip(CircleShape)
                 .clickable(
                     interactionSource = muteInteractionSource,

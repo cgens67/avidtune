@@ -6,6 +6,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -1364,52 +1365,104 @@ private fun FullscreenGifDialog(
         var scale by remember(gifUrl) { mutableFloatStateOf(1f) }
         var offsetX by remember(gifUrl) { mutableFloatStateOf(0f) }
         var offsetY by remember(gifUrl) { mutableFloatStateOf(0f) }
+        var isGesturing by remember(gifUrl) { mutableStateOf(false) }
 
-        Box(
+        val animatedScale by animateFloatAsState(
+            targetValue = scale,
+            animationSpec = if (isGesturing) spring(stiffness = Spring.StiffnessHigh) else spring(stiffness = Spring.StiffnessMediumLow),
+            label = "FullscreenGifScale",
+        )
+        val animatedOffsetX by animateFloatAsState(
+            targetValue = offsetX,
+            animationSpec = if (isGesturing) spring(stiffness = Spring.StiffnessHigh) else spring(stiffness = Spring.StiffnessMediumLow),
+            label = "FullscreenGifOffsetX",
+        )
+        val animatedOffsetY by animateFloatAsState(
+            targetValue = offsetY,
+            animationSpec = if (isGesturing) spring(stiffness = Spring.StiffnessHigh) else spring(stiffness = Spring.StiffnessMediumLow),
+            label = "FullscreenGifOffsetY",
+        )
+
+        val intrinsicSize = (imageState as? AsyncImagePainter.State.Success)?.painter?.intrinsicSize
+
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.94f))
-                .pointerInput(Unit) {
-                    detectTapGestures(
-                        onTap = {
-                            if (scale <= 1.01f) {
-                                onDismiss()
-                            }
-                        }
-                    )
-                }
         ) {
+            val vpW = constraints.maxWidth.toFloat().coerceAtLeast(1f)
+            val vpH = constraints.maxHeight.toFloat().coerceAtLeast(1f)
+
+            val (fittedW, fittedH) = remember(intrinsicSize, vpW, vpH) {
+                if (intrinsicSize != null &&
+                    intrinsicSize.isSpecified &&
+                    intrinsicSize.width > 0f &&
+                    intrinsicSize.height > 0f
+                ) {
+                    val ratio = intrinsicSize.width / intrinsicSize.height
+                    val vpRatio = vpW / vpH
+                    if (ratio > vpRatio) {
+                        vpW to (vpW / ratio)
+                    } else {
+                        (vpH * ratio) to vpH
+                    }
+                } else {
+                    vpW to vpH
+                }
+            }
+
+            fun clampOffsets(rawX: Float, rawY: Float, targetScale: Float): Offset {
+                val maxX = ((fittedW * targetScale) - vpW).coerceAtLeast(0f) / 2f
+                val maxY = ((fittedH * targetScale) - vpH).coerceAtLeast(0f) / 2f
+                return Offset(
+                    x = rawX.coerceIn(-maxX, maxX),
+                    y = rawY.coerceIn(-maxY, maxY),
+                )
+            }
+
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .pointerInput(gifUrl) {
+                    .pointerInput(gifUrl, fittedW, fittedH) {
                         detectTransformGestures { _, pan, zoom, _ ->
-                            val newScale = (scale * zoom).coerceIn(1f, 4f)
+                            isGesturing = true
+                            val newScale = (scale * zoom).coerceIn(1f, 5f)
                             scale = newScale
-                            if (newScale > 1f) {
-                                val maxOffsetX = (size.width * (newScale - 1f)) / 2f
-                                val maxOffsetY = (size.height * (newScale - 1f)) / 2f
-                                offsetX = (offsetX + pan.x).coerceIn(-maxOffsetX, maxOffsetX)
-                                offsetY = (offsetY + pan.y).coerceIn(-maxOffsetY, maxOffsetY)
+                            if (newScale > 1.01f) {
+                                val clamped = clampOffsets(offsetX + pan.x, offsetY + pan.y, newScale)
+                                offsetX = clamped.x
+                                offsetY = clamped.y
                             } else {
                                 offsetX = 0f
                                 offsetY = 0f
                             }
+                            if (zoom == 1f && pan == Offset.Zero) {
+                                isGesturing = false
+                            }
                         }
                     }
-                    .pointerInput(gifUrl) {
+                    .pointerInput(gifUrl, fittedW, fittedH) {
                         detectTapGestures(
-                            onDoubleTap = {
+                            onDoubleTap = { tapOffset ->
+                                isGesturing = false
                                 if (scale > 1.05f) {
                                     scale = 1f
                                     offsetX = 0f
                                     offsetY = 0f
                                 } else {
-                                    scale = 2.25f
+                                    val targetScale = 2.5f
+                                    val centerX = vpW / 2f
+                                    val centerY = vpH / 2f
+                                    val desiredX = (centerX - tapOffset.x) * (targetScale - 1f)
+                                    val desiredY = (centerY - tapOffset.y) * (targetScale - 1f)
+                                    val clamped = clampOffsets(desiredX, desiredY, targetScale)
+                                    scale = targetScale
+                                    offsetX = clamped.x
+                                    offsetY = clamped.y
                                 }
                             },
                             onTap = {
-                                if (scale <= 1.01f) {
+                                if (scale <= 1.02f) {
                                     onDismiss()
                                 }
                             }
@@ -1426,14 +1479,13 @@ private fun FullscreenGifDialog(
                     contentScale = ContentScale.Fit,
                     onState = { imageState = it },
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 64.dp)
-                        .clip(RoundedCornerShape(16.dp))
+                        .fillMaxSize()
                         .graphicsLayer {
-                            scaleX = scale
-                            scaleY = scale
-                            translationX = offsetX
-                            translationY = offsetY
+                            scaleX = animatedScale
+                            scaleY = animatedScale
+                            translationX = animatedOffsetX
+                            translationY = animatedOffsetY
+                            clip = false
                         }
                 )
 
@@ -1478,22 +1530,23 @@ private fun FullscreenGifDialog(
                     )
                 }
 
-                Surface(
+                IconButton(
                     onClick = onDismiss,
-                    shape = CircleShape,
-                    color = Color.White.copy(alpha = 0.18f),
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .size(44.dp)
-                        .testTag("fullscreen_gif_close_button")
+                    modifier = Modifier.testTag("fullscreen_gif_close_button")
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            painter = painterResource(R.drawable.close),
-                            contentDescription = stringResource(R.string.close),
-                            tint = Color.White,
-                            modifier = Modifier.size(22.dp)
-                        )
+                    Surface(
+                        shape = CircleShape,
+                        color = Color.White.copy(alpha = 0.18f),
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                painter = painterResource(R.drawable.close),
+                                contentDescription = stringResource(R.string.close),
+                                tint = Color.White,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
                     }
                 }
             }

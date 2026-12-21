@@ -477,6 +477,40 @@ object LocalMediaManager {
         updated
     }
 
+    suspend fun updateItemTags(
+        context: Context,
+        uriString: String,
+        tags: EditableAudioTags,
+    ): List<LocalMediaItem> = withContext(Dispatchers.IO) {
+        val appContext = context.applicationContext
+        val now = System.currentTimeMillis()
+        val updated = loadItems(appContext).map { item ->
+            if (item.uriString == uriString) {
+                item.copy(
+                    title = tags.title.trim().ifBlank { item.title },
+                    artist = tags.artist.trim(),
+                    album = tags.album.trim(),
+                    albumArtist = tags.albumArtist.trim(),
+                    genre = tags.genre.trim(),
+                    year = tags.year.trim().take(4),
+                    trackNumber = tags.trackNumber.substringBefore('/').trim().toIntOrNull()?.coerceAtLeast(0)
+                        ?: item.trackNumber,
+                    dateModifiedMs = now,
+                    // Force direct embedded artwork URI after replacing or removing cover art
+                    artworkUriString = if (tags.coverArtAction is CoverArtAction.Keep) {
+                        item.artworkUriString
+                    } else {
+                        item.uriString
+                    },
+                )
+            } else {
+                item
+            }
+        }
+        saveItems(appContext, updated)
+        updated
+    }
+
     private fun extractItemFromUri(
         context: Context,
         uri: Uri,

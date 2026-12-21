@@ -211,6 +211,9 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     private val silenceSkippingAudioProcessor = SilenceSkippingAudioProcessor(2_000_000, 20_000, 256)
     private val sonicAudioProcessor = SonicAudioProcessor()
     private val customEqualizerAudioProcessor = CustomEqualizerAudioProcessor()
+    @Volatile
+    private var canAdvanceGaplessly: Boolean = false
+    private var gaplessPcmAudioSink: GaplessPcmAudioSink? = null
 
     private lateinit var audioManager: AudioManager
     private var audioFocusRequest: AudioFocusRequest? = null
@@ -1691,6 +1694,12 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     }
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+        if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_AUTO &&
+            reason != Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT
+        ) {
+            gaplessPcmAudioSink?.forceHardFlush()
+        }
+        updateCanAdvanceGaplessly()
         val nextMediaId = mediaItem?.mediaId
         currentPlayerMediaId = nextMediaId
         if (activeCachingMediaId != null && activeCachingMediaId != nextMediaId) {
@@ -1776,6 +1785,17 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                     abandonAudioFocus()
                 }
             }
+        }
+
+        if (events.containsAny(
+                EVENT_TIMELINE_CHANGED,
+                EVENT_POSITION_DISCONTINUITY,
+                Player.EVENT_REPEAT_MODE_CHANGED,
+                Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED,
+                Player.EVENT_MEDIA_ITEM_TRANSITION,
+            )
+        ) {
+            updateCanAdvanceGaplessly()
         }
 
         if (events.containsAny(EVENT_TIMELINE_CHANGED, EVENT_POSITION_DISCONTINUITY)) {
@@ -2538,6 +2558,29 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         }
     }
 
+    override fun onPositionDiscontinuity(
+        oldPosition: Player.PositionInfo,
+        newPosition: Player.PositionInfo,
+        reason: Int,
+    ) {
+        if (reason == Player.DISCONTINUITY_REASON_SEEK ||
+            reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT
+        ) {
+            gaplessPcmAudioSink?.forceHardFlush()
+        }
+        updateCanAdvanceGaplessly()
+    }
+
+    private fun updateCanAdvanceGaplessly() {
+        canAdvanceGaplessly = runCatching {
+            if (!::player.isInitialized || player.mediaItemCount == 0) {
+                false
+            } else {
+                player.nextMediaItemIndex != C.INDEX_UNSET
+            }
+        }.getOrDefault(false)
+    }
+
     private fun createRenderersFactory() =
         object : DefaultRenderersFactory(this) {
             init {
@@ -2547,46 +2590,56 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                 context: Context,
                 enableFloatOutput: Boolean,
                 enableAudioTrackPlaybackParams: Boolean,
-            ) = DefaultAudioSink.Builder(this@MusicService)
-                .setEnableFloatOutput(enableFloatOutput)
-                .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-                .setEnableOnAudioPositionAdvancingFix(true)
-                .setAudioProcessorChain(
-                    object : DefaultAudioSink.AudioProcessorChain {
-                        private val processors: Array<AudioProcessor> = arrayOf(
-                            gaplessBoundaryTrimAudioProcessor,
-                            customEqualizerAudioProcessor,
-                            silenceSkippingAudioProcessor,
-                            sonicAudioProcessor,
-                        )
+            ): androidx.media3.exoplayer.audio.AudioSink {
+                val fallbackSink = DefaultAudioSink.Builder(this@MusicService)
+                    .setEnableFloatOutput(enableFloatOutput)
+                    .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                    .setEnableOnAudioPositionAdvancingFix(true)
+                    .setAudioProcessorChain(
+                        object : DefaultAudioSink.AudioProcessorChain {
+                            private val processors: Array<AudioProcessor> = arrayOf(
+                                gaplessBoundaryTrimAudioProcessor,
+                                customEqualizerAudioProcessor,
+                                silenceSkippingAudioProcessor,
+                                sonicAudioProcessor,
+                            )
 
-                        override fun getAudioProcessors(): Array<AudioProcessor> = processors
+                            override fun getAudioProcessors(): Array<AudioProcessor> = processors
 
-                        override fun applyPlaybackParameters(
-                            playbackParameters: PlaybackParameters,
-                        ): PlaybackParameters {
-                            sonicAudioProcessor.setSpeed(playbackParameters.speed)
-                            sonicAudioProcessor.setPitch(playbackParameters.pitch)
-                            return playbackParameters
-                        }
-
-                        override fun applySkipSilenceEnabled(skipSilenceEnabled: Boolean): Boolean {
-                            silenceSkippingAudioProcessor.setEnabled(skipSilenceEnabled)
-                            return skipSilenceEnabled
-                        }
-
-                        override fun getMediaDuration(playoutDuration: Long): Long =
-                            if (sonicAudioProcessor.isActive) {
-                                sonicAudioProcessor.getMediaDuration(playoutDuration)
-                            } else {
-                                playoutDuration
+                            override fun applyPlaybackParameters(
+                                playbackParameters: PlaybackParameters,
+                            ): PlaybackParameters {
+                                sonicAudioProcessor.setSpeed(playbackParameters.speed)
+                                sonicAudioProcessor.setPitch(playbackParameters.pitch)
+                                return playbackParameters
                             }
 
-                        override fun getSkippedOutputFrameCount(): Long =
-                            gaplessBoundaryTrimAudioProcessor.getSkippedFrames() +
-                                silenceSkippingAudioProcessor.skippedFrames
-                    }
-                ).build()
+                            override fun applySkipSilenceEnabled(skipSilenceEnabled: Boolean): Boolean {
+                                silenceSkippingAudioProcessor.setEnabled(skipSilenceEnabled)
+                                return skipSilenceEnabled
+                            }
+
+                            override fun getMediaDuration(playoutDuration: Long): Long =
+                                if (sonicAudioProcessor.isActive) {
+                                    sonicAudioProcessor.getMediaDuration(playoutDuration)
+                                } else {
+                                    playoutDuration
+                                }
+
+                            override fun getSkippedOutputFrameCount(): Long =
+                                gaplessBoundaryTrimAudioProcessor.getSkippedFrames() +
+                                    silenceSkippingAudioProcessor.skippedFrames
+                        }
+                    ).build()
+                return GaplessPcmAudioSink(
+                    delegate = fallbackSink,
+                    gaplessTrimProcessor = gaplessBoundaryTrimAudioProcessor,
+                    equalizerProcessor = customEqualizerAudioProcessor,
+                    silenceSkippingProcessor = silenceSkippingAudioProcessor,
+                    sonicProcessor = sonicAudioProcessor,
+                    canAdvanceGaplessly = { canAdvanceGaplessly },
+                ).also { gaplessPcmAudioSink = it }
+            }
         }
 
     override fun onPlaybackStatsReady(eventTime: AnalyticsListener.EventTime, playbackStats: PlaybackStats) {

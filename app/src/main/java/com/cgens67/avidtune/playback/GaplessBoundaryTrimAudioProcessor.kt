@@ -41,6 +41,13 @@ internal class GaplessBoundaryTrimAudioProcessor : BaseAudioProcessor() {
 
     fun getSkippedFrames(): Long = skippedFrames
 
+    fun armLeadingTrim() {
+        trimLeadingOnNextFlush = true
+        awaitingTrackStart = true
+        leadingTrimmedFrames = 0L
+        fadeInFramesRemaining = 0
+    }
+
     override fun onConfigure(
         inputAudioFormat: AudioProcessor.AudioFormat,
     ): AudioProcessor.AudioFormat {
@@ -273,13 +280,13 @@ internal class GaplessBoundaryTrimAudioProcessor : BaseAudioProcessor() {
     }
 
     companion object {
-        // ~ -50.7 dBFS: strips encoder zero-padding and trailing silence bursts while
+        // ~ -49.3 dBFS: strips encoder zero-padding and trailing silence bursts while
         // preserving audible reverb tails, quiet intros/outros, and room tone.
-        private const val SILENCE_THRESHOLD_PCM = 96
+        private const val SILENCE_THRESHOLD_PCM = 112
 
         // Cap trimming strictly to short boundary padding windows.
-        private const val MAX_LEADING_TRIM_MS = 350L
-        private const val MAX_TRAILING_TRIM_MS = 350L
+        private const val MAX_LEADING_TRIM_MS = 450L
+        private const val MAX_TRAILING_TRIM_MS = 450L
 
         // Micro fade-in (0.75ms) only when leading samples were trimmed, preventing clicks.
         private const val FADE_IN_DURATION_US = 750L

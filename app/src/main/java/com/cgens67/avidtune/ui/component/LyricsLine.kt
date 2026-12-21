@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -141,7 +142,9 @@ fun LyricsLine(
 
     val itemModifier = modifier
         .fillMaxWidth()
-        .clip(RoundedCornerShape(8.dp))
+        .then(
+            if (isSelectionModeActive) Modifier.clip(RoundedCornerShape(8.dp)) else Modifier
+        )
         .combinedClickable(
             enabled = true,
             onClick = onClick,
@@ -152,13 +155,23 @@ fun LyricsLine(
                 MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
             else Color.Transparent
         )
-        .padding(horizontal = 24.dp, vertical = lineSpacing.dp)
         .graphicsLayer {
             this.alpha = animatedAlpha
             this.scaleX = animatedScale
             this.scaleY = animatedScale
+            this.clip = false
         }
-        .then(if (blurRadius > 0.01f) Modifier.blur(blurRadius.dp) else Modifier)
+        .then(
+            if (blurRadius > 0.01f) {
+                Modifier.blur(
+                    radius = blurRadius.dp,
+                    edgeTreatment = BlurredEdgeTreatment.Unbounded,
+                )
+            } else {
+                Modifier
+            }
+        )
+        .padding(horizontal = 24.dp, vertical = lineSpacing.dp)
 
     val agentAlignment = when {
         entry.agent == "v1" -> Alignment.Start

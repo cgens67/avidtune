@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -31,6 +33,7 @@ import coil.compose.AsyncImage
 import com.cgens67.avidtune.LocalDatabase
 import com.cgens67.avidtune.LocalPlayerConnection
 import com.cgens67.avidtune.R
+import com.cgens67.avidtune.ui.screens.library.LocalTagEditorDialog
 import com.cgens67.innertube.YouTube
 import com.cgens67.innertube.models.MediaInfo
 import kotlinx.coroutines.Dispatchers
@@ -83,6 +86,7 @@ fun ColumnScope.ShowMediaInfo(videoId: String, onClose: () -> Unit) {
     var localDetails by remember(videoId) { mutableStateOf<com.cgens67.avidtune.local.LocalMediaTechnicalDetails?>(null) }
     var localCachedItem by remember(videoId) { mutableStateOf<com.cgens67.avidtune.local.LocalMediaItem?>(null) }
     var isLocalLoading by remember(videoId) { mutableStateOf(isLocal) }
+    var showTagEditor by remember(videoId) { mutableStateOf(false) }
 
     LaunchedEffect(videoId, isLocal, retryNonce) {
         if (isLocal) {
@@ -356,6 +360,24 @@ fun ColumnScope.ShowMediaInfo(videoId: String, onClose: () -> Unit) {
                     Icon(painterResource(R.drawable.share), null)
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.share))
+                }
+            }
+            if (isLocal && localUri != null) {
+                Spacer(Modifier.height(10.dp))
+                FilledTonalButton(
+                    onClick = { showTagEditor = true },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("media_info_edit_tags_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Edit,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.tag_editor_action))
                 }
             }
         }
@@ -744,6 +766,20 @@ fun ColumnScope.ShowMediaInfo(videoId: String, onClose: () -> Unit) {
                 }
             }
         }
+    }
+
+    if (showTagEditor && localUri != null) {
+        LocalTagEditorDialog(
+            uri = localUri,
+            fallbackTitle = displayTitle,
+            fallbackArtist = displayArtists.takeUnless { it == stringResource(R.string.unknown) }.orEmpty(),
+            fallbackAlbum = albumTitle.orEmpty(),
+            onDismiss = { showTagEditor = false },
+            onSaved = {
+                showTagEditor = false
+                retryNonce++
+            },
+        )
     }
 }
 

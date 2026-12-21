@@ -51,6 +51,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CreateNewFolder
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Folder
@@ -193,6 +194,7 @@ fun LocalMediaScreen(
     var selectedFolderPath by rememberSaveable { mutableStateOf<String?>(null) }
     var sortMenuExpanded by remember { mutableStateOf(false) }
     var addMenuExpanded by remember { mutableStateOf(false) }
+    var editingItem by remember { mutableStateOf<LocalMediaItem?>(null) }
 
     val audioPermission = remember { LocalMediaManager.requiredAudioPermission() }
     val pillShapes = ButtonDefaults.shapes(
@@ -1069,6 +1071,7 @@ fun LocalMediaScreen(
                                         navController.navigate(localArtistRoute(primary))
                                     }
                                 } else null,
+                                onEditTags = { editingItem = item },
                                 onShowDetails = {
                                     bottomSheetPageState.show {
                                         ShowMediaInfo(item.playbackMediaId) { bottomSheetPageState.dismiss() }
@@ -1119,6 +1122,7 @@ fun LocalMediaScreen(
                                 navController.navigate(localArtistRoute(primary))
                             }
                         } else null,
+                        onEditTags = { editingItem = item },
                         onShowDetails = {
                             bottomSheetPageState.show {
                                 ShowMediaInfo(item.playbackMediaId) { bottomSheetPageState.dismiss() }
@@ -1133,6 +1137,20 @@ fun LocalMediaScreen(
                 }
             }
         }
+    }
+
+    editingItem?.let { item ->
+        LocalTagEditorDialog(
+            uri = item.uri,
+            fallbackTitle = item.title,
+            fallbackArtist = item.artist,
+            fallbackAlbum = item.album,
+            onDismiss = { editingItem = null },
+            onSaved = { updated ->
+                allItems = updated
+                editingItem = null
+            },
+        )
     }
 }
 
@@ -1233,6 +1251,7 @@ private fun ExplorerListRow(
     onAddToQueue: (() -> Unit)?,
     onViewAlbum: (() -> Unit)?,
     onViewArtist: (() -> Unit)?,
+    onEditTags: (() -> Unit)? = null,
     onShowDetails: () -> Unit,
     onRemove: () -> Unit,
 ) {
@@ -1330,6 +1349,7 @@ private fun ExplorerListRow(
                     onAddToQueue = onAddToQueue,
                     onViewArtist = onViewArtist,
                     onViewAlbum = onViewAlbum,
+                    onEditTags = onEditTags,
                     onShowDetails = onShowDetails,
                     onRemove = onRemove,
                 )
@@ -1349,6 +1369,7 @@ private fun ExplorerGridCard(
     onAddToQueue: (() -> Unit)?,
     onViewAlbum: (() -> Unit)?,
     onViewArtist: (() -> Unit)?,
+    onEditTags: (() -> Unit)? = null,
     onShowDetails: () -> Unit,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
@@ -1462,6 +1483,7 @@ private fun ExplorerGridCard(
                         onAddToQueue = onAddToQueue,
                         onViewArtist = onViewArtist,
                         onViewAlbum = onViewAlbum,
+                        onEditTags = onEditTags,
                         onShowDetails = onShowDetails,
                         onRemove = onRemove,
                     )
@@ -1513,6 +1535,7 @@ private fun LocalMediaItemDropdownMenu(
     onAddToQueue: (() -> Unit)?,
     onViewArtist: (() -> Unit)?,
     onViewAlbum: (() -> Unit)?,
+    onEditTags: (() -> Unit)? = null,
     onShowDetails: () -> Unit,
     onRemove: () -> Unit,
 ) {
@@ -1562,6 +1585,18 @@ private fun LocalMediaItemDropdownMenu(
                 text = { Text(stringResource(R.string.view_album)) },
                 leadingIcon = {
                     Icon(Icons.Rounded.Album, contentDescription = null)
+                },
+                onClick = {
+                    onDismiss()
+                    action()
+                },
+            )
+        }
+        onEditTags?.let { action ->
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.tag_editor_action)) },
+                leadingIcon = {
+                    Icon(Icons.Rounded.Edit, contentDescription = null)
                 },
                 onClick = {
                     onDismiss()
