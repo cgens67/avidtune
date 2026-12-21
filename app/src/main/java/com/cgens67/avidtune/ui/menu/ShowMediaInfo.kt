@@ -128,6 +128,18 @@ fun ColumnScope.ShowMediaInfo(videoId: String, onClose: () -> Unit) {
         isMediaInfoLoading = false
     }
 
+    LaunchedEffect(videoId, isLocal) {
+        if (!isLocal) return@LaunchedEffect
+        com.cgens67.avidtune.local.LocalMediaManager.itemsUpdates.collect { items ->
+            val uri = localUri
+            items.firstOrNull {
+                it.playbackMediaId == videoId || it.uriString == uri?.toString()
+            }?.let { updated ->
+                localCachedItem = updated
+            }
+        }
+    }
+
     LaunchedEffect(isLocal, tab) {
         if (isLocal && tab == Tab.Stats) {
             tab = Tab.Info
@@ -167,10 +179,13 @@ fun ColumnScope.ShowMediaInfo(videoId: String, onClose: () -> Unit) {
         ?: cleanedSongArtists?.takeIf { it.isNotEmpty() }?.joinToString { it.name }
         ?: mediaInfo?.author?.takeIf { it.isNotBlank() }
         ?: stringResource(R.string.unknown)
-    val displayThumbnail = localCachedItem?.resolvedArtworkUri
-        ?: localUri?.toString()
-        ?: song?.thumbnailUrl
-        ?: mediaInfo?.authorThumbnail
+    val displayThumbnail = when {
+        localCachedItem?.coverRemoved == true -> null
+        localCachedItem != null -> localCachedItem?.resolvedArtworkUri
+        else -> localUri?.toString()
+            ?: song?.thumbnailUrl
+            ?: mediaInfo?.authorThumbnail
+    }
     val integerFormatter = remember { NumberFormat.getIntegerInstance() }
 
     val nestedScrollConnection = remember {

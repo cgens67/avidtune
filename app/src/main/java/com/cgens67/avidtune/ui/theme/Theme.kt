@@ -431,6 +431,10 @@ fun Bitmap.extractGradientColors(): List<Color> {
 object PlayerColorExtractor {
     val gradientCache = android.util.LruCache<String, List<Color>>(50)
 
+    fun clear() {
+        gradientCache.evictAll()
+    }
+
     private val BLACK_COVER_FALLBACK = listOf(
         Color(0xFF171717),
         Color(0xFF0B0B0B),

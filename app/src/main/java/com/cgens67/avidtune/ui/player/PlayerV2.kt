@@ -1424,15 +1424,28 @@ fun PlayerV2(
     }
 
     DisposableEffect(playerConnection) {
+        fun syncProgress() {
+            if (sliderPosition == null) {
+                val rawDuration = playerConnection.player.duration
+                position = playerConnection.player.currentPosition.coerceAtLeast(0L)
+                duration = if (rawDuration == C.TIME_UNSET || rawDuration < 0) 0L else rawDuration
+            }
+        }
         val listener = object : Player.Listener {
             override fun onPositionDiscontinuity(
                 oldPosition: Player.PositionInfo,
                 newPosition: Player.PositionInfo,
                 reason: Int
             ) {
-                if (sliderPosition == null) {
-                    position = playerConnection.player.currentPosition.coerceAtLeast(0L)
-                }
+                syncProgress()
+            }
+
+            override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
+                syncProgress()
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                syncProgress()
             }
         }
         playerConnection.player.addListener(listener)

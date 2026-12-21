@@ -83,7 +83,7 @@ internal class LivestreamMediaSourceFactory(
     }
 
     private class DeferredLivestreamMediaSource(
-        private val initialMediaItem: MediaItem,
+        initialMediaItem: MediaItem,
         private val progressiveFactory: DefaultMediaSourceFactory,
         private val hlsFactory: HlsMediaSource.Factory,
         private val resolveStreamKind: suspend (mediaId: String) -> ResolvedStreamKind,
@@ -96,6 +96,9 @@ internal class LivestreamMediaSourceFactory(
         private var prepareGeneration = 0L
 
         @Volatile
+        private var currentMediaItem: MediaItem = initialMediaItem
+
+        @Volatile
         private var isReleased = false
 
         @Volatile
@@ -104,12 +107,22 @@ internal class LivestreamMediaSourceFactory(
         @Volatile
         private var pendingError: IOException? = null
 
-        override fun getMediaItem(): MediaItem = initialMediaItem
+        override fun getMediaItem(): MediaItem = currentMediaItem
+
+        override fun canUpdateMediaItem(mediaItem: MediaItem): Boolean =
+            mediaItem.mediaId == currentMediaItem.mediaId &&
+                mediaItem.localConfiguration?.uri == currentMediaItem.localConfiguration?.uri &&
+                (childSource?.canUpdateMediaItem(mediaItem) ?: true)
+
+        override fun updateMediaItem(mediaItem: MediaItem) {
+            currentMediaItem = mediaItem
+            childSource?.updateMediaItem(mediaItem)
+        }
 
         private fun buildChildSource(kind: ResolvedStreamKind): MediaSource =
             when (kind) {
                 is ResolvedStreamKind.HlsLive -> {
-                    val hlsItem = initialMediaItem.buildUpon()
+                    val hlsItem = currentMediaItem.buildUpon()
                         .setUri(Uri.parse(kind.manifestUrl))
                         .setMimeType(MimeTypes.APPLICATION_M3U8)
                         .setCustomCacheKey(null)
@@ -117,7 +130,7 @@ internal class LivestreamMediaSourceFactory(
                     hlsFactory.createMediaSource(hlsItem)
                 }
                 ResolvedStreamKind.Progressive -> {
-                    progressiveFactory.createMediaSource(initialMediaItem)
+                    progressiveFactory.createMediaSource(currentMediaItem)
                 }
             }
 
@@ -131,9 +144,10 @@ internal class LivestreamMediaSourceFactory(
             val handler = Handler(Looper.myLooper() ?: Looper.getMainLooper())
             playbackHandler = handler
 
-            val mediaId = initialMediaItem.mediaId
+            val item = currentMediaItem
+            val mediaId = item.mediaId
             if (mediaId.isBlank()) {
-                attachChild(progressiveFactory.createMediaSource(initialMediaItem))
+                attachChild(progressiveFactory.createMediaSource(item))
                 return
             }
 
@@ -180,7 +194,7 @@ internal class LivestreamMediaSourceFactory(
             startPositionUs: Long,
         ): MediaPeriod {
             val child = childSource
-                ?: throw IllegalStateException("Child MediaSource is not prepared yet for ${initialMediaItem.mediaId}")
+                ?: throw IllegalStateException("Child MediaSource is not prepared yet for ${currentMediaItem.mediaId}")
             return child.createPeriod(id, allocator, startPositionUs)
         }
 

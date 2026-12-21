@@ -76,6 +76,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.cgens67.avidtune.LocalDatabase
+import com.cgens67.avidtune.LocalPlayerConnection
 import com.cgens67.avidtune.R
 import com.cgens67.avidtune.local.CoverArtAction
 import com.cgens67.avidtune.local.EditableAudioTags
@@ -84,6 +86,7 @@ import com.cgens67.avidtune.local.LocalAudioTagWriter
 import com.cgens67.avidtune.local.LocalMediaItem
 import com.cgens67.avidtune.local.LocalMediaManager
 import com.cgens67.avidtune.local.TagWriteResult
+import com.cgens67.avidtune.local.stripArtworkVersion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -103,37 +106,40 @@ fun LocalTagEditorDialog(
     onSaved: (List<LocalMediaItem>) -> Unit = {},
 ) {
     val context = LocalContext.current
+    val database = LocalDatabase.current
+    val playerConnection = LocalPlayerConnection.current
+    val cleanUri = remember(uri) { stripArtworkVersion(uri) }
     val coroutineScope = rememberCoroutineScope()
 
-    var isLoading by remember(uri) { mutableStateOf(true) }
-    var isSaving by remember(uri) { mutableStateOf(false) }
-    var formatLabel by remember(uri) { mutableStateOf("") }
-    var errorMessage by remember(uri) { mutableStateOf<String?>(null) }
+    var isLoading by remember(cleanUri) { mutableStateOf(true) }
+    var isSaving by remember(cleanUri) { mutableStateOf(false) }
+    var formatLabel by remember(cleanUri) { mutableStateOf("") }
+    var errorMessage by remember(cleanUri) { mutableStateOf<String?>(null) }
 
-    var title by remember(uri) { mutableStateOf(fallbackTitle) }
-    var artist by remember(uri) { mutableStateOf(fallbackArtist) }
-    var album by remember(uri) { mutableStateOf(fallbackAlbum) }
-    var albumArtist by remember(uri) { mutableStateOf("") }
-    var composer by remember(uri) { mutableStateOf("") }
-    var genre by remember(uri) { mutableStateOf("") }
-    var year by remember(uri) { mutableStateOf("") }
-    var trackNumber by remember(uri) { mutableStateOf("") }
-    var discNumber by remember(uri) { mutableStateOf("") }
-    var lyrics by remember(uri) { mutableStateOf("") }
+    var title by remember(cleanUri) { mutableStateOf(fallbackTitle) }
+    var artist by remember(cleanUri) { mutableStateOf(fallbackArtist) }
+    var album by remember(cleanUri) { mutableStateOf(fallbackAlbum) }
+    var albumArtist by remember(cleanUri) { mutableStateOf("") }
+    var composer by remember(cleanUri) { mutableStateOf("") }
+    var genre by remember(cleanUri) { mutableStateOf("") }
+    var year by remember(cleanUri) { mutableStateOf("") }
+    var trackNumber by remember(cleanUri) { mutableStateOf("") }
+    var discNumber by remember(cleanUri) { mutableStateOf("") }
+    var lyrics by remember(cleanUri) { mutableStateOf("") }
 
-    var existingCoverBytes by remember(uri) { mutableStateOf<ByteArray?>(null) }
-    var coverArtAction by remember(uri) { mutableStateOf<CoverArtAction>(CoverArtAction.Keep) }
-    var previewBitmap by remember(uri) { mutableStateOf<ImageBitmap?>(null) }
+    var existingCoverBytes by remember(cleanUri) { mutableStateOf<ByteArray?>(null) }
+    var coverArtAction by remember(cleanUri) { mutableStateOf<CoverArtAction>(CoverArtAction.Keep) }
+    var previewBitmap by remember(cleanUri) { mutableStateOf<ImageBitmap?>(null) }
 
-    var pendingTagsForRetry by remember(uri) { mutableStateOf<EditableAudioTags?>(null) }
+    var pendingTagsForRetry by remember(cleanUri) { mutableStateOf<EditableAudioTags?>(null) }
 
-    LaunchedEffect(uri) {
+    LaunchedEffect(cleanUri) {
         isLoading = true
         errorMessage = null
         val loaded = withContext(Dispatchers.IO) {
-            val tags = runCatching { LocalAudioTagReader.extractEmbeddedTags(context, uri) }.getOrNull()
-            val art = LocalAudioTagWriter.loadEmbeddedArtwork(context, uri)
-            val format = LocalAudioTagWriter.detectFormatLabel(context, uri)
+            val tags = runCatching { LocalAudioTagReader.extractEmbeddedTags(context, cleanUri) }.getOrNull()
+            val art = LocalAudioTagWriter.loadEmbeddedArtwork(context, cleanUri)
+            val format = LocalAudioTagWriter.detectFormatLabel(context, cleanUri)
             Triple(tags, art, format)
         }
         val (tags, artBytes, format) = loaded
@@ -166,13 +172,33 @@ fun LocalTagEditorDialog(
         }
     }
 
+    val applySavedTagState: suspend (EditableAudioTags) -> List<LocalMediaItem> = { tags ->
+        val updatedItems = LocalMediaManager.updateItemTags(context, cleanUri.toString(), tags)
+        val savedItem = LocalMediaManager.buildUpdatedItemForUri(context, cleanUri, tags, updatedItems)
+        if (playerConnection != null) {
+            playerConnection.refreshLocalMediaMetadata(savedItem)
+        } else {
+            withContext(Dispatchers.IO) {
+                val existing = database.getSongById(savedItem.playbackMediaId)
+                    ?: database.getSongById(savedItem.uriString)
+                if (existing != null) {
+                    database.update(
+                        existing,
+                        LocalMediaManager.toMediaMetadata(savedItem).copy(id = existing.id),
+                    )
+                }
+            }
+        }
+        updatedItems
+    }
+
     val performWrite: (EditableAudioTags) -> Unit = { tags ->
         coroutineScope.launch {
             isSaving = true
             errorMessage = null
-            when (val result = LocalAudioTagWriter.writeTags(context, uri, tags)) {
+            when (val result = LocalAudioTagWriter.writeTags(context, cleanUri, tags)) {
                 TagWriteResult.Success -> {
-                    val updatedItems = LocalMediaManager.updateItemTags(context, uri.toString(), tags)
+                    val updatedItems = applySavedTagState(tags)
                     Toast.makeText(context, R.string.tag_editor_saved, Toast.LENGTH_SHORT).show()
                     isSaving = false
                     pendingTagsForRetry = null
@@ -226,9 +252,9 @@ fun LocalTagEditorDialog(
         coroutineScope.launch {
             isSaving = true
             errorMessage = null
-            when (val result = LocalAudioTagWriter.writeTags(context, uri, editable)) {
+            when (val result = LocalAudioTagWriter.writeTags(context, cleanUri, editable)) {
                 TagWriteResult.Success -> {
-                    val updatedItems = LocalMediaManager.updateItemTags(context, uri.toString(), editable)
+                    val updatedItems = applySavedTagState(editable)
                     Toast.makeText(context, R.string.tag_editor_saved, Toast.LENGTH_SHORT).show()
                     isSaving = false
                     onSaved(updatedItems)

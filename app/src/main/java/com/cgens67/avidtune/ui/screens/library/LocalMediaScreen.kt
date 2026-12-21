@@ -269,6 +269,12 @@ fun LocalMediaScreen(
         }
     }
 
+    LaunchedEffect(Unit) {
+        LocalMediaManager.itemsUpdates.collect { updated ->
+            allItems = updated
+        }
+    }
+
     BackHandler(enabled = selectedFolderPath != null || searchVisible) {
         when {
             searchVisible -> {

@@ -5,6 +5,9 @@ fun String.resize(
     height: Int? = null,
 ): String {
     if (width == null && height == null) return this
+    if (startsWith("content://", ignoreCase = true) || startsWith("file://", ignoreCase = true)) {
+        return this
+    }
 
     // We use .findAll(...).lastOrNull() instead of .find(...) to avoid matching base64 video/playlist
     // IDs that accidentally contain "-w", "-h", or "-s" followed by digits (e.g., Hot Pink album cover).

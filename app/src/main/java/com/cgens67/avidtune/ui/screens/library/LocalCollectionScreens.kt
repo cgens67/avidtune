@@ -189,6 +189,9 @@ fun LocalLikedScreen(
         val scanned = LocalMediaManager.scanAllLocalMedia(context)
         allItems = scanned
         isLoading = false
+        LocalMediaManager.itemsUpdates.collect { updated ->
+            allItems = updated
+        }
     }
 
     BackHandler(enabled = searchVisible) {
@@ -568,6 +571,9 @@ fun LocalAlbumScreen(
             allItems = LocalMediaManager.scanAllLocalMedia(context)
             isLoading = false
         }
+        LocalMediaManager.itemsUpdates.collect { updated ->
+            allItems = updated
+        }
     }
 
     val tracks = remember(allItems, albumName) {
@@ -872,6 +878,9 @@ fun LocalArtistScreen(
         } else {
             allItems = LocalMediaManager.scanAllLocalMedia(context)
             isLoading = false
+        }
+        LocalMediaManager.itemsUpdates.collect { updated ->
+            allItems = updated
         }
     }
 

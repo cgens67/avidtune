@@ -207,13 +207,9 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     @Inject
     lateinit var equalizerService: EqualizerService
 
-    private val gaplessBoundaryTrimAudioProcessor = GaplessBoundaryTrimAudioProcessor()
     private val silenceSkippingAudioProcessor = SilenceSkippingAudioProcessor(2_000_000, 20_000, 256)
     private val sonicAudioProcessor = SonicAudioProcessor()
     private val customEqualizerAudioProcessor = CustomEqualizerAudioProcessor()
-    @Volatile
-    private var canAdvanceGaplessly: Boolean = false
-    private var gaplessPcmAudioSink: GaplessPcmAudioSink? = null
 
     private lateinit var audioManager: AudioManager
     private var audioFocusRequest: AudioFocusRequest? = null
@@ -327,6 +323,8 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     private var fadeJob: Job? = null
     @Volatile
     private var isFadingVolume = false
+    @Volatile
+    private var forceSaveQueueSnapshot = false
 
     @RequiresApi(Build.VERSION_CODES.O)
     override fun onCreate() {
@@ -1694,12 +1692,6 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     }
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-        if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_AUTO &&
-            reason != Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT
-        ) {
-            gaplessPcmAudioSink?.forceHardFlush()
-        }
-        updateCanAdvanceGaplessly()
         val nextMediaId = mediaItem?.mediaId
         currentPlayerMediaId = nextMediaId
         if (activeCachingMediaId != null && activeCachingMediaId != nextMediaId) {
@@ -1785,17 +1777,6 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                     abandonAudioFocus()
                 }
             }
-        }
-
-        if (events.containsAny(
-                EVENT_TIMELINE_CHANGED,
-                EVENT_POSITION_DISCONTINUITY,
-                Player.EVENT_REPEAT_MODE_CHANGED,
-                Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED,
-                Player.EVENT_MEDIA_ITEM_TRANSITION,
-            )
-        ) {
-            updateCanAdvanceGaplessly()
         }
 
         if (events.containsAny(EVENT_TIMELINE_CHANGED, EVENT_POSITION_DISCONTINUITY)) {
@@ -1984,6 +1965,81 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                     .diskCachePolicy(CachePolicy.ENABLED)
                     .build()
             )
+        }
+    }
+
+    fun refreshLocalMediaMetadata(item: com.cgens67.avidtune.local.LocalMediaItem) {
+        val updatedMetadata = com.cgens67.avidtune.local.LocalMediaManager.toMediaMetadata(item)
+        YTPlayerUtils.rememberTrackMetadata(updatedMetadata)
+        val cleanTargetUriString = com.cgens67.avidtune.local.stripArtworkVersion(item.uriString)
+        val artistDisplay = updatedMetadata.artists.joinToString(", ") { it.name }.ifBlank { "Local file" }
+
+        scope.launch(Dispatchers.IO) {
+            val existingSong = database.getSongById(item.playbackMediaId)
+                ?: database.getSongById(cleanTargetUriString)
+            if (existingSong != null) {
+                database.update(existingSong, updatedMetadata.copy(id = existingSong.id))
+            }
+        }
+
+        scope.launch(Dispatchers.Main) {
+            var replacedAny = false
+            var replacedActive = false
+            val currentIdx = player.currentMediaItemIndex
+            for (i in 0 until player.mediaItemCount) {
+                val existing = player.getMediaItemAt(i)
+                val existingRawUri = existing.localConfiguration?.uri?.toString()
+                    ?.let { com.cgens67.avidtune.local.stripArtworkVersion(it) }
+                val matches = existing.mediaId == item.playbackMediaId ||
+                    existing.mediaId == cleanTargetUriString ||
+                    existingRawUri == cleanTargetUriString
+                if (matches) {
+                    val slotMetadata = updatedMetadata.copy(id = existing.mediaId)
+                    val itemForSlot = MediaItem.Builder()
+                        .setMediaId(existing.mediaId)
+                        .setUri(existing.localConfiguration?.uri ?: item.uri)
+                        .setCustomCacheKey(existing.localConfiguration?.customCacheKey ?: existing.mediaId)
+                        .setTag(slotMetadata)
+                        .setMediaMetadata(
+                            androidx.media3.common.MediaMetadata.Builder()
+                                .setTitle(slotMetadata.title)
+                                .setArtist(artistDisplay)
+                                .setSubtitle(artistDisplay)
+                                .setAlbumTitle(slotMetadata.album?.title)
+                                .setArtworkUri(slotMetadata.thumbnailUrl?.toUri())
+                                .setMediaType(androidx.media3.common.MediaMetadata.MEDIA_TYPE_MUSIC)
+                                .build()
+                        )
+                        .build()
+                    player.replaceMediaItem(i, itemForSlot)
+                    replacedAny = true
+                    if (i == currentIdx) {
+                        replacedActive = true
+                    }
+                }
+            }
+
+            val activeMetaId = currentMediaMetadata.value?.id
+            val activePlayerId = player.currentMediaItem?.mediaId
+            val currentMatches = replacedActive ||
+                activeMetaId == item.playbackMediaId ||
+                activeMetaId == cleanTargetUriString ||
+                activePlayerId == item.playbackMediaId ||
+                activePlayerId == cleanTargetUriString
+
+            if (currentMatches) {
+                val preservedId = activeMetaId ?: activePlayerId ?: updatedMetadata.id
+                val activeMeta = updatedMetadata.copy(id = preservedId)
+                currentMediaMetadata.value = activeMeta
+                preloadArtworkForNotification(activeMeta.thumbnailUrl)
+                updateNotification()
+                MusicWidget.updateAllWidgets(this@MusicService)
+            }
+
+            if (replacedAny && dataStore.get(PersistentQueueKey, true)) {
+                forceSaveQueueSnapshot = true
+                scheduleSaveQueueToDisk(300L)
+            }
         }
     }
 
@@ -2558,29 +2614,6 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         }
     }
 
-    override fun onPositionDiscontinuity(
-        oldPosition: Player.PositionInfo,
-        newPosition: Player.PositionInfo,
-        reason: Int,
-    ) {
-        if (reason == Player.DISCONTINUITY_REASON_SEEK ||
-            reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT
-        ) {
-            gaplessPcmAudioSink?.forceHardFlush()
-        }
-        updateCanAdvanceGaplessly()
-    }
-
-    private fun updateCanAdvanceGaplessly() {
-        canAdvanceGaplessly = runCatching {
-            if (!::player.isInitialized || player.mediaItemCount == 0) {
-                false
-            } else {
-                player.nextMediaItemIndex != C.INDEX_UNSET
-            }
-        }.getOrDefault(false)
-    }
-
     private fun createRenderersFactory() =
         object : DefaultRenderersFactory(this) {
             init {
@@ -2590,15 +2623,14 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                 context: Context,
                 enableFloatOutput: Boolean,
                 enableAudioTrackPlaybackParams: Boolean,
-            ): androidx.media3.exoplayer.audio.AudioSink {
-                val fallbackSink = DefaultAudioSink.Builder(this@MusicService)
+            ): androidx.media3.exoplayer.audio.AudioSink =
+                DefaultAudioSink.Builder(this@MusicService)
                     .setEnableFloatOutput(enableFloatOutput)
                     .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
                     .setEnableOnAudioPositionAdvancingFix(true)
                     .setAudioProcessorChain(
                         object : DefaultAudioSink.AudioProcessorChain {
                             private val processors: Array<AudioProcessor> = arrayOf(
-                                gaplessBoundaryTrimAudioProcessor,
                                 customEqualizerAudioProcessor,
                                 silenceSkippingAudioProcessor,
                                 sonicAudioProcessor,
@@ -2627,19 +2659,9 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                                 }
 
                             override fun getSkippedOutputFrameCount(): Long =
-                                gaplessBoundaryTrimAudioProcessor.getSkippedFrames() +
-                                    silenceSkippingAudioProcessor.skippedFrames
+                                silenceSkippingAudioProcessor.skippedFrames
                         }
                     ).build()
-                return GaplessPcmAudioSink(
-                    delegate = fallbackSink,
-                    gaplessTrimProcessor = gaplessBoundaryTrimAudioProcessor,
-                    equalizerProcessor = customEqualizerAudioProcessor,
-                    silenceSkippingProcessor = silenceSkippingAudioProcessor,
-                    sonicProcessor = sonicAudioProcessor,
-                    canAdvanceGaplessly = { canAdvanceGaplessly },
-                ).also { gaplessPcmAudioSink = it }
-            }
         }
 
     override fun onPlaybackStatsReady(eventTime: AnalyticsListener.EventTime, playbackStats: PlaybackStats) {
@@ -2740,7 +2762,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         val mediaItemsSnapshot = player.mediaItems
         val queueIds = mediaItemsSnapshot.map { it.mediaId }
         val currentQueueTitle = queueTitle
-        val queueChanged = lastSavedQueueIds != queueIds || lastSavedQueueTitle != currentQueueTitle
+        val queueChanged = lastSavedQueueIds != queueIds || lastSavedQueueTitle != currentQueueTitle || forceSaveQueueSnapshot
 
         val automixSnapshot = automixItems.value
         val automixIds = automixSnapshot.map { it.mediaId }
@@ -2804,6 +2826,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                     }
                     lastSavedQueueIds = snapshot.queueIds
                     lastSavedQueueTitle = snapshot.queueTitle
+                    forceSaveQueueSnapshot = false
                 }.onFailure {
                     Log.e(TAG, "Error saving queue to disk", it)
                     reportException(it)

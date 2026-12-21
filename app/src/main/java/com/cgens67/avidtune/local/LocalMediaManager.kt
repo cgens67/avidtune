@@ -23,6 +23,10 @@ import com.cgens67.avidtune.models.MediaMetadata
 import com.cgens67.avidtune.utils.dataStore
 import com.cgens67.avidtune.utils.get
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -66,10 +70,18 @@ data class LocalMediaItem(
     val genre: String = "",
     val year: String = "",
     val trackNumber: Int = 0,
+    val coverRemoved: Boolean = false,
 ) {
     val uri: Uri get() = uriString.toUri()
     val playbackMediaId: String get() = "local:$uriString"
-    val resolvedArtworkUri: String get() = artworkUriString?.takeIf { it.isNotBlank() } ?: uriString
+    val resolvedArtworkUri: String
+        get() {
+            val base = artworkUriString
+                ?.takeIf { it.isNotBlank() && !it.contains("/audio/albumart") }
+                ?: uriString
+            val version = dateModifiedMs.takeIf { it > 0L } ?: addedAtMs.takeIf { it > 0L } ?: 0L
+            return withArtworkVersion(base, version, removed = coverRemoved)
+        }
     val formatBadge: String
         get() = when {
             mimeType.contains("flac", ignoreCase = true) -> "FLAC"
@@ -132,7 +144,14 @@ object LocalMediaManager {
         }.getOrDefault(emptyList())
     }
 
+    private val _itemsUpdates = MutableSharedFlow<List<LocalMediaItem>>(
+        replay = 1,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+    val itemsUpdates: SharedFlow<List<LocalMediaItem>> = _itemsUpdates.asSharedFlow()
+
     private suspend fun saveItems(context: Context, items: List<LocalMediaItem>) {
+        _itemsUpdates.tryEmit(items)
         val encoded = runCatching { json.encodeToString(items) }.getOrNull() ?: return
         context.applicationContext.dataStore.edit { prefs ->
             prefs[LocalMediaItemsKey] = encoded
@@ -231,6 +250,40 @@ object LocalMediaManager {
         }
 
         val previous = loadItems(appContext)
+        val prevByUri = previous.associateBy { it.uriString }
+        for (key in scannedMap.keys.toList()) {
+            val scanned = scannedMap[key] ?: continue
+            val prev = prevByUri[key] ?: continue
+            val sameFileSize = scanned.sizeBytes <= 0L || prev.sizeBytes <= 0L || scanned.sizeBytes == prev.sizeBytes
+            val externalModified = !sameFileSize || scanned.dateModifiedMs > prev.dateModifiedMs + 2_000L
+            val keepRecentLocalEdits = !externalModified && prev.dateModifiedMs > scanned.dateModifiedMs + 2_000L
+            val mergedModifiedMs = when {
+                !sameFileSize -> maxOf(scanned.dateModifiedMs, System.currentTimeMillis())
+                else -> maxOf(scanned.dateModifiedMs, prev.dateModifiedMs)
+            }
+            val mergedCoverRemoved = if (externalModified) false else prev.coverRemoved
+            scannedMap[key] = if (keepRecentLocalEdits) {
+                scanned.copy(
+                    title = prev.title,
+                    artist = prev.artist,
+                    album = prev.album,
+                    albumArtist = prev.albumArtist,
+                    genre = prev.genre,
+                    year = prev.year,
+                    trackNumber = prev.trackNumber,
+                    dateModifiedMs = mergedModifiedMs,
+                    coverRemoved = mergedCoverRemoved,
+                    artworkUriString = if (mergedCoverRemoved) null else scanned.uriString,
+                )
+            } else {
+                scanned.copy(
+                    dateModifiedMs = mergedModifiedMs,
+                    coverRemoved = mergedCoverRemoved,
+                    artworkUriString = if (mergedCoverRemoved) null else scanned.uriString,
+                )
+            }
+        }
+
         for (item in previous) {
             if (item.source == LocalMediaSource.PICKED && !item.isVideo) {
                 val stillReadable = try {
@@ -333,11 +386,7 @@ object LocalMediaManager {
                     val trackNum = if (rawTrack > 0) rawTrack % 1000 else 0
                     val rawPath = if (pathCol >= 0) cursor.getString(pathCol).orEmpty() else ""
                     val (folderPath, folderName) = normalizeMediaFolder(rawPath, fallback = "Audio")
-                    val artworkUri = if (albumId > 0L) {
-                        "content://media/external/audio/albumart/$albumId"
-                    } else {
-                        contentUri.toString()
-                    }
+                    val artworkUri = contentUri.toString()
 
                     discovered += LocalMediaItem(
                         uriString = contentUri.toString(),
@@ -483,32 +532,82 @@ object LocalMediaManager {
         tags: EditableAudioTags,
     ): List<LocalMediaItem> = withContext(Dispatchers.IO) {
         val appContext = context.applicationContext
+        val cleanTargetUri = stripArtworkVersion(uriString)
         val now = System.currentTimeMillis()
         val updated = loadItems(appContext).map { item ->
-            if (item.uriString == uriString) {
-                item.copy(
-                    title = tags.title.trim().ifBlank { item.title },
-                    artist = tags.artist.trim(),
-                    album = tags.album.trim(),
-                    albumArtist = tags.albumArtist.trim(),
-                    genre = tags.genre.trim(),
-                    year = tags.year.trim().take(4),
-                    trackNumber = tags.trackNumber.substringBefore('/').trim().toIntOrNull()?.coerceAtLeast(0)
-                        ?: item.trackNumber,
-                    dateModifiedMs = now,
-                    // Force direct embedded artwork URI after replacing or removing cover art
-                    artworkUriString = if (tags.coverArtAction is CoverArtAction.Keep) {
-                        item.artworkUriString
-                    } else {
-                        item.uriString
-                    },
-                )
+            if (item.uriString == cleanTargetUri) {
+                applyTagEditsToItem(item, tags, now)
             } else {
                 item
             }
         }
         saveItems(appContext, updated)
         updated
+    }
+
+    suspend fun buildUpdatedItemForUri(
+        context: Context,
+        uri: Uri,
+        tags: EditableAudioTags,
+        existingItems: List<LocalMediaItem>? = null,
+    ): LocalMediaItem = withContext(Dispatchers.IO) {
+        val appContext = context.applicationContext
+        val cleanUri = stripArtworkVersion(uri)
+        val cleanUriString = cleanUri.toString()
+        val now = System.currentTimeMillis()
+        val existing = (existingItems ?: loadItems(appContext))
+            .firstOrNull { it.uriString == cleanUriString }
+        if (existing != null) {
+            return@withContext applyTagEditsToItem(existing, tags, maxOf(now, existing.dateModifiedMs + 1L))
+        }
+        val extracted = extractItemFromUri(
+            context = appContext,
+            uri = cleanUri,
+            addedAtMs = now,
+        )
+        if (extracted != null) {
+            return@withContext applyTagEditsToItem(extracted, tags, now)
+        }
+        val nextCoverRemoved = tags.coverArtAction is CoverArtAction.Remove
+        LocalMediaItem(
+            uriString = cleanUriString,
+            title = tags.title.trim().ifBlank { cleanUri.lastPathSegment ?: "Audio track" },
+            artist = tags.artist.trim(),
+            album = tags.album.trim(),
+            albumArtist = tags.albumArtist.trim(),
+            genre = tags.genre.trim(),
+            year = tags.year.trim().take(4),
+            trackNumber = tags.trackNumber.substringBefore('/').trim().toIntOrNull()?.coerceAtLeast(0) ?: 0,
+            dateModifiedMs = now,
+            coverRemoved = nextCoverRemoved,
+            artworkUriString = if (nextCoverRemoved) null else cleanUriString,
+        )
+    }
+
+    private fun applyTagEditsToItem(
+        item: LocalMediaItem,
+        tags: EditableAudioTags,
+        now: Long,
+    ): LocalMediaItem {
+        val nextVersion = maxOf(now, item.dateModifiedMs + 1L)
+        val nextCoverRemoved = when (tags.coverArtAction) {
+            CoverArtAction.Keep -> item.coverRemoved
+            CoverArtAction.Remove -> true
+            is CoverArtAction.Replace -> false
+        }
+        return item.copy(
+            title = tags.title.trim().ifBlank { item.title },
+            artist = tags.artist.trim(),
+            album = tags.album.trim(),
+            albumArtist = tags.albumArtist.trim(),
+            genre = tags.genre.trim(),
+            year = tags.year.trim().take(4),
+            trackNumber = tags.trackNumber.substringBefore('/').trim().toIntOrNull()?.coerceAtLeast(0)
+                ?: item.trackNumber,
+            dateModifiedMs = nextVersion,
+            coverRemoved = nextCoverRemoved,
+            artworkUriString = if (nextCoverRemoved) null else item.uriString,
+        )
     }
 
     private fun extractItemFromUri(
@@ -623,7 +722,7 @@ object LocalMediaManager {
             com.cgens67.innertube.pages.PageHelper.splitArtistNames(item.artist)
                 .ifEmpty { listOf(item.artist) }
         }
-        val artworkUriString = item.resolvedArtworkUri
+        val artworkUriString = if (item.coverRemoved) null else item.resolvedArtworkUri
         return MediaMetadata(
             id = item.playbackMediaId,
             title = item.title,
@@ -640,7 +739,7 @@ object LocalMediaManager {
     fun toAudioMediaItem(item: LocalMediaItem): MediaItem {
         val metadata = toMediaMetadata(item)
         val artistDisplay = metadata.artists.joinToString(", ") { it.name }.ifBlank { "Local file" }
-        val artworkUriString = item.resolvedArtworkUri
+        val artworkUriString = if (item.coverRemoved) null else item.resolvedArtworkUri
         return MediaItem.Builder()
             .setMediaId(item.playbackMediaId)
             .setCustomCacheKey(item.playbackMediaId)
@@ -652,7 +751,7 @@ object LocalMediaManager {
                     .setArtist(artistDisplay)
                     .setSubtitle(artistDisplay)
                     .setAlbumTitle(item.album.takeIf { it.isNotBlank() })
-                    .setArtworkUri(artworkUriString.toUri())
+                    .setArtworkUri(artworkUriString?.toUri())
                     .setMediaType(MEDIA_TYPE_MUSIC)
                     .build()
             )

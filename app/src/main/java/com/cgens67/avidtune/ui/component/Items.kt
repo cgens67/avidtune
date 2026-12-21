@@ -304,7 +304,7 @@ fun GridItem(
         horizontalAlignment = if (isCircular) Alignment.CenterHorizontally else Alignment.Start,
         modifier =
             Modifier
-                .clip(RoundedCornerShape(itemCornerRadius + 4.dp))
+                .clip(RoundedCornerShape((itemCornerRadius + 4.dp).coerceAtMost(16.dp)))
                 .then(modifier)
                 .focusable()
                 .padding(8.dp)

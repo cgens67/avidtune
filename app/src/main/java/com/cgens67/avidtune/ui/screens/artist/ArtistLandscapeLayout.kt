@@ -1329,13 +1329,13 @@ private fun ArtistExpressiveReleaseCard(
 
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(containerColor)
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick,
             )
-            .padding(if (isActive) 6.dp else 0.dp),
+            .padding(6.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(

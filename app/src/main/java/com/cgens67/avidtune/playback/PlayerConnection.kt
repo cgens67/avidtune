@@ -280,6 +280,17 @@ class PlayerConnection(
             }
         }
 
+        scope.launch {
+            service.currentMediaMetadata.collect { meta ->
+                if (activePlayer === player && meta != null) {
+                    val current = _mediaMetadata.value
+                    if (current == null || (current.id == meta.id && current != meta)) {
+                        _mediaMetadata.value = meta
+                    }
+                }
+            }
+        }
+
         instance = this
 
         Log.d(TAG, "PlayerConnection initialized successfully")
@@ -415,6 +426,17 @@ class PlayerConnection(
         updateScope.launch(Dispatchers.IO) {
             updateLikeStatusForCurrentSong()
         }
+    }
+
+    fun refreshLocalMediaMetadata(item: com.cgens67.avidtune.local.LocalMediaItem) {
+        service.refreshLocalMediaMetadata(item)
+        val cleanTargetUriString = com.cgens67.avidtune.local.stripArtworkVersion(item.uriString)
+        val currentMeta = _mediaMetadata.value
+        if (currentMeta != null && (currentMeta.id == item.playbackMediaId || currentMeta.id == cleanTargetUriString)) {
+            _mediaMetadata.value = com.cgens67.avidtune.local.LocalMediaManager.toMediaMetadata(item)
+                .copy(id = currentMeta.id)
+        }
+        _queueWindows.value = activePlayer.getQueueWindows()
     }
 
     fun refetchAudio(mediaId: String? = null) {
@@ -929,6 +951,11 @@ class PlayerConnection(
     override fun onTimelineChanged(timeline: Timeline, reason: Int) {
         val target = activePlayer
         _queueWindows.value = target.getQueueWindows()
+        target.currentMetadata?.let { meta ->
+            if (_mediaMetadata.value != meta) {
+                _mediaMetadata.value = meta
+            }
+        }
         val togetherState = service.togetherSessionState.value
         if (togetherState is TogetherSessionState.Hosting || togetherState is TogetherSessionState.Joined) {
             service.queueTitle = context.getString(R.string.music_together)

@@ -10,8 +10,10 @@ import android.net.Uri
 import android.os.Build
 import android.provider.DocumentsContract
 import android.provider.MediaStore
+import android.provider.OpenableColumns
 import android.util.Size
 import androidx.core.graphics.drawable.toDrawable
+import androidx.core.net.toUri
 import coil.ImageLoader
 import coil.decode.DataSource
 import coil.fetch.DrawableResult
@@ -58,25 +60,51 @@ class LocalMediaArtworkFetcher(
             val scheme = uri.scheme?.lowercase() ?: return false
             if (scheme != "content" && scheme != "file") return false
 
-            if (isMediaStoreAlbumArtUri(uri)) return true
+            val cleanUri = stripArtworkVersion(uri)
+            if (isMediaStoreAlbumArtUri(cleanUri)) return true
 
-            val mime = runCatching { context.contentResolver.getType(uri) }.getOrNull().orEmpty()
-            if (mime.startsWith("audio/", ignoreCase = true)) {
+            val mime = runCatching { context.contentResolver.getType(cleanUri) }.getOrNull().orEmpty()
+            if (mime.startsWith("image/", ignoreCase = true) || mime.startsWith("video/", ignoreCase = true)) {
+                return false
+            }
+            if (mime.startsWith("audio/", ignoreCase = true) || mime.equals("application/ogg", ignoreCase = true)) {
                 return true
             }
 
-            if (uri.authority == "media") {
-                val path = uri.path.orEmpty()
+            if (hasArtworkVersionTag(uri)) return true
+
+            if (cleanUri.authority == "media") {
+                val path = cleanUri.path.orEmpty()
                 if (path.contains("/audio/")) {
                     return true
                 }
             }
 
-            val ext = uri.lastPathSegment
+            val ext = cleanUri.lastPathSegment
                 ?.substringAfterLast('.', "")
                 ?.lowercase()
                 .orEmpty()
-            return ext in AUDIO_EXTENSIONS
+            if (ext in AUDIO_EXTENSIONS) return true
+
+            // Handle opaque SAF/Downloads document URIs whose MIME is application/octet-stream or null.
+            if (scheme == "content") {
+                val displayExt = runCatching {
+                    context.contentResolver.query(
+                        cleanUri,
+                        arrayOf(OpenableColumns.DISPLAY_NAME),
+                        null,
+                        null,
+                        null,
+                    )?.use { cursor ->
+                        if (cursor.moveToFirst()) {
+                            cursor.getString(0)?.substringAfterLast('.', "")?.lowercase()
+                        } else null
+                    }
+                }.getOrNull().orEmpty()
+                if (displayExt in AUDIO_EXTENSIONS) return true
+            }
+
+            return false
         }
 
         private fun isMediaStoreAlbumArtUri(uri: Uri): Boolean =
@@ -85,27 +113,31 @@ class LocalMediaArtworkFetcher(
                 uri.path?.contains("/audio/albumart") == true
 
         fun decodeLocalBitmap(context: Context, uri: Uri): Bitmap? {
-            if (isMediaStoreAlbumArtUri(uri)) {
+            if (isArtworkRemovedUri(uri)) {
+                return null
+            }
+            val cleanUri = stripArtworkVersion(uri)
+            if (isMediaStoreAlbumArtUri(cleanUri)) {
+                val albumId = cleanUri.lastPathSegment?.toLongOrNull()
+                if (albumId != null && albumId > 0L) {
+                    findTrackUrisForAlbum(context, albumId).forEach { trackUri ->
+                        extractEmbeddedPictureBitmap(context, trackUri)?.let { return it }
+                    }
+                }
                 runCatching {
-                    context.contentResolver.openInputStream(uri)?.use { stream ->
+                    context.contentResolver.openInputStream(cleanUri)?.use { stream ->
                         BitmapFactory.decodeStream(stream)
                     }
                 }.getOrNull()?.let { return it }
-
-                val albumId = uri.lastPathSegment?.toLongOrNull()
-                if (albumId != null && albumId > 0L) {
-                    findTrackUriForAlbum(context, albumId)?.let { trackUri ->
-                        extractFromAudioUri(context, trackUri)?.let { return it }
-                    }
-                }
                 return null
             }
 
-            return extractFromAudioUri(context, uri)
+            return extractFromAudioUri(context, cleanUri)
         }
 
-        private fun findTrackUriForAlbum(context: Context, albumId: Long): Uri? {
+        private fun findTrackUrisForAlbum(context: Context, albumId: Long): List<Uri> {
             return runCatching {
+                val result = mutableListOf<Uri>()
                 context.contentResolver.query(
                     MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
                     arrayOf(MediaStore.Audio.Media._ID),
@@ -113,39 +145,69 @@ class LocalMediaArtworkFetcher(
                     arrayOf(albumId.toString()),
                     null,
                 )?.use { cursor ->
-                    if (cursor.moveToFirst()) {
-                        val id = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID))
-                        ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
-                    } else {
-                        null
+                    val idCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
+                    while (cursor.moveToNext() && result.size < 16) {
+                        val id = cursor.getLong(idCol)
+                        result += ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
                     }
                 }
-            }.getOrNull()
+                result
+            }.getOrDefault(emptyList())
+        }
+
+        private fun extractEmbeddedPictureBitmap(
+            context: Context,
+            uri: Uri,
+        ): Bitmap? {
+            val retriever = MediaMetadataRetriever()
+            try {
+                val ready = setDataSourceCompat(retriever, context, uri)
+                if (ready) {
+                    retriever.embeddedPicture?.let { artBytes ->
+                        decodeSampledBitmap(artBytes, 1024, 1024)?.let { return it }
+                    }
+                }
+            } catch (_: Exception) {
+            } finally {
+                runCatching { retriever.release() }
+            }
+            return null
+        }
+
+        private fun setDataSourceCompat(
+            retriever: MediaMetadataRetriever,
+            context: Context,
+            uri: Uri,
+        ): Boolean {
+            if (uri.scheme.equals("file", ignoreCase = true) && !uri.path.isNullOrBlank()) {
+                if (runCatching { retriever.setDataSource(uri.path) }.isSuccess) {
+                    return true
+                }
+            }
+            if (runCatching { retriever.setDataSource(context, uri) }.isSuccess) {
+                return true
+            }
+            return runCatching {
+                context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { afd ->
+                    if (afd.declaredLength >= 0L) {
+                        retriever.setDataSource(afd.fileDescriptor, afd.startOffset, afd.declaredLength)
+                    } else {
+                        retriever.setDataSource(afd.fileDescriptor)
+                    }
+                    true
+                } ?: false
+            }.getOrDefault(false)
         }
 
         private fun extractFromAudioUri(
             context: Context,
             uri: Uri,
         ): Bitmap? {
-            val retriever = MediaMetadataRetriever()
-            try {
-                if (uri.scheme == "file" && !uri.path.isNullOrBlank()) {
-                    retriever.setDataSource(uri.path)
-                } else {
-                    retriever.setDataSource(context, uri)
-                }
-
-                retriever.embeddedPicture?.let { artBytes ->
-                    decodeSampledBitmap(artBytes, 512, 512)?.let { return it }
-                }
-            } catch (_: Exception) {
-            } finally {
-                runCatching { retriever.release() }
-            }
+            extractEmbeddedPictureBitmap(context, uri)?.let { return it }
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 runCatching {
-                    context.contentResolver.loadThumbnail(uri, Size(512, 512), null)
+                    context.contentResolver.loadThumbnail(uri, Size(1024, 1024), null)
                 }.getOrNull()?.let { return it }
             }
 
@@ -154,10 +216,32 @@ class LocalMediaArtworkFetcher(
                     DocumentsContract.getDocumentThumbnail(
                         context.contentResolver,
                         uri,
-                        Point(512, 512),
+                        Point(1024, 1024),
                         null,
                     )
                 }.getOrNull()?.let { return it }
+            }
+
+            if (uri.authority == "media" && uri.path?.contains("/audio/") == true) {
+                val albumId = runCatching {
+                    context.contentResolver.query(
+                        uri,
+                        arrayOf(MediaStore.Audio.Media.ALBUM_ID),
+                        null,
+                        null,
+                        null,
+                    )?.use { c ->
+                        if (c.moveToFirst()) c.getLong(0) else -1L
+                    }
+                }.getOrNull() ?: -1L
+                if (albumId > 0L) {
+                    val albumArtUri = "content://media/external/audio/albumart/$albumId".toUri()
+                    runCatching {
+                        context.contentResolver.openInputStream(albumArtUri)?.use { stream ->
+                            BitmapFactory.decodeStream(stream)
+                        }
+                    }.getOrNull()?.let { return it }
+                }
             }
 
             return null

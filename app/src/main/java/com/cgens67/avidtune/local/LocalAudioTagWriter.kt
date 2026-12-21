@@ -61,16 +61,27 @@ object LocalAudioTagWriter {
 
     suspend fun loadEmbeddedArtwork(context: Context, uri: Uri): ByteArray? =
         withContext(Dispatchers.IO) {
+            val cleanUri = stripArtworkVersion(uri)
             val retriever = MediaMetadataRetriever()
             try {
-                if (uri.scheme.equals("file", ignoreCase = true) && !uri.path.isNullOrBlank()) {
-                    retriever.setDataSource(uri.path)
+                val ready = if (cleanUri.scheme.equals("file", ignoreCase = true) && !cleanUri.path.isNullOrBlank()) {
+                    runCatching { retriever.setDataSource(cleanUri.path) }.isSuccess
                 } else {
-                    retriever.setDataSource(context, uri)
+                    runCatching { retriever.setDataSource(context, cleanUri) }.isSuccess ||
+                        runCatching {
+                            context.contentResolver.openAssetFileDescriptor(cleanUri, "r")?.use { afd ->
+                                if (afd.declaredLength >= 0L) {
+                                    retriever.setDataSource(afd.fileDescriptor, afd.startOffset, afd.declaredLength)
+                                } else {
+                                    retriever.setDataSource(afd.fileDescriptor)
+                                }
+                                true
+                            } ?: false
+                        }.getOrDefault(false)
                 }
-                retriever.embeddedPicture
+                if (ready) retriever.embeddedPicture else null
             } catch (e: Exception) {
-                Timber.d(e, "Failed reading embedded cover art for $uri")
+                Timber.d(e, "Failed reading embedded cover art for $cleanUri")
                 null
             } finally {
                 runCatching { retriever.release() }
@@ -79,9 +90,10 @@ object LocalAudioTagWriter {
 
     suspend fun detectFormatLabel(context: Context, uri: Uri): String =
         withContext(Dispatchers.IO) {
+            val cleanUri = stripArtworkVersion(uri)
             val header = ByteArray(12)
             val got = runCatching {
-                openInputStream(context, uri)?.use { it.read(header) } ?: 0
+                openInputStream(context, cleanUri)?.use { it.read(header) } ?: 0
             }.getOrDefault(0)
             if (got >= 4) {
                 when (detectContainer(header, got)) {
@@ -90,7 +102,7 @@ object LocalAudioTagWriter {
                     Container.MP4 -> "M4A / MP4"
                     Container.OGG -> "OGG / Opus"
                     Container.UNSUPPORTED -> {
-                        val mime = runCatching { context.contentResolver.getType(uri) }.getOrNull().orEmpty()
+                        val mime = runCatching { context.contentResolver.getType(cleanUri) }.getOrNull().orEmpty()
                         LocalAudioTagReader.inferCodecFromMime(mime) ?: "Audio"
                     }
                 }
@@ -105,8 +117,9 @@ object LocalAudioTagWriter {
         tags: EditableAudioTags,
     ): TagWriteResult = withContext(Dispatchers.IO) {
         val appContext = context.applicationContext
+        val cleanUri = stripArtworkVersion(uri)
         try {
-            val originalBytes = readAllBytes(appContext, uri)
+            val originalBytes = readAllBytes(appContext, cleanUri)
                 ?: return@withContext TagWriteResult.Failure("Unable to read audio file")
             if (originalBytes.size < 16) {
                 return@withContext TagWriteResult.Failure("Audio file is empty or corrupted")
@@ -119,34 +132,34 @@ object LocalAudioTagWriter {
                 Container.MP4 -> writeMp4Tags(originalBytes, tags)
                 Container.OGG -> writeOggTags(originalBytes, tags)
                 Container.UNSUPPORTED -> {
-                    val mime = runCatching { appContext.contentResolver.getType(uri) }.getOrNull().orEmpty()
+                    val mime = runCatching { appContext.contentResolver.getType(cleanUri) }.getOrNull().orEmpty()
                     val label = LocalAudioTagReader.inferCodecFromMime(mime) ?: "Unknown"
                     return@withContext TagWriteResult.UnsupportedFormat(label)
                 }
             }
 
             // Write back via direct file or Scoped Storage ContentResolver.
-            val writeOutcome = writeAllBytes(appContext, uri, updatedBytes)
+            val writeOutcome = writeAllBytes(appContext, cleanUri, updatedBytes)
             if (writeOutcome !is TagWriteResult.Success) {
                 return@withContext writeOutcome
             }
 
             // Update MediaStore row metadata where supported & trigger rescan.
-            updateMediaStoreAndRescan(appContext, uri, tags)
+            updateMediaStoreAndRescan(appContext, cleanUri, tags)
 
-            // Evict Coil memory/disk cache so updated cover art shows immediately.
-            evictArtworkCaches(appContext, uri)
+            // Evict Coil memory/disk cache & extracted color palette cache so updated cover art shows immediately.
+            evictArtworkCaches(appContext, cleanUri)
 
             TagWriteResult.Success
         } catch (e: SecurityException) {
-            val sender = extractPermissionSender(appContext, uri, e)
+            val sender = extractPermissionSender(appContext, cleanUri, e)
             if (sender != null) {
                 TagWriteResult.PermissionRequired(sender)
             } else {
                 TagWriteResult.Failure(e.message ?: "Write permission denied")
             }
         } catch (e: Exception) {
-            Timber.e(e, "Failed writing audio tags for $uri")
+            Timber.e(e, "Failed writing audio tags for $cleanUri")
             TagWriteResult.Failure(e.message ?: "Failed writing metadata tags")
         }
     }
@@ -1030,12 +1043,30 @@ object LocalAudioTagWriter {
         }
     }
 
+    @OptIn(coil.annotation.ExperimentalCoilApi::class)
     private fun evictArtworkCaches(context: Context, uri: Uri) {
         runCatching {
+            com.cgens67.avidtune.ui.theme.PlayerColorExtractor.clear()
             val loader = context.imageLoader
             val keyStr = uri.toString()
             loader.memoryCache?.clear()
             loader.diskCache?.remove(keyStr)
+            if (uri.authority == "media" && uri.path?.contains("/audio/") == true) {
+                val albumId = runCatching {
+                    context.contentResolver.query(
+                        uri,
+                        arrayOf(MediaStore.Audio.Media.ALBUM_ID),
+                        null,
+                        null,
+                        null,
+                    )?.use { c ->
+                        if (c.moveToFirst()) c.getLong(0) else -1L
+                    }
+                }.getOrNull() ?: -1L
+                if (albumId > 0L) {
+                    loader.diskCache?.remove("content://media/external/audio/albumart/$albumId")
+                }
+            }
         }
     }
 

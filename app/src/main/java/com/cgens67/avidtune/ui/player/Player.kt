@@ -286,11 +286,12 @@ fun BottomSheetPlayer(
 
     val sliderStyle by rememberEnumPreference(SliderStyleKey, SliderStyle.SQUIGGLY)
 
-    var position by rememberSaveable(playbackState) {
-        mutableLongStateOf(playerConnection.player.currentPosition)
+    var position by rememberSaveable(playbackState, mediaMetadata?.id) {
+        mutableLongStateOf(playerConnection.player.currentPosition.coerceAtLeast(0L))
     }
-    var duration by rememberSaveable(playbackState) {
-        mutableLongStateOf(playerConnection.player.duration)
+    var duration by rememberSaveable(playbackState, mediaMetadata?.id) {
+        val raw = playerConnection.player.duration
+        mutableLongStateOf(if (raw == C.TIME_UNSET || raw < 0L) 0L else raw)
     }
     var sliderPosition by remember {
         mutableStateOf<Long?>(null)
