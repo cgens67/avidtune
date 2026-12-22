@@ -64,6 +64,7 @@ import com.cgens67.avidtune.db.entities.Song
 import com.cgens67.avidtune.extensions.toMediaItem
 import com.cgens67.avidtune.playback.ExoDownloadService
 import com.cgens67.avidtune.playback.queues.YouTubeAlbumRadio
+import com.cgens67.avidtune.ui.component.AlbumArtistsDialog
 import com.cgens67.avidtune.ui.component.ListDialog
 import com.cgens67.avidtune.ui.component.ListItem
 import com.cgens67.avidtune.ui.component.SongListItem
@@ -72,6 +73,8 @@ import com.cgens67.avidtune.ui.component.MenuItemData
 import com.cgens67.avidtune.ui.component.MenuGroup
 import com.cgens67.avidtune.ui.component.NewAction
 import com.cgens67.avidtune.ui.component.NewActionGrid
+import com.cgens67.avidtune.ui.component.extractAlbumTrackArtists
+import com.cgens67.avidtune.ui.component.isVariousArtistsName
 import com.cgens67.avidtune.utils.reportException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -92,9 +95,12 @@ fun ColumnScope.YouTubeAlbumMenu(
     val album by database.albumWithSongs(albumItem.id).collectAsState(initial = null)
     val coroutineScope = rememberCoroutineScope()
 
+    var isFetchingAlbum by remember { mutableStateOf(false) }
+
     LaunchedEffect(Unit) {
-        database.album(albumItem.id).collect { album ->
-            if (album == null) {
+        database.album(albumItem.id).collect { existingAlbum ->
+            if (existingAlbum == null) {
+                isFetchingAlbum = true
                 YouTube
                     .album(albumItem.id)
                     .onSuccess { albumPage ->
@@ -104,6 +110,7 @@ fun ColumnScope.YouTubeAlbumMenu(
                     }.onFailure {
                         reportException(it)
                     }
+                isFetchingAlbum = false
             }
         }
     }
@@ -192,6 +199,20 @@ fun ColumnScope.YouTubeAlbumMenu(
         mutableStateOf(false)
     }
 
+    var showAlbumArtistsDialog by rememberSaveable {
+        mutableStateOf(false)
+    }
+
+    val variousArtistsLabel = stringResource(R.string.various_artists)
+    val albumSongs = album?.songs.orEmpty()
+    val albumTrackArtists = remember(albumSongs, albumItem.title, variousArtistsLabel) {
+        extractAlbumTrackArtists(
+            songs = albumSongs,
+            albumTitle = albumItem.title,
+            localizedVariousLabel = variousArtistsLabel,
+        )
+    }
+
     if (showSelectArtistDialog) {
         ListDialog(
             onDismiss = { showSelectArtistDialog = false },
@@ -206,9 +227,14 @@ fun ColumnScope.YouTubeAlbumMenu(
                         Modifier
                             .height(ListItemHeight)
                             .clickable {
-                                navController.navigate("artist/${artist.id}")
-                                showSelectArtistDialog = false
-                                onDismiss()
+                                if (isVariousArtistsName(artist.name, variousArtistsLabel)) {
+                                    showSelectArtistDialog = false
+                                    showAlbumArtistsDialog = true
+                                } else {
+                                    navController.navigate("artist/${artist.id}")
+                                    showSelectArtistDialog = false
+                                    onDismiss()
+                                }
                             }
                             .padding(horizontal = 12.dp),
                 ) {
@@ -231,6 +257,22 @@ fun ColumnScope.YouTubeAlbumMenu(
                 }
             }
         }
+    }
+
+    if (showAlbumArtistsDialog) {
+        AlbumArtistsDialog(
+            artists = albumTrackArtists,
+            albumTitle = albumItem.title,
+            isLoading = isFetchingAlbum && albumSongs.isEmpty(),
+            onArtistClick = { entry ->
+                showAlbumArtistsDialog = false
+                onDismiss()
+                if (entry.id.isNotBlank()) {
+                    navController.navigate("artist/${entry.id}")
+                }
+            },
+            onDismiss = { showAlbumArtistsDialog = false },
+        )
     }
 
     YouTubeListItem(
@@ -327,15 +369,23 @@ fun ColumnScope.YouTubeAlbumMenu(
         }
 
         // Grupo: Ver artista
-        albumItem.artists?.let { artists ->
+        val listedArtists = albumItem.artists.orEmpty()
+        if (listedArtists.isNotEmpty() || albumTrackArtists.isNotEmpty()) {
+            val nonVariousArtists = listedArtists.filterNot { isVariousArtistsName(it.name, variousArtistsLabel) }
+            val hasOnlyVariousArtists = listedArtists.isNotEmpty() && nonVariousArtists.isEmpty()
             item {
                 MenuGroup(
                     items = listOf(
                         MenuItemData(
                             title = { Text(text = stringResource(R.string.view_artist)) },
                             description = {
+                                val descriptionText = when {
+                                    listedArtists.isNotEmpty() -> listedArtists.joinToString { it.name }
+                                    albumTrackArtists.size == 1 -> albumTrackArtists[0].name
+                                    else -> variousArtistsLabel
+                                }
                                 Text(
-                                    text = artists.joinToString { it.name },
+                                    text = descriptionText,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -348,11 +398,22 @@ fun ColumnScope.YouTubeAlbumMenu(
                                 )
                             },
                             onClick = {
-                                if (artists.size == 1) {
-                                    navController.navigate("artist/${artists[0].id}")
-                                    onDismiss()
-                                } else {
-                                    showSelectArtistDialog = true
+                                when {
+                                    listedArtists.size == 1 && !hasOnlyVariousArtists -> {
+                                        val singleId = listedArtists[0].id
+                                        if (!singleId.isNullOrBlank()) {
+                                            navController.navigate("artist/$singleId")
+                                            onDismiss()
+                                        } else {
+                                            showAlbumArtistsDialog = true
+                                        }
+                                    }
+                                    hasOnlyVariousArtists || listedArtists.isEmpty() -> {
+                                        showAlbumArtistsDialog = true
+                                    }
+                                    else -> {
+                                        showSelectArtistDialog = true
+                                    }
                                 }
                             }
                         )

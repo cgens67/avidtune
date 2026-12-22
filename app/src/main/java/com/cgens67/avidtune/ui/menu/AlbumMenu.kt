@@ -72,6 +72,7 @@ import com.cgens67.avidtune.db.entities.Album
 import com.cgens67.avidtune.db.entities.Song
 import com.cgens67.avidtune.extensions.toMediaItem
 import com.cgens67.avidtune.playback.ExoDownloadService
+import com.cgens67.avidtune.ui.component.AlbumArtistsDialog
 import com.cgens67.avidtune.ui.component.AlbumListItem
 import com.cgens67.avidtune.ui.component.ListDialog
 import com.cgens67.avidtune.ui.component.ListItem
@@ -80,6 +81,8 @@ import com.cgens67.avidtune.ui.component.MenuItemData
 import com.cgens67.avidtune.ui.component.MenuGroup
 import com.cgens67.avidtune.ui.component.NewAction
 import com.cgens67.avidtune.ui.component.NewActionGrid
+import com.cgens67.avidtune.ui.component.extractAlbumTrackArtists
+import com.cgens67.avidtune.ui.component.isVariousArtistsName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
@@ -147,6 +150,19 @@ fun ColumnScope.AlbumMenu(
 
     var showSelectArtistDialog by rememberSaveable {
         mutableStateOf(false)
+    }
+
+    var showAlbumArtistsDialog by rememberSaveable {
+        mutableStateOf(false)
+    }
+
+    val variousArtistsLabel = stringResource(R.string.various_artists)
+    val albumTrackArtists = remember(songs, album.album.title, variousArtistsLabel) {
+        extractAlbumTrackArtists(
+            songs = songs,
+            albumTitle = album.album.title,
+            localizedVariousLabel = variousArtistsLabel,
+        )
     }
 
     var showErrorPlaylistAddDialog by rememberSaveable {
@@ -218,9 +234,14 @@ fun ColumnScope.AlbumMenu(
                         Modifier
                             .height(ListItemHeight)
                             .clickable {
-                                navController.navigate("artist/${artist.id}")
-                                showSelectArtistDialog = false
-                                onDismiss()
+                                if (isVariousArtistsName(artist.name, variousArtistsLabel)) {
+                                    showSelectArtistDialog = false
+                                    showAlbumArtistsDialog = true
+                                } else {
+                                    navController.navigate("artist/${artist.id}")
+                                    showSelectArtistDialog = false
+                                    onDismiss()
+                                }
                             }
                             .padding(horizontal = 12.dp),
                 ) {
@@ -251,6 +272,21 @@ fun ColumnScope.AlbumMenu(
                 }
             }
         }
+    }
+
+    if (showAlbumArtistsDialog) {
+        AlbumArtistsDialog(
+            artists = albumTrackArtists,
+            albumTitle = album.album.title,
+            onArtistClick = { entry ->
+                showAlbumArtistsDialog = false
+                onDismiss()
+                if (entry.id.isNotBlank()) {
+                    navController.navigate("artist/${entry.id}")
+                }
+            },
+            onDismiss = { showAlbumArtistsDialog = false },
+        )
     }
 
     AlbumListItem(
@@ -351,36 +387,51 @@ fun ColumnScope.AlbumMenu(
         }
 
         // Grupo: Ver artista
-        item {
-            MenuGroup(
-                items = listOf(
-                    MenuItemData(
-                        title = { Text(text = stringResource(R.string.view_artist)) },
-                        description = {
-                            Text(
-                                text = album.artists.joinToString { it.name },
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        icon = {
-                            Icon(
-                                painter = painterResource(R.drawable.artist),
-                                contentDescription = null,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        },
-                        onClick = {
-                            if (album.artists.size == 1) {
-                                navController.navigate("artist/${album.artists[0].id}")
-                                onDismiss()
-                            } else {
-                                showSelectArtistDialog = true
+        if (album.artists.isNotEmpty() || albumTrackArtists.isNotEmpty()) {
+            val nonVariousArtists = album.artists.filterNot { isVariousArtistsName(it.name, variousArtistsLabel) }
+            val hasOnlyVariousArtists = album.artists.isNotEmpty() && nonVariousArtists.isEmpty()
+            item {
+                MenuGroup(
+                    items = listOf(
+                        MenuItemData(
+                            title = { Text(text = stringResource(R.string.view_artist)) },
+                            description = {
+                                val descriptionText = when {
+                                    album.artists.isNotEmpty() -> album.artists.joinToString { it.name }
+                                    albumTrackArtists.size == 1 -> albumTrackArtists[0].name
+                                    else -> variousArtistsLabel
+                                }
+                                Text(
+                                    text = descriptionText,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            icon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.artist),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            },
+                            onClick = {
+                                when {
+                                    album.artists.size == 1 && !hasOnlyVariousArtists -> {
+                                        navController.navigate("artist/${album.artists[0].id}")
+                                        onDismiss()
+                                    }
+                                    hasOnlyVariousArtists || album.artists.isEmpty() -> {
+                                        showAlbumArtistsDialog = true
+                                    }
+                                    else -> {
+                                        showSelectArtistDialog = true
+                                    }
+                                }
                             }
-                        }
+                        )
                     )
                 )
-            )
+            }
         }
 
         item { Spacer(modifier = Modifier.height(12.dp)) }

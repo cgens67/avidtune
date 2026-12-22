@@ -154,11 +154,14 @@ import com.cgens67.avidtune.db.entities.AlbumWithSongs
 import com.cgens67.avidtune.extensions.togglePlayPause
 import com.cgens67.avidtune.playback.ExoDownloadService
 import com.cgens67.avidtune.playback.queues.LocalAlbumRadio
+import com.cgens67.avidtune.ui.component.AlbumArtistsDialog
 import com.cgens67.avidtune.ui.component.AppConfig
 import com.cgens67.avidtune.ui.component.LocalMenuState
 import com.cgens67.avidtune.ui.component.NavigationTitle
 import com.cgens67.avidtune.ui.component.SongListItem
 import com.cgens67.avidtune.ui.component.YouTubeGridItem
+import com.cgens67.avidtune.ui.component.extractAlbumTrackArtists
+import com.cgens67.avidtune.ui.component.isVariousArtistsName
 import com.cgens67.avidtune.ui.component.shimmer.ShimmerHost
 import com.cgens67.avidtune.ui.menu.AlbumMenu
 import com.cgens67.avidtune.ui.menu.SelectionSongMenu
@@ -1320,6 +1323,30 @@ private fun AlbumHeaderContent(
         }
 
         // Artists
+        val variousArtistsLabel = stringResource(R.string.various_artists)
+        val albumTrackArtists = remember(albumData.songs, albumData.album.title, variousArtistsLabel) {
+            extractAlbumTrackArtists(
+                songs = albumData.songs,
+                albumTitle = albumData.album.title,
+                localizedVariousLabel = variousArtistsLabel,
+            )
+        }
+        var showAlbumArtistsDialog by rememberSaveable { mutableStateOf(false) }
+
+        if (showAlbumArtistsDialog) {
+            AlbumArtistsDialog(
+                artists = albumTrackArtists,
+                albumTitle = albumData.album.title,
+                onArtistClick = { entry ->
+                    showAlbumArtistsDialog = false
+                    if (entry.id.isNotBlank()) {
+                        navController.navigate("artist/${entry.id}")
+                    }
+                },
+                onDismiss = { showAlbumArtistsDialog = false },
+            )
+        }
+
         val fallbackLeadArtists = remember(albumData.artists, albumData.songs) {
             if (albumData.artists.isNotEmpty()) {
                 emptyList()
@@ -1337,29 +1364,53 @@ private fun AlbumHeaderContent(
             emptyList()
         }
         val showFallbackVariousArtists = displayArtists.isEmpty() && fallbackLeadArtists.size > 1
-        val variousArtistsLabel = stringResource(R.string.various_artists)
-        val hasClickableArtist = displayArtists.any { artist ->
-            artist.id.isNotBlank() && !(artist.isLocalArtist && artist.name.equals("Various Artists", ignoreCase = true))
+        val canOpenVariousPicker = albumTrackArtists.isNotEmpty()
+        val hasClickableArtist = if (showFallbackVariousArtists) {
+            canOpenVariousPicker
+        } else {
+            displayArtists.any { artist ->
+                val isVarious = isVariousArtistsName(artist.name, variousArtistsLabel)
+                if (isVarious) canOpenVariousPicker else artist.id.isNotBlank()
+            }
         }
 
         if (displayArtists.isNotEmpty() || showFallbackVariousArtists) {
             Text(
                 text = buildAnnotatedString {
                     if (showFallbackVariousArtists) {
-                        append(variousArtistsLabel)
+                        if (canOpenVariousPicker) {
+                            val link = LinkAnnotation.Clickable("various_artists") {
+                                showAlbumArtistsDialog = true
+                            }
+                            withLink(link) {
+                                append(variousArtistsLabel)
+                            }
+                        } else {
+                            append(variousArtistsLabel)
+                        }
                     } else {
                         displayArtists.fastForEachIndexed { index, artist ->
-                            val isSyntheticVarious = artist.isLocalArtist &&
-                                artist.name.equals("Various Artists", ignoreCase = true)
-                            if (artist.id.isNotBlank() && !isSyntheticVarious) {
-                                val link = LinkAnnotation.Clickable(artist.id) {
-                                    navController.navigate("artist/${artist.id}")
+                            val isVarious = isVariousArtistsName(artist.name, variousArtistsLabel)
+                            when {
+                                isVarious && canOpenVariousPicker -> {
+                                    val link = LinkAnnotation.Clickable("various_artists_${artist.id}") {
+                                        showAlbumArtistsDialog = true
+                                    }
+                                    withLink(link) {
+                                        append(artist.name)
+                                    }
                                 }
-                                withLink(link) {
+                                !isVarious && artist.id.isNotBlank() -> {
+                                    val link = LinkAnnotation.Clickable(artist.id) {
+                                        navController.navigate("artist/${artist.id}")
+                                    }
+                                    withLink(link) {
+                                        append(artist.name)
+                                    }
+                                }
+                                else -> {
                                     append(artist.name)
                                 }
-                            } else {
-                                append(artist.name)
                             }
                             if (index != displayArtists.lastIndex) {
                                 append(", ")
@@ -1378,6 +1429,7 @@ private fun AlbumHeaderContent(
                 modifier = Modifier
                     .padding(horizontal = horizontalPadding)
                     .padding(top = 4.dp)
+                    .testTag("album_artists_text")
             )
         }
 

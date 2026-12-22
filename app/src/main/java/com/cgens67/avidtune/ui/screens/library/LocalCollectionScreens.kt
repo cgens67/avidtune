@@ -107,8 +107,11 @@ import com.cgens67.avidtune.local.LocalMediaManager
 import com.cgens67.avidtune.local.localAlbumRoute
 import com.cgens67.avidtune.local.localArtistRoute
 import com.cgens67.avidtune.playback.queues.ListQueue
+import com.cgens67.avidtune.ui.component.AlbumArtistsDialog
+import com.cgens67.avidtune.ui.component.AlbumTrackArtistEntry
 import com.cgens67.avidtune.ui.component.IconButton as AppIconButton
 import com.cgens67.avidtune.ui.component.LocalBottomSheetPageState
+import com.cgens67.avidtune.ui.component.isVariousArtistsName
 import com.cgens67.avidtune.ui.menu.ShowMediaInfo
 import com.cgens67.avidtune.ui.screens.settings.formatStorageSize
 import com.cgens67.avidtune.ui.utils.backToMain
@@ -585,11 +588,50 @@ fun LocalAlbumScreen(
             )
     }
 
+    val variousArtistsLabel = stringResource(R.string.various_artists)
     val albumArtists = remember(tracks) {
         tracks.flatMap { track ->
             val preferred = track.albumArtist.ifBlank { track.artist }
             splitLocalArtistTokens(preferred)
         }.distinctBy { it.lowercase() }
+    }
+    val localTrackArtists = remember(tracks, variousArtistsLabel) {
+        val counts = LinkedHashMap<String, Pair<String, Int>>()
+        for (track in tracks) {
+            val seenInTrack = HashSet<String>()
+            for (rawName in splitLocalArtistTokens(track.artist)) {
+                val clean = rawName.trim()
+                if (clean.isEmpty() || isVariousArtistsName(clean, variousArtistsLabel)) continue
+                val key = clean.lowercase()
+                if (seenInTrack.add(key)) {
+                    val prev = counts[key]
+                    counts[key] = if (prev == null) clean to 1 else prev.first to (prev.second + 1)
+                }
+            }
+        }
+        counts.entries.map { (key, value) ->
+            AlbumTrackArtistEntry(
+                id = key,
+                name = value.first,
+                thumbnailUrl = null,
+                trackCount = value.second,
+            )
+        }
+    }
+    var showLocalAlbumArtistsDialog by rememberSaveable { mutableStateOf(false) }
+
+    if (showLocalAlbumArtistsDialog) {
+        AlbumArtistsDialog(
+            artists = localTrackArtists,
+            albumTitle = albumName,
+            onArtistClick = { entry ->
+                showLocalAlbumArtistsDialog = false
+                if (entry.name.isNotBlank()) {
+                    navController.navigate(localArtistRoute(entry.name))
+                }
+            },
+            onDismiss = { showLocalAlbumArtistsDialog = false },
+        )
     }
 
     val playAlbumAt: (Int, Boolean) -> Unit = remember(tracks, playerConnection, albumName) {
@@ -726,8 +768,15 @@ fun LocalAlbumScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     albumArtists.forEach { artistName ->
+                                        val isVarious = isVariousArtistsName(artistName, variousArtistsLabel)
                                         Surface(
-                                            onClick = { navController.navigate(localArtistRoute(artistName)) },
+                                            onClick = {
+                                                if (isVarious && localTrackArtists.isNotEmpty()) {
+                                                    showLocalAlbumArtistsDialog = true
+                                                } else if (!isVarious) {
+                                                    navController.navigate(localArtistRoute(artistName))
+                                                }
+                                            },
                                             shape = CircleShape,
                                             color = MaterialTheme.colorScheme.secondaryContainer,
                                         ) {
