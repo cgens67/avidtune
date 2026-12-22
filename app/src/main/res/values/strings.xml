@@ -2252,10 +2252,24 @@
     <string name="repair_mode_status_pending">Waiting</string>
     <string name="repair_mode_status_running">In progress</string>
     <string name="repair_mode_status_done">Done</string>
+    <string name="repair_mode_status_skipped">Skipped</string>
     <string name="repair_mode_status_warning">Warning</string>
     <string name="repair_mode_github_short">GitHub</string>
     <string name="repair_mode_state_expanded">Expanded</string>
     <string name="repair_mode_state_collapsed">Collapsed</string>
     <string name="repair_mode_show_log">Show log details</string>
     <string name="repair_mode_hide_log">Hide log details</string>
+    <string name="repair_mode_select_all">Select all</string>
+    <string name="repair_mode_select_one_hint">Select at least one option to run repair.</string>
+    <string name="repair_mode_selected_count">%1$d of %2$d selected</string>
+    <string name="repair_mode_refresh_urls_desc">Fixes expired links and playback errors</string>
+    <string name="repair_mode_refresh_chunks_desc">Temporary streaming cache (downloads stay safe)</string>
+    <string name="repair_mode_refresh_formats_desc">Re-fetches codec &amp; bitrate info on play</string>
+    <string name="repair_mode_refresh_artwork_desc">Thumbnails, animated covers &amp; artist canvas</string>
+    <string name="repair_mode_refresh_temp_desc">Video cache, export temp &amp; update metadata</string>
+    <string name="repair_mode_audio_mode_broken">Broken only</string>
+    <string name="repair_mode_audio_mode_all">All streams</string>
+    <string name="repair_mode_audio_mode_broken_hint">Removes empty or partial streams; keeps intact cached audio.</string>
+    <string name="repair_mode_audio_mode_all_hint">Clears every temporary stream to also fix corrupted complete audio.</string>
+    <string name="repair_mode_stat_kept">Kept intact</string>
 </resources>

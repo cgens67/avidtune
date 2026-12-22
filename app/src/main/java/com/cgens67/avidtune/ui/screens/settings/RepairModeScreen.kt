@@ -48,11 +48,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -71,6 +73,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.VerticalDivider
@@ -94,6 +98,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -117,7 +122,9 @@ import com.cgens67.avidtune.R
 import com.cgens67.avidtune.rememberAppSystemBarsInsets
 import com.cgens67.avidtune.ui.component.IconButton as AppIconButton
 import com.cgens67.avidtune.ui.utils.backToMain
+import com.cgens67.avidtune.utils.AudioCacheRepairMode
 import com.cgens67.avidtune.utils.RepairModeManager
+import com.cgens67.avidtune.utils.RepairOptions
 import com.cgens67.avidtune.utils.RepairResult
 import com.cgens67.avidtune.utils.RepairStepId
 import com.cgens67.avidtune.utils.RepairStepState
@@ -144,14 +151,6 @@ private object RepairShapes {
 private data class RepairInfoRow(
     @DrawableRes val iconRes: Int,
     @StringRes val labelRes: Int,
-)
-
-private val RefreshRows = listOf(
-    RepairInfoRow(R.drawable.link, R.string.repair_mode_refresh_urls),
-    RepairInfoRow(R.drawable.music_note, R.string.repair_mode_refresh_chunks),
-    RepairInfoRow(R.drawable.cached, R.string.repair_mode_refresh_formats),
-    RepairInfoRow(R.drawable.image, R.string.repair_mode_refresh_artwork),
-    RepairInfoRow(R.drawable.update, R.string.repair_mode_refresh_temp),
 )
 
 private val KeptSafeRows = listOf(
@@ -225,6 +224,7 @@ fun RepairModeScreen(
     val reducedMotion = rememberReducedMotion()
 
     var screenState by remember { mutableStateOf<RepairScreenState>(RepairScreenState.Ready) }
+    var repairOptions by remember { mutableStateOf(RepairOptions()) }
     var savedLogs by remember { mutableStateOf<List<SavedRepairLog>>(emptyList()) }
     var expandedLogName by remember { mutableStateOf<String?>(null) }
     var showClearAllDialog by remember { mutableStateOf(false) }
@@ -258,26 +258,30 @@ fun RepairModeScreen(
     }
 
     val startRepair: () -> Unit = {
-        screenState = RepairScreenState.Running(
-            steps = RepairStepId.entries.map { RepairStepState(it) },
-            progress = 0.05f,
-        )
-        coroutineScope.launch {
-            val result = RepairModeManager.runRepair(
-                context = context,
-                service = service,
-                downloadUtil = downloadUtil,
-                playerCache = playerCache,
-                database = database,
-                onProgress = { steps, fraction ->
-                    screenState = RepairScreenState.Running(
-                        steps = steps,
-                        progress = fraction,
-                    )
-                },
+        val optionsSnapshot = repairOptions
+        if (optionsSnapshot.hasAnySelected) {
+            screenState = RepairScreenState.Running(
+                steps = RepairStepId.entries.map { RepairStepState(it) },
+                progress = 0.05f,
             )
-            refreshSavedLogs(true)
-            screenState = RepairScreenState.Complete(result)
+            coroutineScope.launch {
+                val result = RepairModeManager.runRepair(
+                    context = context,
+                    service = service,
+                    downloadUtil = downloadUtil,
+                    playerCache = playerCache,
+                    database = database,
+                    options = optionsSnapshot,
+                    onProgress = { steps, fraction ->
+                        screenState = RepairScreenState.Running(
+                            steps = steps,
+                            progress = fraction,
+                        )
+                    },
+                )
+                refreshSavedLogs(true)
+                screenState = RepairScreenState.Complete(result)
+            }
         }
     }
 
@@ -357,8 +361,10 @@ fun RepairModeScreen(
                     ) {
                         repairFlowContent(
                             state = screenState,
+                            options = repairOptions,
                             reducedMotion = reducedMotion,
                             numberFormat = numberFormat,
+                            onOptionsChange = { repairOptions = it },
                             onStartRepair = startRepair,
                             onDone = { navController.navigateUp() },
                         )
@@ -403,8 +409,10 @@ fun RepairModeScreen(
                     ) {
                         repairFlowContent(
                             state = screenState,
+                            options = repairOptions,
                             reducedMotion = reducedMotion,
                             numberFormat = numberFormat,
+                            onOptionsChange = { repairOptions = it },
                             onStartRepair = startRepair,
                             onDone = { navController.navigateUp() },
                         )
@@ -442,8 +450,10 @@ fun RepairModeScreen(
 
 private fun LazyListScope.repairFlowContent(
     state: RepairScreenState,
+    options: RepairOptions,
     reducedMotion: Boolean,
     numberFormat: NumberFormat,
+    onOptionsChange: (RepairOptions) -> Unit,
     onStartRepair: () -> Unit,
     onDone: () -> Unit,
 ) {
@@ -470,15 +480,15 @@ private fun LazyListScope.repairFlowContent(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(20.dp),
                     ) {
-                        ReadyHeroSection(onStartRepair = onStartRepair)
+                        ReadyHeroSection(
+                            options = options,
+                            onStartRepair = onStartRepair,
+                        )
 
-                        SegmentedInfoGroup(
-                            title = stringResource(R.string.repair_mode_will_refresh),
-                            headerShape = MaterialShapes.Cookie4Sided.toShape(),
-                            headerIconRes = R.drawable.cached,
-                            iconContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            iconTintColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            rows = RefreshRows,
+                        SelectableRefreshGroup(
+                            options = options,
+                            reducedMotion = reducedMotion,
+                            onOptionsChange = onOptionsChange,
                         )
 
                         SegmentedInfoGroup(
@@ -515,7 +525,10 @@ private fun LazyListScope.repairFlowContent(
 }
 
 @Composable
-private fun ReadyHeroSection(onStartRepair: () -> Unit) {
+private fun ReadyHeroSection(
+    options: RepairOptions,
+    onStartRepair: () -> Unit,
+) {
     val cookie9 = MaterialShapes.Cookie9Sided.toShape()
 
     // Uses surfaceContainerHigh so it remains clearly elevated even in Pure Black AMOLED mode.
@@ -591,6 +604,7 @@ private fun ReadyHeroSection(onStartRepair: () -> Unit) {
 
             Button(
                 onClick = onStartRepair,
+                enabled = options.hasAnySelected,
                 shapes = ButtonDefaults.shapes(
                     shape = CircleShape,
                     pressedShape = RoundedCornerShape(RepairShapes.ButtonPressed),
@@ -611,6 +625,335 @@ private fun ReadyHeroSection(onStartRepair: () -> Unit) {
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
+            }
+
+            if (!options.hasAnySelected) {
+                Text(
+                    text = stringResource(R.string.repair_mode_select_one_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SelectableRefreshGroup(
+    options: RepairOptions,
+    reducedMotion: Boolean,
+    onOptionsChange: (RepairOptions) -> Unit,
+) {
+    val totalCount = 5
+    val allSelected = options.selectedCount == totalCount
+    val sizeSpec = MaterialTheme.motionScheme.defaultSpatialSpec<androidx.compose.ui.unit.IntSize>()
+    val effectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { heading() },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(MaterialShapes.Cookie4Sided.toShape())
+                        .background(MaterialTheme.colorScheme.secondaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.cached),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+                Column {
+                    Text(
+                        text = stringResource(R.string.repair_mode_will_refresh),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = stringResource(
+                            R.string.repair_mode_selected_count,
+                            options.selectedCount,
+                            totalCount,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            if (!allSelected) {
+                TextButton(
+                    onClick = {
+                        onOptionsChange(
+                            options.copy(
+                                resetStreamUrls = true,
+                                clearAudioCache = true,
+                                refreshFormatData = true,
+                                clearImageAndArtworkCache = true,
+                                clearTempCaches = true,
+                            ),
+                        )
+                    },
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("repair_mode_select_all_button"),
+                ) {
+                    Text(text = stringResource(R.string.repair_mode_select_all))
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(RepairShapes.RowGap),
+        ) {
+            SelectableRepairOptionRow(
+                iconRes = R.drawable.link,
+                title = stringResource(R.string.repair_mode_refresh_urls),
+                subtitle = stringResource(R.string.repair_mode_refresh_urls_desc),
+                checked = options.resetStreamUrls,
+                shape = segmentedShape(0, totalCount),
+                testTag = "repair_option_urls",
+                onCheckedChange = { onOptionsChange(options.copy(resetStreamUrls = it)) },
+            )
+
+            SelectableRepairOptionRow(
+                iconRes = R.drawable.music_note,
+                title = stringResource(R.string.repair_mode_refresh_chunks),
+                subtitle = stringResource(R.string.repair_mode_refresh_chunks_desc),
+                checked = options.clearAudioCache,
+                shape = segmentedShape(1, totalCount),
+                testTag = "repair_option_audio_cache",
+                onCheckedChange = { onOptionsChange(options.copy(clearAudioCache = it)) },
+                expandedContent = {
+                    AnimatedVisibility(
+                        visible = options.clearAudioCache,
+                        enter = if (reducedMotion) fadeIn(snap()) else fadeIn(effectsSpec) + expandVertically(sizeSpec),
+                        exit = if (reducedMotion) fadeOut(snap()) else fadeOut(effectsSpec) + shrinkVertically(sizeSpec),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant,
+                                thickness = 0.5.dp,
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                            ) {
+                                val brokenSelected = options.audioCacheMode == AudioCacheRepairMode.BROKEN_ONLY
+                                ToggleButton(
+                                    checked = brokenSelected,
+                                    onCheckedChange = {
+                                        onOptionsChange(options.copy(audioCacheMode = AudioCacheRepairMode.BROKEN_ONLY))
+                                    },
+                                    shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
+                                    colors = ToggleButtonDefaults.colors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                        checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .testTag("repair_audio_mode_broken"),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.repair_mode_audio_mode_broken),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+
+                                ToggleButton(
+                                    checked = !brokenSelected,
+                                    onCheckedChange = {
+                                        onOptionsChange(options.copy(audioCacheMode = AudioCacheRepairMode.ALL_TEMPORARY))
+                                    },
+                                    shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
+                                    colors = ToggleButtonDefaults.colors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                        checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .testTag("repair_audio_mode_all"),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.repair_mode_audio_mode_all),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                            Text(
+                                text = stringResource(
+                                    if (options.audioCacheMode == AudioCacheRepairMode.BROKEN_ONLY) {
+                                        R.string.repair_mode_audio_mode_broken_hint
+                                    } else {
+                                        R.string.repair_mode_audio_mode_all_hint
+                                    },
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                },
+            )
+
+            SelectableRepairOptionRow(
+                iconRes = R.drawable.cached,
+                title = stringResource(R.string.repair_mode_refresh_formats),
+                subtitle = stringResource(R.string.repair_mode_refresh_formats_desc),
+                checked = options.refreshFormatData,
+                shape = segmentedShape(2, totalCount),
+                testTag = "repair_option_formats",
+                onCheckedChange = { onOptionsChange(options.copy(refreshFormatData = it)) },
+            )
+
+            SelectableRepairOptionRow(
+                iconRes = R.drawable.image,
+                title = stringResource(R.string.repair_mode_refresh_artwork),
+                subtitle = stringResource(R.string.repair_mode_refresh_artwork_desc),
+                checked = options.clearImageAndArtworkCache,
+                shape = segmentedShape(3, totalCount),
+                testTag = "repair_option_artwork",
+                onCheckedChange = { onOptionsChange(options.copy(clearImageAndArtworkCache = it)) },
+            )
+
+            SelectableRepairOptionRow(
+                iconRes = R.drawable.update,
+                title = stringResource(R.string.repair_mode_refresh_temp),
+                subtitle = stringResource(R.string.repair_mode_refresh_temp_desc),
+                checked = options.clearTempCaches,
+                shape = segmentedShape(4, totalCount),
+                testTag = "repair_option_temp",
+                onCheckedChange = { onOptionsChange(options.copy(clearTempCaches = it)) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SelectableRepairOptionRow(
+    @DrawableRes iconRes: Int,
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    shape: RoundedCornerShape,
+    testTag: String,
+    onCheckedChange: (Boolean) -> Unit,
+    expandedContent: (@Composable () -> Unit)? = null,
+) {
+    val iconContainer = if (checked) {
+        MaterialTheme.colorScheme.secondaryContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHighest
+    }
+    val iconTint = if (checked) {
+        MaterialTheme.colorScheme.onSecondaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val titleColor = if (checked) {
+        MaterialTheme.colorScheme.onSurface
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    Surface(
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier
+            .fillMaxWidth()
+            .animateContentSize(),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 64.dp)
+                    .toggleable(
+                        value = checked,
+                        role = Role.Checkbox,
+                        onValueChange = onCheckedChange,
+                    )
+                    .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)
+                    .testTag(testTag),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(iconContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(iconRes),
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier.size(19.dp),
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = if (checked) FontWeight.Medium else FontWeight.Normal,
+                        color = titleColor,
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                Checkbox(
+                    checked = checked,
+                    onCheckedChange = null,
+                )
+            }
+
+            if (expandedContent != null) {
+                expandedContent()
             }
         }
     }
@@ -710,7 +1053,9 @@ private fun RunningStatusSection(
     numberFormat: NumberFormat,
 ) {
     val completedCount = steps.count {
-        it.status == RepairStepStatus.DONE || it.status == RepairStepStatus.WARNING
+        it.status == RepairStepStatus.DONE ||
+            it.status == RepairStepStatus.SKIPPED ||
+            it.status == RepairStepStatus.WARNING
     }
     val currentStepNumber = (completedCount + 1).coerceAtMost(steps.size)
     val clampedProgress = progress.coerceIn(0.05f, 1f)
@@ -845,6 +1190,7 @@ private fun RepairStepRow(
             RepairStepStatus.PENDING -> R.string.repair_mode_status_pending
             RepairStepStatus.RUNNING -> R.string.repair_mode_status_running
             RepairStepStatus.DONE -> R.string.repair_mode_status_done
+            RepairStepStatus.SKIPPED -> R.string.repair_mode_status_skipped
             RepairStepStatus.WARNING -> R.string.repair_mode_status_warning
         },
     )
@@ -855,7 +1201,7 @@ private fun RepairStepRow(
     }
     val titleColor = when (step.status) {
         RepairStepStatus.RUNNING -> MaterialTheme.colorScheme.onPrimaryContainer
-        RepairStepStatus.PENDING -> MaterialTheme.colorScheme.onSurfaceVariant
+        RepairStepStatus.PENDING, RepairStepStatus.SKIPPED -> MaterialTheme.colorScheme.onSurfaceVariant
         else -> MaterialTheme.colorScheme.onSurface
     }
     val detailColor = when (step.status) {
@@ -890,6 +1236,15 @@ private fun RepairStepRow(
                                 .size(10.dp)
                                 .clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.outlineVariant),
+                        )
+                    }
+                    RepairStepStatus.SKIPPED -> {
+                        Box(
+                            modifier = Modifier
+                                .width(12.dp)
+                                .height(2.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.outline),
                         )
                     }
                     RepairStepStatus.RUNNING -> {
@@ -950,6 +1305,18 @@ private fun RepairStepRow(
                         text = statusText,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                }
+            } else if (step.status == RepairStepStatus.SKIPPED) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                ) {
+                    Text(
+                        text = statusText,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                     )
                 }
@@ -1085,11 +1452,22 @@ private fun CompleteStatusSection(
                             modifier = Modifier.height(36.dp),
                             color = MaterialTheme.colorScheme.outlineVariant,
                         )
-                        SummaryMetric(
-                            label = stringResource(R.string.repair_mode_stat_chunks),
-                            value = numberFormat.format(result.audioChunksRemoved),
-                            modifier = Modifier.weight(1f),
-                        )
+                        if (result.options.clearAudioCache &&
+                            result.options.audioCacheMode == AudioCacheRepairMode.BROKEN_ONLY &&
+                            result.audioChunksKept > 0
+                        ) {
+                            SummaryMetric(
+                                label = stringResource(R.string.repair_mode_stat_kept),
+                                value = numberFormat.format(result.audioChunksKept),
+                                modifier = Modifier.weight(1f),
+                            )
+                        } else {
+                            SummaryMetric(
+                                label = stringResource(R.string.repair_mode_stat_chunks),
+                                value = numberFormat.format(result.audioChunksRemoved),
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                     }
                 }
 

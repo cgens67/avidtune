@@ -42,10 +42,37 @@ enum class RepairStepId {
     SAVE_LOG_AND_RESTORE,
 }
 
+enum class AudioCacheRepairMode {
+    BROKEN_ONLY,
+    ALL_TEMPORARY,
+}
+
+data class RepairOptions(
+    val resetStreamUrls: Boolean = true,
+    val clearAudioCache: Boolean = true,
+    val audioCacheMode: AudioCacheRepairMode = AudioCacheRepairMode.BROKEN_ONLY,
+    val refreshFormatData: Boolean = true,
+    val clearImageAndArtworkCache: Boolean = true,
+    val clearTempCaches: Boolean = true,
+) {
+    val selectedCount: Int
+        get() = listOf(
+            resetStreamUrls,
+            clearAudioCache,
+            refreshFormatData,
+            clearImageAndArtworkCache,
+            clearTempCaches,
+        ).count { it }
+
+    val hasAnySelected: Boolean
+        get() = selectedCount > 0
+}
+
 enum class RepairStepStatus {
     PENDING,
     RUNNING,
     DONE,
+    SKIPPED,
     WARNING,
 }
 
@@ -68,11 +95,13 @@ data class RepairResult(
     val bytesFreed: Long,
     val streamUrlsReset: Int,
     val audioChunksRemoved: Int,
+    val audioChunksKept: Int,
     val brokenAudioChunksDetected: Int,
     val formatEntriesRefreshed: Int,
     val mediaCacheBytesFreed: Long,
     val restoredActiveStream: Boolean,
     val hadWarnings: Boolean,
+    val options: RepairOptions,
     val savedLog: SavedRepairLog?,
     val logText: String,
     val steps: List<RepairStepState>,
@@ -222,6 +251,7 @@ object RepairModeManager {
         downloadUtil: DownloadUtil,
         playerCache: Cache,
         database: MusicDatabase,
+        options: RepairOptions = RepairOptions(),
         onProgress: (List<RepairStepState>, Float) -> Unit,
     ): RepairResult {
         val startedAtMs = System.currentTimeMillis()
@@ -232,11 +262,13 @@ object RepairModeManager {
         var snapshot: MusicService.RepairPlaybackSnapshot? = null
         var streamUrlsReset = 0
         var audioChunksRemoved = 0
+        var audioChunksKept = 0
         var brokenAudioChunksDetected = 0
         var audioBytesFreed = 0L
         var formatEntriesRefreshed = 0
         var mediaCacheBytesFreed = 0L
         var restoredActiveStream = false
+        val needsPlaybackPause = options.resetStreamUrls || options.clearAudioCache || options.refreshFormatData
 
         fun updateStep(id: RepairStepId, status: RepairStepStatus, detail: String? = null) {
             val idx = steps.indexOfFirst { it.id == id }
@@ -244,7 +276,9 @@ object RepairModeManager {
                 steps[idx] = RepairStepState(id = id, status = status, detail = detail)
             }
             val finishedCount = steps.count {
-                it.status == RepairStepStatus.DONE || it.status == RepairStepStatus.WARNING
+                it.status == RepairStepStatus.DONE ||
+                    it.status == RepairStepStatus.SKIPPED ||
+                    it.status == RepairStepStatus.WARNING
             }
             val runningBonus = if (steps.any { it.status == RepairStepStatus.RUNNING }) 0.45f else 0f
             val fraction = ((finishedCount + runningBonus) / steps.size.toFloat()).coerceIn(0f, 1f)
@@ -263,203 +297,271 @@ object RepairModeManager {
             LogManager.log(Log.WARN, TAG, msg, cause)
         }
 
-        withContext(Dispatchers.Main) {
-            updateStep(RepairStepId.STREAM_PAUSE, RepairStepStatus.RUNNING)
-        }
+        if (needsPlaybackPause) {
+            withContext(Dispatchers.Main) {
+                updateStep(RepairStepId.STREAM_PAUSE, RepairStepStatus.RUNNING)
+            }
 
-        // Step 1: Pause active stream safely so ExoPlayer is not reading chunks while we clean
-        snapshot = runCatching {
-            service?.pauseActiveStreamForRepair()
-        }.onFailure {
-            recordWarning("Could not pause active stream cleanly", it)
-        }.getOrNull()
+            // Step 1: Pause active stream safely so ExoPlayer is not reading chunks while we clean
+            snapshot = runCatching {
+                service?.pauseActiveStreamForRepair()
+            }.onFailure {
+                recordWarning("Could not pause active stream cleanly", it)
+            }.getOrNull()
 
-        val pauseDetail = if (snapshot != null) {
-            recordLine("Paused active stream '${snapshot.mediaId}' at ${snapshot.positionMs}ms before cache reset")
-            "Paused active stream"
+            val pauseDetail = if (snapshot != null) {
+                recordLine("Paused active stream '${snapshot.mediaId}' at ${snapshot.positionMs}ms before cache reset")
+                "Paused active stream"
+            } else {
+                recordLine("No active remote stream needed pausing")
+                "Ready"
+            }
+            withContext(Dispatchers.Main) {
+                updateStep(RepairStepId.STREAM_PAUSE, RepairStepStatus.DONE, pauseDetail)
+            }
         } else {
-            recordLine("No active remote stream needed pausing")
-            "Ready"
-        }
-        withContext(Dispatchers.Main) {
-            updateStep(RepairStepId.STREAM_PAUSE, RepairStepStatus.DONE, pauseDetail)
-            updateStep(RepairStepId.STREAM_URLS, RepairStepStatus.RUNNING)
+            recordLine("Skipped pausing active stream (selected caches don't affect active playback)")
+            withContext(Dispatchers.Main) {
+                updateStep(RepairStepId.STREAM_PAUSE, RepairStepStatus.SKIPPED, "Playback kept running")
+            }
         }
 
         // Step 2: Reset stale stream URLs, client preferences, headers, diagnostics, and PoToken state
         withContext(Dispatchers.IO) {
-            var stepWarn = false
-            runCatching {
-                val (svcUrls, svcLive) = service?.clearAllStreamStateForRepair() ?: (0 to 0)
-                streamUrlsReset += svcUrls
-                val dlUrls = downloadUtil.clearAllCachedUrls()
-                streamUrlsReset += dlUrls
-                val ytEntries = YTPlayerUtils.clearAllPlaybackCaches(context)
-                streamUrlsReset += ytEntries
-                SaavnRepository.clearCache()
-                val saavnReports = SaavnDiagnostics.clearAllReports()
-                recordLine(
-                    "Reset stream state: serviceUrls=$svcUrls, liveFlags=$svcLive, " +
-                        "downloadUtilUrls=$dlUrls, ytClientEntries=$ytEntries, saavnReports=$saavnReports",
-                )
-            }.onFailure {
-                stepWarn = true
-                recordWarning("Failed clearing some stream URL or client caches", it)
-            }
-
-            runCatching {
-                PoTokenGenerator.reset()
-                recordLine("Reset PoToken generator session")
-            }.onFailure {
-                stepWarn = true
-                recordWarning("Failed resetting PoToken generator", it)
-            }
-
-            val detail = "$streamUrlsReset entries reset"
-            withContext(Dispatchers.Main) {
-                updateStep(
-                    RepairStepId.STREAM_URLS,
-                    if (stepWarn) RepairStepStatus.WARNING else RepairStepStatus.DONE,
-                    detail,
-                )
-                updateStep(RepairStepId.AUDIO_CHUNKS, RepairStepStatus.RUNNING)
-            }
-
-            // Step 3: Remove temporary/corrupted audio stream chunks in playerCache (downloadCache untouched!)
-            var chunkWarn = false
-            runCatching {
-                val keys = playerCache.keys.toList()
-                for (key in keys) {
-                    val cachedBytes = runCatching {
-                        playerCache.getCachedBytes(key, 0L, Long.MAX_VALUE)
-                    }.getOrDefault(0L)
-                    val expectedLength = runCatching {
-                        ContentMetadata.getContentLength(playerCache.getContentMetadata(key))
-                    }.getOrDefault(-1L)
-                    val isIncompleteOrZero = cachedBytes <= 0L || (expectedLength > 0L && cachedBytes < expectedLength)
-                    if (isIncompleteOrZero) {
-                        brokenAudioChunksDetected++
-                    }
-                    runCatching {
-                        playerCache.removeResource(key)
-                        audioChunksRemoved++
-                        audioBytesFreed += cachedBytes.coerceAtLeast(0L)
-                    }.onFailure {
-                        chunkWarn = true
-                        recordWarning("Failed to remove playerCache entry $key", it)
-                    }
+            if (options.resetStreamUrls) {
+                withContext(Dispatchers.Main) {
+                    updateStep(RepairStepId.STREAM_URLS, RepairStepStatus.RUNNING)
                 }
-                recordLine(
-                    "Cleared temporary audio stream cache: removed=$audioChunksRemoved, " +
-                        "partialOrEmpty=$brokenAudioChunksDetected, freed=${formatStorageSize(audioBytesFreed)} " +
-                        "(offline downloadCache untouched)",
-                )
-            }.onFailure {
-                chunkWarn = true
-                recordWarning("Error scanning/clearing temporary audio stream cache", it)
+                var stepWarn = false
+                runCatching {
+                    val (svcUrls, svcLive) = service?.clearAllStreamStateForRepair() ?: (0 to 0)
+                    streamUrlsReset += svcUrls
+                    val dlUrls = downloadUtil.clearAllCachedUrls()
+                    streamUrlsReset += dlUrls
+                    val ytEntries = YTPlayerUtils.clearAllPlaybackCaches(context)
+                    streamUrlsReset += ytEntries
+                    SaavnRepository.clearCache()
+                    val saavnReports = SaavnDiagnostics.clearAllReports()
+                    recordLine(
+                        "Reset stream state: serviceUrls=$svcUrls, liveFlags=$svcLive, " +
+                            "downloadUtilUrls=$dlUrls, ytClientEntries=$ytEntries, saavnReports=$saavnReports",
+                    )
+                }.onFailure {
+                    stepWarn = true
+                    recordWarning("Failed clearing some stream URL or client caches", it)
+                }
+
+                runCatching {
+                    PoTokenGenerator.reset()
+                    recordLine("Reset PoToken generator session")
+                }.onFailure {
+                    stepWarn = true
+                    recordWarning("Failed resetting PoToken generator", it)
+                }
+
+                val detail = "$streamUrlsReset entries reset"
+                withContext(Dispatchers.Main) {
+                    updateStep(
+                        RepairStepId.STREAM_URLS,
+                        if (stepWarn) RepairStepStatus.WARNING else RepairStepStatus.DONE,
+                        detail,
+                    )
+                }
+            } else {
+                recordLine("Skipped resetting stream URLs & clients (not selected)")
+                withContext(Dispatchers.Main) {
+                    updateStep(RepairStepId.STREAM_URLS, RepairStepStatus.SKIPPED, "Not selected")
+                }
             }
 
-            val chunkDetail = "${formatStorageSize(audioBytesFreed)} freed ($audioChunksRemoved streams)"
-            withContext(Dispatchers.Main) {
-                updateStep(
-                    RepairStepId.AUDIO_CHUNKS,
-                    if (chunkWarn) RepairStepStatus.WARNING else RepairStepStatus.DONE,
-                    chunkDetail,
-                )
-                updateStep(RepairStepId.FORMAT_DATA, RepairStepStatus.RUNNING)
+            // Step 3: Remove broken or all temporary audio stream chunks in playerCache (downloadCache untouched!)
+            if (options.clearAudioCache) {
+                withContext(Dispatchers.Main) {
+                    updateStep(RepairStepId.AUDIO_CHUNKS, RepairStepStatus.RUNNING)
+                }
+                var chunkWarn = false
+                val brokenOnly = options.audioCacheMode == AudioCacheRepairMode.BROKEN_ONLY
+                runCatching {
+                    val keys = playerCache.keys.toList()
+                    for (key in keys) {
+                        val cachedBytes = runCatching {
+                            playerCache.getCachedBytes(key, 0L, Long.MAX_VALUE)
+                        }.getOrDefault(0L)
+                        val expectedLength = runCatching {
+                            ContentMetadata.getContentLength(playerCache.getContentMetadata(key))
+                        }.getOrDefault(-1L)
+                        val isIncompleteOrZero = cachedBytes <= 0L || (expectedLength > 0L && cachedBytes < expectedLength)
+                        if (isIncompleteOrZero) {
+                            brokenAudioChunksDetected++
+                        }
+                        if (brokenOnly && !isIncompleteOrZero) {
+                            audioChunksKept++
+                            continue
+                        }
+                        runCatching {
+                            playerCache.removeResource(key)
+                            audioChunksRemoved++
+                            audioBytesFreed += cachedBytes.coerceAtLeast(0L)
+                        }.onFailure {
+                            chunkWarn = true
+                            recordWarning("Failed to remove playerCache entry $key", it)
+                        }
+                    }
+                    val modeLabel = if (brokenOnly) "broken_only" else "all_temporary"
+                    recordLine(
+                        "Audio stream cache scan ($modeLabel): removed=$audioChunksRemoved, " +
+                            "keptIntact=$audioChunksKept, partialOrEmpty=$brokenAudioChunksDetected, " +
+                            "freed=${formatStorageSize(audioBytesFreed)} (offline downloadCache untouched)",
+                    )
+                }.onFailure {
+                    chunkWarn = true
+                    recordWarning("Error scanning/clearing temporary audio stream cache", it)
+                }
+
+                val chunkDetail = if (brokenOnly) {
+                    if (audioChunksRemoved == 0) {
+                        "No broken chunks found ($audioChunksKept intact kept)"
+                    } else {
+                        "$audioChunksRemoved broken removed, $audioChunksKept intact kept (${formatStorageSize(audioBytesFreed)} freed)"
+                    }
+                } else {
+                    "${formatStorageSize(audioBytesFreed)} freed ($audioChunksRemoved streams)"
+                }
+                withContext(Dispatchers.Main) {
+                    updateStep(
+                        RepairStepId.AUDIO_CHUNKS,
+                        if (chunkWarn) RepairStepStatus.WARNING else RepairStepStatus.DONE,
+                        chunkDetail,
+                    )
+                }
+            } else {
+                recordLine("Skipped temporary audio stream cache (not selected)")
+                withContext(Dispatchers.Main) {
+                    updateStep(RepairStepId.AUDIO_CHUNKS, RepairStepStatus.SKIPPED, "Not selected")
+                }
             }
 
             // Step 4: Refresh audio format metadata table (library, playlists, lyrics, history untouched!)
-            var formatWarn = false
-            runCatching {
-                val beforeCount = database.formatCount()
-                val deleted = database.clearFormats()
-                formatEntriesRefreshed = maxOf(beforeCount, deleted)
-                recordLine("Refreshed audio format metadata: $formatEntriesRefreshed entries cleared (lyrics & library untouched)")
-            }.onFailure {
-                formatWarn = true
-                recordWarning("Failed clearing cached audio format metadata", it)
-            }
-
-            val formatDetail = "$formatEntriesRefreshed entries refreshed"
-            withContext(Dispatchers.Main) {
-                updateStep(
-                    RepairStepId.FORMAT_DATA,
-                    if (formatWarn) RepairStepStatus.WARNING else RepairStepStatus.DONE,
-                    formatDetail,
-                )
-                updateStep(RepairStepId.IMAGE_AND_MEDIA_CACHE, RepairStepStatus.RUNNING)
-            }
-
-            // Step 5: Clear Coil image cache, animated artwork, artist canvas, music video cache, temp dirs
-            var mediaWarn = false
-            runCatching {
-                val loader = context.imageLoader
-                val coilDiskBytes = loader.diskCache?.size ?: 0L
-                loader.memoryCache?.clear()
-                loader.diskCache?.clear()
-                mediaCacheBytesFreed += coilDiskBytes
-                recordLine("Cleared image thumbnail cache: ${formatStorageSize(coilDiskBytes)} disk + memory")
-            }.onFailure {
-                mediaWarn = true
-                recordWarning("Failed clearing image thumbnail cache", it)
-            }
-
-            runCatching {
-                val artworkBytes = AnimatedArtworkHelper.getDiskCacheSizeBytes(context)
-                AnimatedArtworkHelper.clearDiskCache(context)
-                AnimatedArtworkHelper.clearCache()
-                mediaCacheBytesFreed += artworkBytes
-                recordLine("Cleared animated artwork cache: ${formatStorageSize(artworkBytes)}")
-            }.onFailure {
-                mediaWarn = true
-                recordWarning("Failed clearing animated artwork cache", it)
-            }
-
-            runCatching {
-                ArtistCanvasHelper.clearCache()
-                recordLine("Cleared artist canvas URL cache")
-            }.onFailure {
-                mediaWarn = true
-                recordWarning("Failed clearing artist canvas cache", it)
-            }
-
-            runCatching {
-                val videoBytes = MusicVideoEngine.getVideoCacheSizeBytes(context)
-                MusicVideoEngine.clearVideoCache(context)
-                mediaCacheBytesFreed += videoBytes
-                recordLine("Cleared music video temp cache: ${formatStorageSize(videoBytes)}")
-            }.onFailure {
-                mediaWarn = true
-                recordWarning("Failed clearing music video cache", it)
-            }
-
-            val tempDirs = listOf("export_tmp", "github_api_cache")
-            for (dirName in tempDirs) {
+            if (options.refreshFormatData) {
+                withContext(Dispatchers.Main) {
+                    updateStep(RepairStepId.FORMAT_DATA, RepairStepStatus.RUNNING)
+                }
+                var formatWarn = false
                 runCatching {
-                    val dir = File(context.cacheDir, dirName)
-                    if (dir.exists()) {
-                        val size = calculateDirectorySize(dir)
-                        if (dir.deleteRecursively()) {
-                            mediaCacheBytesFreed += size
-                            recordLine("Cleared temp folder '$dirName': ${formatStorageSize(size)}")
-                        }
-                    }
+                    val beforeCount = database.formatCount()
+                    val deleted = database.clearFormats()
+                    formatEntriesRefreshed = maxOf(beforeCount, deleted)
+                    recordLine("Refreshed audio format metadata: $formatEntriesRefreshed entries cleared (lyrics & library untouched)")
                 }.onFailure {
-                    mediaWarn = true
-                    recordWarning("Failed clearing temp folder '$dirName'", it)
+                    formatWarn = true
+                    recordWarning("Failed clearing cached audio format metadata", it)
+                }
+
+                val formatDetail = "$formatEntriesRefreshed entries refreshed"
+                withContext(Dispatchers.Main) {
+                    updateStep(
+                        RepairStepId.FORMAT_DATA,
+                        if (formatWarn) RepairStepStatus.WARNING else RepairStepStatus.DONE,
+                        formatDetail,
+                    )
+                }
+            } else {
+                recordLine("Skipped audio format metadata refresh (not selected)")
+                withContext(Dispatchers.Main) {
+                    updateStep(RepairStepId.FORMAT_DATA, RepairStepStatus.SKIPPED, "Not selected")
                 }
             }
 
-            val mediaDetail = "${formatStorageSize(mediaCacheBytesFreed)} refreshed"
-            withContext(Dispatchers.Main) {
-                updateStep(
-                    RepairStepId.IMAGE_AND_MEDIA_CACHE,
-                    if (mediaWarn) RepairStepStatus.WARNING else RepairStepStatus.DONE,
-                    mediaDetail,
-                )
-                updateStep(RepairStepId.SAVE_LOG_AND_RESTORE, RepairStepStatus.RUNNING)
+            // Step 5: Clear Coil image cache, animated artwork, artist canvas, music video cache, temp dirs
+            if (options.clearImageAndArtworkCache || options.clearTempCaches) {
+                withContext(Dispatchers.Main) {
+                    updateStep(RepairStepId.IMAGE_AND_MEDIA_CACHE, RepairStepStatus.RUNNING)
+                }
+                var mediaWarn = false
+                if (options.clearImageAndArtworkCache) {
+                    runCatching {
+                        val loader = context.imageLoader
+                        val coilDiskBytes = loader.diskCache?.size ?: 0L
+                        loader.memoryCache?.clear()
+                        loader.diskCache?.clear()
+                        mediaCacheBytesFreed += coilDiskBytes
+                        recordLine("Cleared image thumbnail cache: ${formatStorageSize(coilDiskBytes)} disk + memory")
+                    }.onFailure {
+                        mediaWarn = true
+                        recordWarning("Failed clearing image thumbnail cache", it)
+                    }
+
+                    runCatching {
+                        val artworkBytes = AnimatedArtworkHelper.getDiskCacheSizeBytes(context)
+                        AnimatedArtworkHelper.clearDiskCache(context)
+                        AnimatedArtworkHelper.clearCache()
+                        mediaCacheBytesFreed += artworkBytes
+                        recordLine("Cleared animated artwork cache: ${formatStorageSize(artworkBytes)}")
+                    }.onFailure {
+                        mediaWarn = true
+                        recordWarning("Failed clearing animated artwork cache", it)
+                    }
+
+                    runCatching {
+                        ArtistCanvasHelper.clearCache()
+                        recordLine("Cleared artist canvas URL cache")
+                    }.onFailure {
+                        mediaWarn = true
+                        recordWarning("Failed clearing artist canvas cache", it)
+                    }
+                } else {
+                    recordLine("Skipped image & animated artwork caches (not selected)")
+                }
+
+                if (options.clearTempCaches) {
+                    runCatching {
+                        val videoBytes = MusicVideoEngine.getVideoCacheSizeBytes(context)
+                        MusicVideoEngine.clearVideoCache(context)
+                        mediaCacheBytesFreed += videoBytes
+                        recordLine("Cleared music video temp cache: ${formatStorageSize(videoBytes)}")
+                    }.onFailure {
+                        mediaWarn = true
+                        recordWarning("Failed clearing music video cache", it)
+                    }
+
+                    val tempDirs = listOf("export_tmp", "github_api_cache")
+                    for (dirName in tempDirs) {
+                        runCatching {
+                            val dir = File(context.cacheDir, dirName)
+                            if (dir.exists()) {
+                                val size = calculateDirectorySize(dir)
+                                if (dir.deleteRecursively()) {
+                                    mediaCacheBytesFreed += size
+                                    recordLine("Cleared temp folder '$dirName': ${formatStorageSize(size)}")
+                                }
+                            }
+                        }.onFailure {
+                            mediaWarn = true
+                            recordWarning("Failed clearing temp folder '$dirName'", it)
+                        }
+                    }
+                } else {
+                    recordLine("Skipped temporary video, export & update caches (not selected)")
+                }
+
+                val mediaDetail = "${formatStorageSize(mediaCacheBytesFreed)} refreshed"
+                withContext(Dispatchers.Main) {
+                    updateStep(
+                        RepairStepId.IMAGE_AND_MEDIA_CACHE,
+                        if (mediaWarn) RepairStepStatus.WARNING else RepairStepStatus.DONE,
+                        mediaDetail,
+                    )
+                }
+            } else {
+                recordLine("Skipped image, artwork & temp caches (not selected)")
+                withContext(Dispatchers.Main) {
+                    updateStep(RepairStepId.IMAGE_AND_MEDIA_CACHE, RepairStepStatus.SKIPPED, "Not selected")
+                }
             }
+        }
+
+        withContext(Dispatchers.Main) {
+            updateStep(RepairStepId.SAVE_LOG_AND_RESTORE, RepairStepStatus.RUNNING)
         }
 
         // Step 6: Restore active stream (re-prepares cleanly) and save repair log file
@@ -484,11 +586,13 @@ object RepairModeManager {
             totalBytesFreed = totalBytesFreed,
             streamUrlsReset = streamUrlsReset,
             audioChunksRemoved = audioChunksRemoved,
+            audioChunksKept = audioChunksKept,
             brokenAudioChunksDetected = brokenAudioChunksDetected,
             formatEntriesRefreshed = formatEntriesRefreshed,
             mediaCacheBytesFreed = mediaCacheBytesFreed,
             restoredActiveStream = restoredActiveStream,
             hadWarnings = hadWarnings,
+            options = options,
             stepLines = reportLines,
         )
 
@@ -512,11 +616,13 @@ object RepairModeManager {
             bytesFreed = totalBytesFreed,
             streamUrlsReset = streamUrlsReset,
             audioChunksRemoved = audioChunksRemoved,
+            audioChunksKept = audioChunksKept,
             brokenAudioChunksDetected = brokenAudioChunksDetected,
             formatEntriesRefreshed = formatEntriesRefreshed,
             mediaCacheBytesFreed = mediaCacheBytesFreed,
             restoredActiveStream = restoredActiveStream,
             hadWarnings = hadWarnings,
+            options = options,
             savedLog = savedLog,
             logText = logText,
             steps = steps.toList(),
@@ -555,17 +661,24 @@ object RepairModeManager {
         totalBytesFreed: Long,
         streamUrlsReset: Int,
         audioChunksRemoved: Int,
+        audioChunksKept: Int,
         brokenAudioChunksDetected: Int,
         formatEntriesRefreshed: Int,
         mediaCacheBytesFreed: Long,
         restoredActiveStream: Boolean,
         hadWarnings: Boolean,
+        options: RepairOptions,
         stepLines: List<String>,
     ): String {
         val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss z", Locale.US)
         val recentIssues = LogManager.logs.value
             .filter { it.level == LogLevel.ERROR || it.level == LogLevel.WARN }
             .take(15)
+        val audioModeLabel = when {
+            !options.clearAudioCache -> "Skipped"
+            options.audioCacheMode == AudioCacheRepairMode.BROKEN_ONLY -> "Incomplete/empty only"
+            else -> "All temporary streams"
+        }
 
         return sanitizeLogText(
             buildString {
@@ -578,10 +691,18 @@ object RepairModeManager {
                 appendLine("Duration: ${durationMs}ms")
                 appendLine("Status: ${if (hadWarnings) "Completed with warnings" else "Success"}")
                 appendLine()
+                appendLine("--- Selected Options ---")
+                appendLine("Stream URLs & clients: ${if (options.resetStreamUrls) "Yes" else "Skipped"}")
+                appendLine("Temporary audio stream cache: $audioModeLabel")
+                appendLine("Audio format metadata: ${if (options.refreshFormatData) "Yes" else "Skipped"}")
+                appendLine("Image & animated artwork caches: ${if (options.clearImageAndArtworkCache) "Yes" else "Skipped"}")
+                appendLine("Temp video, export & update caches: ${if (options.clearTempCaches) "Yes" else "Skipped"}")
+                appendLine()
                 appendLine("--- Summary ---")
                 appendLine("Total cache space freed: ${formatStorageSize(totalBytesFreed)}")
                 appendLine("Stream URLs & client states reset: $streamUrlsReset")
                 appendLine("Temporary audio stream caches removed: $audioChunksRemoved")
+                appendLine("Intact cached audio streams kept: $audioChunksKept")
                 appendLine("Incomplete/empty audio chunks detected: $brokenAudioChunksDetected")
                 appendLine("Audio format records refreshed: $formatEntriesRefreshed")
                 appendLine("Image & media cache freed: ${formatStorageSize(mediaCacheBytesFreed)}")
