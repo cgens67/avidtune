@@ -52,6 +52,7 @@ import com.cgens67.avidtune.ui.screens.settings.PalettePickerScreen
 import com.cgens67.avidtune.ui.screens.settings.PerformanceSettings
 import com.cgens67.avidtune.ui.screens.settings.PlayerSettings
 import com.cgens67.avidtune.ui.screens.settings.PrivacySettings
+import com.cgens67.avidtune.ui.screens.settings.RepairModeScreen
 import com.cgens67.avidtune.ui.screens.settings.SettingsScreen
 import com.cgens67.avidtune.ui.screens.settings.StorageSettings
 import com.cgens67.avidtune.ui.screens.settings.OngoingDownloadsScreen
@@ -382,6 +383,9 @@ fun NavGraphBuilder.navigationBuilder(
     }
     composable("ongoing_downloads") {
         OngoingDownloadsScreen(navController, scrollBehavior)
+    }
+    composable("repair_mode") {
+        RepairModeScreen(navController, scrollBehavior)
     }
     composable("local_media") {
         LocalMediaScreen(navController, scrollBehavior)

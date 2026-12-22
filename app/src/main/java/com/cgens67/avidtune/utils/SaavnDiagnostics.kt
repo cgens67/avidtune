@@ -86,6 +86,13 @@ object SaavnDiagnostics {
         }
     }
 
+    fun clearAllReports(): Int {
+        val count = reportsByVideoId.size + if (latestReport != null) 1 else 0
+        reportsByVideoId.clear()
+        latestReport = null
+        return count
+    }
+
     fun reportFailure(
         videoId: String,
         trackTitle: String,

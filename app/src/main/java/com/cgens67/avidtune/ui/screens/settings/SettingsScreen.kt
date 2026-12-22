@@ -782,6 +782,14 @@ private fun buildSettingsGroups(
                     }
                 ),
                 SettingsItem(
+                    icon = painterResource(R.drawable.sync),
+                    title = stringResource(R.string.repair_mode),
+                    subtitle = stringResource(R.string.repair_mode_entry_subtitle),
+                    accentColor = MaterialTheme.colorScheme.primary,
+                    keywords = listOf("repair", "fix", "stream", "buffering", "playback", "cache", "corrupted", "log", "troubleshoot"),
+                    onClick = { resetSearch(); navController.navigate("repair_mode") }
+                ),
+                SettingsItem(
                     icon = painterResource(R.drawable.info),
                     title = stringResource(R.string.debug_and_error_logs),
                     subtitle = stringResource(R.string.debug_logs_subtitle),

@@ -24,6 +24,20 @@ object PoTokenGenerator {
 
     private const val POTOKEN_TIMEOUT_MS = 8_000L
 
+    suspend fun reset() {
+        webPoTokenGenLock.withLock {
+            runCatching {
+                withContext(Dispatchers.Main) {
+                    webPoTokenGenerator?.close()
+                }
+            }
+            webPoTokenGenerator = null
+            webPoTokenStreamingPot = null
+            webPoTokenSessionId = null
+            webViewBadImpl = false
+        }
+    }
+
     fun getWebClientPoToken(videoId: String, sessionId: String): PoTokenResult? =
         runBlocking { getPoTokenSuspending(videoId, sessionId) }
 

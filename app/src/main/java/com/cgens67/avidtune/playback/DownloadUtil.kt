@@ -235,6 +235,13 @@ constructor(
         streamHeadersByMediaId.remove(mediaId)
     }
 
+    fun clearAllCachedUrls(): Int {
+        val count = songUrlCache.size + streamHeadersByMediaId.size
+        songUrlCache.clear()
+        streamHeadersByMediaId.clear()
+        return count
+    }
+
     init {
         runCatching {
             NotificationUtil.createNotificationChannel(

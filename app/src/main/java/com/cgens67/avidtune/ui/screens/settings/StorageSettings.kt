@@ -114,6 +114,7 @@ import com.cgens67.avidtune.ui.component.SwitchPreference
 import com.cgens67.avidtune.ui.component.highlightSetting
 import com.cgens67.avidtune.ui.player.MusicVideoEngine
 import com.cgens67.avidtune.ui.utils.backToMain
+import com.cgens67.avidtune.utils.RepairModeManager
 import com.cgens67.avidtune.utils.rememberPreference
 import com.cgens67.avidtune.viewmodels.HistoryViewModel
 import kotlinx.coroutines.Dispatchers
@@ -198,6 +199,16 @@ fun StorageSettings(
     var apkCacheCount by remember { mutableIntStateOf(0) }
 
     var activeInspectSheet by remember { mutableStateOf<StorageInspectSheet?>(null) }
+    var savedRepairLogsCount by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) {
+            val count = RepairModeManager.listSavedLogs(context).size
+            withContext(Dispatchers.Main) {
+                savedRepairLogsCount = count
+            }
+        }
+    }
 
     LaunchedEffect(imageDiskCache, playerCache, downloadCache) {
         while (isActive) {
@@ -314,6 +325,11 @@ fun StorageSettings(
                     videoAccentColor = videoAccentColor,
                     animatedArtworkAccentColor = animatedArtworkAccentColor,
                     onLegendClick = { activeInspectSheet = it },
+                )
+
+                StorageRepairLinkRow(
+                    savedLogsCount = savedRepairLogsCount,
+                    onClick = { navController.navigate("repair_mode") },
                 )
 
                 Card(
@@ -615,6 +631,78 @@ fun StorageSettings(
             onDismiss = { activeInspectSheet = null },
         )
         null -> Unit
+    }
+}
+
+@Composable
+private fun StorageRepairLinkRow(
+    savedLogsCount: Int,
+    onClick: () -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier
+            .fillMaxWidth()
+            .highlightSetting("repair_mode", cornerRadius = 24.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .clickable(onClick = onClick)
+            .testTag("storage_repair_mode_card"),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                modifier = Modifier.size(40.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        painter = painterResource(R.drawable.sync),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.repair_mode),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = if (savedLogsCount > 0) {
+                        "${stringResource(R.string.repair_mode_entry_subtitle)} • ${
+                            stringResource(R.string.repair_mode_logs_count, savedLogsCount)
+                        }"
+                    } else {
+                        stringResource(R.string.repair_mode_entry_subtitle)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            Icon(
+                painter = painterResource(R.drawable.chevron_right),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+        }
     }
 }
 

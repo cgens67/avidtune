@@ -144,6 +144,31 @@ object YTPlayerUtils {
         }
     }
 
+    fun clearAllPlaybackCaches(context: Context = App.instance): Int {
+        val total = playbackClientCache.size +
+            lastAttemptedClientByVideoId.size +
+            streamHeadersByVideoId.size +
+            failedClientsByVideoId.size +
+            inFlightPlaybackRequests.size
+        playbackClientCache.clear()
+        lastAttemptedClientByVideoId.clear()
+        streamHeadersByVideoId.clear()
+        lastActiveStreamHeaders = emptyMap()
+        failedClientsByVideoId.clear()
+        inFlightPlaybackRequests.values.forEach { deferred ->
+            deferred.cancel()
+        }
+        inFlightPlaybackRequests.clear()
+        runCatching {
+            context.applicationContext
+                .getSharedPreferences(CLIENT_REGISTRY_PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .clear()
+                .apply()
+        }
+        return total
+    }
+
     fun rememberTrackMetadata(metadata: MediaMetadata?) {
         if (metadata == null || metadata.id.isBlank() || metadata.title.isBlank()) return
         trackMetadataCache[metadata.id] = metadata

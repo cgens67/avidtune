@@ -544,6 +544,12 @@ interface DatabaseDao {
     @Query("SELECT * FROM format WHERE id = :id")
     fun format(id: String?): Flow<FormatEntity?>
 
+    @Query("SELECT COUNT(*) FROM format")
+    fun formatCount(): Int
+
+    @Query("DELETE FROM format")
+    fun clearFormats(): Int
+
     suspend fun getLyrics(id: String?): LyricsEntity? {
         return lyrics(id).first()
     }

@@ -1591,6 +1591,67 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         }
     }
 
+    data class RepairPlaybackSnapshot(
+        val mediaItem: MediaItem,
+        val mediaId: String,
+        val index: Int,
+        val positionMs: Long,
+        val playWhenReady: Boolean,
+    )
+
+    suspend fun pauseActiveStreamForRepair(): RepairPlaybackSnapshot? = withContext(Dispatchers.Main) {
+        val active = if (::multiDeviceController.isInitialized) multiDeviceController.activePlayerFlow.value else player
+        if (active !== player) return@withContext null
+        val item = active.currentMediaItem ?: return@withContext null
+        val mediaId = item.mediaId
+        if (mediaId.isBlank() || com.cgens67.avidtune.local.isLocalMediaId(mediaId)) {
+            return@withContext null
+        }
+        val snapshot = RepairPlaybackSnapshot(
+            mediaItem = item,
+            mediaId = mediaId,
+            index = active.currentMediaItemIndex,
+            positionMs = active.currentPosition.coerceAtLeast(0L),
+            playWhenReady = active.playWhenReady,
+        )
+        active.pause()
+        active.stop()
+        snapshot
+    }
+
+    fun clearAllStreamStateForRepair(): Pair<Int, Int> {
+        val cancelledJob = if (activeTrackCacheJob?.isActive == true) {
+            activeTrackCacheJob?.cancel()
+            activeCachingMediaId = null
+            1
+        } else {
+            activeCachingMediaId = null
+            0
+        }
+        val clearedUrls = songUrlCache.size
+        songUrlCache.clear()
+        val clearedLive = liveMediaIds.size
+        liveMediaIds.clear()
+        currentPlaybackClient.value = null
+        isCurrentMediaLive.value = false
+        consecutivePlaybackErr = 0
+        return (clearedUrls + cancelledJob) to clearedLive
+    }
+
+    suspend fun restoreActiveStreamAfterRepair(snapshot: RepairPlaybackSnapshot?) = withContext(Dispatchers.Main) {
+        if (snapshot == null) return@withContext
+        val active = if (::multiDeviceController.isInitialized) multiDeviceController.activePlayerFlow.value else player
+        if (active !== player) return@withContext
+        if (snapshot.index in 0 until player.mediaItemCount &&
+            player.getMediaItemAt(snapshot.index).mediaId == snapshot.mediaId
+        ) {
+            player.replaceMediaItem(snapshot.index, snapshot.mediaItem)
+            player.seekTo(snapshot.index, snapshot.positionMs)
+            player.prepare()
+            player.playWhenReady = snapshot.playWhenReady
+        }
+    }
+
     private fun setupLoudnessEnhancer() {
         val audioSessionId = player.audioSessionId
         if (audioSessionId == C.AUDIO_SESSION_ID_UNSET || audioSessionId <= 0) {
