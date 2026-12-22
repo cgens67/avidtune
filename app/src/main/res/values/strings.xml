@@ -2272,4 +2272,9 @@
     <string name="repair_mode_audio_mode_broken_hint">Removes empty or partial streams; keeps intact cached audio.</string>
     <string name="repair_mode_audio_mode_all_hint">Clears every temporary stream to also fix corrupted complete audio.</string>
     <string name="repair_mode_stat_kept">Kept intact</string>
+    <string name="enable_instrumental_indicator">Enable instrumental indicator</string>
+    <string name="enable_instrumental_indicator_desc">Show a progress indicator during long music breaks between lyrics</string>
+    <string name="instrumental_indicator_delay">Instrumental indicator delay</string>
+    <string name="instrumental_indicator_delay_desc">Show after %1$d seconds without lyrics</string>
+    <string name="instrumental_indicator_delay_value">%1$d s</string>
 </resources>

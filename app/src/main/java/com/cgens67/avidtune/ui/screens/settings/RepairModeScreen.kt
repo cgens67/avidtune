@@ -15,9 +15,13 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
@@ -63,7 +67,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialShapes
@@ -75,7 +78,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.toShape
@@ -308,12 +311,10 @@ fun RepairModeScreen(
         contentWindowInsets = appSystemBars,
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            LargeTopAppBar(
-                windowInsets = appSystemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+            TopAppBar(
                 title = {
                     Text(
                         text = stringResource(R.string.repair_mode),
-                        fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -331,11 +332,9 @@ fun RepairModeScreen(
                         )
                     }
                 },
+                windowInsets = appSystemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+                modifier = Modifier.clip(RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp)),
                 scrollBehavior = scrollBehavior,
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                ),
             )
         },
     ) { paddingValues ->
@@ -689,19 +688,48 @@ private fun SelectableRefreshGroup(
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
-                    Text(
-                        text = stringResource(
-                            R.string.repair_mode_selected_count,
-                            options.selectedCount,
-                            totalCount,
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    AnimatedContent(
+                        targetState = options.selectedCount,
+                        transitionSpec = {
+                            if (reducedMotion) {
+                                fadeIn(snap()) togetherWith fadeOut(snap())
+                            } else {
+                                fadeIn(effectsSpec) togetherWith fadeOut(effectsSpec)
+                            }
+                        },
+                        label = "repairSelectedCount",
+                    ) { count ->
+                        Text(
+                            text = stringResource(
+                                R.string.repair_mode_selected_count,
+                                count,
+                                totalCount,
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
 
-            if (!allSelected) {
+            val fastSpatialSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+            AnimatedVisibility(
+                visible = !allSelected,
+                enter = if (reducedMotion) {
+                    fadeIn(snap())
+                } else {
+                    fadeIn(effectsSpec) +
+                        scaleIn(fastSpatialSpec, initialScale = 0.85f) +
+                        expandHorizontally(sizeSpec, expandFrom = Alignment.End)
+                },
+                exit = if (reducedMotion) {
+                    fadeOut(snap())
+                } else {
+                    fadeOut(effectsSpec) +
+                        scaleOut(fastSpatialSpec, targetScale = 0.85f) +
+                        shrinkHorizontally(sizeSpec, shrinkTowards = Alignment.End)
+                },
+            ) {
                 TextButton(
                     onClick = {
                         onOptionsChange(
@@ -718,7 +746,10 @@ private fun SelectableRefreshGroup(
                         .heightIn(min = 48.dp)
                         .testTag("repair_mode_select_all_button"),
                 ) {
-                    Text(text = stringResource(R.string.repair_mode_select_all))
+                    Text(
+                        text = stringResource(R.string.repair_mode_select_all),
+                        maxLines = 1,
+                    )
                 }
             }
         }

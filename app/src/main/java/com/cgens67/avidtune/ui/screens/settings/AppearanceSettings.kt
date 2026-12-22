@@ -101,8 +101,10 @@ import com.cgens67.avidtune.constants.EnableAnimatedArtworkKey
 import com.cgens67.avidtune.constants.EnableAppleMusicCanvasKey
 import com.cgens67.avidtune.constants.EnableArtistCanvasKey
 import com.cgens67.avidtune.constants.EnableAvidCanvasKey
+import com.cgens67.avidtune.constants.EnableInstrumentalIndicatorKey
 import com.cgens67.avidtune.constants.GridItemSize
 import com.cgens67.avidtune.constants.GridItemsSizeKey
+import com.cgens67.avidtune.constants.InstrumentalIndicatorDelaySecondsKey
 import com.cgens67.avidtune.constants.LibraryFilter
 import com.cgens67.avidtune.constants.LyricsClickKey
 import com.cgens67.avidtune.constants.LyricsTextPositionKey
@@ -123,6 +125,7 @@ import com.cgens67.avidtune.constants.HideSystemBarsKey
 import com.cgens67.avidtune.constants.SlimNavBarKey
 import com.cgens67.avidtune.constants.SwipeThumbnailKey
 import com.cgens67.avidtune.constants.UseSystemFontKey
+import com.cgens67.avidtune.ui.component.ActionPromptDialog
 import com.cgens67.avidtune.ui.component.AvatarSelector
 import com.cgens67.avidtune.ui.component.DefaultDialog
 import com.cgens67.avidtune.ui.component.EnumListPreference
@@ -220,6 +223,15 @@ fun AppearanceSettings(
         ShowLyricsTranslatePromptKey,
         defaultValue = true
     )
+    val (enableInstrumentalIndicator, onEnableInstrumentalIndicatorChange) = rememberPreference(
+        EnableInstrumentalIndicatorKey,
+        defaultValue = true
+    )
+    val (instrumentalIndicatorDelaySeconds, onInstrumentalIndicatorDelaySecondsChange) = rememberPreference(
+        InstrumentalIndicatorDelaySecondsKey,
+        defaultValue = 10
+    )
+    var showInstrumentalDelayDialog by remember { mutableStateOf(false) }
     val (sliderStyle, onSliderStyleChange) = rememberEnumPreference(
         SliderStyleKey,
         defaultValue = SliderStyle.SQUIGGLY
@@ -497,6 +509,45 @@ fun AppearanceSettings(
                 com.cgens67.avidtune.ui.component.ArtistCanvasHelper.clearCache()
                 showCanvasReorderDialog = false
             }
+        )
+    }
+
+    if (showInstrumentalDelayDialog) {
+        var sliderValue by remember(instrumentalIndicatorDelaySeconds) {
+            mutableFloatStateOf(instrumentalIndicatorDelaySeconds.coerceIn(3, 30).toFloat())
+        }
+        ActionPromptDialog(
+            title = stringResource(R.string.instrumental_indicator_delay),
+            onDismiss = { showInstrumentalDelayDialog = false },
+            onConfirm = {
+                onInstrumentalIndicatorDelaySecondsChange(sliderValue.toInt().coerceIn(3, 30))
+                showInstrumentalDelayDialog = false
+            },
+            onCancel = { showInstrumentalDelayDialog = false },
+            onReset = { sliderValue = 10f },
+            content = {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = stringResource(R.string.instrumental_indicator_delay_value, sliderValue.toInt()),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = stringResource(R.string.instrumental_indicator_delay_desc, sliderValue.toInt()),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Slider(
+                        value = sliderValue,
+                        onValueChange = { sliderValue = it },
+                        valueRange = 3f..30f,
+                        steps = 26,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
         )
     }
 
@@ -805,6 +856,39 @@ fun AppearanceSettings(
                         checked = showLyricsTranslatePrompt,
                         onCheckedChange = onShowLyricsTranslatePromptChange,
                     )
+                },
+                {
+                    SwitchPreference(
+                        modifier = Modifier.highlightSetting(
+                            *(if (enableInstrumentalIndicator) arrayOf("enable_instrumental_indicator") else arrayOf("enable_instrumental_indicator", "instrumental_indicator_delay"))
+                        ),
+                        title = { Text(stringResource(R.string.enable_instrumental_indicator)) },
+                        description = stringResource(R.string.enable_instrumental_indicator_desc),
+                        icon = { Icon(painterResource(R.drawable.schedule), null) },
+                        checked = enableInstrumentalIndicator,
+                        onCheckedChange = onEnableInstrumentalIndicatorChange,
+                    )
+                },
+                {
+                    AnimatedVisibility(visible = enableInstrumentalIndicator) {
+                        Column {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(start = 76.dp, end = 20.dp),
+                                thickness = 0.5.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+                            )
+                            PreferenceEntry(
+                                modifier = Modifier.highlightSetting("instrumental_indicator_delay"),
+                                title = { Text(stringResource(R.string.instrumental_indicator_delay)) },
+                                description = stringResource(
+                                    R.string.instrumental_indicator_delay_desc,
+                                    instrumentalIndicatorDelaySeconds.coerceIn(3, 30),
+                                ),
+                                icon = { Icon(painterResource(R.drawable.schedule), null) },
+                                onClick = { showInstrumentalDelayDialog = true },
+                            )
+                        }
+                    }
                 }
             )
         )

@@ -455,6 +455,8 @@ val TranslateLyricsKey = booleanPreferencesKey("translateLyrics")
 val EnableLyricsRomanizationKey = booleanPreferencesKey("enableLyricsRomanization")
 val LyricsRomanizeCyrillicByLineKey = booleanPreferencesKey("lyricsRomanizeCyrillicByLine")
 val LyricsRomanizeLanguagesKey = stringPreferencesKey("lyricsRomanizeLanguages")
+val EnableInstrumentalIndicatorKey = booleanPreferencesKey("enableInstrumentalIndicator")
+val InstrumentalIndicatorDelaySecondsKey = intPreferencesKey("instrumentalIndicatorDelaySeconds")
 
 val PlayerVolumeKey = floatPreferencesKey("playerVolume")
 val RepeatModeKey = intPreferencesKey("repeatMode")

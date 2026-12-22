@@ -88,7 +88,9 @@ import com.cgens67.avidtune.LocalDatabase
 import com.cgens67.avidtune.LocalPlayerConnection
 import com.cgens67.avidtune.R
 import com.cgens67.avidtune.constants.AnimateLyricsKey
+import com.cgens67.avidtune.constants.EnableInstrumentalIndicatorKey
 import com.cgens67.avidtune.constants.EnableLyricsRomanizationKey
+import com.cgens67.avidtune.constants.InstrumentalIndicatorDelaySecondsKey
 import com.cgens67.avidtune.constants.LyricsClickKey
 import com.cgens67.avidtune.constants.LyricsRomanizeCyrillicByLineKey
 import com.cgens67.avidtune.constants.LyricsRomanizeLanguagesKey
@@ -313,6 +315,9 @@ fun LyricsV2(
     val scrollLyrics by rememberPreference(LyricsScrollKey, true)
     val animateLyrics by rememberPreference(AnimateLyricsKey, true)
     val showLyricsTranslatePrompt by rememberPreference(ShowLyricsTranslatePromptKey, true)
+    val enableInstrumentalIndicator by rememberPreference(EnableInstrumentalIndicatorKey, true)
+    val instrumentalIndicatorDelaySeconds by rememberPreference(InstrumentalIndicatorDelaySecondsKey, 10)
+    val instrumentalThresholdMs = instrumentalIndicatorDelaySeconds.coerceIn(3, 30) * 1000L
     val enableLyricsRomanization by rememberPreference(EnableLyricsRomanizationKey, false)
     val romanizeCyrillicByLine by rememberPreference(LyricsRomanizeCyrillicByLineKey, false)
     val romanizeLanguagesStr by rememberPreference(
@@ -737,6 +742,12 @@ fun LyricsV2(
                 animationSpec = tween(250),
                 label = "lyricsContentAlpha"
             )
+            val gapEndByIndex = remember(displayedLines) {
+                LongArray(displayedLines.size) { idx ->
+                    val line = displayedLines[idx]
+                    line.words?.maxOfOrNull { (it.endTime * 1000).toLong() } ?: (line.time + 3000L)
+                }
+            }
             LazyColumn(
                 state = lazyListState,
                 contentPadding = PaddingValues(
@@ -819,6 +830,25 @@ fun LyricsV2(
                         sponsorBlockEnabled = sponsorBlockEnabled,
                         modifier = Modifier.fillMaxWidth()
                     )
+
+                    val nextItem = displayedLines.getOrNull(index + 1)
+                    if (enableInstrumentalIndicator && isSynced && nextItem != null && !item.isBackground && !nextItem.isBackground) {
+                        val itemEnd = gapEndByIndex[index]
+                        val gapDuration = nextItem.time - itemEnd
+
+                        if (gapDuration >= instrumentalThresholdMs) {
+                            GapIndicator(
+                                gapStart = itemEnd,
+                                gapEnd = nextItem.time,
+                                playerConnection = playerConnection,
+                                lyricsOffset = lyricsOffsetMs,
+                                color = textColor,
+                                isPlaying = isPlaying,
+                                currentSkipSegments = currentSkipSegments,
+                                sponsorBlockEnabled = sponsorBlockEnabled
+                            )
+                        }
+                    }
                 }
 
                 if (!lyricsProviderName.isNullOrBlank() && originalLyrics != LYRICS_NOT_FOUND) {

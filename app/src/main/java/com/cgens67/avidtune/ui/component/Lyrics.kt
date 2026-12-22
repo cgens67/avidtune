@@ -170,7 +170,9 @@ import com.cgens67.avidtune.constants.AnimateLyricsKey
 import com.cgens67.avidtune.constants.AppleMusicLyricsBlurKey
 import com.cgens67.avidtune.constants.DarkModeKey
 import com.cgens67.avidtune.constants.DisableBlurKey
+import com.cgens67.avidtune.constants.EnableInstrumentalIndicatorKey
 import com.cgens67.avidtune.constants.EnableLyricsRomanizationKey
+import com.cgens67.avidtune.constants.InstrumentalIndicatorDelaySecondsKey
 import com.cgens67.avidtune.constants.LyricsClickKey
 import com.cgens67.avidtune.constants.LyricsRomanizeCyrillicByLineKey
 import com.cgens67.avidtune.constants.LyricsRomanizeLanguagesKey
@@ -253,6 +255,9 @@ fun Lyrics(
     val animateLyrics by rememberPreference(AnimateLyricsKey, true)
     val disableBlur by rememberPreference(DisableBlurKey, false)
     val appleMusicLyricsBlur by rememberPreference(AppleMusicLyricsBlurKey, true)
+    val enableInstrumentalIndicator by rememberPreference(EnableInstrumentalIndicatorKey, true)
+    val instrumentalIndicatorDelaySeconds by rememberPreference(InstrumentalIndicatorDelaySecondsKey, 10)
+    val instrumentalThresholdMs = instrumentalIndicatorDelaySeconds.coerceIn(3, 30) * 1000L
     val sharedTextMeasurer = rememberTextMeasurer(cacheSize = 256)
     val swipeThumbnail by rememberPreference(SwipeThumbnailKey, true)
 
@@ -1336,11 +1341,11 @@ fun Lyrics(
                                     )
 
                                     val nextItem = displayedLines.getOrNull(index + 1)
-                                    if (isSynced && nextItem != null && !item.isBackground && !nextItem.isBackground) {
+                                    if (enableInstrumentalIndicator && isSynced && nextItem != null && !item.isBackground && !nextItem.isBackground) {
                                         val itemEnd = gapEndByIndex[index]
                                         val gapDuration = nextItem.time - itemEnd
 
-                                        if (gapDuration > 10000L) {
+                                        if (gapDuration >= instrumentalThresholdMs) {
                                             GapIndicator(
                                                 gapStart = itemEnd,
                                                 gapEnd = nextItem.time,

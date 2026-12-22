@@ -558,6 +558,18 @@ private fun buildInternalItems(
             onClick = { navigateHighlighted("settings/appearance", "show_lyrics_translate_prompt") }
         ),
         SettingsItem(
+            icon = painterResource(R.drawable.schedule),
+            title = stringResource(R.string.enable_instrumental_indicator),
+            keywords = listOf("lyrics", "instrumental", "indicator", "gap", "break", "pause", "dots"),
+            onClick = { navigateHighlighted("settings/appearance", "enable_instrumental_indicator") }
+        ),
+        SettingsItem(
+            icon = painterResource(R.drawable.schedule),
+            title = stringResource(R.string.instrumental_indicator_delay),
+            keywords = listOf("lyrics", "instrumental", "indicator", "delay", "time", "seconds", "gap"),
+            onClick = { navigateHighlighted("settings/appearance", "instrumental_indicator_delay") }
+        ),
+        SettingsItem(
             icon = painterResource(R.drawable.artist),
             title = stringResource(R.string.turn_on_artist_canvas),
             keywords = listOf("artist", "canvas", "video", "background"),
