@@ -6,13 +6,11 @@
     <string name="artists">Artistes</string>
     <string name="albums">Albums</string>
     <string name="playlists">Playlists</string>
-
     <!-- Top bar -->
     <plurals name="n_selected">
         <item quantity="one">%d sélectionné</item>
         <item quantity="other">%d sélectionnés</item>
     </plurals>
-
     <!-- Home -->
     <string name="history">Historique</string>
     <string name="stats">Statistiques</string>
@@ -24,7 +22,6 @@
     <string name="similar_to">Similaire à</string>
     <string name="keep_listening">Continuer l\'écoute</string>
     <string name="your_ytb_playlists">Votre compte YouTube</string>
-
     <!-- History -->
     <string name="today">Aujourd\'hui</string>
     <string name="yesterday">Hier</string>
@@ -32,7 +29,6 @@
     <string name="last_week">La semaine dernière</string>
     <string name="local_history">Local</string>
     <string name="remote_history">Distant</string>
-
     <!-- Stats -->
     <string name="most_played_songs">Titres les plus écoutés</string>
     <string name="most_played_artists">Artistes les plus écoutés</string>
@@ -41,7 +37,6 @@
     <string name="months">Mois</string>
     <string name="years">Années</string>
     <string name="continuous">En continu</string>
-
     <!-- Search -->
     <string name="search">Rechercher</string>
     <string name="search_yt_music">Rechercher sur YouTube Music…</string>
@@ -59,10 +54,8 @@
     <string name="filter_featured_playlists">Playlists recommandées</string>
     <string name="filter_bookmarked">Enregistrés</string>
     <string name="no_results_found">Aucun résultat trouvé</string>
-
     <!-- Album screen -->
     <string name="other_versions">Autres versions</string>
-
     <!-- Library -->
     <string name="liked">Aimés</string>
     <string name="offline">Téléchargés</string>
@@ -71,7 +64,6 @@
     <string name="library_artist_empty">Les artistes de la bibliothèque apparaîtront ici</string>
     <string name="library_album_empty">Les albums de la bibliothèque apparaîtront ici</string>
     <string name="library_playlist_empty">Vos playlists apparaîtront ici</string>
-
     <!-- Playlist -->
     <string name="liked_songs">Titres aimés</string>
     <string name="downloaded_songs">Titres téléchargés</string>
@@ -81,13 +73,11 @@
     <string name="delete_playlist_confirm">Voulez-vous vraiment supprimer la playlist \"%s\" ?</string>
     <string name="elements_selected">%1$d éléments sélectionnés</string>
     <string name="allows_for_sync_witch_youtube">Remarque : Cela permet la synchronisation avec YouTube Music. Ce paramètre n\'est PAS modifiable par la suite.</string>
-
     <!-- Button -->
     <string name="retry">Réessayer</string>
     <string name="radio">Radio</string>
     <string name="shuffle">Aléatoire</string>
     <string name="reset">Réinitialiser</string>
-
     <!-- Menu -->
     <string name="details">Détails</string>
     <string name="edit">Modifier</string>
@@ -115,7 +105,6 @@
     <string name="like_all">Tout aimer</string>
     <string name="dislike_all">Ne plus rien aimer</string>
     <string name="tempo_and_pitch">Tempo et tonalité</string>
-
     <!-- Sort menu -->
     <string name="sort_by_create_date">Date d\'ajout</string>
     <string name="sort_by_last_updated">Date de mise à jour</string>
@@ -126,7 +115,9 @@
     <string name="sort_by_length">Durée</string>
     <string name="sort_by_play_time">Temps de lecture</string>
     <string name="sort_by_custom">Ordre personnalisé</string>
-
+    <string name="sort_by_time_entered">Date d\'ajout</string>
+    <string name="sort_by_album">Album</string>
+    <string name="sort_by_size">Taille</string>
     <!-- Dialog -->
     <string name="mime_type">Type MIME</string>
     <string name="codecs">Codecs</string>
@@ -135,35 +126,29 @@
     <string name="file_size">Taille du fichier</string>
     <string name="unknown">Inconnu</string>
     <string name="copied">Copié dans le presse-papiers</string>
-
     <string name="edit_lyrics">Modifier les paroles</string>
     <string name="search_lyrics">Chercher des paroles</string>
     <string name="lyrics">Paroles</string>
-
     <string name="edit_song">Modifier le titre</string>
     <string name="song_title">Titre de la chanson</string>
     <string name="song_artists">Artistes de la chanson</string>
     <string name="error_song_title_empty">Le titre de la chanson ne peut pas être vide.</string>
     <string name="error_song_artist_empty">L\'artiste ne peut pas être vide.</string>
     <string name="save">Enregistrer</string>
-
     <string name="choose_playlist">Choisir une playlist</string>
     <string name="edit_playlist">Modifier la playlist</string>
     <string name="create_playlist">Créer une playlist</string>
     <string name="playlist_name">Nom de la playlist</string>
     <string name="error_playlist_name_empty">Le nom de la playlist ne peut pas être vide.</string>
     <string name="already_in_playlist">Déjà dans la playlist :</string>
-
     <string name="edit_artist">Modifier l\'artiste</string>
     <string name="artist_name">Nom de l\'artiste</string>
     <string name="error_artist_name_empty">Le nom de l\'artiste ne peut pas être vide.</string>
-
     <string name="duplicates">Doublons</string>
     <string name="skip_duplicates">Ignorer les doublons</string>
     <string name="add_anyway">Ajouter quand même</string>
     <string name="duplicates_description_single">Ce titre est déjà dans votre playlist</string>
     <string name="duplicates_description_multiple">%d titres sont déjà dans votre playlist</string>
-
     <!-- Noun -->
     <plurals name="n_song">
         <item quantity="one">%d titre</item>
@@ -217,18 +202,20 @@
         <item quantity="one">%d fois</item>
         <item quantity="other">%d fois</item>
     </plurals>
-
     <!-- Snackbar -->
     <string name="playlist_imported">Playlist importée</string>
     <string name="imported_playlist">Playlist importée</string>
     <string name="removed_song_from_playlist">\"%s\" retiré de la playlist</string>
     <string name="playlist_synced">Playlist synchronisée</string>
     <string name="undo">Annuler</string>
-
     <!-- Player -->
     <string name="lyrics_not_found">Paroles introuvables</string>
     <string name="sleep_timer">Minuteur de veille</string>
     <string name="end_of_song">Fin du titre</string>
+    <plurals name="hour">
+        <item quantity="one">1 heure</item>
+        <item quantity="other">%d heures</item>
+    </plurals>
     <plurals name="minute">
         <item quantity="one">1 minute</item>
         <item quantity="other">%d minutes</item>
@@ -239,7 +226,6 @@
     <string name="error_unknown">Erreur inconnue</string>
     <string name="seek_backward">Reculer de 5 secondes</string>
     <string name="seek_forward">Avancer de 5 secondes</string>
-
     <!-- Player action -->
     <string name="action_like">Aimer</string>
     <string name="action_remove_like">Ne plus aimer</string>
@@ -248,23 +234,18 @@
     <string name="repeat_mode_off">Répétition désactivée</string>
     <string name="repeat_mode_one">Répéter le titre en cours</string>
     <string name="repeat_mode_all">Répéter la file d\'attente</string>
-
     <!-- Queue Title -->
     <string name="queue_all_songs">Toutes les chansons</string>
     <string name="queue_searched_songs">Chansons recherchées</string>
     <string name="similar_content">Contenu similaire</string>
-
     <!-- Notification name -->
     <string name="music_player">Lecteur de musique</string>
-
     <!-- Settings -->
     <string name="settings">Paramètres</string>
     <string name="login_settings">Paramètres de connexion</string>
     <string name="use_login_for_browse">Utiliser la connexion pour le contenu premium</string>
     <string name="use_login_for_browse_desc">Ceci permet d\'afficher les albums exclusifs aux membres Premium si vous êtes connecté avec un compte Premium</string>
-
     <string name="general_settings">Paramètres généraux</string>
-
     <string name="appearance">Apparence</string>
     <string name="theme">Thème</string>
     <string name="enable_dynamic_theme">Activer le thème dynamique</string>
@@ -298,7 +279,6 @@
     <string name="misc">Divers</string>
     <string name="default_open_tab">Onglet ouvert par défaut</string>
     <string name="slim_navbar">Masquer le texte de la barre de navigation</string>
-
     <string name="content">Contenu</string>
     <string name="google">Google</string>
     <string name="discord">Discord</string>
@@ -331,7 +311,6 @@
     <string name="enable_kugou">Activer le fournisseur de paroles KuGou</string>
     <string name="enable_lrclib">Activer le fournisseur de paroles LrcLib</string>
     <string name="set_first_lyrics_provider">Fournisseur de paroles préféré</string>
-
     <string name="player_and_audio">Lecteur et audio</string>
     <string name="audio_quality">Qualité audio</string>
     <string name="audio_quality_max">Max (bêta)</string>
@@ -351,7 +330,6 @@
     <string name="auto_skip_next_on_error_desc">Garantir une expérience de lecture continue</string>
     <string name="stop_music_on_task_clear">Arrêter la musique lors du nettoyage des tâches</string>
     <string name="equalizer">Égaliseur</string>
-
     <string name="storage">Stockage</string>
     <string name="cache">Cache</string>
     <string name="image_cache">Cache des images</string>
@@ -364,7 +342,6 @@
     <string name="max_song_cache_size">Taille max du cache des chansons</string>
     <string name="clear_song_cache">Effacer le cache des chansons</string>
     <string name="size_used">%s utilisé</string>
-
     <string name="privacy">Confidentialité</string>
     <string name="listen_history">Historique d\'écoute</string>
     <string name="search_history">Historique de recherche</string>
@@ -376,36 +353,27 @@
     <string name="clear_search_history_confirm">Êtes-vous sûr de vouloir effacer tout l\'historique de recherche ?</string>
     <string name="disable_screenshot">Désactiver les captures d\'écran</string>
     <string name="disable_screenshot_desc">Lorsque cette option est activée, les captures d\'écran et l\'aperçu de l\'application dans les tâches récentes sont bloqués.</string>
-
     <string name="hide_explicit">Masquer le contenu explicite</string>
-
     <string name="backup_restore">Sauvegarde et restauration</string>
     <string name="backup">Sauvegarder</string>
     <string name="restore">Restaurer</string>
     <string name="backup_create_success">Sauvegarde créée avec succès</string>
     <string name="backup_create_failed">Impossible de créer la sauvegarde</string>
     <string name="restore_failed">Échec de la restauration de la sauvegarde</string>
-
     <string name="discord_integration">Intégration Discord</string>
     <string name="discord_information">AvidTune utilise la bibliothèque KizzyRPC pour définir le statut de votre compte Discord. Cela implique l\'utilisation de la connexion Discord Gateway, ce qui peut être considéré comme une violation des CGU de Discord. Cependant, il n\'y a aucun cas connu de suspension de compte pour cette raison. À utiliser à vos risques et périls. L\'application n\'extraira que votre jeton, et tout le reste est stocké localement.</string>
     <string name="dismiss">Ignorer</string>
     <string name="options">Options</string>
     <string name="preview">Aperçu</string>
     <string name="login_failed">Échec de la connexion</string>
-
     <string name="enable_discord_rpc">Activer Rich Presence</string>
-
     <string name="default_links">Ouvrir les liens pris en charge</string>
     <string name="open_app_settings_error">Impossible d\'ouvrir les paramètres de l\'application</string>
-
     <string name="release_notes">Notes de version</string>
-
     <string name="about">À propos</string>
     <string name="app_version">Version de l\'application</string>
-
     <string name="translation_models">Modèles de traduction</string>
     <string name="clear_translation_models">Effacer les modèles de traduction</string>
-
     <string name="all_time">Depuis toujours</string>
     <string name="past_24_hours">Dernières 24 heures</string>
     <string name="past_week">La semaine dernière</string>
@@ -423,6 +391,7 @@
     <string name="changelogs">Journaux des modifications</string>
     <string name="no_changes">Aucun changement</string>
     <string name="Translate">Traduire</string>
+    <string name="convert">Convertir</string>
     <string name="Redirección">Redirection</string>
     <string name="poeditor_redirect">Vous êtes sur le point d\'être redirigé vers poeditor.com</string>
     <string name="barwar">Attention : lors de la restauration des sauvegardes, les titres précédemment téléchargés ne sont pas retéléchargés automatiquement. Il est FORTEMENT RECOMMANDÉ de lire les titres restaurés afin d\'éviter d\'éventuelles erreurs.</string>
@@ -438,7 +407,7 @@
     </plurals>
     <string name="mute">Couper le son</string>
     <string name="explore">Explorer</string>
-    <string name="custom_avatar">Avatar personnalisé</string>
+    <string name="custom_avatar">"Avatar personnalisé"</string>
     <string name="custom_avatar_beta">Avatar personnalisé</string>
     <string name="select_image">Sélectionner une image</string>
     <string name="default_avatar">Avatar par défaut</string>
@@ -467,7 +436,6 @@
     <string name="info_description">Cette section fournit des détails clés sur le processus de sauvegarde et de restauration, y compris la sécurité de vos données et la manière de garantir que vos informations restent protégées et accessibles.</string>
     <string name="backup_info_title">Informations importantes</string>
     <string name="backup_info_description">Lorsque vous sauvegardez vos données, vos téléchargements ne sont pas inclus. Il est recommandé de vider le cache de l\'application pour des performances optimales. Le service de sauvegarde est sécurisé, garantissant que vos données restent privées et protégées.</string>
-
     <string name="backup_description">Créer un fichier de sauvegarde de vos données actuelles</string>
     <string name="restore_description">Récupérer vos données à partir d\'un fichier de sauvegarde</string>
     <string name="link_copied">Lien copié</string>
@@ -481,7 +449,6 @@
     <string name="remove_thumbnail">Supprimer la miniature</string>
     <string name="add_thumbnail">Ajouter une miniature</string>
     <string name="storage_overview">Aperçu du stockage</string>
-
     <string name="clear_downloads_confirmation">Êtes-vous sûr de vouloir supprimer tous les titres téléchargés ? Cette action est irréversible.</string>
     <string name="clear_song_cache_confirmation">Êtes-vous sûr de vouloir effacer le cache des chansons ? Cela libérera de l\'espace mais pourrait affecter temporairement les performances de lecture.</string>
     <string name="clear_image_cache_confirmation">Êtes-vous sûr de vouloir effacer le cache des images ? Les pochettes d\'albums et d\'artistes devront être retéléchargées.</string>
@@ -504,24 +471,20 @@
     <string name="navigation_error">Erreur de navigation</string>
     <string name="notifications_enabled">Notifications activées</string>
     <string name="notifications_disabled">Notifications désactivées</string>
-
     <string name="visitor_data_title">Dépannage</string>
     <string name="visitor_data_description">Si vous rencontrez des problèmes de connectivité avec YouTube, réinitialiser le paramètre VISITOR_DATA peut aider.</string>
     <string name="visitor_data_info_button">Qu\'est-ce que c\'est ?</string>
     <string name="visitor_data_reset_button">Réinitialiser</string>
-
     <string name="visitor_data_info_title">Qu\'est-ce que VISITOR_DATA ?</string>
     <string name="visitor_data_info_intro">VISITOR_DATA est un identifiant utilisé par YouTube pour suivre votre session. Lorsqu\'il est corrompu, cela peut entraîner :</string>
     <string name="visitor_data_info_problems">• Erreurs de connectivité\n• Problèmes de chargement de contenu\n• Échecs de recherche\n• Interruptions de lecture</string>
     <string name="visitor_data_info_solution">Réinitialiser VISITOR_DATA génère un nouvel identifiant et résout généralement ces problèmes.</string>
     <string name="visitor_data_info_note">Cela fonctionne pour les utilisateurs anonymes et connectés.</string>
     <string name="visitor_data_info_confirm">Compris</string>
-
     <string name="visitor_data_reset_title">Réinitialiser VISITOR_DATA</string>
     <string name="visitor_data_reset_message">Voulez-vous vraiment réinitialiser VISITOR_DATA ? Cela générera un nouvel identifiant pour YouTube et pourrait résoudre les problèmes de connectivité.\n\nL\'application redémarrera automatiquement.</string>
     <string name="visitor_data_reset_confirm">Réinitialiser</string>
     <string name="visitor_data_reset_cancel">Annuler</string>
-
     <string name="widget_title">Widget Musique</string>
     <string name="error_saving_image">Erreur lors de l\'enregistrement de l\'image</string>
     <string name="processing">Traitement</string>
@@ -529,12 +492,9 @@
     <string name="subscribe">S\'abonner</string>
     <string name="language">Langue de l\'application</string>
     <string name="selection_mode_active">Mode de sélection actif</string>
-
-
     <!-- Avatar Selection -->
     <string name="avatar_selection">Sélection d\'avatar</string>
     <string name="choose_predefined_avatar">Choisir un avatar prédéfini</string>
-
     <!-- Avatar Descriptions for Predefined Avatars -->
     <string name="geometric_avatar_1">Avatar géométrique 1</string>
     <string name="geometric_avatar_2">Avatar géométrique 2</string>
@@ -561,8 +521,6 @@
     <string name="hide_controls">Masquer les contrôles</string>
     <string name="show_controls">Afficher les contrôles</string>
     <string name="customize_lyrics_image">Personnaliser l\'image des paroles</string>
-
-
     <string name="customize_image">Personnaliser l\'image</string>
     <string name="select_theme">Sélectionner un thème</string>
     <string name="from_cover">Depuis la pochette</string>
@@ -576,9 +534,6 @@
     <string name="clear">Effacer</string>
     <string name="playing_from">"Lecture depuis : "</string>
     <string name="SmallButtonsShape">Forme des petits boutons</string>
-
-
-
     <string name="cloud_upload_title">Envoi automatique vers le cloud</string>
     <string name="cloud_upload_enabled_description">Les sauvegardes seront téléversées sur filebin.net</string>
     <string name="cloud_upload_disabled_description">Les sauvegardes seront conservées localement</string>
@@ -610,7 +565,6 @@
     <string name="add_to_queue_content_desc">Ajouter à la file d\'attente</string>
     <string name="queue_label">File d\'attente</string>
     <string name="more_options_content_desc">Plus d\'options</string>
-
     <string name="playlist_description_start">Cette playlist soigneusement créée contient</string>
     <string name="playlist_duration_description">Profitez d\'un total de</string>
     <string name="hour">heure</string>
@@ -668,7 +622,6 @@
     <string name="start_timer">Démarrer</string>
     <string name="sleep_timer_active">Minuteur actif :</string>
     <string name="sleep_timer_desc">Programmer l\'arrêt automatique</string>
-    
     <!-- Thumbnail Corner Radius Selector -->
     <string name="shape_and_corners">Forme et angles</string>
     <string name="album_preview">Aperçu de l\'album</string>
@@ -676,7 +629,6 @@
     <string name="decrease">Diminuer</string>
     <string name="increase">Augmenter</string>
     <string name="quick_presets">Préréglages rapides</string>
-    
     <!-- Lyrics Settings -->
     <string name="enable_lyrics_plus">Activer LyricsPlus</string>
     <string name="enable_better_lyrics">Activer BetterLyrics</string>
@@ -685,20 +637,17 @@
     <string name="lyrics_provider_priority_desc">Réorganiser la priorité des fournisseurs de paroles</string>
     <string name="provider_priority">Priorité du fournisseur</string>
     <string name="lyrics_provided_by">Paroles fournies par %1$s</string>
-
     <string name="performance">Performances</string>
     <string name="minimal_player_design">Design de lecteur minimaliste</string>
     <string name="visual_effects">Effets visuels</string>
     <string name="background_blur_intensity">Intensité du flou d\'arrière-plan</string>
     <string name="network">Réseau</string>
-    
     <!-- Lyrics Translate -->
     <string name="translate_lyrics_prompt">Ce titre semble contenir des paroles qui ne sont pas dans votre langue, traduire ?</string>
     <string name="translate_zh_tw_prompt">Ce titre semble être en chinois traditionnel, le convertir en chinois simplifié ?</string>
     <string name="translate_zh_cn_prompt">Ce titre semble être en chinois simplifié, le convertir en chinois traditionnel ?</string>
     <string name="show_original">Afficher l\'original</string>
     <string name="translation_failed">Échec de la traduction</string>
-    
     <string name="new_version_available">Nouvelle version disponible !</string>
     <string name="update_version">Mise à jour version %1$s</string>
     <string name="download_update_prompt">Voulez-vous télécharger la mise à jour ?</string>
@@ -707,15 +656,14 @@
     <string name="download_completed">Téléchargement terminé !</string>
     <string name="install">Installer</string>
     <string name="download_error">Erreur de téléchargement</string>
-    
     <string name="disable_blur_effects">Désactiver les effets de flou</string>
     <string name="disable_blur_effects_desc">Désactive le flou d\'arrière-plan pour améliorer les performances</string>
-    
+    <string name="disable_liquid_glass">Désactiver Liquid Glass</string>
+    <string name="disable_liquid_glass_desc">Désactive les effets réfractifs Liquid Glass sur la barre de navigation flottante</string>
     <string name="show_nerd_stats">Afficher les statistiques avancées</string>
     <string name="show_nerd_stats_desc">Afficher des statistiques de lecture détaillées</string>
     <string name="nerd_stats">Statistiques avancées</string>
     <string name="nerd_stats_desc">Statistiques de lecture en temps réel</string>
-    
     <string name="track">Titre</string>
     <string name="no_track_playing">Aucun titre en cours</string>
     <string name="codec">Codec</string>
@@ -725,24 +673,20 @@
     <string name="loading_format_details">Chargement des détails du format…</string>
     <string name="buffer_health">État du tampon</string>
     <string name="buffer_health_stats">%1$d%% (%2$d sec d\'avance)</string>
-    
     <string name="state">État</string>
     <string name="state_idle">En attente</string>
     <string name="state_buffering">Mise en mémoire tampon</string>
     <string name="state_ready">Prêt</string>
     <string name="state_ended">Terminé</string>
-    
     <string name="speed">Vitesse</string>
     <string name="media_id">ID du média</string>
     <string name="n_a">N/D</string>
-    
     <!-- String formats -->
     <string name="format_kbps">%1$d kbps</string>
     <string name="format_khz">%1$d kHz</string>
     <string name="format_mb">%1$s Mo</string>
     <string name="format_speed">%1$sx</string>
     <string name="version_name">v%1$s</string>
-    
     <!-- Appearance & Theme Settings -->
     <string name="color_palette">Palette de couleurs</string>
     <string name="choose_custom_color_theme">Choisir un thème de couleur personnalisé</string>
@@ -750,18 +694,15 @@
     <string name="import_theme">Importer un thème</string>
     <string name="theme_imported_successfully">Thème importé avec succès</string>
     <string name="theme_import_failed">Échec de l\'importation du thème</string>
-
     <!-- Avatar Selection -->
     <string name="avatars">Avatars</string>
     <string name="select_an_avatar">Sélectionner un avatar</string>
     <string name="choose_a_style">Choisir un style</string>
-    
     <!-- Custom Theme Color Sliders -->
     <string name="red_colon">Rouge : %1$d</string>
     <string name="green_colon">Vert : %1$d</string>
     <string name="blue_colon">Bleu : %1$d</string>
     <string name="selected_theme_color">Couleur du thème sélectionnée</string>
-    
     <!-- Changelog & Release Notes -->
     <string name="loading_releases">Chargement des versions…</string>
     <string name="no_releases_available">Aucune version disponible</string>
@@ -774,7 +715,6 @@
     <string name="tab_releases">Versions</string>
     <string name="tab_commits">Commits</string>
     <string name="pre_release">Pré-version</string>
-
     <string name="latest_version_of_avidtune">Dernière version d\'AvidTune</string>
     <string name="collapse_release_notes">Réduire les notes de version</string>
     <string name="expand_release_notes">Développer les notes de version</string>
@@ -783,14 +723,12 @@
     <string name="more_changes">+%1$d autres modifications</string>
     <string name="all_changes">Toutes les modifications</string>
     <string name="no_release_notes">Aucune note de version disponible</string>
-
     <string name="note_feature">Nouvelle fonctionnalité</string>
     <string name="note_improvement">Amélioration</string>
     <string name="note_fix">Correctif</string>
     <string name="note_security">Sécurité</string>
     <string name="note_deprecation">Obsolète</string>
     <string name="note_error">Erreur</string>
-    
     <!-- Language Settings & Locale Manager -->
     <string name="system_language">Système (%1$s)</string>
     <string name="search_language_placeholder">Rechercher une langue…</string>
@@ -798,57 +736,46 @@
     <string name="applying">Application en cours…</string>
     <string name="restarting">Redémarrage…</string>
     <string name="try_another_term">Essayez un autre terme</string>
-    
     <!-- Language Status Badges -->
     <string name="status_incomplete">Incomplet</string>
     <string name="status_beta">Bêta</string>
     <string name="status_experimental">Exp</string>
-    
     <!-- About Screen -->
     <string name="developers">Développeurs</string>
     <string name="supporters">Soutiens</string>
     <string name="about_app">À propos de l\'application</string>
-    
     <string name="lead_developer">Développeur principal</string>
     <string name="co_developer">Co-développeur</string>
     <string name="supporter">Soutien</string>
-    
     <string name="dev_by_cgens67">Développé par cgens67</string>
     <string name="gpl_3_license">Licence GPL-3.0</string>
-    
     <string name="social_links">Liens sociaux</string>
     <string name="view_license">Voir la licence</string>
     <string name="social_github">GitHub</string>
     <string name="social_telegram">Telegram</string>
     <string name="social_paypal">PayPal</string>
     <string name="social_web">Site Web</string>
-    
     <string name="about_app_desc_part1">"AvidTune est essentiellement une version mobile de "</string>
     <string name="about_app_desc_ganvo">Ganvo Music</string>
-    <string name="about_app_desc_part2">", offrant une expérience élégante, rapide et riche en fonctionnalités pour profiter de vos chansons préférées lors de vos déplacements. Conçu en gardant les performances à l\'esprit, il vous permet d\'accéder facilement à toutes les chansons de YouTube Music du bout des doigts."</string>
-
+    <string name="about_app_desc_part2">", offrant une expérience élégante, rapide et riche en fonctionnalités pour profiter de vos chansons préférées lors de vos déplacements. Conçu en gardant les performances à l'esprit, il vous permet d'accéder facilement à toutes les chansons de YouTube Music du bout des doigts."</string>
+    <string name="about_app_description">AvidTune lit les flux YouTube Music et vos fichiers audio locaux sur Android. Enregistrez des titres hors ligne, affichez les paroles synchronisées, ignorez les segments SponsorBlock et réglez le son avec l\'égaliseur. Vos playlists et votre historique restent sur votre appareil avec synchronisation facultative de votre compte YouTube.</string>
     <string name="use_system_font">Utiliser la police du système</string>
     <string name="use_system_font_desc">Utiliser la police de l\'appareil au lieu de la police de l\'application</string>
-
     <string name="permissions_title">Autorisations</string>
     <string name="permissions_desc">Autoriser l\'accès au stockage et aux notifications</string>
     <string name="allow">Autoriser</string>
     <string name="try_different_search_term">Essayez un autre terme de recherche</string>
-
     <string name="app_text_size">Taille du texte de l\'application</string>
     <string name="text_size_small">Petit</string>
     <string name="text_size_system">Selon le système</string>
     <string name="text_size_medium">Moyen</string>
     <string name="text_size_large">Grand</string>
     <string name="text_size_extra_large">Très grand</string>
-
     <string name="sync_offset">Décalage Sync</string>
     <string name="lyrics_sync_offset">Décalage de synchronisation des paroles</string>
     <string name="sync_offset_description">Ajustez le timing si les paroles sont désynchronisées.\nPositif (+ms) affiche les paroles plus tôt.\nNégatif (-ms) affiche les paroles plus tard.</string>
-
     <string name="romanize">Romaniser</string>
     <string name="hide_romanized">Masquer la romanisation</string>
-    
     <!-- Insight Strings -->
     <string name="avidtune_insight">AvidTune Insight</string>
     <string name="insight_discover_year">Découvrez votre année en musique</string>
@@ -899,24 +826,39 @@
     <string name="insight_thank_you">Merci pour votre écoute</string>
     <string name="insight_see_you">À la prochaine !</string>
     <string name="insight_close">Fermer Insight</string>
-    
+    <!-- News -->
+    <string name="news">Actualités</string>
+    <string name="search_news_placeholder">Rechercher des actualités…</string>
+    <string name="search_results">Résultats de recherche</string>
+    <string name="latest_news">Dernières actualités</string>
+    <plurals name="n_articles">
+        <item quantity="one">%d article</item>
+        <item quantity="other">%d articles</item>
+    </plurals>
+    <string name="important">IMPORTANT</string>
+    <string name="read_more">Lire la suite</string>
+    <string name="loading_news">Chargement des actualités…</string>
+    <string name="no_news_available">Aucune actualité disponible</string>
+    <string name="try_different_keywords">Essayez d\'autres mots-clés</string>
+    <string name="check_back_later">Revenez plus tard</string>
+    <string name="something_went_wrong">Une erreur s\'est produite</string>
+    <string name="failed_to_fetch_news">Impossible de récupérer les actualités</string>
+    <string name="loading">Chargement…</string>
+    <string name="error">Erreur</string>
+    <string name="could_not_load_article">Impossible de charger l\'article</string>
     <!-- SponsorBlock setting -->
     <string name="enable_sponsorblock">Activer SponsorBlock</string>
     <string name="enable_sponsorblock_desc">Ignorer automatiquement les parties non musicales, les intros et les passages sponsorisés dans les clips musicaux</string>
     <string name="skipped_sponsor">Segment ignoré (SponsorBlock)</string>
-    
     <string name="fallback_artist_desc">%1$s est un artiste musical.</string>
-    
     <string name="current_version">Actuelle</string>
     <string name="error_loading_changelog">Erreur lors du chargement du journal</string>
     <string name="error_loading_commits">Erreur lors du chargement des commits</string>
     <string name="cached">En cache</string>
-    
     <!-- Settings Search & Layout -->
     <string name="internal_settings">Paramètres internes</string>
     <string name="github">GitHub</string>
     <string name="new_badge">Nouveau</string>
-    
     <string name="music_together">Écoute en groupe</string>
     <string name="together_display_name">Nom d\'affichage</string>
     <string name="together_display_name_placeholder">Entrez votre nom</string>
@@ -963,14 +905,14 @@
     <string name="connecting">Connexion…</string>
     <string name="participants">Participants</string>
     <string name="got_it">Compris</string>
-    
+    <!-- 1.2.0 -->
     <string name="double_tap_to_seek">Appuyez deux fois pour avancer/reculer</string>
     <string name="turn_on_artist_canvas">Activer le canevas de l\'artiste</string>
     <string name="turn_on_artist_canvas_desc">Affiche des arrière-plans vidéo animés sur les profils des artistes</string>
     <string name="hide_music_videos">Masquer les clips musicaux</string>
     <string name="premium_audio_fading">Fondu audio premium</string>
     <string name="premium_audio_fading_desc">Fondu enchaîné du volume lors de la mise en pause, de la lecture ou du passage à une autre piste</string>
-    
+    <!-- 1.2.1 -->
     <string name="artist_top_songs">Meilleurs titres</string>
     <string name="artist_albums">Albums</string>
     <string name="artist_singles_eps">Singles et EP</string>
@@ -981,7 +923,6 @@
     <string name="artist_featured_on">En vedette sur</string>
     <string name="artist_fans_might_also_like">Les fans aiment aussi</string>
     <string name="view_all">Tout afficher</string>
-    
     <!-- Home Section Titles -->
     <string name="albums_for_you">Albums pour vous</string>
     <string name="new_releases">Nouvelles sorties</string>
@@ -995,10 +936,8 @@
     <string name="mixed_for_you">Mixé pour vous</string>
     <string name="your_daily_discover">Votre découverte quotidienne</string>
     <string name="featured_playlists_for_you">Playlists sélectionnées pour vous</string>
-    
     <string name="moods_and_moments">Ambiance et moments</string>
     <string name="genres">Genres</string>
-    
     <string name="equalizer_and_effects">Égaliseur et effets</string>
     <string name="enable_audio_effects">Activer les effets audio</string>
     <string name="enable_audio_effects_desc">Activer l\'égaliseur, l\'amplification des basses et la réverbération intégrés</string>
@@ -1018,14 +957,11 @@
     <string name="reverb_cave">Grotte / Plaque</string>
     <string name="reverb_device_support_warning">Cela peut ne pas fonctionner sur certains appareils</string>
     <string name="in_app_audio_effects_and_eq">Effets audio et égaliseur intégrés à l\'application</string>
-    
     <string name="new_beta_version_available">Nouvelle version bêta disponible !</string>
     <string name="beta_version_name">Bêta %1$s</string>
     <string name="update_beta_version">Mettre à jour vers la Bêta %1$s ?</string>
     <string name="download_beta_update_prompt">Une nouvelle version bêta avec des fonctionnalités expérimentales est disponible. Voulez-vous la télécharger et l\'installer maintenant ?</string>
-    
     <string name="live_mesh">Maillage animé</string>
-    
     <string name="apple_music_trending">Tendances Apple Music</string>
     <string name="data_from_apple_music">Données d\'Apple Music</string>
     <string name="select_region">Sélectionner une région</string>
@@ -1034,7 +970,6 @@
     <string name="trending_albums">Albums tendances</string>
     <string name="loading_item">Chargement de %1$s…</string>
     <string name="trending">Tendances</string>
-    
     <!-- Changelog & Time -->
     <string name="beta_releases">Versions Bêta</string>
     <string name="no_beta_releases">Aucune version bêta disponible.</string>
@@ -1052,11 +987,10 @@
     <string name="months_ago">Il y a %1$d mois</string>
     <string name="one_year_ago">Il y a 1 an</string>
     <string name="years_ago">Il y a %1$d ans</string>
-    
+    <!-- 1.3.1 -->
     <string name="export">Exporter</string>
     <string name="random">Aléatoire</string>
     <string name="github_api_rate_limit_exceeded">Limite de taux de l\'API GitHub dépassée (HTTP 403). Veuillez réessayer plus tard.</string>
-    
     <!-- Playback Clients & Nerd Stats -->
     <string name="playback_client">Client de lecture</string>
     <string name="playback_fallback_priority">Priorité de secours de lecture</string>
@@ -1079,25 +1013,32 @@
     <string name="client_desc_android_vr_1_61_48">Client Android VR v1.61 ; utilisable uniquement déconnecté, restreint par YouTube</string>
     <string name="client_desc_android_vr_no_auth">Client Android VR sans authentification ; actuellement restreint</string>
     <string name="client_desc_android_vr">Client de réalité virtuelle ; actuellement restreint par YouTube</string>
-    
+    <string name="client_desc_web_kids">Client web YouTube Kids ; secours fiable en flux direct sans connexion</string>
+    <string name="client_desc_android_kids">Client Android YouTube Kids ; secours léger pour la lecture restreinte</string>
+    <string name="client_desc_ios_producer">Client iOS YouTube Studio ; point de terminaison de secours en flux progressif</string>
+    <string name="client_desc_tvhtml5_samsung">Client Samsung Smart TV ; secours direct en flux HTML5</string>
+    <string name="client_name_web_remix">YouTube Music Web</string>
+    <string name="client_name_tvhtml5_simply">Smart TV (Simplifié)</string>
+    <string name="client_name_web_creator">YouTube Studio Web</string>
+    <string name="client_name_web_kids">YouTube Kids Web</string>
+    <string name="client_name_android_kids">YouTube Kids Android</string>
+    <string name="client_name_ios_producer">YouTube Studio iOS</string>
+    <string name="client_name_tvhtml5_samsung">Samsung Smart TV</string>
+    <string name="client_name_visionos">Apple VisionOS</string>
     <!-- Storage Settings -->
     <string name="manage_storage_categories">Gérer les catégories de stockage</string>
     <string name="total_managed_space">Espace géré total</string>
     <string name="limit_info">%1$s sur %2$s</string>
-    
-    <!-- Unused library header titles -->
+    <!-- Premium Collapsing Header Titles -->
     <string name="library_title">Bibliothèque</string>
     <string name="library_subtitle">Votre collection musicale, hors ligne et synchronisée</string>
     <string name="library_playlists_subtitle">Vos mix personnalisés et playlists</string>
     <string name="library_songs_subtitle">Tous vos titres enregistrés et hors ligne</string>
     <string name="library_artists_subtitle">Créateurs abonnés et locaux</string>
     <string name="library_albums_subtitle">Albums complets de votre collection</string>
-
     <!-- Shortcut Descriptions -->
     <string name="instant_playback">Cache hors ligne instantané</string>
-    
     <string name="most_played_sort">Les plus écoutés</string>
-    
     <string name="together_ongoing_sessions_title">Sessions en cours</string>
     <string name="together_ongoing_sessions_desc">Trouvées sur votre réseau local</string>
     <string name="together_local_network">Réseau local</string>
@@ -1110,13 +1051,11 @@
     <string name="together_pin">Code PIN</string>
     <string name="together_link">Lien</string>
     <string name="together_paste_link_placeholder">Collez le lien de votre session ici...</string>
-    
     <string name="top_result">Meilleur résultat</string>
     <string name="videos">Vidéos</string>
     <string name="episodes">Épisodes</string>
     <string name="podcasts">Podcasts</string>
     <string name="other">Autre</string>
-    
     <!-- Export Sheet Strings -->
     <string name="export_to_device">Exporter vers l\'appareil</string>
     <string name="download_as_audio_file">Télécharger comme fichier audio</string>
@@ -1134,17 +1073,14 @@
     <string name="quality_unavailable">Qualité indisponible</string>
     <string name="quality_unavailable_desc">Votre qualité préférée n\'est pas disponible. Formats disponibles :</string>
     <string name="source_format">Source : %1$s</string>
-    
     <string name="enable_avid_lyrics">Activer AvidLyrics</string>
     <string name="enable_simpmusic">Activer SimpMusic</string>
-    
     <string name="continue_playing">Continuer la lecture</string>
     <string name="autoplaying_similar_content">Lecture automatique de contenu similaire</string>
     <plurals name="removed_songs_from_queue">
         <item quantity="one">%d chanson retirée de la file d\'attente</item>
         <item quantity="other">%d chansons retirées de la file d\'attente</item>
     </plurals>
-    
     <!-- ShowMediaInfo -->
     <string name="media_info_numbers">Chiffres</string>
     <string name="action_copy">Copier</string>
@@ -1154,8 +1090,7 @@
     <string name="likes">J\'aime</string>
     <string name="dislikes">Je n\'aime pas</string>
     <string name="itag">Itag</string>
-
-    <!-- Equalizer Profiles & Presets -->
+    <!-- Equalizer & Profiles -->
     <string name="import_error_title">Erreur d\'importation</string>
     <string name="error_file_read">Erreur de lecture du fichier</string>
     <string name="error_file_open">Erreur d\'ouverture du fichier : %1$s</string>
@@ -1213,7 +1148,6 @@
     <string name="eq_preset_dirac_movie">Dirac Film</string>
     <string name="eq_preset_dirac_game">Dirac Jeu</string>
     <string name="eq_reset">Réinitialiser</string>
-    
     <!-- Music Together Extensions -->
     <string name="together_reactions">Réactions</string>
     <string name="together_requests_count">Demandes (%1$d)</string>
@@ -1236,27 +1170,22 @@
     <string name="together_error_request_denied">Votre demande de rejoindre a été refusée.</string>
     <string name="together_error_failed_start_server">Échec du démarrage du serveur</string>
     <string name="together_error_failed_connect">Échec de la connexion : %1$s</string>
-    
     <string name="enable_netease">Activer NetEase Cloud Music</string>
     <string name="enable_genius">Activer Genius</string>
     <string name="lyrics_not_available_desc">Les paroles ne sont pas disponibles pour cette chanson.</string>
-    
     <string name="theme_creator">Créateur de thème</string>
     <string name="theme_saved">Thème enregistré !</string>
     <string name="theme_creator_description">AvidTune utilise Material You. Choisissez une couleur de base et le moteur calculera automatiquement les couleurs secondaires, tertiaires et neutres parfaites.</string>
     <string name="theme_name">Nom du thème</string>
     <string name="hex_color">Couleur Hex</string>
     <string name="randomize">Aléatoire</string>
-    
     <string name="sync_lyrics">Synchroniser les paroles</string>
     <string name="sync_next_line">SYNCHRONISER LA LIGNE SUIVANTE</string>
     <string name="seek_back_2s">-2s</string>
-    
     <string name="enable_avidcanvas_artist_canvas">Activer les animations d\'artiste AvidCanvas</string>
     <string name="enable_apple_music_artist_canvas">Activer les animations d\'artiste Apple Music</string>
     <string name="artist_canvas_provider_priority">Priorité du fournisseur d\'animations d\'artiste</string>
     <string name="artist_canvas_provider_priority_desc">Modifier l\'ordre des fournisseurs d\'animations d\'artiste</string>
-    
     <!-- Alarms -->
     <string name="alarms">Alarmes</string>
     <string name="alarm">Alarme</string>
@@ -1291,7 +1220,11 @@
     <string name="alarm_search_placeholder">Rechercher une chanson…</string>
     <string name="alarm_type_to_search">Saisissez du texte pour rechercher des chansons</string>
     <string name="alarm_no_songs_found">Aucune chanson trouvée pour « %1$s »</string>
-    
+    <string name="alarm_specific_date">Date précise</string>
+    <string name="alarm_specific_date_desc">Sonner une fois à une date précise du calendrier</string>
+    <string name="alarm_specific_date_active">Programmée pour cette date (répétitions désactivées)</string>
+    <string name="alarm_set_date">Définir la date</string>
+    <string name="alarm_clear_date">Effacer la date</string>
     <string name="profiles">Profils</string>
     <string name="plays">écoutes</string>
     <string name="cover_resolution">Résolution de la pochette</string>
@@ -1301,32 +1234,25 @@
     <string name="resolution_800">800 × 800 (Moyenne)</string>
     <string name="resolution_500">500 × 500 (Basse)</string>
     <string name="resolution_300">300 × 300 (Minimale)</string>
-    
     <string name="app_font">Police de l\'application</string>
     <string name="font_system">Police système</string>
     <string name="font_inter">Inter</string>
     <string name="font_google_sans">Google Sans</string>
     <string name="font_space_grotesk">Space Grotesk</string>
-    
     <string name="last_updated_version">Dernière mise à jour : %1$s</string>
-
     <string name="update_files">Fichiers de mise à jour</string>
     <string name="storage_used">Utilisé</string>
-
     <string name="mini_player_style">Style du mini-lecteur</string>
     <string name="mini_player_modern">Moderne</string>
-
     <string name="ai_content_filter">Filtre de contenu IA</string>
     <string name="enable_ai_content_filter">Activer le filtre de contenu IA</string>
     <string name="ai_content_filter_desc">Filtre le contenu généré par l\'IA (reprises, chansons originales) à l\'aide d\'AiSList.</string>
     <string name="include_moderate_confidence">Inclure une confiance modérée</string>
     <string name="include_moderate_confidence_desc">Filtrer également les chaînes fortement suspectées mais pas confirmées à 100 % comme étant de l\'IA.</string>
-    
     <string name="sort_latest">Plus récent</string>
     <string name="sort_oldest">Plus ancien</string>
     <string name="sort_important_first">Important d\'abord</string>
     <string name="sort_prefix">Trier : %1$s</string>
-    
     <string name="player_design">Style du lecteur</string>
     <string name="player_design_classic">Classique (v1)</string>
     <string name="player_design_modern">Moderne (v2)</string>
@@ -1342,14 +1268,12 @@
     <string name="lock_queue">Verrouiller la file</string>
     <string name="unlock_queue">Déverrouiller la file</string>
     <string name="drag_to_reorder">Glisser pour réorganiser</string>
-    
     <string name="album_fallback_description">%1$s est un album de %2$s.</string>
     <string name="single_fallback_description">%1$s est un single de %2$s.</string>
     <string name="ep_fallback_description">%1$s est un EP de %2$s.</string>
     <string name="single_text">Single</string>
     <string name="ep_text">EP</string>
     <string name="enable_binilyrics">Activer BiniLyrics</string>
-    
     <!-- Debug & Error Log Viewer Strings -->
     <string name="debug_and_error_logs">Journaux d’erreurs et débogage</string>
     <string name="debug_logs_subtitle">Inspecter les exceptions et traces d’erreurs</string>
@@ -1373,7 +1297,6 @@
     <string name="export_all_logs_chooser">Exporter tous les journaux</string>
     <string name="share_exception">Partager l’exception</string>
     <string name="exception_tag">Exception</string>
-    
     <!-- Share Lyrics Studio -->
     <string name="lyrics_share_tab_image">Carte image</string>
     <string name="lyrics_share_tab_text">Citation texte</string>
@@ -1382,32 +1305,25 @@
     <string name="lyrics_share_cat_style">Style</string>
     <string name="lyrics_share_cat_typography">Typographie</string>
     <string name="lyrics_share_cat_branding">Marque</string>
-
     <string name="lyrics_share_style_rounded">Arrondi</string>
     <string name="lyrics_share_style_circle">Cercle</string>
     <string name="lyrics_share_style_square">Carré</string>
-
     <string name="lyrics_share_font_normal">Normal</string>
     <string name="lyrics_share_font_italic">Italique</string>
     <string name="lyrics_share_font_condensed">Condensé</string>
-
     <string name="lyrics_share_weight_regular">Normal</string>
     <string name="lyrics_share_weight_bold">Gras</string>
     <string name="lyrics_share_weight_extrabold">Extra gras</string>
-
     <string name="lyrics_share_bg_solid">Uni</string>
     <string name="lyrics_share_bg_gradient">Dégradé</string>
     <string name="lyrics_share_bg_pattern">Motif</string>
-
     <string name="lyrics_share_pos_bottom_left">Bas gauche</string>
     <string name="lyrics_share_pos_bottom_right">Bas droite</string>
     <string name="lyrics_share_pos_top_left">Haut gauche</string>
     <string name="lyrics_share_pos_top_right">Haut droite</string>
-
     <string name="lyrics_share_size_small">Petit</string>
     <string name="lyrics_share_size_medium">Moyen</string>
     <string name="lyrics_share_size_large">Grand</string>
-
     <string name="lyrics_share_accent_line">Ligne d\'accentuation</string>
     <string name="lyrics_share_line_spacing">Interligne</string>
     <string name="lyrics_share_element_spacing">Espacement des éléments</string>
@@ -1423,7 +1339,6 @@
     <string name="lyrics_share_logo_position">Position du logo</string>
     <string name="lyrics_share_logo_size">Taille du logo</string>
     <string name="lyrics_share_pattern_opacity">Opacité du motif</string>
-    
     <!-- Descriptions Settings -->
     <string name="descriptions_title">Activer les descriptions</string>
     <string name="descriptions_desc">Afficher les descriptions d\'artistes et d\'albums depuis des sources en ligne</string>
@@ -1433,8 +1348,7 @@
     <string name="ytm_desc">Récupérer les biographies et descriptions depuis YouTube Music</string>
     <string name="description_provider_priority">Priorité des fournisseurs de description</string>
     <string name="description_provider_priority_desc">Faites glisser pour ajuster l\'ordre des sources de description</string>
-    
-        <!-- Music Together Worldwide Extensions -->
+    <!-- Music Together Worldwide Extensions -->
     <string name="together_mode_worldwide">Mondial (Cloud)</string>
     <string name="together_mode_lan">Local (Même Wi-Fi)</string>
     <string name="together_desc_worldwide">Mondial (Relais Internet)</string>
@@ -1450,8 +1364,7 @@
     <string name="together_status_lan_guest">Invité LAN</string>
     <string name="together_share_pin_worldwide">Partager le code PIN (Connexion depuis le monde entier)</string>
     <string name="together_worldwide_invite_link">Lien d\'invitation mondial</string>
-    
-    <!-- Descriptions des fournisseurs de paroles -->
+    <!-- Lyrics Providers Descriptions -->
     <string name="enable_avid_lyrics_desc">Dépôt communautaire pour AvidTune incluant des paroles synchronisées</string>
     <string name="enable_lyrics_plus_desc">API TTML communautaire prenant en charge la synchronisation mot à mot et plusieurs voix</string>
     <string name="enable_better_lyrics_desc">Vaste catalogue prenant en charge les paroles synchronisées et mot à mot</string>
@@ -1464,14 +1377,12 @@
     <string name="enable_genius_desc">Base de données collaborative fournissant des paroles en texte brut non synchronisées</string>
     <string name="enable_yt_subtitle_desc">Sous-titres extraits des transcriptions de vidéos YouTube</string>
     <string name="enable_yt_music_lyrics_desc">Paroles statiques officielles du catalogue YouTube Music</string>
-    
     <string name="tempo">Tempo</string>
     <string name="pitch">Hauteur</string>
     <string name="merge_pitch_tempo">Lier la hauteur et le tempo (varispeed)</string>
     <string name="pitch_tempo_merged">Hauteur et tempo liés (verrouillé)</string>
     <string name="separate">Séparé</string>
     <string name="merged">Lié</string>
-    
     <string name="together_transfer_host">Définir comme hôte</string>
     <string name="together_transfer_host_confirm">Voulez-vous transférer le rôle d\'hôte à %1$s ?</string>
     <string name="together_promoted_to_host">Vous êtes maintenant l\'hôte du salon !</string>
@@ -1482,18 +1393,16 @@
     <string name="together_lucky_failed">Impossible de trouver un morceau surprise.</string>
     <string name="together_auto_enqueue_requests">Ajouter automatiquement les demandes à la file d\'attente</string>
     <string name="together_allow_reactions">Autoriser les réactions flottantes</string>
-    
-    <!-- Conception du lecteur et paramètres de Canvas -->
+    <!-- Player Design & Canvas Settings -->
     <string name="player_design_expressive">Expressif (v3)</string>
     <string name="enable_avidcanvas_artist_canvas_desc">Afficher les boucles de canvas animées d\'AvidCanvas</string>
+    <string name="enable_apple_music_artist_canvas_desc">Afficher les boucles de canvas animées d\'Apple Music</string>
     <string name="enable_animated_artwork">Pochette animée</string>
     <string name="enable_animated_artwork_desc">Lire en boucle les pochettes d\'albums animées de la communauté dans le lecteur</string>
     <string name="animated_artwork_cache">Cache des pochettes animées</string>
     <string name="storage_desc_animated_artwork_cache">Pochettes animées .m3u8 et .mp4 mises en cache pour une lecture fluide et moins de consommation de batterie</string>
     <string name="clear_animated_artwork_cache">Vider le cache des pochettes animées</string>
     <string name="animated_artwork_cache_cleared">Cache des pochettes animées vidé</string>
-    <string name="enable_apple_music_artist_canvas_desc">Afficher les boucles de canvas animées d\'Apple Music</string>
-    
     <!-- Share Format & Providers -->
     <string name="share_format_avidtune">AvidTune (avidtune.vercel.app)</string>
     <string name="share_format_youtube_music">YouTube Music (music.youtube.com)</string>
@@ -1502,12 +1411,10 @@
     <string name="share_dialog_description">Choisissez comment vous souhaitez partager ce morceau</string>
     <string name="share_avidtune_desc">Lecteur Web et lien direct</string>
     <string name="share_ytm_desc">Lien officiel YouTube Music</string>
-
     <string name="provider_avid_descriptions">AvidDescriptions</string>
     <string name="provider_apple_music">Apple Music</string>
     <string name="provider_wikipedia">Wikipédia</string>
     <string name="provider_youtube_music">YouTube Music</string>
-
     <string name="provider_avid_lyrics">AvidLyrics</string>
     <string name="provider_lyrics_plus">LyricsPlus</string>
     <string name="provider_better_lyrics">BetterLyrics</string>
@@ -1519,9 +1426,7 @@
     <string name="provider_netease">NetEase</string>
     <string name="provider_genius">Genius</string>
     <string name="provider_youtube_subtitle">Sous-titres YouTube</string>
-    
     <string name="immersive_artwork">Pochette immersive</string>
-    
     <string name="alarm_loading_song">Chargement du titre…</string>
     <string name="alarm_using_fallback_tone">Lecture de la sonnerie par défaut</string>
     <string name="alarm_default_tone">Sonnerie d\'alarme par défaut</string>
@@ -1534,7 +1439,6 @@
     <string name="alarm_exact_permission">Alarmes exactes</string>
     <string name="alarm_fullscreen_permission">Écran verrouillé</string>
     <string name="off">Désactivé</string>
-    
     <!-- Music Video Playback -->
     <string name="show_music_videos">Afficher les clips vidéo</string>
     <string name="show_music_videos_desc">Lire la vidéo synchronisée lors de l\'écoute d\'un clip vidéo</string>
@@ -1546,12 +1450,9 @@
     <string name="video_show_picture">Afficher l\'image vidéo</string>
     <string name="video_not_found">Aucun clip vidéo trouvé</string>
     <string name="brightness">Luminosité</string>
-    
     <string name="switch_to_video">Passer à la vidéo</string>
-    
     <string name="synced_songs">Titres synchronisés</string>
     <string name="local_playlist">Playlist locale</string>
-    
     <string name="enable_lrc_red">Activer LrcRed</string>
     <string name="enable_lrc_red_desc">Récupérer les paroles TTML Apple Music synchronisées par syllabe et par ligne via ISRC ou recherche</string>
     <string name="provider_lrc_red">LrcRed</string>
@@ -1561,7 +1462,6 @@
     <string name="enable_unison">Activer Unison</string>
     <string name="enable_unison_desc">Récupérer les paroles soumises par la communauté depuis Unison (TTML, LRC et texte brut)</string>
     <string name="provider_unison">Unison</string>
-    
     <string name="romanization_enable">Romaniser automatiquement les paroles</string>
     <string name="romanization_enable_desc">Afficher automatiquement la romanisation sous les paroles non latines</string>
     <string name="romanization_cyrillic_per_line">Détecter la langue cyrillique ligne par ligne</string>
@@ -1582,34 +1482,11 @@
     <string name="romanization_lang_belarusian">Biélorusse</string>
     <string name="romanization_lang_kyrgyz">Kirghize</string>
     <string name="romanization_lang_macedonian">Macédonien</string>
-    
     <string name="crash_dialog_title">L\'application a planté</string>
     <string name="crash_dialog_subtitle">AvidTune s\'est fermé de manière inattendue lors de votre dernière session.</string>
     <string name="crash_copied">Journal de plantage copié dans le presse-papiers</string>
     <string name="crash_share_title">Partager le journal de plantage</string>
-
-    <!-- Actualités (complément) -->
-    <string name="news">Actualités</string>
-    <string name="search_news_placeholder">Rechercher des actualités…</string>
-    <string name="search_results">Résultats de recherche</string>
-    <string name="latest_news">Dernières actualités</string>
-    <plurals name="n_articles">
-        <item quantity="one">%d article</item>
-        <item quantity="other">%d articles</item>
-    </plurals>
-    <string name="important">IMPORTANT</string>
-    <string name="read_more">Lire la suite</string>
-    <string name="loading_news">Chargement des actualités…</string>
-    <string name="no_news_available">Aucune actualité disponible</string>
-    <string name="try_different_keywords">Essayez d\'autres mots-clés</string>
-    <string name="check_back_later">Revenez plus tard</string>
-    <string name="something_went_wrong">Une erreur s\'est produite</string>
-    <string name="failed_to_fetch_news">Impossible de récupérer les actualités</string>
-    <string name="loading">Chargement…</string>
-    <string name="error">Erreur</string>
-    <string name="could_not_load_article">Impossible de charger l\'article</string>
-
-    <!-- Interface, erreurs, formes, exportation, palettes et avatars supplémentaires -->
+    <!-- Additional UI, Errors, Shapes, Export, Palettes & Avatars -->
     <string name="dicebear_avatar">Avatar DiceBear</string>
     <string name="update_available">Mise à jour disponible</string>
     <string name="randomize_avatars">Générer des avatars aléatoires</string>
@@ -1638,8 +1515,7 @@
     <string name="error_code_format">%1$s (code %2$d)</string>
     <string name="error_http_format">%1$s (HTTP %2$d)</string>
     <string name="song_mix">Mix %1$s</string>
-
-    <!-- Sélecteur de forme du mini-lecteur -->
+    <!-- Mini-Player Shape Selector -->
     <string name="mini_player_shape">Forme du mini-lecteur</string>
     <string name="select_artwork_shape">Sélectionnez la forme de la pochette</string>
     <string name="mini_player_shape_desc">Personnaliser la forme de la pochette du mini-lecteur</string>
@@ -1648,8 +1524,7 @@
     <string name="shape_pentagon">Pentagone</string>
     <string name="shape_ghostish">Fantôme</string>
     <string name="shape_cookie">Biscuit</string>
-
-    <!-- Exportation audio -->
+    <!-- Export Audio -->
     <string name="unknown_size">Taille inconnue</string>
     <string name="quality_highest">Maximale</string>
     <string name="quality_lowest">Minimale</string>
@@ -1662,8 +1537,7 @@
     <string name="export_error_mediastore">Impossible de créer le fichier dans MediaStore</string>
     <string name="export_error_network">Erreur réseau</string>
     <string name="export_error_extraction_failed">Échec de l\'extraction : impossible de récupérer ou de déchiffrer le flux YouTube.</string>
-
-    <!-- Préréglages de partage des paroles -->
+    <!-- Share Lyrics Presets -->
     <string name="lyrics_share_high_res_note">L\'image sera enregistrée en haute résolution</string>
     <string name="preset_dark">Sombre</string>
     <string name="preset_light">Clair</string>
@@ -1674,24 +1548,20 @@
     <string name="preset_gradient_blue">Dégradé bleu</string>
     <string name="preset_gradient_purple">Dégradé violet</string>
     <string name="preset_gradient_sunset">Dégradé coucher de soleil</string>
-
-    <!-- Aperçu Discord -->
+    <!-- Discord Preview -->
     <string name="discord_listening">Écoute sur Discord</string>
     <string name="live_badge">EN DIRECT</string>
     <string name="unknown_artist">Artiste inconnu</string>
-
-    <!-- Playlists automatiques -->
+    <!-- Auto Playlists -->
     <string name="auto_playlist_desc_like">Vos titres favoris réunis au même endroit. Les chansons que vous avez aimées sur YouTube Music, synchronisées automatiquement et prêtes à être écoutées.</string>
     <string name="auto_playlist_desc_download">Toutes vos chansons téléchargées disponibles hors ligne. Écoutez-les n\'importe quand, n\'importe où, sans connexion Internet.</string>
     <string name="auto_playlist_desc_uploaded">Votre collection musicale personnelle. Les chansons que vous avez importées sur YouTube Music depuis votre bibliothèque.</string>
     <string name="auto_playlist_desc_default">Votre collection de chansons sélectionnées, parfaitement organisée pour votre plaisir d\'écoute.</string>
-
-    <!-- Suggestions Apple Music -->
+    <!-- Apple Music Suggestions -->
     <string name="track_not_available_ytm">« %1$s » n\'est pas disponible sur YouTube Music</string>
     <string name="trending_music_videos">Clips musicaux tendance</string>
     <string name="view_more_apple_music">Voir plus sur Apple Music</string>
-
-    <!-- Exportation de thème et palettes -->
+    <!-- Theme Export & Palettes -->
     <string name="theme_exported_successfully">Thème exporté avec succès</string>
     <string name="theme_export_failed">Échec de l\'exportation du thème</string>
     <string name="palette_default">Par défaut</string>
@@ -1760,8 +1630,7 @@
     <string name="palette_aurora">Aurore</string>
     <string name="palette_candy">Bonbon</string>
     <string name="palette_rainbow">Arc-en-ciel</string>
-
-    <!-- Styles DiceBear -->
+    <!-- DiceBear Styles -->
     <string name="dicebear_style_adventurer">Aventurier</string>
     <string name="dicebear_style_adventurer_neutral">Aventurier (neutre)</string>
     <string name="dicebear_style_avataaars">Avataaars</string>
@@ -1792,8 +1661,7 @@
     <string name="dicebear_style_rings">Anneaux</string>
     <string name="dicebear_style_shapes">Formes</string>
     <string name="dicebear_style_thumbs">Pouces</string>
-
-    <!-- Libellés du presse-papiers -->
+    <!-- Clipboard Labels -->
     <string name="clip_lyrics">Paroles</string>
     <string name="clip_crash_log">Journal de plantage AvidTune</string>
     <string name="clip_log_entry">Entrée du journal</string>
@@ -1802,8 +1670,7 @@
     <string name="clip_artist_link">Lien de l\'artiste</string>
     <string name="clip_album_link">Lien de l\'album</string>
     <string name="clip_song_link">Lien du titre</string>
-
-    <!-- Exportation audio : métadonnées et lots -->
+    <!-- Audio Export Metadata & Batch Export -->
     <string name="export_metadata_options_title">Tags et nom de fichier</string>
     <string name="export_embed_metadata">Intégrer les métadonnées</string>
     <string name="export_embed_metadata_desc">Écrire le titre, l\'artiste, l\'album et l\'année dans le fichier audio</string>
@@ -1841,8 +1708,9 @@
     <string name="export_notification_failed_title">Échec de l\'exportation audio</string>
     <string name="export_another">Exporter à nouveau</string>
     <string name="export_fetching_tracks">Chargement des titres de la playlist…</string>
-
-    <!-- Music Together : confort et qualité de vie -->
+    <!-- Music Together Quality-of-Life -->
+    <string name="together_room_settings">Paramètres du salon</string>
+    <string name="together_room_settings_desc">Modifier les autorisations et fonctionnalités du salon en direct</string>
     <string name="together_allow_chat">Autoriser le chat du salon</string>
     <string name="together_room_chat">Chat du salon</string>
     <string name="together_chat_empty">Aucun message pour l\'instant</string>
@@ -1864,8 +1732,7 @@
     <string name="together_skip_now">Passer le titre</string>
     <string name="together_vote_skip_count">Voter pour passer (%1$d/%2$d)</string>
     <string name="together_skip_vote_passed">La majorité a voté pour passer au titre suivant</string>
-
-    <!-- Écosystème multi-appareils -->
+    <!-- Multi-Device Ecosystem Support -->
     <string name="auto_quick_picks_subtitle">Reprendre vos sélections personnalisées</string>
     <string name="output_devices">Sortie audio et appareils</string>
     <string name="playback_destination_casting">Diffusion sur %s</string>
@@ -1908,8 +1775,7 @@
     <string name="wear_os_section">Montre connectée et Wear OS</string>
     <string name="show_watch_quick_actions">Actions rapides sur la montre</string>
     <string name="show_watch_quick_actions_desc">Afficher les commandes J\'aime, aléatoire et répétition sur les montres Wear OS jumelées</string>
-
-    <!-- Commentaires -->
+    <!-- Comments -->
     <string name="comments">Commentaires</string>
     <string name="comments_header">Commentaires</string>
     <string name="top_comments">Populaires</string>
@@ -1933,17 +1799,12 @@
     <string name="translating">Traduction…</string>
     <string name="translated">Traduit</string>
     <string name="comment_gif">GIF du commentaire</string>
-
-    <plurals name="hour">
-        <item quantity="one">1 heure</item>
-        <item quantity="other">%d heures</item>
-    </plurals>
-
+    <!-- Playlist Descriptions -->
     <string name="playlist_description_hm">Cette playlist soigneusement créée contient %1$s. Profitez d\'un total de %2$s et %3$s de musique. Bonne écoute.</string>
     <string name="playlist_description_h">Cette playlist soigneusement créée contient %1$s. Profitez d\'un total de %2$s de musique. Bonne écoute.</string>
     <string name="playlist_description_m">Cette playlist soigneusement créée contient %1$s. Profitez d\'un total de %2$s de musique. Bonne écoute.</string>
     <string name="playlist_description_short">Cette playlist soigneusement créée contient %1$s. Bonne écoute.</string>
-
+    <!-- New Releases Filters & Sorting -->
     <string name="filter_eps">EP</string>
     <string name="filter_singles">Singles</string>
     <string name="sort_recommended">Recommandés</string>
@@ -1954,7 +1815,7 @@
     <string name="new_releases_empty_filter">Aucune sortie ne correspond aux filtres sélectionnés</string>
     <string name="reset_filters">Réinitialiser les filtres</string>
     <string name="load_failed_retry">Impossible de charger les nouveautés</string>
-
+    <!-- Ongoing Downloads & Expressive Storage -->
     <string name="ongoing_downloads">Téléchargements en cours</string>
     <string name="ongoing_downloads_subtitle">Gérer les téléchargements hors ligne et les exports sur l\'appareil</string>
     <string name="ongoing_downloads_active_count">%1$d actifs, %2$d en pause</string>
@@ -1975,68 +1836,60 @@
     <string name="storage_hero_subtitle">Appuyez sur un segment du graphique pour inspecter l\'espace utilisé</string>
     <string name="storage_limit_label">Limite du cache</string>
     <string name="view_ongoing_downloads">Voir en cours</string>
-    <string name="audio_quality_medium">Moyenne (61–120 kbps)</string>
-    <string name="cancel_all_downloads_confirm_message">Voulez-vous vraiment annuler tous les téléchargements et exports en cours ? La progression non terminée sera perdue.</string>
-    <string name="cancel_all_downloads_confirm_title">Annuler tous les transferts ?</string>
-    <string name="cancel_download_confirm_message">Voulez-vous vraiment annuler \"%1$s\" ? La progression non terminée sera perdue.</string>
-    <string name="cancel_download_confirm_title">Annuler le transfert ?</string>
-    <string name="client_desc_alternative_streams">Instances proxy alternatives utilisées lorsque les clients YouTube directs échouent</string>
-    <string name="client_desc_jiosaavn">Catalogue audio externe associé automatiquement (secours de dernier recours)</string>
-    <string name="client_desc_jiosaavn_pinned">Épinglé en #1 tant que le streaming JioSaavn est activé</string>
-    <string name="client_locked_top_desc">Verrouillé en haut</string>
-    <string name="client_name_alternative_streams">Piped et Invidious</string>
-    <string name="client_name_jiosaavn">JioSaavn</string>
-    <string name="confirm_cancel_transfer">Oui, annuler</string>
-    <string name="convert">Convertir</string>
-    <string name="enable_jiosaavn">Streaming JioSaavn</string>
-    <string name="enable_jiosaavn_desc">Diffuser l\'audio associé automatiquement depuis JioSaavn (jusqu\'à 320 kbps)</string>
-    <string name="export_audio_mp3_note">L\'audio est encodé en MP3 universel avec balises ID3v2, pochette et paroles (plus tempo et tonalité en option).</string>
-    <string name="export_effects_m4a_note">Les réglages de tempo et de tonalité sont intégrés en M4A (AAC) sans modifier la lecture.</string>
-    <string name="export_phase_encoding_mp3">Encodage en MP3…</string>
     <string name="export_phase_processing">Application du tempo et de la tonalité…</string>
+    <string name="export_phase_encoding_mp3">Encodage en MP3…</string>
+    <string name="audio_quality_medium">Moyenne (61–120 kbps)</string>
     <string name="export_tempo_pitch_original">Original (1.00x)</string>
     <string name="export_tempo_pitch_summary">Tempo %1$.2fx • Tonalité %2$.2fx</string>
-    <string name="jiosaavn_audio_quality">Qualité audio JioSaavn</string>
-    <string name="jiosaavn_enable_confirm">Activer</string>
-    <string name="jiosaavn_error_log_subtitle">JioSaavn n\'a pas pu résoudre ce titre. Vous pouvez copier ou envoyer ce journal pour aider à diagnostiquer le problème.</string>
-    <string name="jiosaavn_error_log_title">Journal d\'erreur JioSaavn</string>
-    <string name="jiosaavn_error_snackbar">Erreur JioSaavn : %1$s</string>
+    <string name="export_effects_m4a_note">Les réglages de tempo et de tonalité sont intégrés en M4A (AAC) sans modifier la lecture.</string>
+    <string name="export_audio_mp3_note">L\'audio est encodé en MP3 universel avec balises ID3v2, pochette et paroles (plus tempo et tonalité en option).</string>
+    <!-- JioSaavn & Fallback Clients -->
+    <string name="enable_jiosaavn">Streaming JioSaavn</string>
+    <string name="enable_jiosaavn_desc">Diffuser l\'audio associé automatiquement depuis JioSaavn (jusqu\'à 320 kbps)</string>
+    <string name="jiosaavn_warning_title">Activer le streaming JioSaavn ?</string>
+    <string name="jiosaavn_warning_message">Les titres étant associés automatiquement entre YouTube Music et JioSaavn, il peut arriver que vous obteniez une autre version, édition ou sortie d\'un morceau.</string>
     <string name="jiosaavn_fallback_note">Lorsqu\'il est désactivé, JioSaavn reste utilisé automatiquement en dernier recours si tous les autres clients de lecture échouent.</string>
     <string name="jiosaavn_quality_badge">Jusqu\'à 320 kbps</string>
-    <string name="jiosaavn_warning_message">Les titres étant associés automatiquement entre YouTube Music et JioSaavn, il peut arriver que vous obteniez une autre version, édition ou sortie d\'un morceau.</string>
-    <string name="jiosaavn_warning_title">Activer le streaming JioSaavn ?</string>
+    <string name="jiosaavn_enable_confirm">Activer</string>
+    <string name="jiosaavn_audio_quality">Qualité audio JioSaavn</string>
+    <string name="saavn_quality_high">Élevée (320 kbps)</string>
+    <string name="saavn_quality_medium">Moyenne (160 kbps)</string>
+    <string name="saavn_quality_low">Basse (96 kbps)</string>
+    <string name="client_name_alternative_streams">Piped et Invidious</string>
+    <string name="client_desc_alternative_streams">Instances proxy alternatives utilisées lorsque les clients YouTube directs échouent</string>
+    <string name="client_name_jiosaavn">JioSaavn</string>
+    <string name="client_desc_jiosaavn">Catalogue audio externe associé automatiquement (secours de dernier recours)</string>
+    <!-- Ongoing Downloads Confirmations & Video Zoom -->
+    <string name="cancel_all_downloads_confirm_title">Annuler tous les transferts ?</string>
+    <string name="cancel_all_downloads_confirm_message">Voulez-vous vraiment annuler tous les téléchargements et exports en cours ? La progression non terminée sera perdue.</string>
+    <string name="cancel_download_confirm_title">Annuler le transfert ?</string>
+    <string name="cancel_download_confirm_message">Voulez-vous vraiment annuler \"%1$s\" ? La progression non terminée sera perdue.</string>
     <string name="keep_downloading">Conserver</string>
-    <string name="mini_player_capsule">Capsule flottante</string>
-    <string name="mini_player_docked">Barre ancrée</string>
+    <string name="confirm_cancel_transfer">Oui, annuler</string>
+    <string name="video_zoom_reset">Réinitialiser</string>
+    <!-- Mini-Player Styles -->
     <string name="mini_player_expressive_card">Carte expressive</string>
     <string name="mini_player_vinyl">Disque vinyle</string>
+    <string name="mini_player_docked">Barre ancrée</string>
+    <string name="mini_player_capsule">Capsule flottante</string>
+    <!-- JioSaavn Diagnostics & Priority Pinning -->
+    <string name="send_error_log">Envoyer le journal</string>
+    <string name="jiosaavn_error_snackbar">Erreur JioSaavn : %1$s</string>
+    <string name="jiosaavn_error_log_title">Journal d\'erreur JioSaavn</string>
+    <string name="jiosaavn_error_log_subtitle">JioSaavn n\'a pas pu résoudre ce titre. Vous pouvez copier ou envoyer ce journal pour aider à diagnostiquer le problème.</string>
+    <string name="client_desc_jiosaavn_pinned">Épinglé en #1 tant que le streaming JioSaavn est activé</string>
+    <string name="client_locked_top_desc">Verrouillé en haut</string>
     <string name="refetch_audio_desc">Vider le cache audio et recharger le flux</string>
     <string name="refetching_audio">Récupération de l\'audio…</string>
-    <string name="saavn_quality_high">Élevée (320 kbps)</string>
-    <string name="saavn_quality_low">Basse (96 kbps)</string>
-    <string name="saavn_quality_medium">Moyenne (160 kbps)</string>
-    <string name="send_error_log">Envoyer le journal</string>
-    <string name="together_room_settings">Paramètres du salon</string>
-    <string name="together_room_settings_desc">Modifier les autorisations et fonctionnalités du salon en direct</string>
-    <string name="video_zoom_reset">Réinitialiser</string>
+    <!-- Lyrics Prompt Settings -->
     <string name="show_lyrics_translate_prompt">Invites de traduction des paroles</string>
     <string name="show_lyrics_translate_prompt_desc">Proposer automatiquement de traduire les paroles ou de convertir les caractères chinois</string>
-    <string name="alarm_specific_date">Date précise</string>
-    <string name="alarm_specific_date_desc">Sonner une fois à une date précise du calendrier</string>
-    <string name="alarm_specific_date_active">Programmée pour cette date (répétitions désactivées)</string>
-    <string name="alarm_set_date">Définir la date</string>
-    <string name="alarm_clear_date">Effacer la date</string>
-
-    <!-- v1.7.0 completed translations -->
-    <string name="sort_by_time_entered">Date d\'ajout</string>
-    <string name="sort_by_album">Album</string>
-    <string name="sort_by_size">Taille</string>
-    <string name="disable_liquid_glass">Désactiver Liquid Glass</string>
-    <string name="disable_liquid_glass_desc">Désactive les effets réfractifs Liquid Glass sur la barre de navigation flottante</string>
+    <!-- Livestream Playback -->
     <string name="streaming_live">Diffusion en direct</string>
     <string name="jump_to_live">Aller au direct</string>
     <string name="livestream_download_unsupported">Les diffusions en direct ne peuvent pas être téléchargées</string>
     <string name="livestream_export_unsupported">Les diffusions en direct ne peuvent pas être exportées</string>
+    <!-- Enhanced Storage & Cache Visibility -->
     <string name="music_video_cache">Cache des clips vidéo</string>
     <string name="storage_inspect">Inspecter</string>
     <string name="storage_cache_behavior">Comportement et règles du cache</string>
@@ -2057,13 +1910,19 @@
     <string name="storage_sheet_videos_title">Clips vidéo en cache</string>
     <string name="storage_sheet_images_title">Aperçu des pochettes en cache</string>
     <string name="storage_sheet_images_subtitle">Affichage des miniatures actuellement enregistrées dans le cache disque</string>
+    <string name="storage_sheet_animated_artwork_title">Animated artwork preview</string>
+    <string name="storage_sheet_animated_artwork_subtitle">Tap any item to preview looping playback</string>
     <string name="storage_sheet_updates_title">Fichiers d\'installation des mises à jour</string>
     <string name="storage_sheet_empty_downloads">Aucun titre téléchargé pour le moment</string>
     <string name="storage_sheet_empty_videos">Aucun clip vidéo en cache pour le moment</string>
     <string name="storage_sheet_empty_images">Aucune image en cache trouvée sur le disque</string>
+    <string name="storage_sheet_empty_animated_artwork">No cached animated artworks found</string>
     <string name="storage_sheet_empty_updates">Aucun fichier d\'installation APK trouvé</string>
+    <string name="storage_preview_close">Close preview</string>
     <string name="storage_remove_item">Supprimer</string>
     <string name="storage_video_resolution_tag">%1$dp • %2$s</string>
+    <string name="various_artists">Various Artists</string>
+    <!-- Local Files Playback -->
     <string name="local_files">Fichiers locaux</string>
     <string name="local_files_subtitle">Audio de l\'appareil</string>
     <string name="local_files_filter_audio">Audio</string>
@@ -2125,17 +1984,129 @@
     <string name="hide_system_bars_desc">Masquer la barre d\'état supérieure et la barre de navigation inférieure pour un affichage plein écran bord à bord. Balayez depuis le bord supérieur ou inférieur pour les afficher temporairement.</string>
     <string name="artist_latest_release">Dernière sortie</string>
     <string name="artist_about_name">À propos de %1$s</string>
-    <string name="about_app_description">AvidTune lit les flux YouTube Music et vos fichiers audio locaux sur Android. Enregistrez des titres hors ligne, affichez les paroles synchronisées, ignorez les segments SponsorBlock et réglez le son avec l\'égaliseur. Vos playlists et votre historique restent sur votre appareil avec synchronisation facultative de votre compte YouTube.</string>
-    <string name="client_desc_web_kids">Client web YouTube Kids ; secours fiable en flux direct sans connexion</string>
-    <string name="client_desc_android_kids">Client Android YouTube Kids ; secours léger pour la lecture restreinte</string>
-    <string name="client_desc_ios_producer">Client iOS YouTube Studio ; point de terminaison de secours en flux progressif</string>
-    <string name="client_desc_tvhtml5_samsung">Client Samsung Smart TV ; secours direct en flux HTML5</string>
-    <string name="client_name_web_remix">YouTube Music Web</string>
-    <string name="client_name_tvhtml5_simply">Smart TV (Simplifié)</string>
-    <string name="client_name_web_creator">YouTube Studio Web</string>
-    <string name="client_name_web_kids">YouTube Kids Web</string>
-    <string name="client_name_android_kids">YouTube Kids Android</string>
-    <string name="client_name_ios_producer">YouTube Studio iOS</string>
-    <string name="client_name_tvhtml5_samsung">Samsung Smart TV</string>
-    <string name="client_name_visionos">Apple VisionOS</string>
+    <string name="tag_editor_action">Edit tags</string>
+    <string name="tag_editor_title">Tag editor</string>
+    <string name="tag_editor_cover_art">Cover artwork</string>
+    <string name="tag_editor_change_cover">Change cover</string>
+    <string name="tag_editor_remove_cover">Remove</string>
+    <string name="tag_editor_cover_removed">Cover art will be removed on save</string>
+    <string name="tag_editor_field_title">Title</string>
+    <string name="tag_editor_field_artist">Artist</string>
+    <string name="tag_editor_field_album">Album</string>
+    <string name="tag_editor_field_album_artist">Album artist</string>
+    <string name="tag_editor_field_composer">Composer</string>
+    <string name="tag_editor_field_genre">Genre</string>
+    <string name="tag_editor_field_year">Year</string>
+    <string name="tag_editor_field_track">Track #</string>
+    <string name="tag_editor_field_disc">Disc #</string>
+    <string name="tag_editor_field_lyrics">Embedded lyrics</string>
+    <string name="tag_editor_save">Save tags</string>
+    <string name="tag_editor_saving">Saving…</string>
+    <string name="tag_editor_saved">Tags saved</string>
+    <string name="tag_editor_unsupported">Tag editing is not supported for %1$s files</string>
+    <string name="tag_editor_permission_denied">Storage permission is needed to edit this file</string>
+    <string name="tag_editor_error_generic">Could not save tags: %1$s</string>
+    <string name="artist_sections">Sections</string>
+    <string name="artist_empty_state">No releases or tracks found yet</string>
+    <string name="album_artists_dialog_title">Artists on this album</string>
+    <string name="album_artists_empty">No artist details available for this album.</string>
+    <!-- Repair Mode -->
+    <string name="repair_mode">Repair mode</string>
+    <string name="repair_mode_entry_subtitle">Reset stale streams, audio chunks &amp; caches</string>
+    <string name="repair_mode_duration_note">Usually takes 1–3 seconds</string>
+    <string name="repair_mode_hero_title">Fix playback &amp; caches</string>
+    <string name="repair_mode_run_again">Run again</string>
+    <string name="repair_mode_desc">Fix streaming failures, buffering, playback errors, and display glitches by resetting stale stream URLs, temporary audio chunks, format data, and image caches. Your library, playlists, offline downloads, lyrics, and account settings stay safe.</string>
+    <string name="repair_mode_run">Run repair</string>
+    <string name="repair_mode_logs">Repair logs</string>
+    <string name="repair_mode_logs_count">Repair logs (%1$d)</string>
+    <string name="repair_mode_confirm_title">Run Repair mode?</string>
+    <string name="repair_mode_confirm_body">AvidTune will refresh temporary playback and display caches in the background. Usually takes just a few seconds.</string>
+    <string name="repair_mode_will_refresh">Will be refreshed</string>
+    <string name="repair_mode_will_refresh_list">• Expired stream URLs &amp; playback client cache\n• Temporary/incomplete audio stream chunks\n• Audio format metadata\n• Image thumbnails &amp; animated artwork cache\n• Temp export &amp; update metadata caches</string>
+    <string name="repair_mode_kept_safe">Kept safe (not erased)</string>
+    <string name="repair_mode_kept_safe_list">• Music library &amp; playlists\n• Offline downloaded songs\n• Saved &amp; edited lyrics\n• Listen history &amp; account settings</string>
+    <string name="repair_mode_start">Start repair</string>
+    <string name="repair_mode_running_title">Repairing AvidTune…</string>
+    <string name="repair_mode_running_subtitle">Please keep this screen open while temporary caches are refreshed.</string>
+    <string name="repair_mode_done_title">Repair complete</string>
+    <string name="repair_mode_done_title_warnings">Repair finished with warnings</string>
+    <string name="repair_mode_done_subtitle">Fresh stream connections, audio data, and artwork will reload smoothly as you listen.</string>
+    <string name="repair_mode_step_pause">Pausing active stream</string>
+    <string name="repair_mode_step_urls">Resetting stream URLs &amp; clients</string>
+    <string name="repair_mode_step_chunks">Clearing temporary audio chunks</string>
+    <string name="repair_mode_step_formats">Refreshing audio format data</string>
+    <string name="repair_mode_step_media">Clearing image &amp; artwork caches</string>
+    <string name="repair_mode_step_log">Saving repair log &amp; restoring</string>
+    <string name="repair_mode_stat_freed">Freed</string>
+    <string name="repair_mode_stat_time">Time</string>
+    <string name="repair_mode_stat_urls">URLs reset</string>
+    <string name="repair_mode_stat_chunks">Streams</string>
+    <string name="repair_mode_saved_to">Log saved in AvidTune files: %1$s</string>
+    <string name="repair_mode_saved_fallback">Log recorded in Debug Log.</string>
+    <string name="repair_log_copy">Copy log</string>
+    <string name="repair_log_share">Share log</string>
+    <string name="repair_log_github">GitHub issue</string>
+    <string name="repair_log_clip_label">AvidTune Repair Log</string>
+    <string name="repair_log_copied">Repair log copied</string>
+    <string name="repair_log_copied_for_github">Full repair log copied — paste it into the GitHub issue</string>
+    <string name="repair_log_github_fallback">Could not open browser. Repair log copied to clipboard.</string>
+    <string name="repair_logs_sheet_title">Saved repair logs</string>
+    <string name="repair_logs_sheet_subtitle">Stored inside AvidTune\'s private app files</string>
+    <string name="repair_logs_empty">No repair logs saved yet</string>
+    <string name="repair_logs_empty_desc">Run Repair mode when you hit streaming, buffering, or display glitches to generate a troubleshooting report.</string>
+    <string name="repair_logs_clear_all">Clear all</string>
+    <string name="repair_logs_deleted">Repair log deleted</string>
+    <string name="repair_logs_delete_log">Delete log</string>
+    <string name="repair_logs_clear_confirm_title">Clear all repair logs?</string>
+    <string name="repair_logs_clear_confirm_body">This permanently removes all %1$d saved troubleshooting reports from this device.</string>
+    <string name="repair_mode_step_progress">Step %1$d of %2$d</string>
+    <string name="repair_mode_refresh_urls">Stream URLs &amp; playback clients</string>
+    <string name="repair_mode_refresh_chunks">Temporary audio stream chunks</string>
+    <string name="repair_mode_refresh_formats">Audio format metadata</string>
+    <string name="repair_mode_refresh_artwork">Image &amp; animated artwork caches</string>
+    <string name="repair_mode_refresh_temp">Temporary export &amp; update caches</string>
+    <string name="repair_mode_safe_library">Music library &amp; playlists</string>
+    <string name="repair_mode_safe_downloads">Offline downloaded songs</string>
+    <string name="repair_mode_safe_lyrics">Saved &amp; edited lyrics</string>
+    <string name="repair_mode_safe_account">Listen history &amp; account settings</string>
+    <string name="repair_mode_status_pending">Waiting</string>
+    <string name="repair_mode_status_running">In progress</string>
+    <string name="repair_mode_status_done">Done</string>
+    <string name="repair_mode_status_skipped">Skipped</string>
+    <string name="repair_mode_status_warning">Warning</string>
+    <string name="repair_mode_github_short">GitHub</string>
+    <string name="repair_mode_state_expanded">Expanded</string>
+    <string name="repair_mode_state_collapsed">Collapsed</string>
+    <string name="repair_mode_show_log">Show log details</string>
+    <string name="repair_mode_hide_log">Hide log details</string>
+    <string name="repair_mode_select_all">Select all</string>
+    <string name="repair_mode_select_one_hint">Select at least one option to run repair.</string>
+    <string name="repair_mode_selected_count">%1$d of %2$d selected</string>
+    <string name="repair_mode_refresh_urls_desc">Fixes expired links and playback errors</string>
+    <string name="repair_mode_refresh_chunks_desc">Temporary streaming cache (downloads stay safe)</string>
+    <string name="repair_mode_refresh_formats_desc">Re-fetches codec &amp; bitrate info on play</string>
+    <string name="repair_mode_refresh_artwork_desc">Thumbnails, animated covers &amp; artist canvas</string>
+    <string name="repair_mode_refresh_temp_desc">Video cache, export temp &amp; update metadata</string>
+    <string name="repair_mode_audio_mode_broken">Broken only</string>
+    <string name="repair_mode_audio_mode_all">All streams</string>
+    <string name="repair_mode_audio_mode_broken_hint">Removes empty or partial streams; keeps intact cached audio.</string>
+    <string name="repair_mode_audio_mode_all_hint">Clears every temporary stream to also fix corrupted complete audio.</string>
+    <string name="repair_mode_stat_kept">Kept intact</string>
+    <string name="enable_instrumental_indicator">Enable instrumental indicator</string>
+    <string name="enable_instrumental_indicator_desc">Show a progress indicator during long music breaks between lyrics</string>
+    <string name="instrumental_indicator_delay">Instrumental indicator delay</string>
+    <string name="instrumental_indicator_delay_desc">Show after %1$d seconds without lyrics</string>
+    <string name="instrumental_indicator_delay_value">%1$d s</string>
+    <string name="lyrics_providers">Lyrics providers</string>
+    <string name="lyrics_providers_desc">Choose which sources AvidTune checks for lyrics</string>
+    <string name="artist_canvas_providers">Artist Canvas providers</string>
+    <string name="artist_canvas_providers_desc">Choose which sources provide Artist Canvas videos</string>
+    <string name="providers_enabled_count">%1$d/%2$d enabled</string>
+    <string name="description_providers">Description providers</string>
+    <string name="description_providers_desc">Choose which sources provide artist and album descriptions</string>
+    <string name="lyrics_settings_subtitle">Providers, display, breaks &amp; romanization</string>
+    <string name="lyrics_category_providers">Providers</string>
+    <string name="lyrics_category_display">Display &amp; playback</string>
+    <string name="lyrics_category_translation_romanization">Translation &amp; romanization</string>
 </resources>
