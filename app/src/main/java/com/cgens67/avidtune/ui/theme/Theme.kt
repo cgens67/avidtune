@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -125,13 +126,122 @@ private fun interTypography(default: Typography): Typography = Typography(
         letterSpacing = 0.005.em,
     ),
 )
-val googleSansFontFamily = FontFamily(
-    Font(R.font.google_sans_regular, FontWeight.W400),
-    Font(R.font.google_sans_medium, FontWeight.W500),
-    Font(R.font.google_sans_semibold, FontWeight.W600),
-    Font(R.font.google_sans_bold, FontWeight.W700),
-    Font(R.font.google_sans_bold, FontWeight.W800),
-    Font(R.font.google_sans_bold, FontWeight.W900),
+private fun googleSansFlexFontFamily(
+    opticalSize: Float,
+    roundness: Float,
+): FontFamily = FontFamily(
+    listOf(
+        FontWeight.W300,
+        FontWeight.W400,
+        FontWeight.W500,
+        FontWeight.W600,
+        FontWeight.W700,
+        FontWeight.W800,
+        FontWeight.W900,
+    ).map { weight ->
+        Font(
+            resId = R.font.google_sans_flex,
+            weight = weight,
+            variationSettings = FontVariation.Settings(
+                FontVariation.weight(weight.weight),
+                FontVariation.Setting("opsz", opticalSize),
+                FontVariation.Setting("ROND", roundness),
+            ),
+        )
+    }
+)
+
+val googleSansFontFamily = googleSansFlexFontFamily(
+    opticalSize = 18f,
+    roundness = 100f,
+)
+
+private val googleSansFlexDisplayFamily = googleSansFlexFontFamily(
+    opticalSize = 36f,
+    roundness = 100f,
+)
+
+private val googleSansFlexBodyFamily = googleSansFlexFontFamily(
+    opticalSize = 14f,
+    roundness = 80f,
+)
+
+private fun googleSansFlexTypography(default: Typography): Typography = Typography(
+    displayLarge = default.displayLarge.copy(
+        fontFamily = googleSansFlexDisplayFamily,
+        fontWeight = FontWeight.W700,
+        letterSpacing = (-0.4).sp,
+    ),
+    displayMedium = default.displayMedium.copy(
+        fontFamily = googleSansFlexDisplayFamily,
+        fontWeight = FontWeight.W700,
+        letterSpacing = (-0.4).sp,
+    ),
+    displaySmall = default.displaySmall.copy(
+        fontFamily = googleSansFlexDisplayFamily,
+        fontWeight = FontWeight.W700,
+        letterSpacing = (-0.4).sp,
+    ),
+    headlineLarge = default.headlineLarge.copy(
+        fontFamily = googleSansFlexDisplayFamily,
+        fontWeight = FontWeight.W700,
+        letterSpacing = (-0.4).sp,
+    ),
+    headlineMedium = default.headlineMedium.copy(
+        fontFamily = googleSansFlexDisplayFamily,
+        fontWeight = FontWeight.W700,
+        letterSpacing = (-0.4).sp,
+    ),
+    headlineSmall = default.headlineSmall.copy(
+        fontFamily = googleSansFlexDisplayFamily,
+        fontWeight = FontWeight.W600,
+        letterSpacing = (-0.3).sp,
+    ),
+    titleLarge = default.titleLarge.copy(
+        fontFamily = googleSansFlexDisplayFamily,
+        fontWeight = FontWeight.W700,
+        letterSpacing = (-0.3).sp,
+    ),
+    titleMedium = default.titleMedium.copy(
+        fontFamily = googleSansFontFamily,
+        fontWeight = FontWeight.W600,
+        letterSpacing = (-0.2).sp,
+    ),
+    titleSmall = default.titleSmall.copy(
+        fontFamily = googleSansFlexBodyFamily,
+        fontWeight = FontWeight.W600,
+        letterSpacing = 0.sp,
+    ),
+    bodyLarge = default.bodyLarge.copy(
+        fontFamily = googleSansFlexBodyFamily,
+        fontWeight = FontWeight.W400,
+        letterSpacing = 0.sp,
+    ),
+    bodyMedium = default.bodyMedium.copy(
+        fontFamily = googleSansFlexBodyFamily,
+        fontWeight = FontWeight.W400,
+        letterSpacing = 0.sp,
+    ),
+    bodySmall = default.bodySmall.copy(
+        fontFamily = googleSansFlexBodyFamily,
+        fontWeight = FontWeight.W400,
+        letterSpacing = 0.sp,
+    ),
+    labelLarge = default.labelLarge.copy(
+        fontFamily = googleSansFlexBodyFamily,
+        fontWeight = FontWeight.W600,
+        letterSpacing = 0.sp,
+    ),
+    labelMedium = default.labelMedium.copy(
+        fontFamily = googleSansFlexBodyFamily,
+        fontWeight = FontWeight.W500,
+        letterSpacing = 0.sp,
+    ),
+    labelSmall = default.labelSmall.copy(
+        fontFamily = googleSansFlexBodyFamily,
+        fontWeight = FontWeight.W500,
+        letterSpacing = 0.sp,
+    ),
 )
 
 val spaceGroteskFontFamily = FontFamily(
@@ -375,17 +485,13 @@ fun AvidTuneTheme(
         when (appFont) {
             AppFont.SYSTEM -> default
             AppFont.INTER -> interTypography(default)
-            AppFont.GOOGLE_SANS, AppFont.SPACE_GROTESK -> {
-                val customFontFamily = if (appFont == AppFont.GOOGLE_SANS) googleSansFontFamily else spaceGroteskFontFamily
-                val titleLetterSpacing = if (appFont == AppFont.GOOGLE_SANS) (-0.4).sp else (-0.5).sp
-                val bodyLetterSpacing = if (appFont == AppFont.GOOGLE_SANS) 0.sp else (-0.2).sp
-                customTypography(
-                    default = default,
-                    fontFamily = customFontFamily,
-                    titleLetterSpacing = titleLetterSpacing,
-                    bodyLetterSpacing = bodyLetterSpacing,
-                )
-            }
+            AppFont.GOOGLE_SANS -> googleSansFlexTypography(default)
+            AppFont.SPACE_GROTESK -> customTypography(
+                default = default,
+                fontFamily = spaceGroteskFontFamily,
+                titleLetterSpacing = (-0.5).sp,
+                bodyLetterSpacing = (-0.2).sp,
+            )
         }
     }
 
