@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -82,6 +83,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
@@ -101,13 +103,9 @@ import com.cgens67.avidtune.constants.EnableAnimatedArtworkKey
 import com.cgens67.avidtune.constants.EnableAppleMusicCanvasKey
 import com.cgens67.avidtune.constants.EnableArtistCanvasKey
 import com.cgens67.avidtune.constants.EnableAvidCanvasKey
-import com.cgens67.avidtune.constants.EnableInstrumentalIndicatorKey
 import com.cgens67.avidtune.constants.GridItemSize
 import com.cgens67.avidtune.constants.GridItemsSizeKey
-import com.cgens67.avidtune.constants.InstrumentalIndicatorDelaySecondsKey
 import com.cgens67.avidtune.constants.LibraryFilter
-import com.cgens67.avidtune.constants.LyricsClickKey
-import com.cgens67.avidtune.constants.LyricsTextPositionKey
 import com.cgens67.avidtune.constants.MiniPlayerStyle
 import com.cgens67.avidtune.constants.MiniPlayerStyleKey
 import com.cgens67.avidtune.constants.PlayerBackgroundStyle
@@ -118,14 +116,12 @@ import com.cgens67.avidtune.constants.PlayerTextAlignmentKey
 import com.cgens67.avidtune.constants.PlayerVersion
 import com.cgens67.avidtune.constants.PlayerVersionKey
 import com.cgens67.avidtune.constants.PureBlackKey
-import com.cgens67.avidtune.constants.ShowLyricsTranslatePromptKey
 import com.cgens67.avidtune.constants.SliderStyle
 import com.cgens67.avidtune.constants.SliderStyleKey
 import com.cgens67.avidtune.constants.HideSystemBarsKey
 import com.cgens67.avidtune.constants.SlimNavBarKey
 import com.cgens67.avidtune.constants.SwipeThumbnailKey
 import com.cgens67.avidtune.constants.UseSystemFontKey
-import com.cgens67.avidtune.ui.component.ActionPromptDialog
 import com.cgens67.avidtune.ui.component.AvatarSelector
 import com.cgens67.avidtune.ui.component.DefaultDialog
 import com.cgens67.avidtune.ui.component.EnumListPreference
@@ -214,24 +210,6 @@ fun AppearanceSettings(
         DefaultOpenTabKey,
         defaultValue = NavigationTab.HOME
     )
-    val (lyricsPosition, onLyricsPositionChange) = rememberEnumPreference(
-        LyricsTextPositionKey,
-        defaultValue = LyricsPosition.CENTER
-    )
-    val (lyricsClick, onLyricsClickChange) = rememberPreference(LyricsClickKey, defaultValue = true)
-    val (showLyricsTranslatePrompt, onShowLyricsTranslatePromptChange) = rememberPreference(
-        ShowLyricsTranslatePromptKey,
-        defaultValue = true
-    )
-    val (enableInstrumentalIndicator, onEnableInstrumentalIndicatorChange) = rememberPreference(
-        EnableInstrumentalIndicatorKey,
-        defaultValue = true
-    )
-    val (instrumentalIndicatorDelaySeconds, onInstrumentalIndicatorDelaySecondsChange) = rememberPreference(
-        InstrumentalIndicatorDelaySecondsKey,
-        defaultValue = 10
-    )
-    var showInstrumentalDelayDialog by remember { mutableStateOf(false) }
     val (sliderStyle, onSliderStyleChange) = rememberEnumPreference(
         SliderStyleKey,
         defaultValue = SliderStyle.SQUIGGLY
@@ -272,6 +250,7 @@ fun AppearanceSettings(
         saved + missing
     }
     var showCanvasReorderDialog by remember { mutableStateOf(false) }
+    var showCanvasProvidersSheet by remember { mutableStateOf(false) }
 
     val (slimNav, onSlimNavChange) = rememberPreference(SlimNavBarKey, defaultValue = false)
     val (hideSystemBars, onHideSystemBarsChange) = rememberPreference(HideSystemBarsKey, defaultValue = false)
@@ -512,42 +491,46 @@ fun AppearanceSettings(
         )
     }
 
-    if (showInstrumentalDelayDialog) {
-        var sliderValue by remember(instrumentalIndicatorDelaySeconds) {
-            mutableFloatStateOf(instrumentalIndicatorDelaySeconds.coerceIn(3, 30).toFloat())
-        }
-        ActionPromptDialog(
-            title = stringResource(R.string.instrumental_indicator_delay),
-            onDismiss = { showInstrumentalDelayDialog = false },
-            onConfirm = {
-                onInstrumentalIndicatorDelaySecondsChange(sliderValue.toInt().coerceIn(3, 30))
-                showInstrumentalDelayDialog = false
-            },
-            onCancel = { showInstrumentalDelayDialog = false },
-            onReset = { sliderValue = 10f },
-            content = {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = stringResource(R.string.instrumental_indicator_delay_value, sliderValue.toInt()),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = stringResource(R.string.instrumental_indicator_delay_desc, sliderValue.toInt()),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    Slider(
-                        value = sliderValue,
-                        onValueChange = { sliderValue = it },
-                        valueRange = 3f..30f,
-                        steps = 26,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+    if (showCanvasProvidersSheet) {
+        com.cgens67.avidtune.ui.component.ProviderSelectionBottomSheet(
+            title = stringResource(R.string.artist_canvas_providers),
+            subtitle = stringResource(R.string.artist_canvas_providers_desc),
+            headerIconRes = R.drawable.ic_motion_canvas,
+            items = listOf(
+                com.cgens67.avidtune.ui.component.ToggleOptionItem(
+                    id = "avidcanvas",
+                    title = stringResource(R.string.enable_avidcanvas_artist_canvas),
+                    description = stringResource(R.string.enable_avidcanvas_artist_canvas_desc),
+                    enabled = enableAvidCanvas,
+                ),
+                com.cgens67.avidtune.ui.component.ToggleOptionItem(
+                    id = "apple_music_canvas",
+                    title = stringResource(R.string.enable_apple_music_artist_canvas),
+                    description = stringResource(R.string.enable_apple_music_artist_canvas_desc),
+                    enabled = enableAppleMusicCanvas,
+                ),
+            ),
+            showSearch = false,
+            onDismiss = { showCanvasProvidersSheet = false },
+            onSave = { updated ->
+                var changed = false
+                updated["avidcanvas"]?.let {
+                    if (it != enableAvidCanvas) {
+                        onEnableAvidCanvasChange(it)
+                        changed = true
+                    }
                 }
-            },
+                updated["apple_music_canvas"]?.let {
+                    if (it != enableAppleMusicCanvas) {
+                        onEnableAppleMusicCanvasChange(it)
+                        changed = true
+                    }
+                }
+                if (changed) {
+                    com.cgens67.avidtune.ui.component.ArtistCanvasHelper.clearCache()
+                }
+                showCanvasProvidersSheet = false
+            }
         )
     }
 
@@ -822,74 +805,6 @@ fun AppearanceSettings(
                         },
                     )
                 },
-                {
-                    EnumListPreference(
-                        modifier = Modifier.highlightSetting("lyrics_text_position"),
-                        title = { Text(stringResource(R.string.lyrics_text_position)) },
-                        icon = { Icon(painterResource(R.drawable.lyrics), null) },
-                        selectedValue = lyricsPosition,
-                        onValueSelected = onLyricsPositionChange,
-                        valueText = {
-                            when (it) {
-                                LyricsPosition.LEFT -> stringResource(R.string.left)
-                                LyricsPosition.CENTER -> stringResource(R.string.center)
-                                LyricsPosition.RIGHT -> stringResource(R.string.right)
-                            }
-                        },
-                    )
-                },
-                {
-                    SwitchPreference(
-                        modifier = Modifier.highlightSetting("lyrics_click_change"),
-                        title = { Text(stringResource(R.string.lyrics_click_change)) },
-                        icon = { Icon(painterResource(R.drawable.lyrics), null) },
-                        checked = lyricsClick,
-                        onCheckedChange = onLyricsClickChange,
-                    )
-                },
-                {
-                    SwitchPreference(
-                        modifier = Modifier.highlightSetting("show_lyrics_translate_prompt"),
-                        title = { Text(stringResource(R.string.show_lyrics_translate_prompt)) },
-                        description = stringResource(R.string.show_lyrics_translate_prompt_desc),
-                        icon = { Icon(painterResource(R.drawable.translate), null) },
-                        checked = showLyricsTranslatePrompt,
-                        onCheckedChange = onShowLyricsTranslatePromptChange,
-                    )
-                },
-                {
-                    SwitchPreference(
-                        modifier = Modifier.highlightSetting(
-                            *(if (enableInstrumentalIndicator) arrayOf("enable_instrumental_indicator") else arrayOf("enable_instrumental_indicator", "instrumental_indicator_delay"))
-                        ),
-                        title = { Text(stringResource(R.string.enable_instrumental_indicator)) },
-                        description = stringResource(R.string.enable_instrumental_indicator_desc),
-                        icon = { Icon(painterResource(R.drawable.schedule), null) },
-                        checked = enableInstrumentalIndicator,
-                        onCheckedChange = onEnableInstrumentalIndicatorChange,
-                    )
-                },
-                {
-                    AnimatedVisibility(visible = enableInstrumentalIndicator) {
-                        Column {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(start = 76.dp, end = 20.dp),
-                                thickness = 0.5.dp,
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
-                            )
-                            PreferenceEntry(
-                                modifier = Modifier.highlightSetting("instrumental_indicator_delay"),
-                                title = { Text(stringResource(R.string.instrumental_indicator_delay)) },
-                                description = stringResource(
-                                    R.string.instrumental_indicator_delay_desc,
-                                    instrumentalIndicatorDelaySeconds.coerceIn(3, 30),
-                                ),
-                                icon = { Icon(painterResource(R.drawable.schedule), null) },
-                                onClick = { showInstrumentalDelayDialog = true },
-                            )
-                        }
-                    }
-                }
             )
         )
 
@@ -899,7 +814,11 @@ fun AppearanceSettings(
                 {
                     SwitchPreference(
                         modifier = Modifier.highlightSetting(
-                            *(if (enableArtistCanvas) arrayOf("artist_canvas") else arrayOf("artist_canvas", "avidcanvas", "apple_music_canvas", "artist_canvas_priority"))
+                            *(if (enableArtistCanvas) {
+                                arrayOf("artist_canvas")
+                            } else {
+                                arrayOf("artist_canvas", "artist_canvas_providers", "avidcanvas", "apple_music_canvas", "artist_canvas_priority")
+                            })
                         ),
                         title = { Text(stringResource(R.string.turn_on_artist_canvas)) },
                         description = stringResource(R.string.turn_on_artist_canvas_desc),
@@ -916,30 +835,17 @@ fun AppearanceSettings(
                                 thickness = 0.5.dp,
                                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
                             )
-                            SwitchPreference(
-                                modifier = Modifier.highlightSetting("avidcanvas"),
-                                title = { Text(stringResource(R.string.enable_avidcanvas_artist_canvas)) },
-                                icon = { Icon(painterResource(R.drawable.artist), null) },
-                                checked = enableAvidCanvas,
-                                onCheckedChange = {
-                                    onEnableAvidCanvasChange(it)
-                                    com.cgens67.avidtune.ui.component.ArtistCanvasHelper.clearCache()
-                                }
-                            )
-                            HorizontalDivider(
-                                modifier = Modifier.padding(start = 76.dp, end = 20.dp),
-                                thickness = 0.5.dp,
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
-                            )
-                            SwitchPreference(
-                                modifier = Modifier.highlightSetting("apple_music_canvas"),
-                                title = { Text(stringResource(R.string.enable_apple_music_artist_canvas)) },
-                                icon = { Icon(painterResource(R.drawable.artist), null) },
-                                checked = enableAppleMusicCanvas,
-                                onCheckedChange = {
-                                    onEnableAppleMusicCanvasChange(it)
-                                    com.cgens67.avidtune.ui.component.ArtistCanvasHelper.clearCache()
-                                }
+                            val enabledCanvasCount = listOf(enableAvidCanvas, enableAppleMusicCanvas).count { it }
+                            PreferenceEntry(
+                                modifier = Modifier.highlightSetting(
+                                    "artist_canvas_providers",
+                                    "avidcanvas",
+                                    "apple_music_canvas",
+                                ),
+                                title = { Text(stringResource(R.string.artist_canvas_providers)) },
+                                description = "${stringResource(R.string.artist_canvas_providers_desc)} ($enabledCanvasCount/2)",
+                                icon = { Icon(painterResource(R.drawable.ic_motion_canvas), null) },
+                                onClick = { showCanvasProvidersSheet = true }
                             )
                             HorizontalDivider(
                                 modifier = Modifier.padding(start = 76.dp, end = 20.dp),
@@ -1391,12 +1297,6 @@ enum class NavigationTab {
     HOME,
     EXPLORE,
     LIBRARY,
-}
-
-enum class LyricsPosition {
-    LEFT,
-    CENTER,
-    RIGHT,
 }
 
 enum class PlayerTextAlignment {

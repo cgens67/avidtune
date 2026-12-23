@@ -47,6 +47,7 @@ import com.cgens67.avidtune.ui.screens.settings.ContentSettings
 import com.cgens67.avidtune.ui.screens.settings.DebugLogScreen
 import com.cgens67.avidtune.ui.screens.settings.DiscordLoginScreen
 import com.cgens67.avidtune.ui.screens.settings.DiscordSettings
+import com.cgens67.avidtune.ui.screens.settings.LyricsSettings
 import com.cgens67.avidtune.ui.screens.settings.MultiDeviceSettings
 import com.cgens67.avidtune.ui.screens.settings.PalettePickerScreen
 import com.cgens67.avidtune.ui.screens.settings.PerformanceSettings
@@ -328,6 +329,22 @@ fun NavGraphBuilder.navigationBuilder(
         )
     ) { backStackEntry ->
         ContentSettings(
+            navController = navController,
+            scrollBehavior = scrollBehavior,
+            highlightKey = backStackEntry.arguments?.getString("highlight"),
+        )
+    }
+    composable(
+        route = "settings/lyrics?highlight={highlight}",
+        arguments = listOf(
+            navArgument("highlight") {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            }
+        )
+    ) { backStackEntry ->
+        LyricsSettings(
             navController = navController,
             scrollBehavior = scrollBehavior,
             highlightKey = backStackEntry.arguments?.getString("highlight"),

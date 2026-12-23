@@ -24,7 +24,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.cgens67.avidtune.R
-import com.cgens67.avidtune.constants.AnimateLyricsKey
 import com.cgens67.avidtune.constants.AutoLoadMoreKey
 import com.cgens67.avidtune.constants.CoverResolution
 import com.cgens67.avidtune.constants.CoverResolutionKey
@@ -63,10 +62,6 @@ fun PerformanceSettings(
     val (disableLiquidGlass, onDisableLiquidGlassChange) = rememberPreference(
         key = DisableLiquidGlassKey,
         defaultValue = false
-    )
-    val (animateLyrics, onAnimateLyricsChange) = rememberPreference(
-        AnimateLyricsKey,
-        defaultValue = true
     )
     val (autoLoadMore, onAutoLoadMoreChange) = rememberPreference(
         AutoLoadMoreKey,
@@ -175,16 +170,6 @@ fun PerformanceSettings(
                         onCheckedChange = onDisableLiquidGlassChange
                     )
                 },
-                {
-                    SwitchPreference(
-                        modifier = Modifier.highlightSetting("animate_lyrics"),
-                        title = { Text(stringResource(R.string.animate_lyrics)) },
-                        icon = { Icon(painterResource(R.drawable.lyrics), null) },
-                        description = stringResource(R.string.animate_lyrics_desc),
-                        checked = animateLyrics,
-                        onCheckedChange = onAnimateLyricsChange
-                    )
-                }
             )
         )
 

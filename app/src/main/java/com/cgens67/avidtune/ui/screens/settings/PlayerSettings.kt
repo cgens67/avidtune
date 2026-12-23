@@ -473,7 +473,7 @@ fun PlayerSettings(
                     ListPreference(
                         modifier = Modifier.highlightSetting("double_tap_to_seek"),
                         title = { Text(stringResource(R.string.double_tap_to_seek)) },
-                        icon = { Icon(painterResource(R.drawable.fast_forward), null) },
+                        icon = { Icon(painterResource(R.drawable.touch_app), null) },
                         selectedValue = seekIncrement,
                         values = listOf(5, 10, 15, 30),
                         valueText = { pluralStringResource(R.plurals.seconds, it, it) },
@@ -484,7 +484,7 @@ fun PlayerSettings(
                     SwitchPreference(
                         modifier = Modifier.highlightSetting("skip_silence"),
                         title = { Text(stringResource(R.string.skip_silence)) },
-                        icon = { Icon(painterResource(R.drawable.fast_forward), null) },
+                        icon = { Icon(painterResource(R.drawable.ic_skip_silence), null) },
                         checked = skipSilence,
                         onCheckedChange = onSkipSilenceChange
                     )
@@ -494,7 +494,7 @@ fun PlayerSettings(
                         modifier = Modifier.highlightSetting("enable_sponsorblock"),
                         title = { Text(stringResource(R.string.enable_sponsorblock)) },
                         description = stringResource(R.string.enable_sponsorblock_desc),
-                        icon = { Icon(painterResource(R.drawable.skip_next), null) },
+                        icon = { Icon(painterResource(R.drawable.block), null) },
                         checked = sponsorBlockEnabled,
                         onCheckedChange = onSponsorBlockEnabledChange
                     )

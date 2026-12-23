@@ -2277,4 +2277,15 @@
     <string name="instrumental_indicator_delay">Instrumental indicator delay</string>
     <string name="instrumental_indicator_delay_desc">Show after %1$d seconds without lyrics</string>
     <string name="instrumental_indicator_delay_value">%1$d s</string>
+    <string name="lyrics_providers">Lyrics providers</string>
+    <string name="lyrics_providers_desc">Choose which sources AvidTune checks for lyrics</string>
+    <string name="artist_canvas_providers">Artist Canvas providers</string>
+    <string name="artist_canvas_providers_desc">Choose which sources provide Artist Canvas videos</string>
+    <string name="providers_enabled_count">%1$d/%2$d enabled</string>
+    <string name="description_providers">Description providers</string>
+    <string name="description_providers_desc">Choose which sources provide artist and album descriptions</string>
+    <string name="lyrics_settings_subtitle">Providers, display, breaks &amp; romanization</string>
+    <string name="lyrics_category_providers">Providers</string>
+    <string name="lyrics_category_display">Display &amp; playback</string>
+    <string name="lyrics_category_translation_romanization">Translation &amp; romanization</string>
 </resources>

@@ -540,34 +540,34 @@ private fun buildInternalItems(
             onClick = { navigateHighlighted("settings/appearance", "player_text_alignment") }
         ),
         SettingsItem(
-            icon = painterResource(R.drawable.lyrics),
+            icon = painterResource(R.drawable.format_align_center),
             title = stringResource(R.string.lyrics_text_position),
             keywords = listOf("lyrics", "text", "position", "alignment"),
-            onClick = { navigateHighlighted("settings/appearance", "lyrics_text_position") }
+            onClick = { navigateHighlighted("settings/lyrics", "lyrics_text_position") }
         ),
         SettingsItem(
-            icon = painterResource(R.drawable.lyrics),
+            icon = painterResource(R.drawable.touch_app),
             title = stringResource(R.string.lyrics_click_change),
             keywords = listOf("lyrics", "click", "change", "seek"),
-            onClick = { navigateHighlighted("settings/appearance", "lyrics_click_change") }
+            onClick = { navigateHighlighted("settings/lyrics", "lyrics_click_change") }
         ),
         SettingsItem(
             icon = painterResource(R.drawable.translate),
             title = stringResource(R.string.show_lyrics_translate_prompt),
             keywords = listOf("lyrics", "prompt", "translate", "chinese", "simplified", "traditional"),
-            onClick = { navigateHighlighted("settings/appearance", "show_lyrics_translate_prompt") }
+            onClick = { navigateHighlighted("settings/lyrics", "show_lyrics_translate_prompt") }
         ),
         SettingsItem(
-            icon = painterResource(R.drawable.schedule),
+            icon = painterResource(R.drawable.ic_instrumental_indicator),
             title = stringResource(R.string.enable_instrumental_indicator),
             keywords = listOf("lyrics", "instrumental", "indicator", "gap", "break", "pause", "dots"),
-            onClick = { navigateHighlighted("settings/appearance", "enable_instrumental_indicator") }
+            onClick = { navigateHighlighted("settings/lyrics", "enable_instrumental_indicator") }
         ),
         SettingsItem(
-            icon = painterResource(R.drawable.schedule),
+            icon = painterResource(R.drawable.ic_instrumental_delay),
             title = stringResource(R.string.instrumental_indicator_delay),
             keywords = listOf("lyrics", "instrumental", "indicator", "delay", "time", "seconds", "gap"),
-            onClick = { navigateHighlighted("settings/appearance", "instrumental_indicator_delay") }
+            onClick = { navigateHighlighted("settings/lyrics", "instrumental_indicator_delay") }
         ),
         SettingsItem(
             icon = painterResource(R.drawable.artist),
@@ -576,13 +576,19 @@ private fun buildInternalItems(
             onClick = { navigateHighlighted("settings/appearance", "artist_canvas") }
         ),
         SettingsItem(
-            icon = painterResource(R.drawable.artist),
+            icon = painterResource(R.drawable.ic_motion_canvas),
+            title = stringResource(R.string.artist_canvas_providers),
+            keywords = listOf("artist", "canvas", "provider", "providers", "avidcanvas", "apple", "music"),
+            onClick = { navigateHighlighted("settings/appearance", "artist_canvas_providers") }
+        ),
+        SettingsItem(
+            icon = painterResource(R.drawable.ic_avidcanvas),
             title = stringResource(R.string.enable_avidcanvas_artist_canvas),
             keywords = listOf("avidcanvas", "artist", "canvas", "video", "background"),
             onClick = { navigateHighlighted("settings/appearance", "avidcanvas") }
         ),
         SettingsItem(
-            icon = painterResource(R.drawable.artist),
+            icon = painterResource(R.drawable.ic_motion_canvas),
             title = stringResource(R.string.enable_apple_music_artist_canvas),
             keywords = listOf("apple", "music", "artist", "canvas", "video", "background"),
             onClick = { navigateHighlighted("settings/appearance", "apple_music_canvas") }
@@ -680,19 +686,19 @@ private fun buildInternalItems(
             onClick = { navigateHighlighted("settings/player", "playback_fallback_priority") }
         ),
         SettingsItem(
-            icon = painterResource(R.drawable.fast_forward),
+            icon = painterResource(R.drawable.touch_app),
             title = stringResource(R.string.double_tap_to_seek),
             keywords = listOf("double", "tap", "seek", "forward", "rewind"),
             onClick = { navigateHighlighted("settings/player", "double_tap_to_seek") }
         ),
         SettingsItem(
-            icon = painterResource(R.drawable.fast_forward),
+            icon = painterResource(R.drawable.ic_skip_silence),
             title = stringResource(R.string.skip_silence),
             keywords = listOf("skip", "silence", "audio"),
             onClick = { navigateHighlighted("settings/player", "skip_silence") }
         ),
         SettingsItem(
-            icon = painterResource(R.drawable.skip_next),
+            icon = painterResource(R.drawable.block),
             title = stringResource(R.string.enable_sponsorblock),
             keywords = listOf("sponsor", "block", "skip", "sponsorblock"),
             onClick = { navigateHighlighted("settings/player", "enable_sponsorblock") }
@@ -760,10 +766,10 @@ private fun buildInternalItems(
             onClick = { navigateHighlighted("settings/performance", "disable_liquid_glass") }
         ),
         SettingsItem(
-            icon = painterResource(R.drawable.lyrics),
+            icon = painterResource(R.drawable.slow_motion_video),
             title = stringResource(R.string.animate_lyrics),
             keywords = listOf("animate", "lyrics", "smooth", "performance"),
-            onClick = { navigateHighlighted("settings/performance", "animate_lyrics") }
+            onClick = { navigateHighlighted("settings/lyrics", "animate_lyrics") }
         ),
         SettingsItem(
             icon = painterResource(R.drawable.playlist_add),
@@ -834,6 +840,12 @@ private fun buildInternalItems(
             onClick = { navigateHighlighted("settings/content", "descriptions") }
         ),
         SettingsItem(
+            icon = painterResource(R.drawable.description),
+            title = stringResource(R.string.description_providers),
+            keywords = listOf("description", "descriptions", "provider", "providers", "sources", "aviddescriptions", "apple", "wikipedia", "youtube"),
+            onClick = { navigateHighlighted("settings/content", "description_providers") }
+        ),
+        SettingsItem(
             icon = painterResource(R.drawable.info),
             title = stringResource(R.string.provider_avid_descriptions),
             keywords = listOf("aviddescriptions", "avid", "descriptions", "provider"),
@@ -883,105 +895,111 @@ private fun buildInternalItems(
         ),
         SettingsItem(
             icon = painterResource(R.drawable.lyrics),
+            title = stringResource(R.string.lyrics_providers),
+            keywords = listOf("lyrics", "provider", "providers", "sources", "enable", "disable"),
+            onClick = { navigateHighlighted("settings/lyrics", "lyrics_providers") }
+        ),
+        SettingsItem(
+            icon = painterResource(R.drawable.lyrics),
             title = stringResource(R.string.enable_avid_lyrics),
             keywords = listOf("avidlyrics", "avid", "lyrics", "provider"),
-            onClick = { navigateHighlighted("settings/content", "lyrics_avid") }
+            onClick = { navigateHighlighted("settings/lyrics", "lyrics_avid") }
         ),
         SettingsItem(
             icon = painterResource(R.drawable.lyrics),
             title = stringResource(R.string.enable_lyrics_plus),
             keywords = listOf("lyrics", "plus", "provider", "ttml"),
-            onClick = { navigateHighlighted("settings/content", "lyrics_plus") }
+            onClick = { navigateHighlighted("settings/lyrics", "lyrics_plus") }
         ),
         SettingsItem(
             icon = painterResource(R.drawable.lyrics),
             title = stringResource(R.string.enable_better_lyrics),
             keywords = listOf("better", "lyrics", "provider", "ttml"),
-            onClick = { navigateHighlighted("settings/content", "lyrics_better") }
+            onClick = { navigateHighlighted("settings/lyrics", "lyrics_better") }
         ),
         SettingsItem(
             icon = painterResource(R.drawable.lyrics),
             title = stringResource(R.string.enable_simpmusic),
             keywords = listOf("simpmusic", "lyrics", "provider"),
-            onClick = { navigateHighlighted("settings/content", "lyrics_simpmusic") }
+            onClick = { navigateHighlighted("settings/lyrics", "lyrics_simpmusic") }
         ),
         SettingsItem(
             icon = painterResource(R.drawable.lyrics),
             title = stringResource(R.string.enable_paxsenix),
             keywords = listOf("paxsenix", "lyrics", "provider"),
-            onClick = { navigateHighlighted("settings/content", "lyrics_paxsenix") }
+            onClick = { navigateHighlighted("settings/lyrics", "lyrics_paxsenix") }
         ),
         SettingsItem(
             icon = painterResource(R.drawable.lyrics),
             title = stringResource(R.string.enable_binilyrics),
             keywords = listOf("binilyrics", "bini", "lyrics", "provider"),
-            onClick = { navigateHighlighted("settings/content", "lyrics_binilyrics") }
+            onClick = { navigateHighlighted("settings/lyrics", "lyrics_binilyrics") }
         ),
         SettingsItem(
             icon = painterResource(R.drawable.lyrics),
             title = stringResource(R.string.enable_lrc_red),
             keywords = listOf("lrcred", "lrc.red", "apple", "ttml", "isrc", "lyrics", "provider"),
-            onClick = { navigateHighlighted("settings/content", "lyrics_lrcred") }
+            onClick = { navigateHighlighted("settings/lyrics", "lyrics_lrcred") }
         ),
         SettingsItem(
             icon = painterResource(R.drawable.lyrics),
             title = stringResource(R.string.enable_musixmatch),
             keywords = listOf("musixmatch", "richsync", "lyrics", "provider"),
-            onClick = { navigateHighlighted("settings/content", "lyrics_musixmatch") }
+            onClick = { navigateHighlighted("settings/lyrics", "lyrics_musixmatch") }
         ),
         SettingsItem(
             icon = painterResource(R.drawable.lyrics),
             title = stringResource(R.string.enable_lrclib),
             keywords = listOf("lrclib", "lyrics", "provider", "synced"),
-            onClick = { navigateHighlighted("settings/content", "lyrics_lrclib") }
+            onClick = { navigateHighlighted("settings/lyrics", "lyrics_lrclib") }
         ),
         SettingsItem(
             icon = painterResource(R.drawable.lyrics),
             title = stringResource(R.string.enable_kugou),
             keywords = listOf("kugou", "lyrics", "provider"),
-            onClick = { navigateHighlighted("settings/content", "lyrics_kugou") }
+            onClick = { navigateHighlighted("settings/lyrics", "lyrics_kugou") }
         ),
         SettingsItem(
             icon = painterResource(R.drawable.lyrics),
             title = stringResource(R.string.enable_netease),
             keywords = listOf("netease", "cloud", "music", "lyrics", "provider"),
-            onClick = { navigateHighlighted("settings/content", "lyrics_netease") }
+            onClick = { navigateHighlighted("settings/lyrics", "lyrics_netease") }
         ),
         SettingsItem(
             icon = painterResource(R.drawable.lyrics),
             title = stringResource(R.string.enable_unison),
             keywords = listOf("unison", "community", "lyrics", "provider"),
-            onClick = { navigateHighlighted("settings/content", "lyrics_unison") }
+            onClick = { navigateHighlighted("settings/lyrics", "lyrics_unison") }
         ),
         SettingsItem(
             icon = painterResource(R.drawable.lyrics),
             title = stringResource(R.string.enable_genius),
             keywords = listOf("genius", "lyrics", "provider"),
-            onClick = { navigateHighlighted("settings/content", "lyrics_genius") }
+            onClick = { navigateHighlighted("settings/lyrics", "lyrics_genius") }
         ),
         SettingsItem(
             icon = painterResource(R.drawable.list),
             title = stringResource(R.string.lyrics_provider_priority),
             keywords = listOf("lyrics", "provider", "priority", "order"),
-            onClick = { navigateHighlighted("settings/content", "lyrics_priority") }
+            onClick = { navigateHighlighted("settings/lyrics", "lyrics_priority") }
         ),
         SettingsItem(
-            icon = painterResource(R.drawable.translate),
+            icon = painterResource(R.drawable.auto_awesome),
             title = stringResource(R.string.romanization_enable),
             keywords = listOf("romanize", "romanization", "lyrics", "transliteration", "romaji", "pinyin"),
-            onClick = { navigateHighlighted("settings/content", "romanization_enable") }
+            onClick = { navigateHighlighted("settings/lyrics", "romanization_enable") }
         ),
         SettingsItem(
-            icon = painterResource(R.drawable.translate),
+            icon = painterResource(R.drawable.text_fields),
             title = stringResource(R.string.romanization_cyrillic_per_line),
             keywords = listOf("romanize", "romanization", "cyrillic", "russian", "ukrainian", "lyrics"),
-            onClick = { navigateHighlighted("settings/content", "romanization_cyrillic") }
+            onClick = { navigateHighlighted("settings/lyrics", "romanization_cyrillic") }
         ),
         SettingsItem(
             icon = painterResource(R.drawable.language),
             title = stringResource(R.string.romanization_languages),
             keywords = listOf("romanize", "romanization", "languages", "japanese", "korean", "chinese", "lyrics"),
-            onClick = { navigateHighlighted("settings/content", "romanization_languages") }
+            onClick = { navigateHighlighted("settings/lyrics", "romanization_languages") }
         ),
         SettingsItem(
             icon = painterResource(R.drawable.trending_up),

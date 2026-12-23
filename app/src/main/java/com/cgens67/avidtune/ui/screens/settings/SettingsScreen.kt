@@ -709,6 +709,14 @@ private fun buildSettingsGroups(
                     onClick = { resetSearch(); navController.navigate("settings/account") }
                 ),
                 SettingsItem(
+                    icon = painterResource(R.drawable.lyrics),
+                    title = stringResource(R.string.lyrics),
+                    subtitle = stringResource(R.string.lyrics_settings_subtitle),
+                    accentColor = MaterialTheme.colorScheme.secondary,
+                    keywords = listOf("lyrics", "providers", "romanization", "instrumental", "translate", "alignment", "sync", "animate"),
+                    onClick = { resetSearch(); navController.navigate("settings/lyrics") }
+                ),
+                SettingsItem(
                     icon = painterResource(R.drawable.speed),
                     title = stringResource(R.string.performance),
                     subtitle = stringResource(R.string.performance),
