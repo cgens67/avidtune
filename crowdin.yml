@@ -1,3 +1,17 @@
 files:
   - source: /app/src/main/res/values/strings.xml
     translation: /app/src/main/res/values-%android_code%/strings.xml
+    excluded_target_languages:
+      - zh-CN
+      - zh-TW
+    languages_mapping:
+      android_code:
+        ur-PK: ur
+        fr: fr-rFR
+        de: DE
+        he: iw-rIL
+        ja: ja-rJP
+        ko: ko-rKR
+        ru: ru-rRU
+        uk: uk-rUA
+        fil: tl
