@@ -6,12 +6,23 @@ files:
       - zh-TW
     languages_mapping:
       android_code:
-        ur-PK: ur
-        fr: fr-rFR
+        ar: ar
+        bn: bn
         de: DE
+        es-ES: es
+        fil: tl
+        fr: fr-rFR
         he: iw-rIL
+        hi: hi
+        id: in
+        it: it
         ja: ja-rJP
         ko: ko-rKR
+        ms: ms
+        nl: nl
+        pl: pl
         ru: ru-rRU
+        tl: tl
         uk: uk-rUA
-        fil: tl
+        ur-PK: ur
+
