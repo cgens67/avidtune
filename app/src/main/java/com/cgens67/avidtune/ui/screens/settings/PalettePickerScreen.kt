@@ -17,7 +17,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -122,7 +121,7 @@ data class ThemePalette(
     val secondary: Color,
     val tertiary: Color,
     val neutral: Color,
-    val onPrimary: Color = if (primary.luminance() > 0.5f) Color.Black else Color.White,
+    val onPrimary: Color = if (primary.luminance() > 0.36f) Color(0xFF111318) else Color.White,
     @StringRes val nameRes: Int? = null
 )
 
@@ -137,6 +136,7 @@ object ThemePalettes {
     private fun generatePalette(id: String, @StringRes nameRes: Int, primaryHex: Long, isDark: Boolean): ThemePalette {
         val primaryColor = Color(primaryHex)
         val scheme = SchemeTonalSpot(Hct.fromInt(primaryColor.toArgb()), isDark, 0.0)
+        val onPrimaryColor = if (primaryColor.luminance() > 0.36f) Color(0xFF111318) else Color.White
         return ThemePalette(
             id = id,
             name = id,
@@ -144,7 +144,7 @@ object ThemePalettes {
             secondary = Color(scheme.secondary),
             tertiary = Color(scheme.tertiary),
             neutral = Color(scheme.surfaceVariant),
-            onPrimary = Color(scheme.onPrimary),
+            onPrimary = onPrimaryColor,
             nameRes = nameRes
         )
     }
@@ -761,6 +761,11 @@ private fun ThemePreviewCard(
             }
 
             // Bottom-right palette badge
+            val badgeTextColor = if (animatedPrimary.luminance() > 0.36f) {
+                Color(0xFF111318)
+            } else {
+                Color.White
+            }
             Surface(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
@@ -773,7 +778,7 @@ private fun ThemePreviewCard(
                     text = palette.nameRes?.let { stringResource(it) } ?: palette.name,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
-                    color = palette.onPrimary,
+                    color = badgeTextColor,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
                 )
             }
@@ -916,13 +921,15 @@ private fun PaletteCard(
         label = "borderColorAnimation"
     )
 
+    val cardShape = RoundedCornerShape(16.dp)
     Card(
+        onClick = onClick,
         modifier = Modifier
             .size(80.dp)
             .scale(scale)
-            .border(borderWidth, animatedBorderColor, RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
+            .clip(cardShape)
+            .border(borderWidth, animatedBorderColor, cardShape),
+        shape = cardShape,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
         ),
