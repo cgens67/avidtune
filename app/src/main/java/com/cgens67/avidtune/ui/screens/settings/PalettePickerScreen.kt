@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,6 +37,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -81,13 +83,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
@@ -700,7 +696,6 @@ private fun ThemePreviewCard(
     modifier: Modifier = Modifier
 ) {
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val cardHeight = if (isLandscape) 240.dp else 280.dp
 
     val animatedPrimary by animateColorAsState(
         targetValue = palette.primary,
@@ -731,414 +726,20 @@ private fun ThemePreviewCard(
 
     Card(
         modifier = modifier
+            .widthIn(max = if (isLandscape) 420.dp else 520.dp)
             .fillMaxWidth()
-            .height(cardHeight)
+            .aspectRatio(BAMBOO_DOG_VIEWBOX_WIDTH / BAMBOO_DOG_VIEWBOX_HEIGHT)
             .shadow(16.dp, RoundedCornerShape(28.dp)),
         shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(containerColor = cardBgColor),
         elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val w = size.width
-                val h = size.height
-
-                if (effectiveIsDark) {
-                    // ==========================================
-                    // DARK MODE: Night Ride (Stars, Moon, Headlight)
-                    // ==========================================
-                    drawRect(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                Color(0xFF090D14),
-                                Color(0xFF121924)
-                            )
-                        )
-                    )
-
-                    // Distant Mountain Silhouette
-                    val mountainPath = Path().apply {
-                        moveTo(0f, h * 0.72f)
-                        lineTo(w * 0.22f, h * 0.52f)
-                        lineTo(w * 0.44f, h * 0.68f)
-                        lineTo(w * 0.7f, h * 0.46f)
-                        lineTo(w * 0.9f, h * 0.62f)
-                        lineTo(w, h * 0.56f)
-                        lineTo(w, h)
-                        lineTo(0f, h)
-                        close()
-                    }
-                    drawPath(mountainPath, color = animatedSecondary.copy(alpha = 0.12f))
-
-                    // Luminous Moon in Sky
-                    val moonCenter = Offset(w * 0.76f, h * 0.26f)
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                animatedTertiary.copy(alpha = 0.35f),
-                                animatedTertiary.copy(alpha = 0.08f),
-                                Color.Transparent
-                            ),
-                            center = moonCenter,
-                            radius = h * 0.42f
-                        ),
-                        radius = h * 0.42f,
-                        center = moonCenter
-                    )
-                    drawCircle(
-                        color = animatedTertiary.copy(alpha = 0.9f),
-                        radius = h * 0.085f,
-                        center = moonCenter
-                    )
-
-                    // Subtle Stars
-                    val stars = listOf(
-                        Offset(w * 0.12f, h * 0.18f),
-                        Offset(w * 0.28f, h * 0.12f),
-                        Offset(w * 0.46f, h * 0.2f),
-                        Offset(w * 0.6f, h * 0.14f),
-                        Offset(w * 0.92f, h * 0.24f)
-                    )
-                    stars.forEach { pos ->
-                        drawCircle(color = animatedTertiary.copy(alpha = 0.6f), radius = 2.5f, center = pos)
-                    }
-
-                    // Road
-                    val groundY = h * 0.81f
-                    drawLine(
-                        color = animatedNeutral.copy(alpha = 0.45f),
-                        start = Offset(w * 0.06f, groundY),
-                        end = Offset(w * 0.94f, groundY),
-                        strokeWidth = h * 0.012f,
-                        cap = StrokeCap.Round
-                    )
-
-                    // Bike & Rider Geometry
-                    val wheelRadius = h * 0.12f
-                    val rearHub = Offset(w * 0.35f, groundY - wheelRadius)
-                    val frontHub = Offset(w * 0.65f, groundY - wheelRadius)
-                    val bb = Offset(w * 0.48f, groundY - wheelRadius * 0.8f)
-                    val seatCluster = Offset(w * 0.42f, groundY - wheelRadius * 2.15f)
-                    val headTube = Offset(w * 0.58f, groundY - wheelRadius * 2.3f)
-                    val handlebar = Offset(w * 0.62f, groundY - wheelRadius * 2.45f)
-                    val saddle = Offset(w * 0.40f, groundY - wheelRadius * 2.32f)
-
-                    // Headlight Cone Beam
-                    val beamStart = Offset(handlebar.x + h * 0.02f, handlebar.y)
-                    val beamPath = Path().apply {
-                        moveTo(beamStart.x, beamStart.y)
-                        lineTo(w * 0.96f, groundY - h * 0.10f)
-                        lineTo(w * 0.92f, groundY)
-                        lineTo(frontHub.x + wheelRadius * 0.7f, groundY)
-                        close()
-                    }
-                    drawPath(
-                        path = beamPath,
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(
-                                animatedPrimary.copy(alpha = 0.32f),
-                                animatedPrimary.copy(alpha = 0.08f),
-                                Color.Transparent
-                            ),
-                            startX = beamStart.x,
-                            endX = w * 0.96f
-                        )
-                    )
-
-                    // Bicycle Frame & Wheels
-                    val frameStroke = h * 0.019f
-                    val frameColor = animatedPrimary
-
-                    listOf(rearHub, frontHub).forEach { hub ->
-                        drawCircle(
-                            color = animatedSecondary,
-                            radius = wheelRadius,
-                            center = hub,
-                            style = Stroke(width = frameStroke * 1.1f)
-                        )
-                        // Spoke cross lines
-                        drawLine(animatedSecondary.copy(alpha = 0.35f), Offset(hub.x - wheelRadius * 0.85f, hub.y), Offset(hub.x + wheelRadius * 0.85f, hub.y), frameStroke * 0.4f, StrokeCap.Round)
-                        drawLine(animatedSecondary.copy(alpha = 0.35f), Offset(hub.x, hub.y - wheelRadius * 0.85f), Offset(hub.x, hub.y + wheelRadius * 0.85f), frameStroke * 0.4f, StrokeCap.Round)
-                        drawCircle(
-                            color = animatedPrimary,
-                            radius = wheelRadius * 0.18f,
-                            center = hub
-                        )
-                    }
-
-                    // Diamond Frame tubes
-                    drawLine(frameColor, rearHub, bb, frameStroke, StrokeCap.Round)
-                    drawLine(frameColor, rearHub, seatCluster, frameStroke * 0.85f, StrokeCap.Round)
-                    drawLine(frameColor, bb, seatCluster, frameStroke, StrokeCap.Round)
-                    drawLine(frameColor, bb, headTube, frameStroke, StrokeCap.Round)
-                    drawLine(frameColor, seatCluster, headTube, frameStroke, StrokeCap.Round)
-                    drawLine(frameColor, headTube, frontHub, frameStroke, StrokeCap.Round)
-                    drawLine(frameColor, headTube, handlebar, frameStroke * 0.9f, StrokeCap.Round)
-                    drawLine(frameColor, seatCluster, saddle, frameStroke * 1.2f, StrokeCap.Round)
-                    drawLine(animatedNeutral, Offset(saddle.x - h * 0.035f, saddle.y), Offset(saddle.x + h * 0.035f, saddle.y), frameStroke * 1.3f, StrokeCap.Round)
-
-                    // Red LED taillight
-                    drawCircle(color = Color(0xFFFF334B), radius = h * 0.012f, center = Offset(saddle.x - h * 0.03f, saddle.y + h * 0.012f))
-
-                    // Cyclist Body Geometry
-                    val riderColor = Color(0xFFF1F5F9)
-                    val riderStroke = h * 0.024f
-                    val hip = Offset(saddle.x + h * 0.015f, saddle.y - h * 0.025f)
-                    val shoulder = Offset(w * 0.525f, groundY - wheelRadius * 3.05f)
-                    val neck = Offset(w * 0.545f, groundY - wheelRadius * 3.32f)
-                    val headCenter = Offset(w * 0.565f, groundY - wheelRadius * 3.55f)
-                    val headRadius = h * 0.05f
-
-                    // Torso & Neck
-                    drawLine(riderColor, hip, shoulder, riderStroke * 1.25f, StrokeCap.Round)
-                    drawLine(riderColor, shoulder, neck, riderStroke * 0.8f, StrokeCap.Round)
-
-                    // Head & Seamless Aero Helmet
-                    withTransform({
-                        rotate(degrees = 25f, pivot = headCenter)
-                    }) {
-                        val cx = headCenter.x
-                        val cy = headCenter.y
-
-                        // Visible Face/Jaw Base
-                        drawCircle(color = riderColor, radius = headRadius, center = headCenter)
-
-                        // Wrap-around Visor Sunglasses
-                        drawRoundRect(
-                            color = animatedSecondary,
-                            topLeft = Offset(cx + headRadius * 0.3f, cy - headRadius * 0.15f),
-                            size = Size(headRadius * 0.95f, headRadius * 0.42f),
-                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(headRadius * 0.2f)
-                        )
-
-                        // Snug Aerodynamic Helmet
-                        val helmetPath = Path().apply {
-                            moveTo(cx + headRadius * 1.25f, cy - headRadius * 0.05f)
-                            cubicTo(
-                                cx + headRadius * 1.1f, cy - headRadius * 1.35f,
-                                cx - headRadius * 0.4f, cy - headRadius * 1.35f,
-                                cx - headRadius * 1.45f, cy - headRadius * 0.25f
-                            )
-                            cubicTo(
-                                cx - headRadius * 1.0f, cy + headRadius * 0.15f,
-                                cx - headRadius * 0.3f, cy + headRadius * 0.05f,
-                                cx + headRadius * 0.2f, cy - headRadius * 0.05f
-                            )
-                            lineTo(cx + headRadius * 1.25f, cy - headRadius * 0.05f)
-                            close()
-                        }
-                        drawPath(helmetPath, color = animatedPrimary)
-
-                        // Vent lines
-                        val ventColor = cardBgColor.copy(alpha = 0.6f)
-                        drawLine(
-                            color = ventColor,
-                            start = Offset(cx - headRadius * 0.7f, cy - headRadius * 0.75f),
-                            end = Offset(cx + headRadius * 0.4f, cy - headRadius * 0.70f),
-                            strokeWidth = frameStroke * 0.35f,
-                            cap = StrokeCap.Round
-                        )
-                    }
-
-                    // Arms
-                    val elbow = Offset(w * 0.575f, groundY - wheelRadius * 2.65f)
-                    drawLine(riderColor, shoulder, elbow, riderStroke, StrokeCap.Round)
-                    drawLine(riderColor, elbow, handlebar, riderStroke, StrokeCap.Round)
-
-                    // Legs
-                    val knee = Offset(w * 0.50f, groundY - wheelRadius * 1.55f)
-                    drawLine(riderColor, hip, knee, riderStroke * 1.15f, StrokeCap.Round)
-                    drawLine(riderColor, knee, bb, riderStroke, StrokeCap.Round)
-
-                } else {
-                    // ==========================================
-                    // LIGHT MODE: Scenic Day Ride (No Sun/Moon Orb)
-                    // ==========================================
-                    drawRect(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                Color(0xFFF7FAFD),
-                                Color(0xFFE9F0F6)
-                            )
-                        )
-                    )
-
-                    // Distant Layer 1 Hills
-                    val hill1 = Path().apply {
-                        moveTo(0f, h * 0.65f)
-                        cubicTo(w * 0.3f, h * 0.58f, w * 0.55f, h * 0.68f, w, h * 0.62f)
-                        lineTo(w, h)
-                        lineTo(0f, h)
-                        close()
-                    }
-                    drawPath(hill1, color = animatedSecondary.copy(alpha = 0.16f))
-
-                    // Layer 2 Hills
-                    val hill2 = Path().apply {
-                        moveTo(0f, h * 0.74f)
-                        cubicTo(w * 0.25f, h * 0.69f, w * 0.65f, h * 0.78f, w, h * 0.71f)
-                        lineTo(w, h)
-                        lineTo(0f, h)
-                        close()
-                    }
-                    drawPath(hill2, color = animatedSecondary.copy(alpha = 0.26f))
-
-                    // Minimalist Birds in Flight
-                    val bird1 = Path().apply {
-                        moveTo(w * 0.22f, h * 0.22f)
-                        cubicTo(w * 0.24f, h * 0.19f, w * 0.26f, h * 0.21f, w * 0.27f, h * 0.23f)
-                        cubicTo(w * 0.28f, h * 0.21f, w * 0.30f, h * 0.19f, w * 0.32f, h * 0.22f)
-                    }
-                    val bird2 = Path().apply {
-                        moveTo(w * 0.33f, h * 0.28f)
-                        cubicTo(w * 0.345f, h * 0.26f, w * 0.36f, h * 0.27f, w * 0.37f, h * 0.29f)
-                        cubicTo(w * 0.38f, h * 0.27f, w * 0.395f, h * 0.26f, w * 0.41f, h * 0.28f)
-                    }
-                    drawPath(bird1, color = animatedNeutral.copy(alpha = 0.65f), style = Stroke(width = 2.5f, cap = StrokeCap.Round))
-                    drawPath(bird2, color = animatedNeutral.copy(alpha = 0.65f), style = Stroke(width = 2f, cap = StrokeCap.Round))
-
-                    // Road
-                    val groundY = h * 0.81f
-                    drawLine(
-                        color = animatedNeutral.copy(alpha = 0.7f),
-                        start = Offset(w * 0.06f, groundY),
-                        end = Offset(w * 0.94f, groundY),
-                        strokeWidth = h * 0.014f,
-                        cap = StrokeCap.Round
-                    )
-
-                    // Dashed Road Stripes
-                    val stripePaint = Color.White.copy(alpha = 0.85f)
-                    for (xStep in 0..4) {
-                        val startX = w * (0.12f + xStep * 0.16f)
-                        drawLine(stripePaint, Offset(startX, groundY), Offset(startX + w * 0.08f, groundY), h * 0.005f, StrokeCap.Round)
-                    }
-
-                    // Bike Coordinates
-                    val wheelRadius = h * 0.12f
-                    val rearHub = Offset(w * 0.35f, groundY - wheelRadius)
-                    val frontHub = Offset(w * 0.65f, groundY - wheelRadius)
-                    val bb = Offset(w * 0.48f, groundY - wheelRadius * 0.8f)
-                    val seatCluster = Offset(w * 0.42f, groundY - wheelRadius * 2.15f)
-                    val headTube = Offset(w * 0.58f, groundY - wheelRadius * 2.3f)
-                    val handlebar = Offset(w * 0.62f, groundY - wheelRadius * 2.45f)
-                    val saddle = Offset(w * 0.40f, groundY - wheelRadius * 2.32f)
-
-                    val frameStroke = h * 0.02f
-                    val frameColor = animatedPrimary
-
-                    // Ground Shadows
-                    drawOval(
-                        color = Color.Black.copy(alpha = 0.12f),
-                        topLeft = Offset(rearHub.x - wheelRadius * 0.8f, groundY - h * 0.015f),
-                        size = Size(wheelRadius * 1.6f, h * 0.03f)
-                    )
-                    drawOval(
-                        color = Color.Black.copy(alpha = 0.12f),
-                        topLeft = Offset(frontHub.x - wheelRadius * 0.8f, groundY - h * 0.015f),
-                        size = Size(wheelRadius * 1.6f, h * 0.03f)
-                    )
-
-                    // Wheels
-                    listOf(rearHub, frontHub).forEach { hub ->
-                        drawCircle(
-                            color = animatedSecondary,
-                            radius = wheelRadius,
-                            center = hub,
-                            style = Stroke(width = frameStroke * 1.15f)
-                        )
-                        // Spoke cross lines
-                        drawLine(animatedSecondary.copy(alpha = 0.35f), Offset(hub.x - wheelRadius * 0.85f, hub.y), Offset(hub.x + wheelRadius * 0.85f, hub.y), frameStroke * 0.4f, StrokeCap.Round)
-                        drawLine(animatedSecondary.copy(alpha = 0.35f), Offset(hub.x, hub.y - wheelRadius * 0.85f), Offset(hub.x, hub.y + wheelRadius * 0.85f), frameStroke * 0.4f, StrokeCap.Round)
-                        drawCircle(
-                            color = animatedPrimary,
-                            radius = wheelRadius * 0.18f,
-                            center = hub
-                        )
-                    }
-
-                    // Frame Tubes
-                    drawLine(frameColor, rearHub, bb, frameStroke, StrokeCap.Round)
-                    drawLine(frameColor, rearHub, seatCluster, frameStroke * 0.85f, StrokeCap.Round)
-                    drawLine(frameColor, bb, seatCluster, frameStroke, StrokeCap.Round)
-                    drawLine(frameColor, bb, headTube, frameStroke, StrokeCap.Round)
-                    drawLine(frameColor, seatCluster, headTube, frameStroke, StrokeCap.Round)
-                    drawLine(frameColor, headTube, frontHub, frameStroke, StrokeCap.Round)
-                    drawLine(frameColor, headTube, handlebar, frameStroke * 0.9f, StrokeCap.Round)
-                    drawLine(frameColor, seatCluster, saddle, frameStroke * 1.2f, StrokeCap.Round)
-                    drawLine(animatedNeutral, Offset(saddle.x - h * 0.035f, saddle.y), Offset(saddle.x + h * 0.035f, saddle.y), frameStroke * 1.3f, StrokeCap.Round)
-
-                    // Cyclist in Athletic Charcoal Silhouette
-                    val riderColor = Color(0xFF1E2633)
-                    val riderStroke = h * 0.024f
-                    val hip = Offset(saddle.x + h * 0.015f, saddle.y - h * 0.025f)
-                    val shoulder = Offset(w * 0.525f, groundY - wheelRadius * 3.05f)
-                    val neck = Offset(w * 0.545f, groundY - wheelRadius * 3.32f)
-                    val headCenter = Offset(w * 0.565f, groundY - wheelRadius * 3.55f)
-                    val headRadius = h * 0.05f
-
-                    // Torso & Neck
-                    drawLine(riderColor, hip, shoulder, riderStroke * 1.25f, StrokeCap.Round)
-                    drawLine(riderColor, shoulder, neck, riderStroke * 0.8f, StrokeCap.Round)
-
-                    // Head & Snug Aero Helmet
-                    withTransform({
-                        rotate(degrees = 25f, pivot = headCenter)
-                    }) {
-                        val cx = headCenter.x
-                        val cy = headCenter.y
-
-                        // Visible Face/Jaw Base
-                        drawCircle(color = riderColor, radius = headRadius, center = headCenter)
-
-                        // Wrap-around Visor Sunglasses
-                        drawRoundRect(
-                            color = animatedSecondary,
-                            topLeft = Offset(cx + headRadius * 0.3f, cy - headRadius * 0.15f),
-                            size = Size(headRadius * 0.95f, headRadius * 0.42f),
-                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(headRadius * 0.2f)
-                        )
-
-                        // Snug Aerodynamic Road Helmet
-                        val helmetPath = Path().apply {
-                            moveTo(cx + headRadius * 1.25f, cy - headRadius * 0.05f)
-                            cubicTo(
-                                cx + headRadius * 1.1f, cy - headRadius * 1.35f,
-                                cx - headRadius * 0.4f, cy - headRadius * 1.35f,
-                                cx - headRadius * 1.45f, cy - headRadius * 0.25f
-                            )
-                            cubicTo(
-                                cx - headRadius * 1.0f, cy + headRadius * 0.15f,
-                                cx - headRadius * 0.3f, cy + headRadius * 0.05f,
-                                cx + headRadius * 0.2f, cy - headRadius * 0.05f
-                            )
-                            lineTo(cx + headRadius * 1.25f, cy - headRadius * 0.05f)
-                            close()
-                        }
-                        drawPath(helmetPath, color = animatedPrimary)
-
-                        // Vent lines
-                        val ventColor = cardBgColor.copy(alpha = 0.6f)
-                        drawLine(
-                            color = ventColor,
-                            start = Offset(cx - headRadius * 0.7f, cy - headRadius * 0.75f),
-                            end = Offset(cx + headRadius * 0.4f, cy - headRadius * 0.70f),
-                            strokeWidth = frameStroke * 0.35f,
-                            cap = StrokeCap.Round
-                        )
-                    }
-
-                    // Arms
-                    val elbow = Offset(w * 0.575f, groundY - wheelRadius * 2.65f)
-                    drawLine(riderColor, shoulder, elbow, riderStroke, StrokeCap.Round)
-                    drawLine(riderColor, elbow, handlebar, riderStroke, StrokeCap.Round)
-
-                    // Legs
-                    val knee = Offset(w * 0.50f, groundY - wheelRadius * 1.55f)
-                    drawLine(riderColor, hip, knee, riderStroke * 1.15f, StrokeCap.Round)
-                    drawLine(riderColor, knee, bb, riderStroke, StrokeCap.Round)
-                }
-            }
+            BambooDogWalkCanvas(
+                palette = palette,
+                isDark = effectiveIsDark,
+                modifier = Modifier.fillMaxSize()
+            )
 
             // Top-left color preview dots
             Row(
