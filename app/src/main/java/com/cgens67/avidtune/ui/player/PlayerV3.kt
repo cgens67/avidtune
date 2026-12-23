@@ -1304,17 +1304,18 @@ private fun TitleAndSquircleActionsRow(
             verticalAlignment = Alignment.CenterVertically
         ) {
             // 1. Like Button
+            val likedHeartColor = adaptiveLikedHeartColor(adaptivePrimary.luminance() > 0.5f)
             MorphingSurface(
                 onClick = onToggleLike,
                 startShape = MaterialShapes.Square,
                 endShape = MaterialShapes.Circle,
-                containerColor = if (isLiked) MaterialTheme.colorScheme.error.copy(alpha = 0.2f) else adaptiveSurface,
+                containerColor = if (isLiked) likedHeartColor.copy(alpha = 0.2f) else adaptiveSurface,
                 modifier = Modifier.size(44.dp)
             ) {
                 Icon(
                     painter = painterResource(if (isLiked) R.drawable.favorite else R.drawable.favorite_border),
                     contentDescription = stringResource(R.string.action_like),
-                    tint = if (isLiked) MaterialTheme.colorScheme.error else adaptivePrimary,
+                    tint = if (isLiked) likedHeartColor else adaptivePrimary,
                     modifier = Modifier.size(20.dp)
                 )
             }

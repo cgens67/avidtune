@@ -81,6 +81,8 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -98,6 +100,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
@@ -2420,12 +2423,13 @@ fun PlayerTopActionsV4(
             animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMedium),
             label = "likeScale"
         )
+        val likedHeartColor = adaptiveLikedHeartColor(textBackgroundColor.luminance() > 0.5f)
         Surface(
             onClick = onToggleLike,
             interactionSource = likeInteraction,
             shape = RoundedCornerShape(likeCorner),
             color = if (currentSongLiked)
-                MaterialTheme.colorScheme.error.copy(alpha = 0.25f)
+                likedHeartColor.copy(alpha = 0.25f)
             else textBackgroundColor.copy(alpha = 0.12f),
             modifier = Modifier
                 .scale(likeScale)
@@ -2440,7 +2444,7 @@ fun PlayerTopActionsV4(
                     ),
                     contentDescription = null,
                     tint = if (currentSongLiked)
-                        MaterialTheme.colorScheme.error
+                        likedHeartColor
                     else textBackgroundColor,
                     modifier = Modifier.size(22.dp)
                 )
@@ -2826,7 +2830,7 @@ fun PlayerTopActionsV3(
                 ),
                 contentDescription = null,
                 tint = if (currentSongLiked)
-                    MaterialTheme.colorScheme.error.copy(alpha = 0.9f)
+                    adaptiveLikedHeartColor(textBackgroundColor.luminance() > 0.5f).copy(alpha = 0.9f)
                 else textBackgroundColor.copy(alpha = 0.7f),
                 modifier = Modifier.size(20.dp)
             )
@@ -3347,5 +3351,18 @@ private fun PlayerV1Artwork(
                     .padding(8.dp)
             )
         }
+    }
+}
+
+private val DarkBgLikedHeartColor = darkColorScheme().error
+private val LightBgLikedHeartColor = lightColorScheme().error
+
+@Composable
+internal fun adaptiveLikedHeartColor(onDarkBackground: Boolean): Color {
+    val appIsDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    return when {
+        onDarkBackground == appIsDark -> MaterialTheme.colorScheme.error
+        onDarkBackground -> DarkBgLikedHeartColor
+        else -> LightBgLikedHeartColor
     }
 }

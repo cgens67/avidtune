@@ -2221,7 +2221,7 @@ private fun PlayerV2Landscape(
                                 immersiveArtwork = immersiveArtwork,
                                 visualSize = if (minimalPlayerDesign) 32.dp else 36.dp,
                                 iconSize = if (minimalPlayerDesign) 18.dp else 20.dp,
-                                tintOverride = if (isLiked) MaterialTheme.colorScheme.error else null,
+                                tintOverride = if (isLiked) adaptiveLikedHeartColor(lightInk) else null,
                             )
 
                             PlayerV2CircleGlyph(
@@ -2712,7 +2712,7 @@ private fun PlayerV2Landscape(
                             Icon(
                                 painter = painterResource(if (isLiked) R.drawable.favorite else R.drawable.favorite_border),
                                 contentDescription = null,
-                                tint = if (isLiked) MaterialTheme.colorScheme.error else buttonAccentColor,
+                                tint = if (isLiked) adaptiveLikedHeartColor(lightInk) else buttonAccentColor,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -3375,7 +3375,7 @@ private fun PlayerV2Portrait(
                                         immersiveArtwork = immersiveArtwork,
                                         visualSize = if (minimalPlayerDesign) 36.dp else 40.dp,
                                         iconSize = if (minimalPlayerDesign) 20.dp else 22.dp,
-                                        tintOverride = if (isLiked) MaterialTheme.colorScheme.error else null,
+                                        tintOverride = if (isLiked) adaptiveLikedHeartColor(lightInk) else null,
                                     )
 
                                     PlayerV2CircleGlyph(
@@ -3537,7 +3537,7 @@ private fun PlayerV2Portrait(
                                         Icon(
                                             painter = painterResource(if (isLiked) R.drawable.favorite else R.drawable.favorite_border),
                                             contentDescription = if (isLiked) stringResource(R.string.remove_from_library) else stringResource(R.string.add_to_library),
-                                            tint = if (isLiked) MaterialTheme.colorScheme.error else buttonAccentColor,
+                                            tint = if (isLiked) adaptiveLikedHeartColor(lightInk) else buttonAccentColor,
                                             modifier = Modifier.size(24.dp)
                                         )
                                     }

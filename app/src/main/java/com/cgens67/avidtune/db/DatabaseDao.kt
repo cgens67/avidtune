@@ -547,6 +547,12 @@ interface DatabaseDao {
     @Query("SELECT COUNT(*) FROM format")
     fun formatCount(): Int
 
+    @Query("SELECT id FROM format")
+    fun allFormatIds(): List<String>
+
+    @Query("DELETE FROM format WHERE id IN (:ids)")
+    fun deleteFormatsByIds(ids: List<String>): Int
+
     @Query("DELETE FROM format")
     fun clearFormats(): Int
 

@@ -36,6 +36,7 @@ import androidx.media3.common.Player.REPEAT_MODE_OFF
 import androidx.media3.common.Player.REPEAT_MODE_ONE
 import androidx.media3.common.Player.STATE_IDLE
 import androidx.media3.common.Timeline
+import androidx.media3.common.Tracks
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.SonicAudioProcessor
 import androidx.media3.datasource.DataSource
@@ -1060,12 +1061,60 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         val loudnessDb = playbackData?.audioConfig?.loudnessDb
             ?: metadataResponse?.playerConfig?.audioConfig?.loudnessDb
 
+        val reconstructedFormat = if (currentDbFormat == null && !isLiveTrack) {
+            val cachedContentLength = runCatching {
+                val dlLen = ContentMetadata.getContentLength(downloadCache.getContentMetadata(mediaId))
+                val plLen = ContentMetadata.getContentLength(playerCache.getContentMetadata(mediaId))
+                when {
+                    dlLen > 0L -> dlLen
+                    plLen > 0L -> plLen
+                    else -> 0L
+                }
+            }.getOrDefault(0L)
+
+            val ytFormat = playbackData?.format ?: metadataResponse?.streamingData?.adaptiveFormats
+                ?.filter { it.mimeType.startsWith("audio/", ignoreCase = true) }
+                ?.let { audioFormats ->
+                    if (cachedContentLength > 0L) {
+                        audioFormats.firstOrNull { it.contentLength == cachedContentLength }
+                    } else {
+                        null
+                    } ?: audioFormats.maxByOrNull { it.bitrate }
+                }
+
+            when {
+                ytFormat != null -> FormatEntity(
+                    id = mediaId,
+                    itag = ytFormat.itag,
+                    mimeType = ytFormat.mimeType.substringBefore(";").trim(),
+                    codecs = ytFormat.mimeType.split("codecs=").getOrNull(1)?.removeSurrounding("\"")?.trim() ?: "",
+                    bitrate = ytFormat.bitrate,
+                    sampleRate = ytFormat.audioSampleRate,
+                    contentLength = ytFormat.contentLength ?: cachedContentLength,
+                    loudnessDb = loudnessDb,
+                    playbackUrl = playbackData?.streamUrl,
+                )
+                else -> withContext(Dispatchers.Main) {
+                    buildFormatEntityFromTracks(
+                        mediaId = mediaId,
+                        tracks = player.currentTracks,
+                        contentLength = cachedContentLength,
+                        loudnessDb = loudnessDb,
+                    )
+                }
+            }
+        } else {
+            null
+        }
+
         database.query {
             if (song == null) insert(mediaMetadata.copy(duration = duration))
             else if (!isLiveTrack && song.song.duration == -1 && duration > 0) update(song.song.copy(duration = duration))
 
             if (currentDbFormat != null && currentDbFormat.loudnessDb == null && loudnessDb != null) {
                 upsert(currentDbFormat.copy(loudnessDb = loudnessDb))
+            } else if (reconstructedFormat != null) {
+                upsert(reconstructedFormat)
             }
         }
         preloadArtworkForNotification(song?.song?.thumbnailUrl ?: mediaMetadata.thumbnailUrl)
@@ -1808,6 +1857,69 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                 }
             }
         }
+    }
+
+    override fun onTracksChanged(tracks: Tracks) {
+        val mediaId = player.currentMediaItem?.mediaId ?: return
+        if (mediaId.isBlank() || com.cgens67.avidtune.local.isLocalMediaId(mediaId)) return
+        val fallbackFormat = buildFormatEntityFromTracks(mediaId, tracks) ?: return
+        scope.launch(Dispatchers.IO) {
+            if (database.format(mediaId).first() != null) return@launch
+            val cachedLen = runCatching {
+                val dlLen = ContentMetadata.getContentLength(downloadCache.getContentMetadata(mediaId))
+                val plLen = ContentMetadata.getContentLength(playerCache.getContentMetadata(mediaId))
+                when {
+                    dlLen > 0L -> dlLen
+                    plLen > 0L -> plLen
+                    else -> 0L
+                }
+            }.getOrDefault(0L)
+            database.query {
+                upsert(
+                    if (cachedLen > 0L && fallbackFormat.contentLength <= 0L) {
+                        fallbackFormat.copy(contentLength = cachedLen)
+                    } else {
+                        fallbackFormat
+                    }
+                )
+            }
+        }
+    }
+
+    private fun buildFormatEntityFromTracks(
+        mediaId: String,
+        tracks: Tracks,
+        contentLength: Long = 0L,
+        loudnessDb: Double? = null,
+    ): FormatEntity? {
+        val audioFormat = tracks.groups
+            .firstOrNull { it.type == C.TRACK_TYPE_AUDIO && it.isSelected }
+            ?.let { group ->
+                (0 until group.length)
+                    .firstOrNull { group.isTrackSelected(it) }
+                    ?.let { group.getTrackFormat(it) }
+            } ?: return null
+
+        val mimeType = (audioFormat.sampleMimeType ?: audioFormat.containerMimeType)
+            ?.substringBefore(";")
+            ?.trim()
+            ?.takeIf { it.isNotBlank() }
+            ?: return null
+        val bitrate = listOf(audioFormat.bitrate, audioFormat.averageBitrate, audioFormat.peakBitrate)
+            .firstOrNull { it > 0 }
+            ?: 0
+        val sampleRate = audioFormat.sampleRate.takeIf { it > 0 }
+        return FormatEntity(
+            id = mediaId,
+            itag = 0,
+            mimeType = mimeType,
+            codecs = audioFormat.codecs?.trim().orEmpty(),
+            bitrate = bitrate,
+            sampleRate = sampleRate,
+            contentLength = contentLength,
+            loudnessDb = loudnessDb,
+            playbackUrl = null,
+        )
     }
 
     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {

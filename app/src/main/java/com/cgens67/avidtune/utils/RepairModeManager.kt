@@ -448,10 +448,39 @@ object RepairModeManager {
                 }
                 var formatWarn = false
                 runCatching {
-                    val beforeCount = database.formatCount()
-                    val deleted = database.clearFormats()
-                    formatEntriesRefreshed = maxOf(beforeCount, deleted)
-                    recordLine("Refreshed audio format metadata: $formatEntriesRefreshed entries cleared (lyrics & library untouched)")
+                    val keptIds = mutableSetOf<String>()
+                    runCatching {
+                        keptIds.addAll(downloadUtil.downloadCache.keys)
+                    }
+                    if (!options.clearAudioCache || options.audioCacheMode == AudioCacheRepairMode.BROKEN_ONLY) {
+                        runCatching {
+                            for (key in playerCache.keys) {
+                                val cachedBytes = runCatching {
+                                    playerCache.getCachedBytes(key, 0L, Long.MAX_VALUE)
+                                }.getOrDefault(0L)
+                                val expectedLength = runCatching {
+                                    ContentMetadata.getContentLength(playerCache.getContentMetadata(key))
+                                }.getOrDefault(-1L)
+                                val isIntact = cachedBytes > 0L && (expectedLength <= 0L || cachedBytes >= expectedLength)
+                                if (isIntact) {
+                                    keptIds.add(key)
+                                }
+                            }
+                        }
+                    }
+
+                    val existingIds = database.allFormatIds()
+                    val idsToDelete = existingIds.filterNot { it in keptIds }
+                    var deleted = 0
+                    idsToDelete.chunked(500).forEach { chunk ->
+                        deleted += database.deleteFormatsByIds(chunk)
+                    }
+                    val preservedCount = existingIds.size - idsToDelete.size
+                    formatEntriesRefreshed = deleted
+                    recordLine(
+                        "Refreshed audio format metadata: $deleted stale entries cleared, " +
+                            "$preservedCount kept for downloaded/intact cached tracks (lyrics & library untouched)",
+                    )
                 }.onFailure {
                     formatWarn = true
                     recordWarning("Failed clearing cached audio format metadata", it)
