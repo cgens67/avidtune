@@ -1,10 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Bottom navigation -->
     <string name="home">홈</string>
     <string name="songs">노래</string>
     <string name="artists">아티스트</string>
     <string name="albums">앨범</string>
     <string name="playlists">플레이리스트</string>
+    <!-- Top bar -->
+    <plurals name="n_selected">
+        <item quantity="other">%d개 선택됨</item>
+    </plurals>
+    <!-- Home -->
     <string name="history">기록</string>
     <string name="stats">통계</string>
     <string name="mood_and_genres">분위기 및 장르</string>
@@ -15,12 +21,14 @@
     <string name="similar_to">비슷한 콘텐츠</string>
     <string name="keep_listening">계속 듣기</string>
     <string name="your_ytb_playlists">YouTube 계정</string>
+    <!-- History -->
     <string name="today">오늘</string>
     <string name="yesterday">어제</string>
     <string name="this_week">이번 주</string>
     <string name="last_week">지난 주</string>
     <string name="local_history">로컬</string>
     <string name="remote_history">원격</string>
+    <!-- Stats -->
     <string name="most_played_songs">가장 많이 재생한 노래</string>
     <string name="most_played_artists">가장 많이 재생한 아티스트</string>
     <string name="most_played_albums">가장 많이 재생한 앨범</string>
@@ -28,6 +36,7 @@
     <string name="months">개월</string>
     <string name="years">년</string>
     <string name="continuous">연속</string>
+    <!-- Search -->
     <string name="search">검색</string>
     <string name="search_yt_music">YouTube Music 검색…</string>
     <string name="search_library">라이브러리 검색…</string>
@@ -44,7 +53,9 @@
     <string name="filter_featured_playlists">추천 재생목록</string>
     <string name="filter_bookmarked">즐겨찾기</string>
     <string name="no_results_found">검색 결과 없음</string>
+    <!-- Album screen -->
     <string name="other_versions">다른 버전</string>
+    <!-- Library -->
     <string name="liked">좋아요 표시한 노래</string>
     <string name="offline">오프라인 저장됨</string>
     <string name="my_top">내 인기 순위</string>
@@ -52,6 +63,7 @@
     <string name="library_artist_empty">보관함 아티스트가 여기에 표시됩니다</string>
     <string name="library_album_empty">보관함 앨범이 여기에 표시됩니다</string>
     <string name="library_playlist_empty">재생목록이 여기에 표시됩니다</string>
+    <!-- Playlist -->
     <string name="liked_songs">좋아요 표시된 곡</string>
     <string name="downloaded_songs">다운로드된 곡</string>
     <string name="sync_playlist">재생목록 동기화</string>
@@ -60,10 +72,12 @@
     <string name="delete_playlist_confirm">정말로 \"%s\" 재생목록을 삭제하시겠습니까?</string>
     <string name="elements_selected">%1$d개 항목 선택됨</string>
     <string name="allows_for_sync_witch_youtube">참고: YouTube Music과 동기화할 수 있습니다. 나중에 변경할 수 없습니다.</string>
+    <!-- Button -->
     <string name="retry">다시</string>
     <string name="radio">라디오</string>
     <string name="shuffle">셔플</string>
     <string name="reset">재설정</string>
+    <!-- Menu -->
     <string name="details">세부정보</string>
     <string name="edit">수정</string>
     <string name="start_radio">라디오 시작</string>
@@ -90,6 +104,7 @@
     <string name="like_all">모두 좋아요</string>
     <string name="dislike_all">모두 싫어요</string>
     <string name="tempo_and_pitch">템포 및 피치</string>
+    <!-- Sort menu -->
     <string name="sort_by_create_date">추가된 날짜</string>
     <string name="sort_by_last_updated">업데이트 날짜</string>
     <string name="sort_by_name">이름</string>
@@ -99,6 +114,10 @@
     <string name="sort_by_length">길이</string>
     <string name="sort_by_play_time">재생 시간</string>
     <string name="sort_by_custom">사용자 지정 순서</string>
+    <string name="sort_by_time_entered">추가된 시간</string>
+    <string name="sort_by_album">앨범</string>
+    <string name="sort_by_size">크기</string>
+    <!-- Dialog -->
     <string name="mime_type">MIME 유형</string>
     <string name="codecs">코덱</string>
     <string name="loudness">콘텐츠 음량</string>
@@ -129,20 +148,69 @@
     <string name="add_anyway">무시하고 추가</string>
     <string name="duplicates_description_single">이 노래는 이미 재생목록에 있습니다</string>
     <string name="duplicates_description_multiple">%d곡이 이미 재생목록에 있습니다</string>
+    <!-- Noun -->
+    <plurals name="n_song">
+        <item quantity="other">%d곡</item>
+    </plurals>
+    <plurals name="n_episode">
+        <item quantity="other">%d개 에피소드</item>
+    </plurals>
+    <plurals name="n_artist">
+        <item quantity="other">%d명의 아티스트</item>
+    </plurals>
+    <plurals name="n_album">
+        <item quantity="other">%d개의 앨범</item>
+    </plurals>
+    <plurals name="n_release">
+        <item quantity="other">%d개의 발매작</item>
+    </plurals>
+    <plurals name="n_ep">
+        <item quantity="other">%d개의 EP</item>
+    </plurals>
+    <plurals name="n_single">
+        <item quantity="other">%d개의 싱글</item>
+    </plurals>
+    <plurals name="n_playlist">
+        <item quantity="other">%d개의 재생목록</item>
+    </plurals>
+    <plurals name="n_week">
+        <item quantity="other">%d주</item>
+    </plurals>
+    <plurals name="n_month">
+        <item quantity="other">%d개월</item>
+    </plurals>
+    <plurals name="n_year">
+        <item quantity="other">%d년</item>
+    </plurals>
+    <plurals name="n_element">
+        <item quantity="other">%d개의 항목</item>
+    </plurals>
+    <plurals name="n_time">
+        <item quantity="other">%d회</item>
+    </plurals>
+    <!-- Snackbar -->
     <string name="playlist_imported">재생목록 가져왔습니다.</string>
     <string name="imported_playlist">가져온 재생목록</string>
     <string name="removed_song_from_playlist">\"%s\" 재생목록에서 삭제되었습니다.</string>
     <string name="playlist_synced">재생목록 동기화했습니다.</string>
     <string name="undo">실행 취소</string>
+    <!-- Player -->
     <string name="lyrics_not_found">가사 찾을 수 없습니다.</string>
     <string name="sleep_timer">수면 타이머</string>
     <string name="end_of_song">음악의 끝</string>
+    <plurals name="hour">
+        <item quantity="other">%d시간</item>
+    </plurals>
+    <plurals name="minute">
+        <item quantity="other">%d분</item>
+    </plurals>
     <string name="error_no_stream">스트림 없습니다</string>
     <string name="error_no_internet">인터넷 연결 없습니다.</string>
     <string name="error_timeout">타임아웃</string>
     <string name="error_unknown">알 수 없는 오류</string>
     <string name="seek_backward">5초 뒤로</string>
     <string name="seek_forward">5초 앞으로</string>
+    <!-- Player action -->
     <string name="action_like">좋아요 표시</string>
     <string name="action_remove_like">좋아요 삭재</string>
     <string name="action_shuffle_on">셔플 활성화</string>
@@ -150,10 +218,13 @@
     <string name="repeat_mode_off">반복 비활성화</string>
     <string name="repeat_mode_one">현재 곡 반복</string>
     <string name="repeat_mode_all">재생목록 반복</string>
+    <!-- Queue Title -->
     <string name="queue_all_songs">모두 음악</string>
     <string name="queue_searched_songs">검색한 음악</string>
     <string name="similar_content">비슷한 콘텐츠</string>
+    <!-- Notification name -->
     <string name="music_player">음악 플레이어</string>
+    <!-- Settings -->
     <string name="settings">설정</string>
     <string name="login_settings">로그인 설정</string>
     <string name="use_login_for_browse">로그인을 사용하여 프리미엄 콘텐츠 탐색</string>
@@ -304,6 +375,7 @@
     <string name="changelogs">변경 기록</string>
     <string name="no_changes">변경 사항 없음</string>
     <string name="Translate">번역</string>
+    <string name="convert">변환</string>
     <string name="Redirección">리디렉션</string>
     <string name="poeditor_redirect">poeditor.com으로 리디렉션됩니다</string>
     <string name="barwar">백업을 복원할 때 주의사항: 이전에 다운로드한 노래는 다시 다운로드되지 않습니다. 다운로드 오류를 방지하려면 복원된 노래를 재생해 보는 것이 좋습니다.</string>
@@ -313,6 +385,9 @@
     <string name="customize_thumbnail_corner_radius">썸네일 모서리 둥글기 맞춤설정</string>
     <string name="corner_radius_label">모서리 둥글기: %1$s</string>
     <string name="unmute">음소거 해제</string>
+    <plurals name="seconds">
+        <item quantity="other">%d초</item>
+    </plurals>
     <string name="mute">음소거</string>
     <string name="explore">탐색</string>
     <string name="custom_avatar">"맞춤 아바타 "</string>
@@ -405,8 +480,10 @@
     <string name="subscribe">구독</string>
     <string name="language">애플리케이션 언어</string>
     <string name="selection_mode_active">선택 모드 활성화됨</string>
+    <!-- Avatar Selection -->
     <string name="avatar_selection">아바타 선택</string>
     <string name="choose_predefined_avatar">기본 제공 아바타 선택</string>
+    <!-- Avatar Descriptions for Predefined Avatars -->
     <string name="geometric_avatar_1">기하학 아바타 1</string>
     <string name="geometric_avatar_2">기하학 아바타 2</string>
     <string name="geometric_avatar_3">기하학 아바타 3</string>
@@ -533,12 +610,14 @@
     <string name="start_timer">시작</string>
     <string name="sleep_timer_active">활성 타이머:</string>
     <string name="sleep_timer_desc">자동 종료 예약</string>
+    <!-- Thumbnail Corner Radius Selector -->
     <string name="shape_and_corners">모양 및 모서리</string>
     <string name="album_preview">앨범 미리보기</string>
     <string name="fine_tune_radius">반경</string>
     <string name="decrease">줄이기</string>
     <string name="increase">늘리기</string>
     <string name="quick_presets">빠른 프리셋</string>
+    <!-- Lyrics Settings -->
     <string name="enable_lyrics_plus">LyricsPlus 활성화</string>
     <string name="enable_better_lyrics">BetterLyrics 활성화</string>
     <string name="enable_paxsenix">Paxsenix 활성화</string>
@@ -551,6 +630,7 @@
     <string name="visual_effects">시각 효과</string>
     <string name="background_blur_intensity">배경 흐림 강도</string>
     <string name="network">네트워크</string>
+    <!-- Lyrics Translate -->
     <string name="translate_lyrics_prompt">이 노래에 사용 중인 언어와 다른 언어가 포함된 것 같습니다. 번역할까요?</string>
     <string name="translate_zh_tw_prompt">이 노래는 중국어 번체인 것 같습니다. 중국어 간체로 변환할까요?</string>
     <string name="translate_zh_cn_prompt">이 노래는 중국어 간체인 것 같습니다. 중국어 번체로 변환할까요?</string>
@@ -566,6 +646,8 @@
     <string name="download_error">다운로드 오류</string>
     <string name="disable_blur_effects">흐림 효과 비활성화</string>
     <string name="disable_blur_effects_desc">성능 향상을 위해 배경 흐림 효과를 비활성화합니다</string>
+    <string name="disable_liquid_glass">리퀴드 글래스 비활성화</string>
+    <string name="disable_liquid_glass_desc">플로팅 탐색 바의 굴절 리퀴드 글래스 효과를 끕니다</string>
     <string name="show_nerd_stats">상세 통계 표시</string>
     <string name="show_nerd_stats_desc">상세한 재생 통계를 표시합니다</string>
     <string name="nerd_stats">상세 통계</string>
@@ -587,24 +669,29 @@
     <string name="speed">속도</string>
     <string name="media_id">미디어 ID</string>
     <string name="n_a">해당 없음</string>
+    <!-- String formats -->
     <string name="format_kbps">%1$d kbps</string>
     <string name="format_khz">%1$d kHz</string>
     <string name="format_mb">%1$s MB</string>
     <string name="format_speed">%1$sx</string>
     <string name="version_name">v%1$s</string>
+    <!-- Appearance & Theme Settings -->
     <string name="color_palette">색상 팔레트</string>
     <string name="choose_custom_color_theme">맞춤 색상 테마 선택</string>
     <string name="custom_theme">맞춤 테마</string>
     <string name="import_theme">테마 가져오기</string>
     <string name="theme_imported_successfully">테마를 가져왔습니다</string>
     <string name="theme_import_failed">테마 가져오기 실패</string>
+    <!-- Avatar Selection -->
     <string name="avatars">아바타</string>
     <string name="select_an_avatar">아바타 선택</string>
     <string name="choose_a_style">스타일 선택</string>
+    <!-- Custom Theme Color Sliders -->
     <string name="red_colon">빨강: %1$d</string>
     <string name="green_colon">초록: %1$d</string>
     <string name="blue_colon">파랑: %1$d</string>
     <string name="selected_theme_color">선택한 테마 색상</string>
+    <!-- Changelog & Release Notes -->
     <string name="loading_releases">릴리스 불러오는 중…</string>
     <string name="no_releases_available">사용 가능한 릴리스 없음</string>
     <string name="loading_commits">커밋 불러오는 중…</string>
@@ -630,15 +717,18 @@
     <string name="note_security">보안</string>
     <string name="note_deprecation">지원 중단</string>
     <string name="note_error">오류</string>
+    <!-- Language Settings & Locale Manager -->
     <string name="system_language">시스템(%1$s)</string>
     <string name="search_language_placeholder">언어 검색…</string>
     <string name="clear_search">검색 지우기</string>
     <string name="applying">적용 중…</string>
     <string name="restarting">다시 시작 중…</string>
     <string name="try_another_term">다른 검색어를 시도해 보세요</string>
+    <!-- Language Status Badges -->
     <string name="status_incomplete">미완료</string>
     <string name="status_beta">베타</string>
     <string name="status_experimental">실험</string>
+    <!-- About Screen -->
     <string name="developers">개발자</string>
     <string name="supporters">후원자</string>
     <string name="about_app">앱 정보</string>
@@ -656,6 +746,7 @@
     <string name="about_app_desc_part1">"AvidTune은 기본적으로 "</string>
     <string name="about_app_desc_ganvo">Ganvo Music</string>
     <string name="about_app_desc_part2">"의 모바일 버전으로, 이동 중에도 좋아하는 노래를 즐길 수 있는 세련되고 빠르며 다양한 기능을 갖춘 경험을 제공합니다. 성능을 고려하여 손끝에서 모든 YouTube Music 노래에 쉽게 액세스할 수 있습니다."</string>
+    <string name="about_app_description">AvidTune은 Android에서 YouTube Music 스트림과 기기에 저장된 오디오 파일을 재생합니다. 오프라인 감상을 위해 트랙을 저장하고, 동기화된 가사를 보며, SponsorBlock 구간을 건너뛰고, 이퀄라이저로 사운드를 조절할 수 있습니다. 재생목록과 감상 기록은 기기에 저장되며 원할 경우 YouTube 계정과 동기화할 수 있습니다.</string>
     <string name="use_system_font">시스템 글꼴 사용</string>
     <string name="use_system_font_desc">앱 글꼴 대신 기기 글꼴 사용</string>
     <string name="permissions_title">권한</string>
@@ -675,6 +766,7 @@
 음수(-ms)는 가사가 더 늦게 나타나게 합니다.</string>
     <string name="romanize">로마자 표기</string>
     <string name="hide_romanized">로마자 표기 숨기기</string>
+    <!-- Insight Strings -->
     <string name="avidtune_insight">AvidTune Insight</string>
     <string name="insight_discover_year">나의 음악의 해를 알아보세요</string>
     <string name="insight_your_musical_year">나의 음악의 해</string>
@@ -735,10 +827,14 @@
     <string name="insight_thank_you">들어주셔서 감사합니다</string>
     <string name="insight_see_you">다음에 또 만나요!</string>
     <string name="insight_close">Insight 닫기</string>
+    <!-- News -->
     <string name="news">뉴스</string>
     <string name="search_news_placeholder">뉴스 검색...</string>
     <string name="search_results">검색 결과</string>
     <string name="latest_news">최신 뉴스</string>
+    <plurals name="n_articles">
+        <item quantity="other">%d개의 기사</item>
+    </plurals>
     <string name="important">중요</string>
     <string name="read_more">더 보기</string>
     <string name="loading_news">뉴스 불러오는 중...</string>
@@ -750,6 +846,7 @@
     <string name="loading">불러오는 중...</string>
     <string name="error">오류</string>
     <string name="could_not_load_article">기사를 불러올 수 없습니다</string>
+    <!-- SponsorBlock setting -->
     <string name="enable_sponsorblock">SponsorBlock 활성화</string>
     <string name="enable_sponsorblock_desc">뮤직 비디오에서 비음악 구간, 인트로, 스폰서십을 자동으로 건너뜁니다</string>
     <string name="skipped_sponsor">구간 건너뜀 (SponsorBlock)</string>
@@ -758,6 +855,7 @@
     <string name="error_loading_changelog">변경 기록 불러오기 오류</string>
     <string name="error_loading_commits">커밋 불러오기 오류</string>
     <string name="cached">캐시됨</string>
+    <!-- Settings Search & Layout -->
     <string name="internal_settings">내부 설정</string>
     <string name="github">GitHub</string>
     <string name="new_badge">신규</string>
@@ -807,12 +905,14 @@
     <string name="connecting">연결 중…</string>
     <string name="participants">참가자</string>
     <string name="got_it">확인</string>
+    <!-- 1.2.0 -->
     <string name="double_tap_to_seek">두 번 탭하여 탐색</string>
     <string name="turn_on_artist_canvas">아티스트 캔버스 켜기</string>
     <string name="turn_on_artist_canvas_desc">아티스트 프로필에 움직이는 동영상 배경을 표시합니다.</string>
     <string name="hide_music_videos">뮤직 비디오 숨기기</string>
     <string name="premium_audio_fading">프리미엄 오디오 페이딩</string>
     <string name="premium_audio_fading_desc">일시정지, 재생, 건너뛰기 시 볼륨을 부드럽게 페이드 인/아웃합니다</string>
+    <!-- 1.2.1 -->
     <string name="artist_top_songs">인기곡</string>
     <string name="artist_albums">앨범</string>
     <string name="artist_singles_eps">싱글 및 EP</string>
@@ -823,6 +923,7 @@
     <string name="artist_featured_on">참여 앨범/재생목록</string>
     <string name="artist_fans_might_also_like">팬들이 좋아할 만한 아티스트</string>
     <string name="view_all">모두 보기</string>
+    <!-- Home Section Titles -->
     <string name="albums_for_you">추천 앨범</string>
     <string name="new_releases">새 릴리스</string>
     <string name="similar_to_caps">비슷한 콘텐츠</string>
@@ -869,6 +970,7 @@
     <string name="trending_albums">인기 상승 앨범</string>
     <string name="loading_item">%1$s 불러오는 중…</string>
     <string name="trending">인기 급상승</string>
+    <!-- Changelog & Time -->
     <string name="beta_releases">베타 릴리스</string>
     <string name="no_beta_releases">사용 가능한 베타 릴리스가 없습니다.</string>
     <string name="no_stable_releases">사용 가능한 안정화 릴리스가 없습니다.</string>
@@ -885,9 +987,11 @@
     <string name="months_ago">%1$d개월 전</string>
     <string name="one_year_ago">1년 전</string>
     <string name="years_ago">%1$d년 전</string>
+    <!-- 1.3.1 -->
     <string name="export">내보내기</string>
     <string name="random">무작위</string>
     <string name="github_api_rate_limit_exceeded">GitHub API 요청 한도를 초과했습니다(HTTP 403). 나중에 다시 시도해 주세요.</string>
+    <!-- Playback Clients & Nerd Stats -->
     <string name="playback_client">재생 클라이언트</string>
     <string name="playback_fallback_priority">재생 대체 우선순위</string>
     <string name="playback_fallback_priority_desc">스트리밍 클라이언트의 순서를 재정렬하여 안정성을 최적화하고 YouTube 재생 차단을 우회합니다.</string>
@@ -909,15 +1013,30 @@
     <string name="client_desc_android_vr_1_61_48">Android VR v1.61 클라이언트; 로그아웃 상태에서만 사용 가능(YouTube 제한)</string>
     <string name="client_desc_android_vr_no_auth">인증 없는 Android VR 클라이언트; 현재 제한됨</string>
     <string name="client_desc_android_vr">가상 현실 클라이언트; 현재 YouTube에 의해 제한됨</string>
+    <string name="client_desc_web_kids">YouTube Kids 웹 클라이언트; 로그인 없이 안정적인 직접 스트림 대체 클라이언트</string>
+    <string name="client_desc_android_kids">YouTube Kids Android 클라이언트; 제한된 재생을 위한 경량 대체 클라이언트</string>
+    <string name="client_desc_ios_producer">YouTube Studio iOS 클라이언트; 프로그레시브 스트림 대체 엔드포인트</string>
+    <string name="client_desc_tvhtml5_samsung">Samsung 스마트 TV 클라이언트; 직접 HTML5 스트림 대체 클라이언트</string>
+    <string name="client_name_web_remix">YouTube Music 웹</string>
+    <string name="client_name_tvhtml5_simply">스마트 TV (간소화)</string>
+    <string name="client_name_web_creator">YouTube Studio 웹</string>
+    <string name="client_name_web_kids">YouTube Kids 웹</string>
+    <string name="client_name_android_kids">YouTube Kids Android</string>
+    <string name="client_name_ios_producer">YouTube Studio iOS</string>
+    <string name="client_name_tvhtml5_samsung">Samsung 스마트 TV</string>
+    <string name="client_name_visionos">Apple VisionOS</string>
+    <!-- Storage Settings -->
     <string name="manage_storage_categories">저장소 카테고리 관리</string>
     <string name="total_managed_space">총 관리 공간</string>
     <string name="limit_info">%2$s 중 %1$s</string>
+    <!-- Premium Collapsing Header Titles -->
     <string name="library_title">보관함</string>
     <string name="library_subtitle">오프라인 및 동기화된 내 음악 컬렉션</string>
     <string name="library_playlists_subtitle">맞춤 믹스 및 재생목록</string>
     <string name="library_songs_subtitle">저장 및 오프라인 저장된 모든 트랙</string>
     <string name="library_artists_subtitle">구독 및 로컬 크리에이터</string>
     <string name="library_albums_subtitle">컬렉션의 전체 앨범</string>
+    <!-- Shortcut Descriptions -->
     <string name="instant_playback">즉시 오프라인 캐시</string>
     <string name="most_played_sort">가장 많이 재생함</string>
     <string name="together_ongoing_sessions_title">진행 중인 세션</string>
@@ -937,6 +1056,7 @@
     <string name="episodes">에피소드</string>
     <string name="podcasts">팟캐스트</string>
     <string name="other">기타</string>
+    <!-- Export Sheet Strings -->
     <string name="export_to_device">기기로 내보내기</string>
     <string name="download_as_audio_file">오디오 파일로 다운로드</string>
     <string name="format">형식</string>
@@ -957,6 +1077,10 @@
     <string name="enable_simpmusic">SimpMusic 활성화</string>
     <string name="continue_playing">계속 재생</string>
     <string name="autoplaying_similar_content">비슷한 콘텐츠 자동 재생 중</string>
+    <plurals name="removed_songs_from_queue">
+        <item quantity="other">대기열에서 %d곡을 제거했습니다</item>
+    </plurals>
+    <!-- ShowMediaInfo -->
     <string name="media_info_numbers">수치 정보</string>
     <string name="action_copy">복사</string>
     <string name="description">설명</string>
@@ -965,11 +1089,18 @@
     <string name="likes">좋아요</string>
     <string name="dislikes">싫어요</string>
     <string name="itag">Itag</string>
+    <!-- Equalizer & Profiles -->
     <string name="import_error_title">가져오기 오류</string>
     <string name="error_file_read">파일 읽기 오류</string>
     <string name="error_file_open">파일을 열 수 없음: %1$s</string>
     <string name="equalizer_header">이퀄라이저</string>
+    <plurals name="profiles_count">
+        <item quantity="other">프로필 %1$d개</item>
+    </plurals>
     <string name="eq_disabled">비활성화됨</string>
+    <plurals name="band_count">
+        <item quantity="other">%1$d개 밴드</item>
+    </plurals>
     <string name="delete_profile_desc">프로필 삭제</string>
     <string name="delete_profile_confirmation">%1$s을(를) 삭제하시겠습니까?</string>
     <string name="no_profiles">프로필을 찾을 수 없음</string>
@@ -1014,6 +1145,7 @@
     <string name="eq_preset_dirac_movie">Dirac 영화</string>
     <string name="eq_preset_dirac_game">Dirac 게임</string>
     <string name="eq_reset">재설정</string>
+    <!-- Music Together Extensions -->
     <string name="together_reactions">반응</string>
     <string name="together_requests_count">신청곡 (%1$d)</string>
     <string name="together_request_track">노래 신청</string>
@@ -1024,7 +1156,7 @@
     <string name="together_search_ytm_desc">YouTube Music을 검색하여 노래 대기열에 추가</string>
     <string name="together_search_placeholder">노래 또는 아티스트 이름 검색…</string>
     <string name="together_search_empty_prompt">위에서 입력하여 노래 검색</string>
-    <string name="together_no_songs_found">"%1$s"에 대한 검색 결과가 없습니다</string>
+    <string name="together_no_songs_found">\"%1$s\"에 대한 검색 결과가 없습니다</string>
     <string name="together_request_button">신청</string>
     <string name="together_clear">지우기</string>
     <string name="together_selected">선택됨</string>
@@ -1051,6 +1183,7 @@
     <string name="enable_apple_music_artist_canvas">Apple Music 아티스트 캔버스 활성화</string>
     <string name="artist_canvas_provider_priority">아티스트 캔버스 제공자 우선순위</string>
     <string name="artist_canvas_provider_priority_desc">아티스트 캔버스 제공자 순서를 변경합니다</string>
+    <!-- Alarms -->
     <string name="alarms">알람</string>
     <string name="alarm">알람</string>
     <string name="alarm_wake_up">일어날 시간입니다!</string>
@@ -1084,6 +1217,11 @@
     <string name="alarm_search_placeholder">노래 검색…</string>
     <string name="alarm_type_to_search">입력하여 노래 검색</string>
     <string name="alarm_no_songs_found">\'%1$s\'에 대한 검색 결과가 없습니다</string>
+    <string name="alarm_specific_date">특정 날짜</string>
+    <string name="alarm_specific_date_desc">지정한 달력 날짜에 한 번만 울립니다</string>
+    <string name="alarm_specific_date_active">이 날짜로 예약됨(반복 비활성화)</string>
+    <string name="alarm_set_date">날짜 설정</string>
+    <string name="alarm_clear_date">날짜 지우기</string>
     <string name="profiles">프로필</string>
     <string name="plays">회 재생</string>
     <string name="cover_resolution">앨범 커버 해상도</string>
@@ -1133,6 +1271,7 @@
     <string name="single_text">싱글</string>
     <string name="ep_text">EP</string>
     <string name="enable_binilyrics">BiniLyrics 활성화</string>
+    <!-- Debug & Error Log Viewer Strings -->
     <string name="debug_and_error_logs">디버그 및 오류 로그</string>
     <string name="debug_logs_subtitle">예외 및 충돌 추적 검사</string>
     <string name="search_logs_placeholder">오류, 예외 필터링…</string>
@@ -1155,6 +1294,7 @@
     <string name="export_all_logs_chooser">모든 로그 내보내기</string>
     <string name="share_exception">예외 공유</string>
     <string name="exception_tag">예외</string>
+    <!-- Share Lyrics Studio -->
     <string name="lyrics_share_tab_image">이미지 카드</string>
     <string name="lyrics_share_tab_text">텍스트 인용</string>
     <string name="lyrics_share_cat_themes">테마</string>
@@ -1196,6 +1336,7 @@
     <string name="lyrics_share_logo_position">로고 위치</string>
     <string name="lyrics_share_logo_size">로고 크기</string>
     <string name="lyrics_share_pattern_opacity">패턴 불투명도</string>
+    <!-- Descriptions Settings -->
     <string name="descriptions_title">설명 활성화</string>
     <string name="descriptions_desc">온라인 소스에서 아티스트 및 앨범 설명 표시</string>
     <string name="avid_descriptions_desc">AvidDescriptions에서 설명 가져오기</string>
@@ -1204,6 +1345,7 @@
     <string name="ytm_desc">YouTube Music에서 아티스트 소개 및 설명 가져오기</string>
     <string name="description_provider_priority">설명 제공자 우선순위</string>
     <string name="description_provider_priority_desc">드래그하여 설명 소스 순서 조정</string>
+    <!-- Music Together Worldwide Extensions -->
     <string name="together_mode_worldwide">전 세계 (클라우드)</string>
     <string name="together_mode_lan">로컬 (같은 Wi-Fi)</string>
     <string name="together_desc_worldwide">전 세계 (인터넷 릴레이)</string>
@@ -1219,6 +1361,7 @@
     <string name="together_status_lan_guest">LAN 게스트</string>
     <string name="together_share_pin_worldwide">PIN 공유 (전 세계 어디서나 연결)</string>
     <string name="together_worldwide_invite_link">전 세계 초대 링크</string>
+    <!-- Lyrics Providers Descriptions -->
     <string name="enable_avid_lyrics_desc">AvidTune을 위한 선별된 커뮤니티 저장소; 동기화 가사 포함</string>
     <string name="enable_lyrics_plus_desc">단어별 싱크 및 다중 보컬을 지원하는 커뮤니티 TTML API</string>
     <string name="enable_better_lyrics_desc">동기화 가사 및 단어별 가사를 지원하는 방대한 카탈로그</string>
@@ -1241,21 +1384,23 @@
     <string name="together_transfer_host_confirm">%1$s님에게 방 호스트 역할을 넘기시겠습니까?</string>
     <string name="together_promoted_to_host">이제 방 호스트가 되었습니다!</string>
     <string name="together_playback_controlled_by_host">재생은 방 호스트가 제어합니다.</string>
-    <string name="together_submitted_as_request">방 요청 목록에 "%1$s"을(를) 추가했습니다.</string>
+    <string name="together_submitted_as_request">방 요청 목록에 \"%1$s\"을(를) 추가했습니다.</string>
     <string name="together_lucky_request">행운의 선곡</string>
-    <string name="together_lucky_requested">"%1$s"을(를) 요청했습니다!</string>
+    <string name="together_lucky_requested">\"%1$s\"을(를) 요청했습니다!</string>
     <string name="together_lucky_failed">추천 트랙을 찾을 수 없습니다.</string>
     <string name="together_auto_enqueue_requests">요청을 재생 대기열에 자동 추가</string>
     <string name="together_allow_reactions">플로팅 반응 허용</string>
+    <!-- Player Design & Canvas Settings -->
     <string name="player_design_expressive">익스프레시브 (v3)</string>
     <string name="enable_avidcanvas_artist_canvas_desc">AvidCanvas의 움직이는 캔버스 루프 표시</string>
+    <string name="enable_apple_music_artist_canvas_desc">Apple Music의 움직이는 캔버스 루프 표시</string>
     <string name="enable_animated_artwork">움직이는 아트워크</string>
     <string name="enable_animated_artwork_desc">플레이어에서 커뮤니티 애니메이션 앨범 커버를 스트리밍하여 반복 재생합니다</string>
     <string name="animated_artwork_cache">움직이는 아트워크 캐시</string>
     <string name="storage_desc_animated_artwork_cache">더 부드러운 반복 재생과 배터리 절약을 위해 캐시된 .m3u8 및 .mp4 움직이는 앨범 커버</string>
     <string name="clear_animated_artwork_cache">움직이는 아트워크 캐시 지우기</string>
     <string name="animated_artwork_cache_cleared">움직이는 아트워크 캐시가 지워졌습니다</string>
-    <string name="enable_apple_music_artist_canvas_desc">Apple Music의 움직이는 캔버스 루프 표시</string>
+    <!-- Share Format & Providers -->
     <string name="share_format_avidtune">AvidTune (avidtune.vercel.app)</string>
     <string name="share_format_youtube_music">YouTube Music (music.youtube.com)</string>
     <string name="share_format_ask">매번 묻기</string>
@@ -1291,6 +1436,7 @@
     <string name="alarm_exact_permission">정확한 알람</string>
     <string name="alarm_fullscreen_permission">잠금 화면</string>
     <string name="off">끄기</string>
+    <!-- Music Video Playback -->
     <string name="show_music_videos">뮤직 비디오 표시</string>
     <string name="show_music_videos_desc">뮤직 비디오 감상 시 동기화된 동영상 재생</string>
     <string name="video_quality">동영상 화질</string>
@@ -1337,6 +1483,7 @@
     <string name="crash_dialog_subtitle">이전 세션 중에 AvidTune이 예기치 않게 종료되었습니다.</string>
     <string name="crash_copied">충돌 로그가 클립보드에 복사됨</string>
     <string name="crash_share_title">충돌 로그 공유</string>
+    <!-- Additional UI, Errors, Shapes, Export, Palettes & Avatars -->
     <string name="dicebear_avatar">DiceBear 아바타</string>
     <string name="update_available">업데이트 사용 가능</string>
     <string name="randomize_avatars">아바타 무작위화</string>
@@ -1365,6 +1512,7 @@
     <string name="error_code_format">%1$s (코드 %2$d)</string>
     <string name="error_http_format">%1$s (HTTP %2$d)</string>
     <string name="song_mix">%1$s 믹스</string>
+    <!-- Mini-Player Shape Selector -->
     <string name="mini_player_shape">미니 플레이어 모양</string>
     <string name="select_artwork_shape">아트워크 모양 선택</string>
     <string name="mini_player_shape_desc">미니 플레이어 아트워크의 모양을 맞춤설정합니다</string>
@@ -1373,6 +1521,7 @@
     <string name="shape_pentagon">오각형</string>
     <string name="shape_ghostish">고스트형</string>
     <string name="shape_cookie">쿠키</string>
+    <!-- Export Audio -->
     <string name="unknown_size">알 수 없는 크기</string>
     <string name="quality_highest">최고</string>
     <string name="quality_lowest">최저</string>
@@ -1385,6 +1534,7 @@
     <string name="export_error_mediastore">MediaStore에 파일을 만들 수 없습니다</string>
     <string name="export_error_network">네트워크 오류</string>
     <string name="export_error_extraction_failed">추출 실패: YouTube 스트림을 가져오거나 해독할 수 없습니다.</string>
+    <!-- Share Lyrics Presets -->
     <string name="lyrics_share_high_res_note">이미지가 고해상도로 저장됩니다</string>
     <string name="preset_dark">다크</string>
     <string name="preset_light">라이트</string>
@@ -1395,16 +1545,20 @@
     <string name="preset_gradient_blue">그라데이션 블루</string>
     <string name="preset_gradient_purple">그라데이션 퍼플</string>
     <string name="preset_gradient_sunset">그라데이션 선셋</string>
+    <!-- Discord Preview -->
     <string name="discord_listening">Discord에서 듣는 중</string>
     <string name="live_badge">LIVE</string>
     <string name="unknown_artist">알 수 없는 아티스트</string>
+    <!-- Auto Playlists -->
     <string name="auto_playlist_desc_like">좋아하는 트랙을 한곳에서 모아보세요. YouTube Music에서 좋아요를 누른 노래가 자동으로 동기화되어 바로 재생할 수 있습니다.</string>
     <string name="auto_playlist_desc_download">다운로드한 모든 노래를 오프라인에서 감상할 수 있습니다. 인터넷 연결 없이 언제 어디서나 들으세요.</string>
     <string name="auto_playlist_desc_uploaded">나만의 음악 컬렉션입니다. 보관함에서 YouTube Music에 업로드한 노래입니다.</string>
     <string name="auto_playlist_desc_default">즐거운 감상을 위해 완벽하게 정리된 나만의 맞춤 노래 컬렉션입니다.</string>
-    <string name="track_not_available_ytm">"%1$s"은(는) YouTube Music에서 사용할 수 없습니다</string>
+    <!-- Apple Music Suggestions -->
+    <string name="track_not_available_ytm">\"%1$s\"은(는) YouTube Music에서 사용할 수 없습니다</string>
     <string name="trending_music_videos">인기 뮤직 비디오</string>
     <string name="view_more_apple_music">Apple Music에서 더 보기</string>
+    <!-- Theme Export & Palettes -->
     <string name="theme_exported_successfully">테마를 내보냈습니다</string>
     <string name="theme_export_failed">테마 내보내기 실패</string>
     <string name="palette_default">기본</string>
@@ -1473,6 +1627,7 @@
     <string name="palette_aurora">오로라</string>
     <string name="palette_candy">캔디</string>
     <string name="palette_rainbow">무지개</string>
+    <!-- DiceBear Styles -->
     <string name="dicebear_style_adventurer">Adventurer</string>
     <string name="dicebear_style_adventurer_neutral">Adventurer Neutral</string>
     <string name="dicebear_style_avataaars">Avataaars</string>
@@ -1503,6 +1658,7 @@
     <string name="dicebear_style_rings">Rings</string>
     <string name="dicebear_style_shapes">Shapes</string>
     <string name="dicebear_style_thumbs">Thumbs</string>
+    <!-- Clipboard Labels -->
     <string name="clip_lyrics">가사</string>
     <string name="clip_crash_log">AvidTune 충돌 로그</string>
     <string name="clip_log_entry">로그 항목</string>
@@ -1511,6 +1667,7 @@
     <string name="clip_artist_link">아티스트 링크</string>
     <string name="clip_album_link">앨범 링크</string>
     <string name="clip_song_link">노래 링크</string>
+    <!-- Audio Export Metadata & Batch Export -->
     <string name="export_metadata_options_title">태그 및 파일 이름</string>
     <string name="export_embed_metadata">메타데이터 태그 포함</string>
     <string name="export_embed_metadata_desc">내보낸 오디오에 제목, 아티스트, 앨범 및 연도 기록</string>
@@ -1548,6 +1705,9 @@
     <string name="export_notification_failed_title">오디오 내보내기 실패</string>
     <string name="export_another">다시 내보내기</string>
     <string name="export_fetching_tracks">재생목록 트랙 불러오는 중…</string>
+    <!-- Music Together Quality-of-Life -->
+    <string name="together_room_settings">방 설정</string>
+    <string name="together_room_settings_desc">권한과 방 기능을 실시간으로 변경</string>
     <string name="together_allow_chat">방 채팅 허용</string>
     <string name="together_room_chat">방 채팅</string>
     <string name="together_chat_empty">아직 메시지가 없습니다</string>
@@ -1569,6 +1729,7 @@
     <string name="together_skip_now">트랙 건너뛰기</string>
     <string name="together_vote_skip_count">건너뛰기 투표 (%1$d/%2$d)</string>
     <string name="together_skip_vote_passed">과반수 투표로 다음 트랙으로 건너뛰었습니다</string>
+    <!-- Multi-Device Ecosystem Support -->
     <string name="auto_quick_picks_subtitle">맞춤 믹스로 다시 돌아가기</string>
     <string name="output_devices">출력 및 기기</string>
     <string name="playback_destination_casting">%s(으)로 캐스트 중</string>
@@ -1611,6 +1772,7 @@
     <string name="wear_os_section">스마트워치 및 Wear OS</string>
     <string name="show_watch_quick_actions">워치 빠른 작업</string>
     <string name="show_watch_quick_actions_desc">페어링된 Wear OS 워치에 좋아요, 셔플 및 반복 컨트롤 표시</string>
+    <!-- Comments -->
     <string name="comments">댓글</string>
     <string name="comments_header">댓글</string>
     <string name="top_comments">인기순</string>
@@ -1619,7 +1781,7 @@
     <string name="no_comments">아직 댓글이 없습니다</string>
     <string name="replies">답글</string>
     <string name="reply">답글 달기</string>
-    <string name="replying_to">@%1$s님에게 답글 남기는 중</string>
+    <string name="replying_to">\@%1$s님에게 답글 남기는 중</string>
     <string name="reply_to_comment">%1$s님에게 답글…</string>
     <string name="add_a_comment">댓글 추가…</string>
     <string name="sign_in_to_comment">댓글을 남기려면 로그인하세요</string>
@@ -1634,75 +1796,12 @@
     <string name="translating">번역 중…</string>
     <string name="translated">번역됨</string>
     <string name="comment_gif">댓글 GIF</string>
-    <plurals name="n_selected">
-        <item quantity="other">%d개 선택됨</item>
-    </plurals>
-    <plurals name="n_song">
-        <item quantity="other">%d곡</item>
-    </plurals>
-    <plurals name="n_episode">
-        <item quantity="other">%d개 에피소드</item>
-    </plurals>
-    <plurals name="n_artist">
-        <item quantity="other">%d명의 아티스트</item>
-    </plurals>
-    <plurals name="n_album">
-        <item quantity="other">%d개의 앨범</item>
-    </plurals>
-    <plurals name="n_release">
-        <item quantity="other">%d개의 발매작</item>
-    </plurals>
-    <plurals name="n_ep">
-        <item quantity="other">%d개의 EP</item>
-    </plurals>
-    <plurals name="n_single">
-        <item quantity="other">%d개의 싱글</item>
-    </plurals>
-    <plurals name="n_playlist">
-        <item quantity="other">%d개의 재생목록</item>
-    </plurals>
-    <plurals name="n_week">
-        <item quantity="other">%d주</item>
-    </plurals>
-    <plurals name="n_month">
-        <item quantity="other">%d개월</item>
-    </plurals>
-    <plurals name="n_year">
-        <item quantity="other">%d년</item>
-    </plurals>
-    <plurals name="n_element">
-        <item quantity="other">%d개의 항목</item>
-    </plurals>
-    <plurals name="n_time">
-        <item quantity="other">%d회</item>
-    </plurals>
-    <plurals name="minute">
-        <item quantity="other">%d분</item>
-    </plurals>
-    <plurals name="seconds">
-        <item quantity="other">%d초</item>
-    </plurals>
-    <plurals name="n_articles">
-        <item quantity="other">%d개의 기사</item>
-    </plurals>
-    <plurals name="removed_songs_from_queue">
-        <item quantity="other">대기열에서 %d곡을 제거했습니다</item>
-    </plurals>
-    <plurals name="profiles_count">
-        <item quantity="other">프로필 %1$d개</item>
-    </plurals>
-    <plurals name="hour">
-        <item quantity="other">%d시간</item>
-    </plurals>
-    <plurals name="band_count">
-        <item quantity="other">%1$d개 밴드</item>
-    </plurals>
-
+    <!-- Playlist Descriptions -->
     <string name="playlist_description_hm">엄선된 이 재생목록에는 %1$s이(가) 포함되어 있습니다. 총 %2$s %3$s 동안 음악을 즐겨보세요.</string>
     <string name="playlist_description_h">엄선된 이 재생목록에는 %1$s이(가) 포함되어 있습니다. 총 %2$s 동안 음악을 즐겨보세요.</string>
     <string name="playlist_description_m">엄선된 이 재생목록에는 %1$s이(가) 포함되어 있습니다. 총 %2$s 동안 음악을 즐겨보세요.</string>
     <string name="playlist_description_short">엄선된 이 재생목록에는 %1$s이(가) 포함되어 있습니다. 즐거운 감상 되세요.</string>
-
+    <!-- New Releases Filters & Sorting -->
     <string name="filter_eps">EP</string>
     <string name="filter_singles">싱글</string>
     <string name="sort_recommended">추천순</string>
@@ -1713,7 +1812,7 @@
     <string name="new_releases_empty_filter">선택한 필터와 일치하는 발매작이 없습니다</string>
     <string name="reset_filters">필터 초기화</string>
     <string name="load_failed_retry">새 발매작을 불러올 수 없습니다</string>
-
+    <!-- Ongoing Downloads & Expressive Storage -->
     <string name="ongoing_downloads">진행 중인 다운로드</string>
     <string name="ongoing_downloads_subtitle">오프라인 다운로드 및 기기 내보내기 관리</string>
     <string name="ongoing_downloads_active_count">%1$d개 진행 중, %2$d개 일시정지됨</string>
@@ -1734,68 +1833,60 @@
     <string name="storage_hero_subtitle">차트 영역을 탭하여 저장공간 사용량을 확인하세요</string>
     <string name="storage_limit_label">캐시 한도</string>
     <string name="view_ongoing_downloads">진행 중 보기</string>
-    <string name="audio_quality_medium">보통 (61–120 kbps)</string>
-    <string name="cancel_all_downloads_confirm_message">진행 중인 모든 다운로드와 내보내기를 취소하시겠습니까? 완료되지 않은 진행 내용이 손실됩니다.</string>
-    <string name="cancel_all_downloads_confirm_title">모든 전송을 취소할까요?</string>
-    <string name="cancel_download_confirm_message">\"%1$s\" 전송을 취소하시겠습니까? 완료되지 않은 진행 내용이 손실됩니다.</string>
-    <string name="cancel_download_confirm_title">전송을 취소할까요?</string>
-    <string name="client_desc_alternative_streams">직접 YouTube 클라이언트가 실패할 때 사용하는 대체 프록시 인스턴스</string>
-    <string name="client_desc_jiosaavn">자동 매칭되는 외부 오디오 카탈로그 (최후 수단 대체)</string>
-    <string name="client_desc_jiosaavn_pinned">JioSaavn 스트리밍이 켜져 있는 동안 1순위로 고정됨</string>
-    <string name="client_locked_top_desc">상단에 고정됨</string>
-    <string name="client_name_alternative_streams">Piped 및 Invidious</string>
-    <string name="client_name_jiosaavn">JioSaavn</string>
-    <string name="confirm_cancel_transfer">예, 취소</string>
-    <string name="convert">변환</string>
-    <string name="enable_jiosaavn">JioSaavn 스트리밍</string>
-    <string name="enable_jiosaavn_desc">JioSaavn에서 자동 매칭된 오디오 스트리밍 (최대 320 kbps)</string>
-    <string name="export_audio_mp3_note">오디오는 ID3v2 태그, 앨범 아트, 가사가 포함된 범용 MP3로 인코딩됩니다(선택 사항으로 템포 및 피치 포함).</string>
-    <string name="export_effects_m4a_note">템포 및 피치 조정은 재생에 영향을 주지 않고 M4A (AAC)로 렌더링됩니다.</string>
-    <string name="export_phase_encoding_mp3">MP3로 인코딩 중…</string>
     <string name="export_phase_processing">템포 및 피치 적용 중…</string>
+    <string name="export_phase_encoding_mp3">MP3로 인코딩 중…</string>
+    <string name="audio_quality_medium">보통 (61–120 kbps)</string>
     <string name="export_tempo_pitch_original">원본 (1.00x)</string>
     <string name="export_tempo_pitch_summary">템포 %1$.2fx • 피치 %2$.2fx</string>
-    <string name="jiosaavn_audio_quality">JioSaavn 오디오 음질</string>
-    <string name="jiosaavn_enable_confirm">사용</string>
-    <string name="jiosaavn_error_log_subtitle">JioSaavn에서 이 트랙을 가져오지 못했습니다. 문제 진단을 돕기 위해 이 로그를 복사하거나 보낼 수 있습니다.</string>
-    <string name="jiosaavn_error_log_title">JioSaavn 오류 로그</string>
-    <string name="jiosaavn_error_snackbar">JioSaavn 오류: %1$s</string>
+    <string name="export_effects_m4a_note">템포 및 피치 조정은 재생에 영향을 주지 않고 M4A (AAC)로 렌더링됩니다.</string>
+    <string name="export_audio_mp3_note">오디오는 ID3v2 태그, 앨범 아트, 가사가 포함된 범용 MP3로 인코딩됩니다(선택 사항으로 템포 및 피치 포함).</string>
+    <!-- JioSaavn & Fallback Clients -->
+    <string name="enable_jiosaavn">JioSaavn 스트리밍</string>
+    <string name="enable_jiosaavn_desc">JioSaavn에서 자동 매칭된 오디오 스트리밍 (최대 320 kbps)</string>
+    <string name="jiosaavn_warning_title">JioSaavn 스트리밍을 사용할까요?</string>
+    <string name="jiosaavn_warning_message">YouTube Music과 JioSaavn 간에 곡이 자동으로 매칭되므로 간혹 다른 버전, 편집본 또는 발매판이 재생될 수 있습니다.</string>
     <string name="jiosaavn_fallback_note">비활성화되어 있어도 다른 모든 재생 클라이언트가 실패하면 JioSaavn이 최후 수단으로 자동 사용됩니다.</string>
     <string name="jiosaavn_quality_badge">최대 320 kbps</string>
-    <string name="jiosaavn_warning_message">YouTube Music과 JioSaavn 간에 곡이 자동으로 매칭되므로 간혹 다른 버전, 편집본 또는 발매판이 재생될 수 있습니다.</string>
-    <string name="jiosaavn_warning_title">JioSaavn 스트리밍을 사용할까요?</string>
+    <string name="jiosaavn_enable_confirm">사용</string>
+    <string name="jiosaavn_audio_quality">JioSaavn 오디오 음질</string>
+    <string name="saavn_quality_high">고음질 (320 kbps)</string>
+    <string name="saavn_quality_medium">중간 (160 kbps)</string>
+    <string name="saavn_quality_low">저음질 (96 kbps)</string>
+    <string name="client_name_alternative_streams">Piped 및 Invidious</string>
+    <string name="client_desc_alternative_streams">직접 YouTube 클라이언트가 실패할 때 사용하는 대체 프록시 인스턴스</string>
+    <string name="client_name_jiosaavn">JioSaavn</string>
+    <string name="client_desc_jiosaavn">자동 매칭되는 외부 오디오 카탈로그 (최후 수단 대체)</string>
+    <!-- Ongoing Downloads Confirmations & Video Zoom -->
+    <string name="cancel_all_downloads_confirm_title">모든 전송을 취소할까요?</string>
+    <string name="cancel_all_downloads_confirm_message">진행 중인 모든 다운로드와 내보내기를 취소하시겠습니까? 완료되지 않은 진행 내용이 손실됩니다.</string>
+    <string name="cancel_download_confirm_title">전송을 취소할까요?</string>
+    <string name="cancel_download_confirm_message">\"%1$s\" 전송을 취소하시겠습니까? 완료되지 않은 진행 내용이 손실됩니다.</string>
     <string name="keep_downloading">유지</string>
-    <string name="mini_player_capsule">플로팅 캡슐</string>
-    <string name="mini_player_docked">도킹 바</string>
+    <string name="confirm_cancel_transfer">예, 취소</string>
+    <string name="video_zoom_reset">재설정</string>
+    <!-- Mini-Player Styles -->
     <string name="mini_player_expressive_card">익스프레시브 카드</string>
     <string name="mini_player_vinyl">바이닐 디스크</string>
+    <string name="mini_player_docked">도킹 바</string>
+    <string name="mini_player_capsule">플로팅 캡슐</string>
+    <!-- JioSaavn Diagnostics & Priority Pinning -->
+    <string name="send_error_log">로그 보내기</string>
+    <string name="jiosaavn_error_snackbar">JioSaavn 오류: %1$s</string>
+    <string name="jiosaavn_error_log_title">JioSaavn 오류 로그</string>
+    <string name="jiosaavn_error_log_subtitle">JioSaavn에서 이 트랙을 가져오지 못했습니다. 문제 진단을 돕기 위해 이 로그를 복사하거나 보낼 수 있습니다.</string>
+    <string name="client_desc_jiosaavn_pinned">JioSaavn 스트리밍이 켜져 있는 동안 1순위로 고정됨</string>
+    <string name="client_locked_top_desc">상단에 고정됨</string>
     <string name="refetch_audio_desc">캐시된 오디오를 지우고 스트림 다시 불러오기</string>
     <string name="refetching_audio">오디오 다시 가져오는 중…</string>
-    <string name="saavn_quality_high">고음질 (320 kbps)</string>
-    <string name="saavn_quality_low">저음질 (96 kbps)</string>
-    <string name="saavn_quality_medium">중간 (160 kbps)</string>
-    <string name="send_error_log">로그 보내기</string>
-    <string name="together_room_settings">방 설정</string>
-    <string name="together_room_settings_desc">권한과 방 기능을 실시간으로 변경</string>
-    <string name="video_zoom_reset">재설정</string>
+    <!-- Lyrics Prompt Settings -->
     <string name="show_lyrics_translate_prompt">가사 번역 안내</string>
     <string name="show_lyrics_translate_prompt_desc">가사 번역 또는 중국어 번체·간체 변환을 자동으로 제안</string>
-    <string name="alarm_specific_date">특정 날짜</string>
-    <string name="alarm_specific_date_desc">지정한 달력 날짜에 한 번만 울립니다</string>
-    <string name="alarm_specific_date_active">이 날짜로 예약됨(반복 비활성화)</string>
-    <string name="alarm_set_date">날짜 설정</string>
-    <string name="alarm_clear_date">날짜 지우기</string>
-
-    <!-- v1.7.0 completed translations -->
-    <string name="sort_by_time_entered">추가된 시간</string>
-    <string name="sort_by_album">앨범</string>
-    <string name="sort_by_size">크기</string>
-    <string name="disable_liquid_glass">리퀴드 글래스 비활성화</string>
-    <string name="disable_liquid_glass_desc">플로팅 탐색 바의 굴절 리퀴드 글래스 효과를 끕니다</string>
+    <!-- Livestream Playback -->
     <string name="streaming_live">실시간 스트리밍</string>
     <string name="jump_to_live">실시간 지점으로 이동</string>
     <string name="livestream_download_unsupported">라이브 스트림은 다운로드할 수 없습니다</string>
     <string name="livestream_export_unsupported">라이브 스트림은 내보낼 수 없습니다</string>
+    <!-- Enhanced Storage & Cache Visibility -->
     <string name="music_video_cache">뮤직비디오 캐시</string>
     <string name="storage_inspect">자세히 보기</string>
     <string name="storage_cache_behavior">캐시 동작 및 규칙</string>
@@ -1816,13 +1907,19 @@
     <string name="storage_sheet_videos_title">캐시된 뮤직비디오</string>
     <string name="storage_sheet_images_title">캐시된 아트워크 미리보기</string>
     <string name="storage_sheet_images_subtitle">디스크 캐시에 저장된 썸네일 표시 중</string>
+    <string name="storage_sheet_animated_artwork_title">Animated artwork preview</string>
+    <string name="storage_sheet_animated_artwork_subtitle">Tap any item to preview looping playback</string>
     <string name="storage_sheet_updates_title">업데이트 설치 파일</string>
     <string name="storage_sheet_empty_downloads">저장된 다운로드 곡이 아직 없습니다</string>
     <string name="storage_sheet_empty_videos">캐시된 뮤직비디오가 아직 없습니다</string>
     <string name="storage_sheet_empty_images">디스크에서 캐시된 이미지를 찾을 수 없습니다</string>
+    <string name="storage_sheet_empty_animated_artwork">No cached animated artworks found</string>
     <string name="storage_sheet_empty_updates">APK 설치 파일을 찾을 수 없습니다</string>
+    <string name="storage_preview_close">Close preview</string>
     <string name="storage_remove_item">제거</string>
     <string name="storage_video_resolution_tag">%1$dp • %2$s</string>
+    <string name="various_artists">Various Artists</string>
+    <!-- Local Files Playback -->
     <string name="local_files">로컬 파일</string>
     <string name="local_files_subtitle">기기 오디오</string>
     <string name="local_files_filter_audio">오디오</string>
@@ -1884,17 +1981,129 @@
     <string name="hide_system_bars_desc">전체 화면 엣지 투 엣지 사용을 위해 상단 상태 표시줄과 하단 탐색 모음을 숨깁니다. 위쪽 또는 아래쪽 가장자리에서 스와이프하면 일시적으로 표시됩니다.</string>
     <string name="artist_latest_release">최신 발매</string>
     <string name="artist_about_name">%1$s 정보</string>
-    <string name="about_app_description">AvidTune은 Android에서 YouTube Music 스트림과 기기에 저장된 오디오 파일을 재생합니다. 오프라인 감상을 위해 트랙을 저장하고, 동기화된 가사를 보며, SponsorBlock 구간을 건너뛰고, 이퀄라이저로 사운드를 조절할 수 있습니다. 재생목록과 감상 기록은 기기에 저장되며 원할 경우 YouTube 계정과 동기화할 수 있습니다.</string>
-    <string name="client_desc_web_kids">YouTube Kids 웹 클라이언트; 로그인 없이 안정적인 직접 스트림 대체 클라이언트</string>
-    <string name="client_desc_android_kids">YouTube Kids Android 클라이언트; 제한된 재생을 위한 경량 대체 클라이언트</string>
-    <string name="client_desc_ios_producer">YouTube Studio iOS 클라이언트; 프로그레시브 스트림 대체 엔드포인트</string>
-    <string name="client_desc_tvhtml5_samsung">Samsung 스마트 TV 클라이언트; 직접 HTML5 스트림 대체 클라이언트</string>
-    <string name="client_name_web_remix">YouTube Music 웹</string>
-    <string name="client_name_tvhtml5_simply">스마트 TV (간소화)</string>
-    <string name="client_name_web_creator">YouTube Studio 웹</string>
-    <string name="client_name_web_kids">YouTube Kids 웹</string>
-    <string name="client_name_android_kids">YouTube Kids Android</string>
-    <string name="client_name_ios_producer">YouTube Studio iOS</string>
-    <string name="client_name_tvhtml5_samsung">Samsung 스마트 TV</string>
-    <string name="client_name_visionos">Apple VisionOS</string>
+    <string name="tag_editor_action">Edit tags</string>
+    <string name="tag_editor_title">Tag editor</string>
+    <string name="tag_editor_cover_art">Cover artwork</string>
+    <string name="tag_editor_change_cover">Change cover</string>
+    <string name="tag_editor_remove_cover">Remove</string>
+    <string name="tag_editor_cover_removed">Cover art will be removed on save</string>
+    <string name="tag_editor_field_title">Title</string>
+    <string name="tag_editor_field_artist">Artist</string>
+    <string name="tag_editor_field_album">Album</string>
+    <string name="tag_editor_field_album_artist">Album artist</string>
+    <string name="tag_editor_field_composer">Composer</string>
+    <string name="tag_editor_field_genre">Genre</string>
+    <string name="tag_editor_field_year">Year</string>
+    <string name="tag_editor_field_track">Track #</string>
+    <string name="tag_editor_field_disc">Disc #</string>
+    <string name="tag_editor_field_lyrics">Embedded lyrics</string>
+    <string name="tag_editor_save">Save tags</string>
+    <string name="tag_editor_saving">Saving…</string>
+    <string name="tag_editor_saved">Tags saved</string>
+    <string name="tag_editor_unsupported">Tag editing is not supported for %1$s files</string>
+    <string name="tag_editor_permission_denied">Storage permission is needed to edit this file</string>
+    <string name="tag_editor_error_generic">Could not save tags: %1$s</string>
+    <string name="artist_sections">Sections</string>
+    <string name="artist_empty_state">No releases or tracks found yet</string>
+    <string name="album_artists_dialog_title">Artists on this album</string>
+    <string name="album_artists_empty">No artist details available for this album.</string>
+    <!-- Repair Mode -->
+    <string name="repair_mode">Repair mode</string>
+    <string name="repair_mode_entry_subtitle">Reset stale streams, audio chunks &amp; caches</string>
+    <string name="repair_mode_duration_note">Usually takes 1–3 seconds</string>
+    <string name="repair_mode_hero_title">Fix playback &amp; caches</string>
+    <string name="repair_mode_run_again">Run again</string>
+    <string name="repair_mode_desc">Fix streaming failures, buffering, playback errors, and display glitches by resetting stale stream URLs, temporary audio chunks, format data, and image caches. Your library, playlists, offline downloads, lyrics, and account settings stay safe.</string>
+    <string name="repair_mode_run">Run repair</string>
+    <string name="repair_mode_logs">Repair logs</string>
+    <string name="repair_mode_logs_count">Repair logs (%1$d)</string>
+    <string name="repair_mode_confirm_title">Run Repair mode?</string>
+    <string name="repair_mode_confirm_body">AvidTune will refresh temporary playback and display caches in the background. Usually takes just a few seconds.</string>
+    <string name="repair_mode_will_refresh">Will be refreshed</string>
+    <string name="repair_mode_will_refresh_list">• Expired stream URLs &amp; playback client cache\n• Temporary/incomplete audio stream chunks\n• Audio format metadata\n• Image thumbnails &amp; animated artwork cache\n• Temp export &amp; update metadata caches</string>
+    <string name="repair_mode_kept_safe">Kept safe (not erased)</string>
+    <string name="repair_mode_kept_safe_list">• Music library &amp; playlists\n• Offline downloaded songs\n• Saved &amp; edited lyrics\n• Listen history &amp; account settings</string>
+    <string name="repair_mode_start">Start repair</string>
+    <string name="repair_mode_running_title">Repairing AvidTune…</string>
+    <string name="repair_mode_running_subtitle">Please keep this screen open while temporary caches are refreshed.</string>
+    <string name="repair_mode_done_title">Repair complete</string>
+    <string name="repair_mode_done_title_warnings">Repair finished with warnings</string>
+    <string name="repair_mode_done_subtitle">Fresh stream connections, audio data, and artwork will reload smoothly as you listen.</string>
+    <string name="repair_mode_step_pause">Pausing active stream</string>
+    <string name="repair_mode_step_urls">Resetting stream URLs &amp; clients</string>
+    <string name="repair_mode_step_chunks">Clearing temporary audio chunks</string>
+    <string name="repair_mode_step_formats">Refreshing audio format data</string>
+    <string name="repair_mode_step_media">Clearing image &amp; artwork caches</string>
+    <string name="repair_mode_step_log">Saving repair log &amp; restoring</string>
+    <string name="repair_mode_stat_freed">Freed</string>
+    <string name="repair_mode_stat_time">Time</string>
+    <string name="repair_mode_stat_urls">URLs reset</string>
+    <string name="repair_mode_stat_chunks">Streams</string>
+    <string name="repair_mode_saved_to">Log saved in AvidTune files: %1$s</string>
+    <string name="repair_mode_saved_fallback">Log recorded in Debug Log.</string>
+    <string name="repair_log_copy">Copy log</string>
+    <string name="repair_log_share">Share log</string>
+    <string name="repair_log_github">GitHub issue</string>
+    <string name="repair_log_clip_label">AvidTune Repair Log</string>
+    <string name="repair_log_copied">Repair log copied</string>
+    <string name="repair_log_copied_for_github">Full repair log copied — paste it into the GitHub issue</string>
+    <string name="repair_log_github_fallback">Could not open browser. Repair log copied to clipboard.</string>
+    <string name="repair_logs_sheet_title">Saved repair logs</string>
+    <string name="repair_logs_sheet_subtitle">Stored inside AvidTune\'s private app files</string>
+    <string name="repair_logs_empty">No repair logs saved yet</string>
+    <string name="repair_logs_empty_desc">Run Repair mode when you hit streaming, buffering, or display glitches to generate a troubleshooting report.</string>
+    <string name="repair_logs_clear_all">Clear all</string>
+    <string name="repair_logs_deleted">Repair log deleted</string>
+    <string name="repair_logs_delete_log">Delete log</string>
+    <string name="repair_logs_clear_confirm_title">Clear all repair logs?</string>
+    <string name="repair_logs_clear_confirm_body">This permanently removes all %1$d saved troubleshooting reports from this device.</string>
+    <string name="repair_mode_step_progress">Step %1$d of %2$d</string>
+    <string name="repair_mode_refresh_urls">Stream URLs &amp; playback clients</string>
+    <string name="repair_mode_refresh_chunks">Temporary audio stream chunks</string>
+    <string name="repair_mode_refresh_formats">Audio format metadata</string>
+    <string name="repair_mode_refresh_artwork">Image &amp; animated artwork caches</string>
+    <string name="repair_mode_refresh_temp">Temporary export &amp; update caches</string>
+    <string name="repair_mode_safe_library">Music library &amp; playlists</string>
+    <string name="repair_mode_safe_downloads">Offline downloaded songs</string>
+    <string name="repair_mode_safe_lyrics">Saved &amp; edited lyrics</string>
+    <string name="repair_mode_safe_account">Listen history &amp; account settings</string>
+    <string name="repair_mode_status_pending">Waiting</string>
+    <string name="repair_mode_status_running">In progress</string>
+    <string name="repair_mode_status_done">Done</string>
+    <string name="repair_mode_status_skipped">Skipped</string>
+    <string name="repair_mode_status_warning">Warning</string>
+    <string name="repair_mode_github_short">GitHub</string>
+    <string name="repair_mode_state_expanded">Expanded</string>
+    <string name="repair_mode_state_collapsed">Collapsed</string>
+    <string name="repair_mode_show_log">Show log details</string>
+    <string name="repair_mode_hide_log">Hide log details</string>
+    <string name="repair_mode_select_all">Select all</string>
+    <string name="repair_mode_select_one_hint">Select at least one option to run repair.</string>
+    <string name="repair_mode_selected_count">%1$d of %2$d selected</string>
+    <string name="repair_mode_refresh_urls_desc">Fixes expired links and playback errors</string>
+    <string name="repair_mode_refresh_chunks_desc">Temporary streaming cache (downloads stay safe)</string>
+    <string name="repair_mode_refresh_formats_desc">Re-fetches codec &amp; bitrate info on play</string>
+    <string name="repair_mode_refresh_artwork_desc">Thumbnails, animated covers &amp; artist canvas</string>
+    <string name="repair_mode_refresh_temp_desc">Video cache, export temp &amp; update metadata</string>
+    <string name="repair_mode_audio_mode_broken">Broken only</string>
+    <string name="repair_mode_audio_mode_all">All streams</string>
+    <string name="repair_mode_audio_mode_broken_hint">Removes empty or partial streams; keeps intact cached audio.</string>
+    <string name="repair_mode_audio_mode_all_hint">Clears every temporary stream to also fix corrupted complete audio.</string>
+    <string name="repair_mode_stat_kept">Kept intact</string>
+    <string name="enable_instrumental_indicator">Enable instrumental indicator</string>
+    <string name="enable_instrumental_indicator_desc">Show a progress indicator during long music breaks between lyrics</string>
+    <string name="instrumental_indicator_delay">Instrumental indicator delay</string>
+    <string name="instrumental_indicator_delay_desc">Show after %1$d seconds without lyrics</string>
+    <string name="instrumental_indicator_delay_value">%1$d s</string>
+    <string name="lyrics_providers">Lyrics providers</string>
+    <string name="lyrics_providers_desc">Choose which sources AvidTune checks for lyrics</string>
+    <string name="artist_canvas_providers">Artist Canvas providers</string>
+    <string name="artist_canvas_providers_desc">Choose which sources provide Artist Canvas videos</string>
+    <string name="providers_enabled_count">%1$d/%2$d enabled</string>
+    <string name="description_providers">Description providers</string>
+    <string name="description_providers_desc">Choose which sources provide artist and album descriptions</string>
+    <string name="lyrics_settings_subtitle">Providers, display, breaks &amp; romanization</string>
+    <string name="lyrics_category_providers">Providers</string>
+    <string name="lyrics_category_display">Display &amp; playback</string>
+    <string name="lyrics_category_translation_romanization">Translation &amp; romanization</string>
 </resources>
