@@ -2144,8 +2144,9 @@
     <string name="crossfade_desc">Smoothly blend songs together into the next track</string>
     <string name="crossfade_duration">Crossfade duration</string>
     <string name="crossfade_duration_desc">Length of overlap between tracks</string>
-    <string name="crossfade_gapless">Skip on gapless albums</string>
+    <string name="crossfade_gapless">Skip on albums</string>
     <string name="crossfade_gapless_desc">Keep consecutive songs from the same album playing seamlessly without crossfading</string>
+    <string name="news_show_original">Show original</string>
     <string name="crossfade_manual_skip">Crossfade on manual skip</string>
     <string name="crossfade_manual_skip_desc">Also crossfade when you tap next, previous, or pick a song from the queue</string>
     <string name="crossfade_curve">Crossfade curve</string>
