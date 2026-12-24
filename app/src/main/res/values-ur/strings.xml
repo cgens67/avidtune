@@ -2147,4 +2147,21 @@
     <string name="together_share_invite_card">Share card</string>
     <string name="together_invite_card_hint">Scan with any camera or enter PIN in AvidTune</string>
     <string name="together_share_invite_message">Join my AvidTune Music Together session! PIN: %1$s\n%2$s</string>
+    <string name="app_updates">App updates</string>
+    <string name="app_updates_subtitle">Startup prompt, notifications, and channel</string>
+    <string name="update_bottom_sheet_title">Update available sheet</string>
+    <string name="update_bottom_sheet_desc">Show a bottom sheet when opening the app if an update is available</string>
+    <string name="update_notifications_title">Update notifications</string>
+    <string name="update_notifications_desc">Notify in the background as soon as a new release is out</string>
+    <string name="update_channel_title">Update channel</string>
+    <string name="update_channel_stable">Stable</string>
+    <string name="update_channel_beta">Beta</string>
+    <string name="update_channel_both">Both</string>
+    <string name="update_skip_version">Skip this version</string>
+    <string name="update_check_now">Check now</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_up_to_date">You\'re on the latest version</string>
+    <string name="update_notification_channel_name">App updates</string>
+    <string name="update_notification_channel_desc">Alerts when a new stable or beta version of AvidTune is available</string>
+    <string name="update_notification_permission_denied">Notification permission is required for update alerts</string>
 </resources>
