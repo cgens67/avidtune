@@ -172,7 +172,7 @@
     </plurals>
     <plurals name="n_ep">
         <item quantity="one">%d EP</item>
-        <item quantity="other">%d EP</item>
+        <item quantity="other">%d EPs</item>
     </plurals>
     <plurals name="n_single">
         <item quantity="one">%d single</item>
@@ -314,7 +314,7 @@
     <string name="player_and_audio">Lecteur et audio</string>
     <string name="audio_quality">Qualité audio</string>
     <string name="audio_quality_max">Max (bêta)</string>
-    <string name="audio_quality_auto">Auto</string>
+    <string name="audio_quality_auto">Automatique</string>
     <string name="audio_quality_high">Haute</string>
     <string name="audio_quality_low">Basse</string>
     <string name="queue">File d\'attente</string>
@@ -685,7 +685,7 @@
     <string name="format_kbps">%1$d kbps</string>
     <string name="format_khz">%1$d kHz</string>
     <string name="format_mb">%1$s Mo</string>
-    <string name="format_speed">%1$sx</string>
+    <string name="format_speed">x%1$s</string>
     <string name="version_name">v%1$s</string>
     <!-- Appearance & Theme Settings -->
     <string name="color_palette">Palette de couleurs</string>
@@ -1399,16 +1399,16 @@
     <string name="enable_apple_music_artist_canvas_desc">Afficher les boucles de canvas animées d\'Apple Music</string>
     <string name="enable_animated_artwork">Pochette animée</string>
     <string name="enable_animated_artwork_desc">Stream and loop animated album covers in the player</string>
-    <string name="animated_artwork_providers">Animated artwork providers</string>
-    <string name="animated_artwork_providers_desc">Choose which sources provide animated album artwork</string>
-    <string name="animated_artwork_provider_priority">Animated artwork provider priority</string>
-    <string name="animated_artwork_provider_priority_desc">Change the order of animated artwork providers</string>
+    <string name="animated_artwork_providers">Fournisseurs d\'illustrations animées</string>
+    <string name="animated_artwork_providers_desc">Choisissez les sources qui proposent des pochettes d\'album animées</string>
+    <string name="animated_artwork_provider_priority">Priorité accordée aux fournisseurs d\'illustrations animées</string>
+    <string name="animated_artwork_provider_priority_desc">Modifiez l\'ordre des fournisseurs d\'illustrations animées</string>
     <string name="enable_avid_animated_artwork">AvidArtwork</string>
-    <string name="enable_avid_animated_artwork_desc">Community animated album covers from AvidTune</string>
+    <string name="enable_avid_animated_artwork_desc">Pochettes d\'albums animées créées par la communauté sur AvidTune</string>
     <string name="enable_apple_music_motion_artwork">Apple Music</string>
-    <string name="enable_apple_music_motion_artwork_desc">Square motion artwork (1:1) from Apple Music</string>
+    <string name="enable_apple_music_motion_artwork_desc">Pochettes d\'albums animées au format carré (1:1) proposées par Apple Music</string>
     <string name="enable_tidal_motion_artwork">Tidal</string>
-    <string name="enable_tidal_motion_artwork_desc">Animated square album covers from Tidal</string>
+    <string name="enable_tidal_motion_artwork_desc">Pochettes d\'albums animées au format carré proposées par Tidal</string>
     <string name="animated_artwork_cache">Cache des pochettes animées</string>
     <string name="storage_desc_animated_artwork_cache">Pochettes animées .m3u8 et .mp4 mises en cache pour une lecture fluide et moins de consommation de batterie</string>
     <string name="clear_animated_artwork_cache">Vider le cache des pochettes animées</string>
@@ -2036,7 +2036,7 @@
     <string name="repair_mode_will_refresh_list">• Expired stream URLs &amp; playback client cache\n• Temporary/incomplete audio stream chunks\n• Audio format metadata\n• Image thumbnails &amp; animated artwork cache\n• Temp export &amp; update metadata caches</string>
     <string name="repair_mode_kept_safe">Kept safe (not erased)</string>
     <string name="repair_mode_kept_safe_list">• Music library &amp; playlists\n• Offline downloaded songs\n• Saved &amp; edited lyrics\n• Listen history &amp; account settings</string>
-    <string name="repair_mode_start">Start repair</string>
+    <string name="repair_mode_start">Lancer la réparation</string>
     <string name="repair_mode_running_title">Repairing AvidTune…</string>
     <string name="repair_mode_running_subtitle">Please keep this screen open while temporary caches are refreshed.</string>
     <string name="repair_mode_done_title">Repair complete</string>
