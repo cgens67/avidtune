@@ -96,7 +96,7 @@ data class CastResolvedMedia(
 class MultiDeviceController(
     private val context: Context,
     private val scope: CoroutineScope,
-    private val exoPlayer: ExoPlayer,
+    private var exoPlayer: ExoPlayer,
     private val mediaSession: MediaLibrarySession,
     private val audioManager: AudioManager,
     private val connectedExternalControllers: StateFlow<Set<String>>,
@@ -106,6 +106,13 @@ class MultiDeviceController(
     private val mainHandler = Handler(Looper.getMainLooper())
     private val _activePlayerFlow = MutableStateFlow<Player>(exoPlayer)
     val activePlayerFlow: StateFlow<Player> = _activePlayerFlow.asStateFlow()
+
+    fun updateLocalPlayer(newPlayer: ExoPlayer) {
+        exoPlayer = newPlayer
+        if (!_isCasting.value) {
+            _activePlayerFlow.value = newPlayer
+        }
+    }
 
     private val _isCasting = MutableStateFlow(false)
     val isCasting: StateFlow<Boolean> = _isCasting.asStateFlow()

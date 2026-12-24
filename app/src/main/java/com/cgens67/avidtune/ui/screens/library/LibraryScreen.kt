@@ -3088,8 +3088,6 @@ fun CachePlaylistScreen(
 
     val appSystemBarsInsets = rememberAppSystemBarsInsets()
     val playerBottom = LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding()
-    val systemBottom = appSystemBarsInsets.asPaddingValues().calculateBottomPadding()
-    val fabOffset = if (playerBottom > systemBottom) playerBottom - systemBottom else 0.dp
 
     val surfaceColor = MaterialTheme.colorScheme.surface
     val fallbackColor = surfaceColor.toArgb()
@@ -3596,7 +3594,12 @@ fun CachePlaylistScreen(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .zIndex(21f)
-                .padding(bottom = fabOffset + 16.dp, start = 16.dp, end = 16.dp)
+                .windowInsetsPadding(
+                    LocalPlayerAwareWindowInsets.current.only(
+                        WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal
+                    )
+                )
+                .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
             LibrarySelectionFloatingToolbar(
                 allSelected = filteredSongs.isNotEmpty() && selectedSongIds.size == filteredSongs.size,

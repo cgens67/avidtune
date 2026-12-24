@@ -340,7 +340,7 @@ interface TogetherClientChannel {
 // --- MANAGER ---
 class TogetherManager(
     val scope: CoroutineScope, 
-    val player: ExoPlayer,
+    var player: ExoPlayer,
     private val context: Context = App.instance
 ) {
     val sessionState = MutableStateFlow<TogetherSessionState>(TogetherSessionState.Idle)

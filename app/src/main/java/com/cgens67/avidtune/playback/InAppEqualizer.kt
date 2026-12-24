@@ -177,8 +177,9 @@ class BiquadFilter(sr:Int,fq:Double,g:Double,q:Double=1.41,type:FilterType=Filte
 }
 
 @Singleton class EqualizerService @Inject constructor(){
-    private val p=mutableListOf<CustomEqualizerAudioProcessor>();private var pEq:ParametricEQ?=null;private var sD=false
+    private val p=java.util.concurrent.CopyOnWriteArrayList<CustomEqualizerAudioProcessor>();private var pEq:ParametricEQ?=null;private var sD=false
     fun add(x:CustomEqualizerAudioProcessor){p.add(x);if(sD)x.disable()else pEq?.let{x.apply(it)}}
+    fun remove(x:CustomEqualizerAudioProcessor){p.remove(x)}
     fun applyProfile(e:ParametricEQ):Result<Unit>{pEq=e;sD=false;return runCatching{p.forEach{it.apply(e)}}}
     fun disable(){sD=true;pEq=null;p.forEach{it.disable()}}
 }

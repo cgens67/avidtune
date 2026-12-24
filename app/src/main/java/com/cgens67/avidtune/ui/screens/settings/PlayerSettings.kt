@@ -46,6 +46,7 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -95,6 +96,14 @@ import com.cgens67.avidtune.constants.AudioNormalizationKey
 import com.cgens67.avidtune.constants.AudioQuality
 import com.cgens67.avidtune.constants.AudioQualityKey
 import com.cgens67.avidtune.constants.AutoSkipNextOnErrorKey
+import com.cgens67.avidtune.constants.CrossfadeCurve
+import com.cgens67.avidtune.constants.CrossfadeCurveKey
+import com.cgens67.avidtune.constants.CrossfadeCustomCurve
+import com.cgens67.avidtune.constants.CrossfadeCustomCurveKey
+import com.cgens67.avidtune.constants.CrossfadeDurationKey
+import com.cgens67.avidtune.constants.CrossfadeEnabledKey
+import com.cgens67.avidtune.constants.CrossfadeGaplessKey
+import com.cgens67.avidtune.constants.CrossfadeManualSkipKey
 import com.cgens67.avidtune.constants.EnableSaavnStreamingKey
 import com.cgens67.avidtune.constants.PersistentQueueKey
 import com.cgens67.avidtune.constants.PlaybackClientOrderKey
@@ -112,6 +121,7 @@ import com.cgens67.avidtune.local.LocalMediaTechnicalDetails
 import com.cgens67.avidtune.local.isLocalMediaId
 import com.cgens67.avidtune.local.unwrapLocalMediaUri
 import com.cgens67.avidtune.playback.PlayerConnection
+import com.cgens67.avidtune.ui.component.CrossfadeCurvePreview
 import com.cgens67.avidtune.ui.component.EnumListPreference
 import com.cgens67.avidtune.ui.component.ListPreference
 import com.cgens67.avidtune.ui.component.PreferenceEntry
@@ -177,6 +187,33 @@ fun PlayerSettings(
         AudioFadingKey,
         defaultValue = false
     )
+    val (crossfadeEnabled, onCrossfadeEnabledChange) = rememberPreference(
+        CrossfadeEnabledKey,
+        defaultValue = false
+    )
+    val (crossfadeDuration, onCrossfadeDurationChange) = rememberPreference(
+        CrossfadeDurationKey,
+        defaultValue = 6f
+    )
+    val (crossfadeGapless, onCrossfadeGaplessChange) = rememberPreference(
+        CrossfadeGaplessKey,
+        defaultValue = true
+    )
+    val (crossfadeManualSkip, onCrossfadeManualSkipChange) = rememberPreference(
+        CrossfadeManualSkipKey,
+        defaultValue = false
+    )
+    val (crossfadeCurve, onCrossfadeCurveChange) = rememberEnumPreference(
+        CrossfadeCurveKey,
+        defaultValue = CrossfadeCurve.EASE_OUT_QUAD
+    )
+    val (crossfadeCustomCurveRaw, onCrossfadeCustomCurveRawChange) = rememberPreference(
+        CrossfadeCustomCurveKey,
+        defaultValue = CrossfadeCustomCurve.DEFAULT.encode()
+    )
+    val crossfadeCustomCurve = remember(crossfadeCustomCurveRaw) {
+        CrossfadeCustomCurve.decode(crossfadeCustomCurveRaw)
+    }
     val (audioNormalization, onAudioNormalizationChange) = rememberPreference(
         AudioNormalizationKey,
         defaultValue = true
@@ -508,6 +545,180 @@ fun PlayerSettings(
                         checked = audioFading,
                         onCheckedChange = onAudioFadingChange
                     )
+                },
+                {
+                    Column {
+                        var sliderDuration by remember(crossfadeDuration) {
+                            mutableFloatStateOf(crossfadeDuration.coerceIn(1f, 12f))
+                        }
+                        val formattedDuration = remember(sliderDuration) {
+                            val snapped = (sliderDuration * 2f).roundToInt() / 2f
+                            if (snapped % 1f == 0f) "${snapped.toInt()}s"
+                            else String.format(Locale.US, "%.1fs", snapped)
+                        }
+                        SwitchPreference(
+                            title = { Text(stringResource(R.string.crossfade)) },
+                            description = stringResource(R.string.crossfade_desc),
+                            icon = { Icon(painterResource(R.drawable.line_curve), null) },
+                            checked = crossfadeEnabled,
+                            onCheckedChange = onCrossfadeEnabledChange,
+                            modifier = Modifier
+                                .highlightSetting(
+                                    *(if (crossfadeEnabled) {
+                                        arrayOf("crossfade")
+                                    } else {
+                                        arrayOf(
+                                            "crossfade",
+                                            "crossfade_duration",
+                                            "crossfade_gapless",
+                                            "crossfade_manual_skip",
+                                            "crossfade_curve",
+                                        )
+                                    })
+                                )
+                                .testTag("crossfade_enable_switch")
+                        )
+                        AnimatedVisibility(
+                            visible = crossfadeEnabled,
+                            enter = expandVertically() + fadeIn(),
+                            exit = shrinkVertically() + fadeOut()
+                        ) {
+                            Column {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(start = 76.dp, end = 20.dp),
+                                    thickness = 0.5.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+                                )
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .highlightSetting("crossfade_duration")
+                                        .padding(horizontal = 20.dp, vertical = 12.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.waves),
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                        Spacer(Modifier.width(20.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = stringResource(R.string.crossfade_duration),
+                                                style = MaterialTheme.typography.titleMedium,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                            Text(
+                                                text = stringResource(R.string.crossfade_duration_desc),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Text(
+                                            text = formattedDuration,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                    Spacer(Modifier.height(8.dp))
+                                    Slider(
+                                        value = sliderDuration,
+                                        onValueChange = { raw ->
+                                            val snapped = (raw * 2f).roundToInt() / 2f
+                                            sliderDuration = snapped.coerceIn(1f, 12f)
+                                        },
+                                        onValueChangeFinished = {
+                                            onCrossfadeDurationChange(sliderDuration.coerceIn(1f, 12f))
+                                        },
+                                        valueRange = 1f..12f,
+                                        steps = 21,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(start = 44.dp)
+                                            .testTag("crossfade_duration_slider")
+                                    )
+                                }
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(start = 76.dp, end = 20.dp),
+                                    thickness = 0.5.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+                                )
+                                SwitchPreference(
+                                    modifier = Modifier
+                                        .highlightSetting("crossfade_gapless")
+                                        .testTag("crossfade_gapless_switch"),
+                                    title = { Text(stringResource(R.string.crossfade_gapless)) },
+                                    description = stringResource(R.string.crossfade_gapless_desc),
+                                    icon = { Icon(painterResource(R.drawable.album), null) },
+                                    checked = crossfadeGapless,
+                                    onCheckedChange = onCrossfadeGaplessChange
+                                )
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(start = 76.dp, end = 20.dp),
+                                    thickness = 0.5.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+                                )
+                                SwitchPreference(
+                                    modifier = Modifier
+                                        .highlightSetting("crossfade_manual_skip")
+                                        .testTag("crossfade_manual_skip_switch"),
+                                    title = { Text(stringResource(R.string.crossfade_manual_skip)) },
+                                    description = stringResource(R.string.crossfade_manual_skip_desc),
+                                    icon = { Icon(painterResource(R.drawable.skip_next), null) },
+                                    checked = crossfadeManualSkip,
+                                    onCheckedChange = onCrossfadeManualSkipChange
+                                )
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(start = 76.dp, end = 20.dp),
+                                    thickness = 0.5.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+                                )
+                                EnumListPreference(
+                                    modifier = Modifier.highlightSetting("crossfade_curve"),
+                                    title = { Text(stringResource(R.string.crossfade_curve)) },
+                                    icon = { Icon(painterResource(R.drawable.tune), null) },
+                                    selectedValue = crossfadeCurve,
+                                    onValueSelected = onCrossfadeCurveChange,
+                                    valueText = {
+                                        when (it) {
+                                            CrossfadeCurve.EQUAL_POWER -> stringResource(R.string.crossfade_curve_entry_equal_power)
+                                            CrossfadeCurve.EASE_OUT_QUAD -> stringResource(R.string.crossfade_curve_entry_ease_out_quad)
+                                            CrossfadeCurve.EASE_OUT_CUBIC -> stringResource(R.string.crossfade_curve_entry_ease_out_cubic)
+                                            CrossfadeCurve.SMOOTHSTEP -> stringResource(R.string.crossfade_curve_entry_smoothstep)
+                                            CrossfadeCurve.CUSTOM -> stringResource(R.string.crossfade_curve_entry_custom)
+                                        }
+                                    }
+                                )
+                                CrossfadeCurvePreview(
+                                    curve = crossfadeCurve,
+                                    durationSeconds = sliderDuration,
+                                    customCurve = crossfadeCustomCurve,
+                                    onCustomCurveChange = { updated ->
+                                        onCrossfadeCustomCurveRawChange(updated.encode())
+                                    },
+                                    onCustomizeClick = {
+                                        val seeded = CrossfadeCustomCurve.fromPreset(crossfadeCurve)
+                                        onCrossfadeCustomCurveRawChange(seeded.encode())
+                                        onCrossfadeCurveChange(CrossfadeCurve.CUSTOM)
+                                    },
+                                    modifier = Modifier
+                                        .padding(horizontal = 20.dp, vertical = 8.dp)
+                                        .padding(bottom = 8.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.crossfade_together_note),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 14.dp)
+                                )
+                            }
+                        }
+                    }
                 },
                 {
                     SwitchPreference(

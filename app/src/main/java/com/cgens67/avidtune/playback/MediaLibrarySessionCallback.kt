@@ -8,6 +8,7 @@ import androidx.annotation.DrawableRes
 import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.offline.Download
 import androidx.media3.session.LibraryResult
@@ -57,6 +58,7 @@ constructor(
     val downloadUtil: DownloadUtil,
 ) : MediaLibrarySession.Callback {
     private val scope = CoroutineScope(Dispatchers.Main) + Job()
+    lateinit var service: MusicService
     var toggleLike: () -> Unit = {}
     var toggleLibrary: () -> Unit = {}
     var getQueueItems: () -> List<MediaItem> = { emptyList() }
@@ -119,6 +121,37 @@ constructor(
             MediaSessionConstants.ACTION_TOGGLE_REPEAT_MODE -> session.player.toggleRepeatMode()
         }
         return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+    }
+
+    override fun onPlayerCommandRequest(
+        session: MediaSession,
+        controller: MediaSession.ControllerInfo,
+        playerCommand: Int,
+    ): Int {
+        if (!::service.isInitialized) {
+            return super.onPlayerCommandRequest(session, controller, playerCommand)
+        }
+
+        val handledWithCrossfade = when (playerCommand) {
+            Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM ->
+                service.manualSkipToNextWithCrossfade()
+            Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM ->
+                service.manualSkipToPreviousWithCrossfade()
+            else -> false
+        }
+
+        return if (handledWithCrossfade) {
+            SessionResult.RESULT_INFO_SKIPPED
+        } else {
+            if (playerCommand == Player.COMMAND_SEEK_TO_NEXT ||
+                playerCommand == Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM ||
+                playerCommand == Player.COMMAND_SEEK_TO_PREVIOUS ||
+                playerCommand == Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM
+            ) {
+                service.cancelCrossfadeIfActive()
+            }
+            super.onPlayerCommandRequest(session, controller, playerCommand)
+        }
     }
 
     override fun onGetLibraryRoot(

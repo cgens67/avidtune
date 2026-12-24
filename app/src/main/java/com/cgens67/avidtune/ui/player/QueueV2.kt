@@ -481,8 +481,7 @@ fun QueueV2(
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(8.dp))
                                     .clickable(enabled = !isGuest) {
-                                        playerConnection.player.seekToDefaultPosition(window.firstPeriodIndex)
-                                        playerConnection.player.playWhenReady = true
+                                        playerConnection.seekToQueueItem(window.firstPeriodIndex)
                                     }
                             )
                         }

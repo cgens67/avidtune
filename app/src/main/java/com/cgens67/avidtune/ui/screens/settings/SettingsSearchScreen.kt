@@ -706,8 +706,14 @@ private fun buildInternalItems(
         SettingsItem(
             icon = painterResource(R.drawable.graphic_eq),
             title = stringResource(R.string.premium_audio_fading),
-            keywords = listOf("premium", "audio", "fading", "fade", "crossfade"),
+            keywords = listOf("premium", "audio", "fading", "fade"),
             onClick = { navigateHighlighted("settings/player", "premium_audio_fading") }
+        ),
+        SettingsItem(
+            icon = painterResource(R.drawable.line_curve),
+            title = stringResource(R.string.crossfade),
+            keywords = listOf("crossfade", "fade", "transition", "blend", "gapless", "curve", "custom", "overlap", "mix"),
+            onClick = { navigateHighlighted("settings/player", "crossfade") }
         ),
         SettingsItem(
             icon = painterResource(R.drawable.volume_up),

@@ -94,6 +94,7 @@ import com.cgens67.avidtune.constants.AppFont
 import com.cgens67.avidtune.constants.AppFontKey
 import com.cgens67.avidtune.constants.AppTextSize
 import com.cgens67.avidtune.constants.AppTextSizeKey
+import com.cgens67.avidtune.constants.AnimatedArtworkProviderOrderKey
 import com.cgens67.avidtune.constants.ArtistCanvasProviderOrderKey
 import com.cgens67.avidtune.constants.ChipSortTypeKey
 import com.cgens67.avidtune.constants.DarkModeKey
@@ -101,8 +102,11 @@ import com.cgens67.avidtune.constants.DefaultOpenTabKey
 import com.cgens67.avidtune.constants.DynamicThemeKey
 import com.cgens67.avidtune.constants.EnableAnimatedArtworkKey
 import com.cgens67.avidtune.constants.EnableAppleMusicCanvasKey
+import com.cgens67.avidtune.constants.EnableAppleMusicMotionArtworkKey
 import com.cgens67.avidtune.constants.EnableArtistCanvasKey
+import com.cgens67.avidtune.constants.EnableAvidAnimatedArtworkKey
 import com.cgens67.avidtune.constants.EnableAvidCanvasKey
+import com.cgens67.avidtune.constants.EnableTidalMotionArtworkKey
 import com.cgens67.avidtune.constants.GridItemSize
 import com.cgens67.avidtune.constants.GridItemsSizeKey
 import com.cgens67.avidtune.constants.LibraryFilter
@@ -234,6 +238,21 @@ fun AppearanceSettings(
     val (enableAppleMusicCanvas, onEnableAppleMusicCanvasChange) = rememberPreference(EnableAppleMusicCanvasKey, true)
     val (enableAvidCanvas, onEnableAvidCanvasChange) = rememberPreference(EnableAvidCanvasKey, true)
     val (enableAnimatedArtwork, onEnableAnimatedArtworkChange) = rememberPreference(EnableAnimatedArtworkKey, true)
+    val (enableAvidAnimatedArtwork, onEnableAvidAnimatedArtworkChange) = rememberPreference(EnableAvidAnimatedArtworkKey, true)
+    val (enableAppleMusicMotionArtwork, onEnableAppleMusicMotionArtworkChange) = rememberPreference(EnableAppleMusicMotionArtworkKey, true)
+    val (enableTidalMotionArtwork, onEnableTidalMotionArtworkChange) = rememberPreference(EnableTidalMotionArtworkKey, true)
+    val defaultAnimatedArtworkOrder = com.cgens67.avidtune.ui.component.AnimatedArtworkHelper.DEFAULT_PROVIDER_ORDER
+    val (animatedArtworkProviderOrderStr, onAnimatedArtworkProviderOrderChange) = rememberPreference(
+        AnimatedArtworkProviderOrderKey,
+        defaultAnimatedArtworkOrder.joinToString(",")
+    )
+    val currentAnimatedArtworkOrder = remember(animatedArtworkProviderOrderStr) {
+        val saved = animatedArtworkProviderOrderStr.split(",").filter { it in defaultAnimatedArtworkOrder }
+        val missing = defaultAnimatedArtworkOrder.filter { it !in saved }
+        (saved + missing).distinct()
+    }
+    var showAnimatedArtworkProvidersSheet by remember { mutableStateOf(false) }
+    var showAnimatedArtworkReorderDialog by remember { mutableStateOf(false) }
     var animatedArtworkCacheSize by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
     LaunchedEffect(enableAnimatedArtwork) {
         animatedArtworkCacheSize = withContext(Dispatchers.IO) {
@@ -530,6 +549,97 @@ fun AppearanceSettings(
                     com.cgens67.avidtune.ui.component.ArtistCanvasHelper.clearCache()
                 }
                 showCanvasProvidersSheet = false
+            }
+        )
+    }
+
+    if (showAnimatedArtworkReorderDialog) {
+        ReorderCanvasProvidersBottomSheet(
+            currentOrder = currentAnimatedArtworkOrder,
+            title = stringResource(R.string.animated_artwork_provider_priority),
+            subtitle = stringResource(R.string.animated_artwork_provider_priority_desc),
+            displayNameFor = { item ->
+                when (item) {
+                    com.cgens67.avidtune.ui.component.AnimatedArtworkHelper.PROVIDER_AVID ->
+                        stringResource(R.string.enable_avid_animated_artwork)
+                    com.cgens67.avidtune.ui.component.AnimatedArtworkHelper.PROVIDER_APPLE_MUSIC ->
+                        stringResource(R.string.enable_apple_music_motion_artwork)
+                    com.cgens67.avidtune.ui.component.AnimatedArtworkHelper.PROVIDER_TIDAL ->
+                        stringResource(R.string.enable_tidal_motion_artwork)
+                    else -> item
+                }
+            },
+            descriptionFor = { item ->
+                when (item) {
+                    com.cgens67.avidtune.ui.component.AnimatedArtworkHelper.PROVIDER_AVID ->
+                        stringResource(R.string.enable_avid_animated_artwork_desc)
+                    com.cgens67.avidtune.ui.component.AnimatedArtworkHelper.PROVIDER_APPLE_MUSIC ->
+                        stringResource(R.string.enable_apple_music_motion_artwork_desc)
+                    com.cgens67.avidtune.ui.component.AnimatedArtworkHelper.PROVIDER_TIDAL ->
+                        stringResource(R.string.enable_tidal_motion_artwork_desc)
+                    else -> null
+                }
+            },
+            onDismiss = { showAnimatedArtworkReorderDialog = false },
+            onSave = { newOrder ->
+                onAnimatedArtworkProviderOrderChange(newOrder.joinToString(","))
+                com.cgens67.avidtune.ui.component.AnimatedArtworkHelper.clearCache()
+                showAnimatedArtworkReorderDialog = false
+            }
+        )
+    }
+
+    if (showAnimatedArtworkProvidersSheet) {
+        com.cgens67.avidtune.ui.component.ProviderSelectionBottomSheet(
+            title = stringResource(R.string.animated_artwork_providers),
+            subtitle = stringResource(R.string.animated_artwork_providers_desc),
+            headerIconRes = R.drawable.slow_motion_video,
+            items = listOf(
+                com.cgens67.avidtune.ui.component.ToggleOptionItem(
+                    id = "avid_artwork",
+                    title = stringResource(R.string.enable_avid_animated_artwork),
+                    description = stringResource(R.string.enable_avid_animated_artwork_desc),
+                    enabled = enableAvidAnimatedArtwork,
+                ),
+                com.cgens67.avidtune.ui.component.ToggleOptionItem(
+                    id = "apple_music_motion",
+                    title = stringResource(R.string.enable_apple_music_motion_artwork),
+                    description = stringResource(R.string.enable_apple_music_motion_artwork_desc),
+                    enabled = enableAppleMusicMotionArtwork,
+                ),
+                com.cgens67.avidtune.ui.component.ToggleOptionItem(
+                    id = "tidal_motion",
+                    title = stringResource(R.string.enable_tidal_motion_artwork),
+                    description = stringResource(R.string.enable_tidal_motion_artwork_desc),
+                    enabled = enableTidalMotionArtwork,
+                ),
+            ),
+            showSearch = false,
+            onDismiss = { showAnimatedArtworkProvidersSheet = false },
+            onSave = { updated ->
+                var changed = false
+                updated["avid_artwork"]?.let {
+                    if (it != enableAvidAnimatedArtwork) {
+                        onEnableAvidAnimatedArtworkChange(it)
+                        changed = true
+                    }
+                }
+                updated["apple_music_motion"]?.let {
+                    if (it != enableAppleMusicMotionArtwork) {
+                        onEnableAppleMusicMotionArtworkChange(it)
+                        changed = true
+                    }
+                }
+                updated["tidal_motion"]?.let {
+                    if (it != enableTidalMotionArtwork) {
+                        onEnableTidalMotionArtworkChange(it)
+                        changed = true
+                    }
+                }
+                if (changed) {
+                    com.cgens67.avidtune.ui.component.AnimatedArtworkHelper.clearCache()
+                }
+                showAnimatedArtworkProvidersSheet = false
             }
         )
     }
@@ -876,6 +986,41 @@ fun AppearanceSettings(
                     )
                     AnimatedVisibility(visible = enableAnimatedArtwork || animatedArtworkCacheSize > 0L) {
                         Column {
+                            if (enableAnimatedArtwork) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(start = 76.dp, end = 20.dp),
+                                    thickness = 0.5.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+                                )
+                                val enabledArtworkCount = listOf(
+                                    enableAvidAnimatedArtwork,
+                                    enableAppleMusicMotionArtwork,
+                                    enableTidalMotionArtwork,
+                                ).count { it }
+                                PreferenceEntry(
+                                    modifier = Modifier.highlightSetting(
+                                        "animated_artwork_providers",
+                                        "apple_music_motion",
+                                        "tidal_motion",
+                                    ),
+                                    title = { Text(stringResource(R.string.animated_artwork_providers)) },
+                                    description = "${stringResource(R.string.animated_artwork_providers_desc)} ($enabledArtworkCount/3)",
+                                    icon = { Icon(painterResource(R.drawable.slow_motion_video), null) },
+                                    onClick = { showAnimatedArtworkProvidersSheet = true }
+                                )
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(start = 76.dp, end = 20.dp),
+                                    thickness = 0.5.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+                                )
+                                PreferenceEntry(
+                                    modifier = Modifier.highlightSetting("animated_artwork_priority"),
+                                    title = { Text(stringResource(R.string.animated_artwork_provider_priority)) },
+                                    description = stringResource(R.string.animated_artwork_provider_priority_desc),
+                                    icon = { Icon(painterResource(R.drawable.list), null) },
+                                    onClick = { showAnimatedArtworkReorderDialog = true }
+                                )
+                            }
                             HorizontalDivider(
                                 modifier = Modifier.padding(start = 76.dp, end = 20.dp),
                                 thickness = 0.5.dp,
@@ -1117,6 +1262,22 @@ fun AppFontBottomSheet(
 @Composable
 fun ReorderCanvasProvidersBottomSheet(
     currentOrder: List<String>,
+    title: String = stringResource(R.string.artist_canvas_provider_priority),
+    subtitle: String = stringResource(R.string.artist_canvas_provider_priority_desc),
+    displayNameFor: @Composable (String) -> String = { item ->
+        when (item) {
+            "AvidCanvas" -> stringResource(R.string.enable_avidcanvas_artist_canvas)
+            "Apple Music" -> stringResource(R.string.enable_apple_music_artist_canvas)
+            else -> item
+        }
+    },
+    descriptionFor: @Composable (String) -> String? = { item ->
+        when (item) {
+            "AvidCanvas" -> stringResource(R.string.enable_avidcanvas_artist_canvas_desc)
+            "Apple Music" -> stringResource(R.string.enable_apple_music_artist_canvas_desc)
+            else -> null
+        }
+    },
     onDismiss: () -> Unit,
     onSave: (List<String>) -> Unit
 ) {
@@ -1159,12 +1320,12 @@ fun ReorderCanvasProvidersBottomSheet(
             ) {
                 Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
                     Text(
-                        text = stringResource(R.string.artist_canvas_provider_priority),
+                        text = title,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = stringResource(R.string.artist_canvas_provider_priority_desc),
+                        text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1243,21 +1404,13 @@ fun ReorderCanvasProvidersBottomSheet(
                                 Spacer(Modifier.width(16.dp))
 
                                 Column(modifier = Modifier.weight(1f)) {
-                                    val displayName = when (item) {
-                                        "AvidCanvas" -> stringResource(R.string.enable_avidcanvas_artist_canvas)
-                                        "Apple Music" -> stringResource(R.string.enable_apple_music_artist_canvas)
-                                        else -> item
-                                    }
+                                    val displayName = displayNameFor(item)
                                     Text(
                                         text = displayName,
                                         style = MaterialTheme.typography.bodyLarge,
                                         fontWeight = if (index == 0) FontWeight.Bold else FontWeight.SemiBold
                                     )
-                                    val desc = when (item) {
-                                        "AvidCanvas" -> stringResource(R.string.enable_avidcanvas_artist_canvas_desc)
-                                        "Apple Music" -> stringResource(R.string.enable_apple_music_artist_canvas_desc)
-                                        else -> null
-                                    }
+                                    val desc = descriptionFor(item)
                                     if (!desc.isNullOrBlank()) {
                                         Spacer(Modifier.height(2.dp))
                                         Text(

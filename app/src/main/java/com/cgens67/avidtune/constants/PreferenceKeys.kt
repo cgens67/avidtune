@@ -7,6 +7,8 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import java.time.LocalDateTime
 import java.time.ZoneOffset
+import kotlin.math.cos
+import kotlin.math.sin
 
 val MinimalPlayerDesignKey = booleanPreferencesKey("minimalPlayerDesign")
 val DisableBlurKey = booleanPreferencesKey("disableBlur")
@@ -142,6 +144,181 @@ val SkipSilenceKey = booleanPreferencesKey("skipSilence")
 val SponsorBlockEnabledKey = booleanPreferencesKey("sponsorBlockEnabled")
 val AudioNormalizationKey = booleanPreferencesKey("audioNormalization")
 val AudioFadingKey = booleanPreferencesKey("audioFading")
+val CrossfadeEnabledKey = booleanPreferencesKey("crossfadeEnabled")
+val CrossfadeDurationKey = floatPreferencesKey("crossfadeDuration")
+val CrossfadeGaplessKey = booleanPreferencesKey("crossfadeGapless")
+val CrossfadeManualSkipKey = booleanPreferencesKey("crossfadeManualSkip")
+val CrossfadeCurveKey = stringPreferencesKey("crossfadeCurve")
+val CrossfadeCustomCurveKey = stringPreferencesKey("crossfadeCustomCurve")
+
+/**
+ * User-defined cubic Bézier crossfade curves for outgoing and incoming volume ramps.
+ *
+ * - Outgoing curve runs from `(0, 1)` to `(1, 0)` with control points `(outX1, outY1)` and `(outX2, outY2)`.
+ * - Incoming curve runs from `(0, 0)` to `(1, 1)` with control points `(inX1, inY1)` and `(inX2, inY2)`.
+ *
+ * All coordinates are normalized to `[0, 1]`.
+ */
+data class CrossfadeCustomCurve(
+    val outX1: Float = 0.25f,
+    val outY1: Float = 0.85f,
+    val outX2: Float = 0.60f,
+    val outY2: Float = 0.20f,
+    val inX1: Float = 0.40f,
+    val inY1: Float = 0.20f,
+    val inX2: Float = 0.75f,
+    val inY2: Float = 0.85f,
+) {
+    fun fadeOut(t: Float): Float =
+        evalCubicBezierY(t.coerceIn(0f, 1f), 1f, outX1, outY1, outX2, outY2, 0f)
+
+    fun fadeIn(t: Float): Float =
+        evalCubicBezierY(t.coerceIn(0f, 1f), 0f, inX1, inY1, inX2, inY2, 1f)
+
+    fun withOutgoing(x1: Float, y1: Float, x2: Float, y2: Float): CrossfadeCustomCurve = copy(
+        outX1 = x1.coerceIn(0f, 1f),
+        outY1 = y1.coerceIn(0f, 1f),
+        outX2 = x2.coerceIn(0f, 1f),
+        outY2 = y2.coerceIn(0f, 1f),
+    )
+
+    fun withIncoming(x1: Float, y1: Float, x2: Float, y2: Float): CrossfadeCustomCurve = copy(
+        inX1 = x1.coerceIn(0f, 1f),
+        inY1 = y1.coerceIn(0f, 1f),
+        inX2 = x2.coerceIn(0f, 1f),
+        inY2 = y2.coerceIn(0f, 1f),
+    )
+
+    fun withMirroredFromOutgoing(x1: Float, y1: Float, x2: Float, y2: Float): CrossfadeCustomCurve {
+        val ox1 = x1.coerceIn(0f, 1f)
+        val oy1 = y1.coerceIn(0f, 1f)
+        val ox2 = x2.coerceIn(0f, 1f)
+        val oy2 = y2.coerceIn(0f, 1f)
+        return copy(
+            outX1 = ox1, outY1 = oy1, outX2 = ox2, outY2 = oy2,
+            inX1 = 1f - ox2, inY1 = oy2, inX2 = 1f - ox1, inY2 = oy1,
+        )
+    }
+
+    fun withMirroredFromIncoming(x1: Float, y1: Float, x2: Float, y2: Float): CrossfadeCustomCurve {
+        val ix1 = x1.coerceIn(0f, 1f)
+        val iy1 = y1.coerceIn(0f, 1f)
+        val ix2 = x2.coerceIn(0f, 1f)
+        val iy2 = y2.coerceIn(0f, 1f)
+        return copy(
+            outX1 = 1f - ix2, outY1 = iy2, outX2 = 1f - ix1, outY2 = iy1,
+            inX1 = ix1, inY1 = iy1, inX2 = ix2, inY2 = iy2,
+        )
+    }
+
+    fun encode(): String = listOf(outX1, outY1, outX2, outY2, inX1, inY1, inX2, inY2)
+        .joinToString(",") { String.format(java.util.Locale.US, "%.4f", it.coerceIn(0f, 1f)) }
+
+    companion object {
+        val DEFAULT = CrossfadeCustomCurve()
+
+        fun fromPreset(curve: CrossfadeCurve): CrossfadeCustomCurve = when (curve) {
+            CrossfadeCurve.EQUAL_POWER -> CrossfadeCustomCurve(
+                outX1 = 0.36f, outY1 = 1.00f, outX2 = 0.64f, outY2 = 0.50f,
+                inX1 = 0.36f, inY1 = 0.50f, inX2 = 0.64f, inY2 = 1.00f,
+            )
+            CrossfadeCurve.EASE_OUT_QUAD -> DEFAULT
+            CrossfadeCurve.EASE_OUT_CUBIC -> CrossfadeCustomCurve(
+                outX1 = 0.18f, outY1 = 0.70f, outX2 = 0.45f, outY2 = 0.12f,
+                inX1 = 0.55f, inY1 = 0.12f, inX2 = 0.82f, inY2 = 0.70f,
+            )
+            CrossfadeCurve.SMOOTHSTEP -> CrossfadeCustomCurve(
+                outX1 = 0.42f, outY1 = 1.00f, outX2 = 0.58f, outY2 = 0.00f,
+                inX1 = 0.42f, inY1 = 0.00f, inX2 = 0.58f, inY2 = 1.00f,
+            )
+            CrossfadeCurve.CUSTOM -> DEFAULT
+        }
+
+        fun decode(raw: String?): CrossfadeCustomCurve {
+            if (raw.isNullOrBlank()) return DEFAULT
+            val parts = raw.split(",").mapNotNull { it.trim().toFloatOrNull() }
+            if (parts.size != 8 || parts.any { !it.isFinite() }) return DEFAULT
+            return CrossfadeCustomCurve(
+                outX1 = parts[0].coerceIn(0f, 1f),
+                outY1 = parts[1].coerceIn(0f, 1f),
+                outX2 = parts[2].coerceIn(0f, 1f),
+                outY2 = parts[3].coerceIn(0f, 1f),
+                inX1 = parts[4].coerceIn(0f, 1f),
+                inY1 = parts[5].coerceIn(0f, 1f),
+                inX2 = parts[6].coerceIn(0f, 1f),
+                inY2 = parts[7].coerceIn(0f, 1f),
+            )
+        }
+
+        private fun cubic(p0: Float, p1: Float, p2: Float, p3: Float, u: Float): Float {
+            val inv = 1f - u
+            return inv * inv * inv * p0 +
+                3f * inv * inv * u * p1 +
+                3f * inv * u * u * p2 +
+                u * u * u * p3
+        }
+
+        private fun evalCubicBezierY(
+            targetX: Float,
+            y0: Float,
+            x1: Float,
+            y1: Float,
+            x2: Float,
+            y2: Float,
+            y3: Float,
+        ): Float {
+            if (targetX <= 0f) return y0.coerceIn(0f, 1f)
+            if (targetX >= 1f) return y3.coerceIn(0f, 1f)
+            val cx1 = x1.coerceIn(0f, 1f)
+            val cx2 = x2.coerceIn(0f, 1f)
+            var lo = 0f
+            var hi = 1f
+            repeat(18) {
+                val mid = (lo + hi) * 0.5f
+                if (cubic(0f, cx1, cx2, 1f, mid) < targetX) lo = mid else hi = mid
+            }
+            val u = (lo + hi) * 0.5f
+            return cubic(y0, y1.coerceIn(0f, 1f), y2.coerceIn(0f, 1f), y3, u).coerceIn(0f, 1f)
+        }
+    }
+}
+
+/**
+ * Shape of the volume ramp used while crossfading between two tracks.
+ * [fadeOut] drives the outgoing (currently playing) track and [fadeIn] drives the
+ * incoming (next) track, both as a function of normalized progress `t` in `[0, 1]`.
+ */
+enum class CrossfadeCurve {
+    EQUAL_POWER,
+    EASE_OUT_QUAD,
+    EASE_OUT_CUBIC,
+    SMOOTHSTEP,
+    CUSTOM;
+
+    private fun phaseFor(t: Float): Double {
+        val u = t.coerceIn(0f, 1f)
+        val warped = when (this) {
+            EQUAL_POWER -> u
+            EASE_OUT_QUAD -> 1f - (1f - u) * (1f - u)
+            EASE_OUT_CUBIC -> {
+                val inv = 1f - u
+                1f - inv * inv * inv
+            }
+            SMOOTHSTEP -> u * u * (3f - 2f * u)
+            CUSTOM -> u
+        }
+        return warped.toDouble() * (Math.PI / 2.0)
+    }
+
+    fun fadeOut(t: Float, customCurve: CrossfadeCustomCurve = CrossfadeCustomCurve.DEFAULT): Float =
+        if (this == CUSTOM) customCurve.fadeOut(t)
+        else cos(phaseFor(t)).toFloat().coerceIn(0f, 1f)
+
+    fun fadeIn(t: Float, customCurve: CrossfadeCustomCurve = CrossfadeCustomCurve.DEFAULT): Float =
+        if (this == CUSTOM) customCurve.fadeIn(t)
+        else sin(phaseFor(t)).toFloat().coerceIn(0f, 1f)
+}
+
 val AutoLoadMoreKey = booleanPreferencesKey("autoLoadMore")
 val SimilarContent = booleanPreferencesKey("similarContent")
 val AutoSkipNextOnErrorKey = booleanPreferencesKey("autoSkipNextOnError")
@@ -212,6 +389,10 @@ val EnableAppleMusicCanvasKey = booleanPreferencesKey("enableAppleMusicCanvas")
 val EnableAvidCanvasKey = booleanPreferencesKey("enableAvidCanvas")
 val ArtistCanvasProviderOrderKey = stringPreferencesKey("artistCanvasProviderOrder")
 val EnableAnimatedArtworkKey = booleanPreferencesKey("enableAnimatedArtwork")
+val EnableAvidAnimatedArtworkKey = booleanPreferencesKey("enableAvidAnimatedArtwork")
+val EnableAppleMusicMotionArtworkKey = booleanPreferencesKey("enableAppleMusicMotionArtwork")
+val EnableTidalMotionArtworkKey = booleanPreferencesKey("enableTidalMotionArtwork")
+val AnimatedArtworkProviderOrderKey = stringPreferencesKey("animatedArtworkProviderOrder")
 
 val LyricsScrollKey = booleanPreferencesKey("lyricsScrollKey")
 

@@ -15,6 +15,7 @@ import androidx.media3.common.Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM
 import androidx.media3.common.Player.REPEAT_MODE_OFF
 import androidx.media3.common.Player.STATE_READY
 import androidx.media3.common.Timeline
+import androidx.media3.exoplayer.ExoPlayer
 import com.cgens67.avidtune.MusicWidget
 import com.cgens67.avidtune.MusicWidget.Companion.ACTION_STATE_CHANGED
 import com.cgens67.avidtune.MusicWidget.Companion.ACTION_UPDATE_PROGRESS
@@ -81,7 +82,8 @@ class PlayerConnection(
     }
 
     val service = binder.service
-    val player = service.player
+    val player: ExoPlayer
+        get() = service.player
     val activePlayer: Player
         get() = service.activePlayerFlow.value
     val isCasting: StateFlow<Boolean> = service.multiDeviceController.isCasting
@@ -105,8 +107,12 @@ class PlayerConnection(
     private val _playWhenReady = MutableStateFlow(observedPlayer.playWhenReady)
     val playWhenReady: StateFlow<Boolean> = _playWhenReady.asStateFlow()
 
-    val isPlaying = combine(playbackState, playWhenReady) { playbackState, playWhenReady ->
-        playWhenReady && (playbackState == STATE_READY || playbackState == Player.STATE_BUFFERING)
+    val isPlaying = combine(playbackState, playWhenReady, service.isCrossfadingFlow) { playbackState, playWhenReady, isCrossfading ->
+        if (isCrossfading) {
+            playWhenReady
+        } else {
+            playWhenReady && (playbackState == STATE_READY || playbackState == Player.STATE_BUFFERING)
+        }
     }.stateIn(
         scope,
         SharingStarted.Lazily,
@@ -122,6 +128,26 @@ class PlayerConnection(
     private val _mediaMetadata = MutableStateFlow(player.currentMetadata)
     val mediaMetadata: StateFlow<com.cgens67.avidtune.models.MediaMetadata?> =
         _mediaMetadata.asStateFlow()
+
+    fun getNextMediaMetadata(playerInstance: Player = activePlayer): com.cgens67.avidtune.models.MediaMetadata? {
+        return try {
+            val nextIndex = playerInstance.nextMediaItemIndex
+            if (nextIndex != androidx.media3.common.C.INDEX_UNSET && nextIndex < playerInstance.mediaItemCount) {
+                playerInstance.getMediaItemAt(nextIndex).metadata
+            } else null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private val _nextMediaMetadata = MutableStateFlow<com.cgens67.avidtune.models.MediaMetadata?>(getNextMediaMetadata())
+    val nextMediaMetadata: StateFlow<com.cgens67.avidtune.models.MediaMetadata?> =
+        _nextMediaMetadata.asStateFlow()
+
+    val isCrossfading: StateFlow<Boolean> = service.isCrossfadingFlow
+    val crossfadeOutgoingItem = service.crossfadeOutgoingItem
+    val crossfadeIncomingItem = service.crossfadeIncomingItem
+    val crossfadeProgress: StateFlow<Float> = service.crossfadeProgressFlow
 
     val currentSong = mediaMetadata.flatMapLatest { metadata ->
         database.song(metadata?.id)
@@ -231,18 +257,22 @@ class PlayerConnection(
 
         scope.launch {
             service.activePlayerFlow.collect { targetPlayer ->
-                if (targetPlayer !== observedPlayer) {
-                    runCatching {
-                        observedPlayer.removeListener(this@PlayerConnection)
-                        observedPlayer.removeListener(widgetEventsListener)
-                    }
-                    observedPlayer = targetPlayer
-                    observedPlayer.addListener(this@PlayerConnection)
-                    observedPlayer.addListener(widgetEventsListener)
-                    initializeStates(observedPlayer)
-                    updateConnectionState(observedPlayer.playbackState)
-                    syncProgressUpdatesWithPlayer(observedPlayer)
-                    scheduleWidgetUpdate()
+                reattachObservedPlayer(targetPlayer)
+            }
+        }
+
+        scope.launch {
+            service.playerFlow.collect { newPlayer ->
+                if (newPlayer != null && !service.multiDeviceController.isCasting.value) {
+                    reattachObservedPlayer(newPlayer)
+                }
+            }
+        }
+
+        scope.launch {
+            service.isMuted.collect { muted ->
+                if (!service.multiDeviceController.isCasting.value) {
+                    _isMuted.value = muted
                 }
             }
         }
@@ -294,6 +324,25 @@ class PlayerConnection(
         instance = this
 
         Log.d(TAG, "PlayerConnection initialized successfully")
+    }
+
+    private fun reattachObservedPlayer(targetPlayer: Player) {
+        if (targetPlayer !== observedPlayer) {
+            runCatching {
+                observedPlayer.removeListener(this@PlayerConnection)
+                observedPlayer.removeListener(widgetEventsListener)
+            }
+            observedPlayer = targetPlayer
+            observedPlayer.addListener(this@PlayerConnection)
+            observedPlayer.addListener(widgetEventsListener)
+            if (targetPlayer === player) {
+                MusicVideoEngine.attach(player)
+            }
+            initializeStates(observedPlayer)
+            updateConnectionState(observedPlayer.playbackState)
+            syncProgressUpdatesWithPlayer(observedPlayer)
+            scheduleWidgetUpdate()
+        }
     }
 
     private fun updateLiveStates(target: Player = activePlayer) {
@@ -694,7 +743,10 @@ class PlayerConnection(
             val target = activePlayer
             Log.d(TAG, "Seeking to next track")
             if (target === player) {
-                service.seekToNextWithFade()
+                if (!service.manualSkipToNextWithCrossfade()) {
+                    service.cancelCrossfadeIfActive()
+                    service.seekToNextWithFade()
+                }
             } else if (target.hasNextMediaItem()) {
                 target.seekToNext()
                 target.prepare()
@@ -715,7 +767,18 @@ class PlayerConnection(
             val target = activePlayer
             Log.d(TAG, "Seeking to previous track")
             if (target === player) {
-                service.seekToPreviousWithFade()
+                if (target.currentPosition > 3000 || !target.hasPreviousMediaItem()) {
+                    service.cancelCrossfadeIfActive()
+                    target.seekTo(0)
+                    if (target.playbackState == Player.STATE_IDLE || target.playbackState == Player.STATE_ENDED) {
+                        target.prepare()
+                    }
+                    target.playWhenReady = true
+                    updateCanSkipPreviousAndNext(target)
+                } else if (!service.manualSkipToPreviousWithCrossfade()) {
+                    service.cancelCrossfadeIfActive()
+                    service.seekToPreviousWithFade()
+                }
             } else if (target.hasPreviousMediaItem() || target.currentPosition > 3000) {
                 target.seekToPrevious()
                 target.prepare()
@@ -723,6 +786,29 @@ class PlayerConnection(
             }
         } catch (e: Exception) {
             Log.e(TAG, "Error seeking to previous", e)
+            reportException(e)
+        }
+    }
+
+    fun seekToQueueItem(index: Int) {
+        if (isGuestPlaybackRestricted) {
+            Toast.makeText(context, context.getString(R.string.together_playback_controlled_by_host), Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            val target = activePlayer
+            if (target === player) {
+                if (!service.manualSeekToIndexWithCrossfade(index)) {
+                    service.cancelCrossfadeIfActive()
+                    player.seekToDefaultPosition(index)
+                    player.playWhenReady = true
+                }
+            } else {
+                target.seekToDefaultPosition(index)
+                target.playWhenReady = true
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error seeking to queue item $index", e)
             reportException(e)
         }
     }
@@ -850,11 +936,17 @@ class PlayerConnection(
             val clampedVolume = volume.coerceIn(0.0f, 1.0f)
             Log.d(TAG, "Setting volume to: $clampedVolume")
             service.playerVolume.value = clampedVolume
-            target.volume = clampedVolume
-            _volume.value = clampedVolume
             if (clampedVolume > 0f && _isMuted.value) {
+                service.setMuted(false)
                 _isMuted.value = false
             }
+            if (target === player) {
+                service.applyPrimaryVolume()
+                service.applySecondaryVolume()
+            } else {
+                target.volume = clampedVolume
+            }
+            _volume.value = clampedVolume
         } catch (e: Exception) {
             Log.e(TAG, "Error setting volume", e)
             reportException(e)
@@ -865,17 +957,22 @@ class PlayerConnection(
         try {
             service.cancelVolumeFade()
             val target = activePlayer
-            val newMuteState = !_isMuted.value
-            Log.d(TAG, "Toggling mute to: $newMuteState")
-
-            if (newMuteState) {
-                target.volume = 0.0f
+            if (target === player) {
+                service.toggleMute()
+                val muted = service.isMuted.value
+                _isMuted.value = muted
+                Log.d(TAG, "Toggling mute to: $muted")
             } else {
-                val restored = service.playerVolume.value.takeIf { it > 0f } ?: _volume.value.takeIf { it > 0f } ?: 1.0f
-                target.volume = restored
+                val newMuteState = !_isMuted.value
+                Log.d(TAG, "Toggling mute to: $newMuteState")
+                if (newMuteState) {
+                    target.volume = 0.0f
+                } else {
+                    val restored = service.playerVolume.value.takeIf { it > 0f } ?: _volume.value.takeIf { it > 0f } ?: 1.0f
+                    target.volume = restored
+                }
+                _isMuted.value = newMuteState
             }
-
-            _isMuted.value = newMuteState
         } catch (e: Exception) {
             Log.e(TAG, "Error toggling mute", e)
             reportException(e)
@@ -883,6 +980,9 @@ class PlayerConnection(
     }
 
     override fun onPlaybackStateChanged(state: Int) {
+        if (isCrossfading.value && state == Player.STATE_ENDED) {
+            return
+        }
         Log.d(TAG, "Playback state changed: $lastPlaybackState -> $state")
         _playbackState.value = state
         _error.value = activePlayer.playerError
@@ -895,6 +995,9 @@ class PlayerConnection(
     }
 
     override fun onPlayWhenReadyChanged(newPlayWhenReady: Boolean, reason: Int) {
+        if (isCrossfading.value && reason != Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) {
+            return
+        }
         Log.d(
             TAG,
             "PlayWhenReady changed: $lastPlayWhenReady -> $newPlayWhenReady (reason: $reason)"
@@ -991,12 +1094,13 @@ class PlayerConnection(
     }
 
     override fun onVolumeChanged(volume: Float) {
-        if (service.isFadingVolume()) return
+        if (service.isFadingVolume() || service.isCrossfadingFlow.value) return
         _volume.value = volume
         _isMuted.value = volume == 0.0f
     }
 
     private fun updateCanSkipPreviousAndNext(target: Player = activePlayer) {
+        _nextMediaMetadata.value = getNextMediaMetadata(target)
         try {
             if (!target.currentTimeline.isEmpty) {
                 val window = target.currentTimeline.getWindow(

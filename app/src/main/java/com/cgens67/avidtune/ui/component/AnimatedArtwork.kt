@@ -46,8 +46,17 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import com.cgens67.avidtune.LocalDatabase
+import com.cgens67.avidtune.constants.AnimatedArtworkProviderOrderKey
+import com.cgens67.avidtune.constants.EnableAppleMusicMotionArtworkKey
+import com.cgens67.avidtune.constants.EnableAvidAnimatedArtworkKey
+import com.cgens67.avidtune.constants.EnableTidalMotionArtworkKey
 import com.cgens67.avidtune.local.isLocalMediaId
 import com.cgens67.avidtune.models.MediaMetadata
+import com.cgens67.avidtune.motionartwork.apple.AppleMusicMotionartworkProvider
+import com.cgens67.avidtune.motionartwork.tidal.TidalMotionartworkProvider
+import com.cgens67.avidtune.utils.dataStore
+import com.cgens67.avidtune.utils.rememberPreference
+import kotlinx.coroutines.flow.first
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
@@ -92,6 +101,11 @@ object AnimatedArtworkHelper {
     const val MAX_DISK_CACHE_SIZE_BYTES = 150L * 1024L * 1024L
     private const val MAX_DISK_CACHE_BYTES = MAX_DISK_CACHE_SIZE_BYTES
     private const val RELEASE_GRACE_MS = 15_000L
+
+    const val PROVIDER_AVID = "AvidArtwork"
+    const val PROVIDER_APPLE_MUSIC = "Apple Music"
+    const val PROVIDER_TIDAL = "Tidal"
+    val DEFAULT_PROVIDER_ORDER = listOf(PROVIDER_AVID, PROVIDER_APPLE_MUSIC, PROVIDER_TIDAL)
 
     internal const val RELEASE_DELAY_MS = RELEASE_GRACE_MS
 
@@ -282,6 +296,8 @@ object AnimatedArtworkHelper {
 
     fun clearDiskCache(context: Context) {
         urlCache.clear()
+        AppleMusicMotionartworkProvider.clearCache()
+        TidalMotionartworkProvider.clearCache()
         val existingCache = artworkDiskCache
         if (existingCache != null) {
             synchronized(this) {
@@ -349,18 +365,45 @@ object AnimatedArtworkHelper {
         playlistId: String?,
         albumTitle: String?,
         trackTitle: String?,
+        context: Context? = null,
     ): String? {
         val validPlaylistId = validAlbumPlaylistId(playlistId)
         val cleanAlbumId = albumId?.trim()?.takeIf { it.isNotBlank() }
-        val artistSlug = artistName?.trim()?.takeIf { it.isNotBlank() }?.let(::toSlug)?.takeIf { it.isNotBlank() }
-        val albumSlugs = titleSlugCandidates(albumTitle)
-        val trackSlugs = titleSlugCandidates(trackTitle)
+        val cleanArtist = artistName?.trim()?.takeIf { it.isNotBlank() }
+        val cleanAlbumTitle = albumTitle?.trim()?.takeIf { it.isNotBlank() }
+        val cleanTrackTitle = trackTitle?.trim()?.takeIf { it.isNotBlank() }
+        val artistSlug = cleanArtist?.let(::toSlug)?.takeIf { it.isNotBlank() }
+        val albumSlugs = titleSlugCandidates(cleanAlbumTitle)
+        val trackSlugs = titleSlugCandidates(cleanTrackTitle)
 
         if (validPlaylistId == null && cleanAlbumId == null && albumSlugs.isEmpty() && trackSlugs.isEmpty()) {
             return null
         }
 
+        val prefs = context?.let { runCatching { it.dataStore.data.first() }.getOrNull() }
+        val avidEnabled = prefs?.get(EnableAvidAnimatedArtworkKey) ?: true
+        val appleEnabled = prefs?.get(EnableAppleMusicMotionArtworkKey) ?: true
+        val tidalEnabled = prefs?.get(EnableTidalMotionArtworkKey) ?: true
+        val savedOrder = prefs?.get(AnimatedArtworkProviderOrderKey)
+            ?.split(",")
+            ?.filter { it.isNotBlank() }
+            .orEmpty()
+        val orderedProviders = (savedOrder.filter { it in DEFAULT_PROVIDER_ORDER } +
+            DEFAULT_PROVIDER_ORDER.filter { it !in savedOrder }).distinct()
+
+        val activeProviders = orderedProviders.filter { provider ->
+            when (provider) {
+                PROVIDER_AVID -> avidEnabled
+                PROVIDER_APPLE_MUSIC -> appleEnabled
+                PROVIDER_TIDAL -> tidalEnabled
+                else -> false
+            }
+        }
+        if (activeProviders.isEmpty()) return null
+
         val cacheKey = buildString {
+            append(activeProviders.joinToString(","))
+            append('|')
             append(artistSlug.orEmpty())
             append('|')
             append(validPlaylistId.orEmpty())
@@ -376,6 +419,52 @@ object AnimatedArtworkHelper {
             return cached.takeIf { it != MISS_SENTINEL }
         }
 
+        val storefront = Locale.getDefault().country
+            .takeIf { it.length == 2 }
+            ?.lowercase(Locale.ROOT)
+            ?: "us"
+
+        for (provider in activeProviders) {
+            coroutineContext.ensureActive()
+            val foundUrl = when (provider) {
+                PROVIDER_AVID -> resolveAvidArtworkUrl(
+                    artistSlug = artistSlug,
+                    validPlaylistId = validPlaylistId,
+                    cleanAlbumId = cleanAlbumId,
+                    albumSlugs = albumSlugs,
+                    trackSlugs = trackSlugs,
+                )
+                PROVIDER_APPLE_MUSIC -> resolveAppleMusicMotionArtworkUrl(
+                    artistName = cleanArtist,
+                    albumTitle = cleanAlbumTitle,
+                    trackTitle = cleanTrackTitle,
+                    storefront = storefront,
+                )
+                PROVIDER_TIDAL -> resolveTidalMotionArtworkUrl(
+                    artistName = cleanArtist,
+                    albumTitle = cleanAlbumTitle,
+                    trackTitle = cleanTrackTitle,
+                )
+                else -> null
+            }
+
+            if (!foundUrl.isNullOrBlank()) {
+                urlCache[cacheKey] = foundUrl
+                return foundUrl
+            }
+        }
+
+        urlCache[cacheKey] = MISS_SENTINEL
+        return null
+    }
+
+    private suspend fun resolveAvidArtworkUrl(
+        artistSlug: String?,
+        validPlaylistId: String?,
+        cleanAlbumId: String?,
+        albumSlugs: List<String>,
+        trackSlugs: List<String>,
+    ): String? {
         val candidateBases = buildList {
             if (artistSlug != null) {
                 validPlaylistId?.let { add("albums/artists/$artistSlug/$it") }
@@ -408,12 +497,61 @@ object AnimatedArtworkHelper {
             }
 
             if (foundUrl != null) {
-                urlCache[cacheKey] = foundUrl
                 return foundUrl
             }
         }
 
-        urlCache[cacheKey] = MISS_SENTINEL
+        return null
+    }
+
+    private suspend fun resolveAppleMusicMotionArtworkUrl(
+        artistName: String?,
+        albumTitle: String?,
+        trackTitle: String?,
+        storefront: String,
+    ): String? {
+        if (artistName.isNullOrBlank()) return null
+        if (!albumTitle.isNullOrBlank()) {
+            val byAlbum = AppleMusicMotionartworkProvider.getByAlbumArtist(
+                album = albumTitle,
+                artist = artistName,
+                storefront = storefront,
+            )
+            byAlbum?.animated?.takeIf { it.isNotBlank() }?.let { return it }
+        }
+        if (!trackTitle.isNullOrBlank()) {
+            val bySong = AppleMusicMotionartworkProvider.getBySongArtist(
+                song = trackTitle,
+                artist = artistName,
+                album = albumTitle,
+                storefront = storefront,
+            )
+            bySong?.animated?.takeIf { it.isNotBlank() }?.let { return it }
+        }
+        return null
+    }
+
+    private suspend fun resolveTidalMotionArtworkUrl(
+        artistName: String?,
+        albumTitle: String?,
+        trackTitle: String?,
+    ): String? {
+        if (artistName.isNullOrBlank()) return null
+        if (!albumTitle.isNullOrBlank()) {
+            val byAlbum = TidalMotionartworkProvider.getByAlbumArtist(
+                album = albumTitle,
+                artist = artistName,
+            )
+            byAlbum?.preferredAnimationUrl?.takeIf { it.isNotBlank() }?.let { return it }
+        }
+        if (!trackTitle.isNullOrBlank()) {
+            val bySong = TidalMotionartworkProvider.getBySongArtist(
+                song = trackTitle,
+                artist = artistName,
+                album = albumTitle,
+            )
+            bySong?.preferredAnimationUrl?.takeIf { it.isNotBlank() }?.let { return it }
+        }
         return null
     }
 }
@@ -423,7 +561,16 @@ fun rememberAnimatedArtworkUrl(
     mediaMetadata: MediaMetadata?,
     enabled: Boolean,
 ): String? {
+    val context = LocalContext.current
     val database = LocalDatabase.current
+    val enableAvidArtwork by rememberPreference(EnableAvidAnimatedArtworkKey, true)
+    val enableAppleMusicArtwork by rememberPreference(EnableAppleMusicMotionArtworkKey, true)
+    val enableTidalArtwork by rememberPreference(EnableTidalMotionArtworkKey, true)
+    val artworkProviderOrder by rememberPreference(
+        AnimatedArtworkProviderOrderKey,
+        AnimatedArtworkHelper.DEFAULT_PROVIDER_ORDER.joinToString(","),
+    )
+
     val mediaId = mediaMetadata?.id
     val albumId = mediaMetadata?.album?.id
     val albumTitle = mediaMetadata?.album?.title
@@ -431,11 +578,32 @@ fun rememberAnimatedArtworkUrl(
     val primaryArtistName = mediaMetadata?.artists?.firstOrNull()?.name
     val isLocal = mediaId == null || isLocalMediaId(mediaId)
 
-    var artworkUrl by remember(mediaId, albumId, albumTitle, enabled) {
+    var artworkUrl by remember(
+        mediaId,
+        albumId,
+        albumTitle,
+        enabled,
+        enableAvidArtwork,
+        enableAppleMusicArtwork,
+        enableTidalArtwork,
+        artworkProviderOrder,
+    ) {
         mutableStateOf<String?>(null)
     }
 
-    LaunchedEffect(mediaId, albumId, albumTitle, trackTitle, primaryArtistName, enabled, isLocal) {
+    LaunchedEffect(
+        mediaId,
+        albumId,
+        albumTitle,
+        trackTitle,
+        primaryArtistName,
+        enabled,
+        isLocal,
+        enableAvidArtwork,
+        enableAppleMusicArtwork,
+        enableTidalArtwork,
+        artworkProviderOrder,
+    ) {
         if (!enabled || isLocal) {
             artworkUrl = null
             return@LaunchedEffect
@@ -451,6 +619,7 @@ fun rememberAnimatedArtworkUrl(
                 playlistId = playlistId,
                 albumTitle = albumTitle,
                 trackTitle = trackTitle,
+                context = context,
             )
         }
         artworkUrl = resolved
