@@ -1262,6 +1262,7 @@ private fun ArtistResponsiveMediaGrid(
                                         albumItem = item,
                                         navController = navController,
                                         onDismiss = menuState::dismiss,
+                                        fallbackArtistName = artistName.takeIf { it.isNotBlank() },
                                     )
                                     is ArtistItem -> YouTubeArtistMenu(
                                         artist = item,

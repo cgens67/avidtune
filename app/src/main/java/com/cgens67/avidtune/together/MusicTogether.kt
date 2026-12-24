@@ -84,11 +84,15 @@ import com.cgens67.avidtune.LocalDownloadUtil
 import com.cgens67.avidtune.LocalPlayerAwareWindowInsets
 import com.cgens67.avidtune.LocalPlayerConnection
 import com.cgens67.avidtune.R
+import com.cgens67.avidtune.constants.CrossfadeCurve
+import com.cgens67.avidtune.constants.CrossfadeCustomCurve
 import com.cgens67.avidtune.db.entities.Song
+import com.cgens67.avidtune.extensions.toEnum
 import com.cgens67.avidtune.playback.MusicService
 import com.cgens67.avidtune.ui.component.AvatarPreferenceManager
 import com.cgens67.avidtune.ui.component.AvatarSelection
 import com.cgens67.avidtune.ui.component.AvatarUtils
+import com.cgens67.avidtune.ui.component.CrossfadeCurvePreview
 import com.cgens67.avidtune.ui.component.IconButton as AtIconButton
 import com.cgens67.avidtune.ui.utils.backToMain
 import com.cgens67.avidtune.utils.makeTimeString
@@ -127,9 +131,11 @@ import java.net.SocketTimeoutException
 import java.net.URI
 import java.net.URLDecoder
 import java.net.URLEncoder
+import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.PI
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -146,6 +152,11 @@ val TogetherWelcomeShownKey = booleanPreferencesKey("TogetherWelcomeShown")
 val TogetherNetworkModeKey = stringPreferencesKey("TogetherNetworkMode")
 val TogetherRelayServerKey = stringPreferencesKey("TogetherRelayServer")
 val TogetherAllowChatKey = booleanPreferencesKey("TogetherAllowChat")
+val TogetherCrossfadeEnabledKey = booleanPreferencesKey("TogetherCrossfadeEnabled")
+val TogetherCrossfadeDurationKey = floatPreferencesKey("TogetherCrossfadeDuration")
+val TogetherCrossfadeGaplessKey = booleanPreferencesKey("TogetherCrossfadeGapless")
+val TogetherCrossfadeCurveKey = stringPreferencesKey("TogetherCrossfadeCurve")
+val TogetherCrossfadeCustomCurveKey = stringPreferencesKey("TogetherCrossfadeCustomCurve")
 
 const val DEFAULT_RELAY_SERVER = "https://avidtune-relay.onrender.com"
 
@@ -169,7 +180,12 @@ data class TogetherRoomSettings(
     val requireHostApprovalToJoin: Boolean = false,
     val autoEnqueueRequests: Boolean = true,
     val allowReactions: Boolean = true,
-    val allowChat: Boolean = true
+    val allowChat: Boolean = true,
+    val crossfadeEnabled: Boolean = false,
+    val crossfadeDurationSeconds: Float = 6f,
+    val crossfadeGapless: Boolean = true,
+    val crossfadeCurve: String = "EASE_OUT_QUAD",
+    val crossfadeCustomCurveEncoded: String = "",
 )
 
 @Serializable
@@ -296,14 +312,55 @@ data class TogetherJoinInfo(
 
 object TogetherLink {
     fun encode(info: TogetherJoinInfo) = info.toDeepLink()
+
+    fun buildPublicInviteUrl(relayServerUrl: String, pin: String): String {
+        val cleanUrl = relayServerUrl.trim().trimEnd('/').ifBlank { DEFAULT_RELAY_SERVER }
+        val httpBase = when {
+            cleanUrl.startsWith("wss://") -> "https://" + cleanUrl.removePrefix("wss://")
+            cleanUrl.startsWith("ws://") -> "http://" + cleanUrl.removePrefix("ws://")
+            cleanUrl.startsWith("https://") || cleanUrl.startsWith("http://") -> cleanUrl
+            else -> "https://$cleanUrl"
+        }
+        return "$httpBase/join/${pin.filter(Char::isDigit)}"
+    }
+
+    fun extractPinFromInput(raw: String): String? {
+        val trimmed = raw.trim()
+        val compactDigits = trimmed.replace("\\s+".toRegex(), "")
+        if (compactDigits.length == 6 && compactDigits.all { it.isDigit() }) {
+            return compactDigits
+        }
+        runCatching { URI(compactDigits) }.getOrNull()?.let { uri ->
+            val scheme = uri.scheme?.lowercase()
+            if (scheme == "avidtune" && uri.authority?.lowercase() == "together") {
+                val queryPin = uri.rawQuery?.split("&")
+                    ?.mapNotNull { entry ->
+                        val idx = entry.indexOf('=')
+                        if (idx <= 0) null
+                        else entry.substring(0, idx) to URLDecoder.decode(entry.substring(idx + 1), "UTF-8")
+                    }
+                    ?.toMap()
+                    ?.get("pin")
+                    ?.filter(Char::isDigit)
+                if (queryPin != null && queryPin.length == 6) return queryPin
+            }
+            if (scheme == "http" || scheme == "https") {
+                val pathMatch = Regex("/join/(\\d{6})(?:[/?#]|$)").find(uri.path.orEmpty())
+                if (pathMatch != null) return pathMatch.groupValues[1]
+            }
+        }
+        return null
+    }
+
     fun decode(raw: String): TogetherJoinInfo? {
         val trimmed = raw.trim().replace("\\s+".toRegex(), "")
         runCatching { URI(trimmed) }.getOrNull()?.let { uri ->
             if (uri.scheme?.lowercase() == "avidtune" && uri.authority?.lowercase() == "together") {
-                val params = uri.rawQuery?.split("&")?.associate {
-                    val p = it.split("=")
-                    p[0] to URLDecoder.decode(p.getOrElse(1) { "" }, "UTF-8")
-                } ?: emptyMap()
+                val params = uri.rawQuery?.split("&")?.mapNotNull {
+                    val idx = it.indexOf('=')
+                    if (idx <= 0) null
+                    else it.substring(0, idx) to URLDecoder.decode(it.substring(idx + 1), "UTF-8")
+                }?.toMap() ?: emptyMap()
 
                 val isOnline = params["online"]?.toBooleanStrictOrNull() ?: false
                 val server = params["server"]
@@ -339,10 +396,21 @@ interface TogetherClientChannel {
 
 // --- MANAGER ---
 class TogetherManager(
-    val scope: CoroutineScope, 
+    private val parentScope: CoroutineScope,
     var player: ExoPlayer,
     private val context: Context = App.instance
 ) {
+    private var fallbackScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    val scope: CoroutineScope
+        get() = if (parentScope.isActive) {
+            parentScope
+        } else {
+            if (!fallbackScope.isActive) {
+                fallbackScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+            }
+            fallbackScope
+        }
+
     val sessionState = MutableStateFlow<TogetherSessionState>(TogetherSessionState.Idle)
     val reactionsFlow = MutableSharedFlow<FloatingReaction>(extraBufferCapacity = 64)
     val chatMessages = MutableStateFlow<List<TogetherChatMessage>>(emptyList())
@@ -1149,17 +1217,42 @@ class TogetherManager(
         intentionalLeave = false
         isHost = true
         isHostOnline = isOnline
+        roomSettings = settings
+        val sId = UUID.randomUUID().toString()
+        val sKey = UUID.randomUUID().toString()
+        val pin = (100000..999999).random().toString()
+        currentPin = pin
+        currentHostName = displayName
+
+        val effectiveRelay = relayServerUrl.trim().trimEnd('/').ifBlank { DEFAULT_RELAY_SERVER }
+        val previewJoinInfo = if (isOnline) {
+            TogetherJoinInfo(
+                sessionId = sId,
+                sessionKey = sKey,
+                isOnline = true,
+                serverUrl = effectiveRelay
+            )
+        } else {
+            null
+        }
+        val previewLink = previewJoinInfo?.let { TogetherLink.encode(it) }.orEmpty()
+        // Immediately show loading/hosting state so the Start button responds right away
+        sessionState.value = TogetherSessionState.Hosting(
+            sessionId = sId,
+            joinLink = previewLink,
+            pin = pin,
+            localAddressHint = null,
+            port = if (isOnline) 0 else port,
+            settings = settings,
+            roomState = null,
+            isOnline = isOnline
+        )
+
         (context as? MusicService)?.let {
             it.queueTitle = context.getString(R.string.music_together)
         }
         sessionJob = scope.launch(Dispatchers.IO) {
             try {
-                roomSettings = settings
-                val sId = UUID.randomUUID().toString()
-                val sKey = UUID.randomUUID().toString()
-                currentPin = (100000..999999).random().toString()
-                currentHostName = displayName
-
                 hostParticipants.clear()
                 hostChannels.clear()
                 hostRequestedQueue.clear()
@@ -1181,24 +1274,16 @@ class TogetherManager(
                 )
 
                 if (isOnline) {
-                    val cleanServerUrl = relayServerUrl.trimEnd('/')
-                    currentJoinInfo = TogetherJoinInfo(
-                        sessionId = sId,
-                        sessionKey = sKey,
-                        isOnline = true,
-                        serverUrl = cleanServerUrl
-                    )
-                    val link = TogetherLink.encode(currentJoinInfo!!)
-
+                    currentJoinInfo = previewJoinInfo
                     val wsBase = when {
-                        cleanServerUrl.startsWith("https://") -> "wss://" + cleanServerUrl.removePrefix("https://")
-                        cleanServerUrl.startsWith("http://") -> "ws://" + cleanServerUrl.removePrefix("http://")
-                        cleanServerUrl.startsWith("wss://") || cleanServerUrl.startsWith("ws://") -> cleanServerUrl
-                        else -> "wss://$cleanServerUrl"
+                        effectiveRelay.startsWith("https://") -> "wss://" + effectiveRelay.removePrefix("https://")
+                        effectiveRelay.startsWith("http://") -> "ws://" + effectiveRelay.removePrefix("http://")
+                        effectiveRelay.startsWith("wss://") || effectiveRelay.startsWith("ws://") -> effectiveRelay
+                        else -> "wss://$effectiveRelay"
                     }
-                    val hostWsUrl = "$wsBase/together/relay?sessionId=$sId&sessionKey=$sKey&role=host&pin=$currentPin&name=${URLEncoder.encode(displayName, "UTF-8")}"
+                    val hostWsUrl = "$wsBase/together/relay?sessionId=$sId&sessionKey=$sKey&role=host&pin=$pin&name=${URLEncoder.encode(displayName, "UTF-8")}"
 
-                    runOnlineHostRelayLoop(sId, link, hostWsUrl, initialMaxAttempts = 5)
+                    runOnlineHostRelayLoop(sId, previewLink, hostWsUrl, initialMaxAttempts = 5)
                 } else {
                     val hostIp = getIpAddress() ?: "127.0.0.1"
                     currentJoinInfo = TogetherJoinInfo(
@@ -1248,16 +1333,20 @@ class TogetherManager(
 
                     withContext(Dispatchers.Main) {
                         val rs = getCurrentRoomState(sId)
-                        sessionState.value = TogetherSessionState.Hosting(sId, link, currentPin, hostIp, port, settings, rs, isOnline = false)
+                        sessionState.value = TogetherSessionState.Hosting(sId, link, pin, hostIp, port, settings, rs, isOnline = false)
                     }
                     startPeriodicBroadcast()
                 }
             } catch (_: CancellationException) {
                 // Normal leave
             } catch (e: Exception) {
-                e.printStackTrace()
+                Timber.tag("TogetherManager").e(e, "Failed to start Together host")
+                isHost = false
                 withContext(Dispatchers.Main) {
-                    sessionState.value = TogetherSessionState.Error(context.getString(R.string.together_error_failed_start_server))
+                    sessionState.value = TogetherSessionState.Error(
+                        context.getString(R.string.together_error_failed_start_server) +
+                            (e.message?.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: "")
+                    )
                 }
             }
         }
@@ -1273,12 +1362,15 @@ class TogetherManager(
         intentionalLeave = false
         isHost = false
         chatMessages.value = emptyList()
+        val effectiveRelay = relayServerUrl.trim().trimEnd('/').ifBlank { DEFAULT_RELAY_SERVER }
         (context as? MusicService)?.let {
             it.queueTitle = context.getString(R.string.music_together)
         }
+        sessionState.value = TogetherSessionState.Joining(inputLink)
         sessionJob = scope.launch(Dispatchers.IO) {
             val input = inputLink.trim()
-            val info = TogetherLink.decode(input) ?: resolvePin(input, relayServerUrl)?.joinInfo
+            val normalizedPin = TogetherLink.extractPinFromInput(input)
+            val info = TogetherLink.decode(input) ?: resolvePin(normalizedPin ?: input, effectiveRelay)?.joinInfo
             if (info == null) {
                 withContext(Dispatchers.Main) {
                     sessionState.value = TogetherSessionState.Error(context.getString(R.string.together_error_invalid_link_pin))
@@ -1902,12 +1994,14 @@ class TogetherManager(
         clientSession = null
         val hostSessionToClose = hostRelaySession
         hostRelaySession = null
+        isHost = false
+        isHostOnline = false
         roomSettings = TogetherRoomSettings()
         chatMessages.value = emptyList()
 
         sessionState.value = TogetherSessionState.Idle
 
-        player.playbackParameters = PlaybackParameters(1.0f, 1.0f)
+        runCatching { player.playbackParameters = PlaybackParameters(1.0f, 1.0f) }
 
         scope.launch(Dispatchers.IO) {
             try { engineToStop?.stop(100, 500) } catch (_: Exception) {}
@@ -2258,6 +2352,17 @@ fun MusicTogetherScreen(
     val (autoEnqueue, setAutoEnqueueRaw) = rememberPreference(TogetherAutoEnqueueRequestsKey, defaultValue = true)
     val (allowReactions, setAllowReactionsRaw) = rememberPreference(TogetherAllowReactionsKey, defaultValue = true)
     val (allowChat, setAllowChatRaw) = rememberPreference(TogetherAllowChatKey, defaultValue = true)
+    val (togetherCrossfadeEnabled, setTogetherCrossfadeEnabledRaw) = rememberPreference(TogetherCrossfadeEnabledKey, defaultValue = false)
+    val (togetherCrossfadeDuration, setTogetherCrossfadeDurationRaw) = rememberPreference(TogetherCrossfadeDurationKey, defaultValue = 6f)
+    val (togetherCrossfadeGapless, setTogetherCrossfadeGaplessRaw) = rememberPreference(TogetherCrossfadeGaplessKey, defaultValue = true)
+    val (togetherCrossfadeCurveRaw, setTogetherCrossfadeCurveRaw) = rememberPreference(TogetherCrossfadeCurveKey, defaultValue = CrossfadeCurve.EASE_OUT_QUAD.name)
+    val (togetherCrossfadeCustomCurveRaw, setTogetherCrossfadeCustomCurveRaw) = rememberPreference(TogetherCrossfadeCustomCurveKey, defaultValue = "")
+    val togetherCrossfadeCurve = remember(togetherCrossfadeCurveRaw) {
+        togetherCrossfadeCurveRaw.toEnum(CrossfadeCurve.EASE_OUT_QUAD)
+    }
+    val togetherCrossfadeCustomCurve = remember(togetherCrossfadeCustomCurveRaw) {
+        CrossfadeCustomCurve.decode(togetherCrossfadeCustomCurveRaw.ifBlank { null })
+    }
     val (lastJoinLink, setLastJoinLink) = rememberPreference(TogetherLastJoinLinkKey, defaultValue = "")
 
     val sessionStateFlow = remember(playerConnection) { playerConnection.service.togetherSessionState }
@@ -2349,7 +2454,12 @@ fun MusicTogetherScreen(
         requireHostApprovalToJoin = requireApproval,
         autoEnqueueRequests = autoEnqueue,
         allowReactions = allowReactions,
-        allowChat = allowChat
+        allowChat = allowChat,
+        crossfadeEnabled = togetherCrossfadeEnabled,
+        crossfadeDurationSeconds = togetherCrossfadeDuration,
+        crossfadeGapless = togetherCrossfadeGapless,
+        crossfadeCurve = togetherCrossfadeCurveRaw,
+        crossfadeCustomCurveEncoded = togetherCrossfadeCustomCurveRaw,
     )
 
     fun pushSettingsToActiveSession(
@@ -2358,7 +2468,12 @@ fun MusicTogetherScreen(
         approval: Boolean = roomSettingsActive.requireHostApprovalToJoin,
         autoAdd: Boolean = roomSettingsActive.autoEnqueueRequests,
         reactions: Boolean = roomSettingsActive.allowReactions,
-        chat: Boolean = roomSettingsActive.allowChat
+        chat: Boolean = roomSettingsActive.allowChat,
+        crossfadeEnabled: Boolean = roomSettingsActive.crossfadeEnabled,
+        crossfadeDurationSeconds: Float = roomSettingsActive.crossfadeDurationSeconds,
+        crossfadeGapless: Boolean = roomSettingsActive.crossfadeGapless,
+        crossfadeCurve: String = roomSettingsActive.crossfadeCurve,
+        crossfadeCustomCurveEncoded: String = roomSettingsActive.crossfadeCustomCurveEncoded,
     ) {
         if (isHostRole) {
             playerConnection.service.updateTogetherSettings(
@@ -2368,7 +2483,12 @@ fun MusicTogetherScreen(
                     requireHostApprovalToJoin = approval,
                     autoEnqueueRequests = autoAdd,
                     allowReactions = reactions,
-                    allowChat = chat
+                    allowChat = chat,
+                    crossfadeEnabled = crossfadeEnabled,
+                    crossfadeDurationSeconds = crossfadeDurationSeconds,
+                    crossfadeGapless = crossfadeGapless,
+                    crossfadeCurve = crossfadeCurve,
+                    crossfadeCustomCurveEncoded = crossfadeCustomCurveEncoded,
                 )
             )
         }
@@ -2380,6 +2500,27 @@ fun MusicTogetherScreen(
     val setAutoEnqueue: (Boolean) -> Unit = { v -> setAutoEnqueueRaw(v); pushSettingsToActiveSession(autoAdd = v) }
     val setAllowReactions: (Boolean) -> Unit = { v -> setAllowReactionsRaw(v); pushSettingsToActiveSession(reactions = v) }
     val setAllowChat: (Boolean) -> Unit = { v -> setAllowChatRaw(v); pushSettingsToActiveSession(chat = v) }
+    val setTogetherCrossfadeEnabled: (Boolean) -> Unit = { v ->
+        setTogetherCrossfadeEnabledRaw(v)
+        pushSettingsToActiveSession(crossfadeEnabled = v)
+    }
+    val setTogetherCrossfadeDuration: (Float) -> Unit = { v ->
+        setTogetherCrossfadeDurationRaw(v)
+        pushSettingsToActiveSession(crossfadeDurationSeconds = v)
+    }
+    val setTogetherCrossfadeGapless: (Boolean) -> Unit = { v ->
+        setTogetherCrossfadeGaplessRaw(v)
+        pushSettingsToActiveSession(crossfadeGapless = v)
+    }
+    val setTogetherCrossfadeCurve: (CrossfadeCurve) -> Unit = { v ->
+        setTogetherCrossfadeCurveRaw(v.name)
+        pushSettingsToActiveSession(crossfadeCurve = v.name)
+    }
+    val setTogetherCrossfadeCustomCurve: (CrossfadeCustomCurve) -> Unit = { v ->
+        val encoded = v.encode()
+        setTogetherCrossfadeCustomCurveRaw(encoded)
+        pushSettingsToActiveSession(crossfadeCustomCurveEncoded = encoded)
+    }
 
     if (showNameDialog) {
         com.cgens67.avidtune.ui.component.TextFieldDialog(
@@ -2421,12 +2562,17 @@ fun MusicTogetherScreen(
         if (uri != null) {
             val decoded = TogetherQrUtils.decodeQrFromUri(context, uri)
             val parsed = decoded?.let { TogetherLink.decode(it) }
-            if (parsed != null && decoded != null) {
-                val encoded = TogetherLink.encode(parsed)
-                joinInput = encoded
-                setLastJoinLink(encoded)
+            val pinFromQr = decoded?.let { TogetherLink.extractPinFromInput(it) }
+            val targetInput = when {
+                parsed != null -> TogetherLink.encode(parsed)
+                pinFromQr != null -> pinFromQr
+                else -> null
+            }
+            if (targetInput != null) {
+                joinInput = targetInput
+                setLastJoinLink(targetInput)
                 playerConnection.service.togetherManager.joinTogether(
-                    inputLink = encoded,
+                    inputLink = targetInput,
                     displayName = displayName,
                     avatar = currentAvatar,
                     relayServerUrl = relayServerUrl
@@ -2533,6 +2679,11 @@ fun MusicTogetherScreen(
             onRequireApprovalChange = setRequireApproval,
             onAllowReactionsChange = setAllowReactions,
             onAllowChatChange = setAllowChat,
+            onCrossfadeEnabledChange = setTogetherCrossfadeEnabled,
+            onCrossfadeDurationChange = setTogetherCrossfadeDuration,
+            onCrossfadeGaplessChange = setTogetherCrossfadeGapless,
+            onCrossfadeCurveChange = setTogetherCrossfadeCurve,
+            onCrossfadeCustomCurveChange = setTogetherCrossfadeCustomCurve,
             onDismiss = { showRoomSettingsSheet = false }
         )
     }
@@ -2569,21 +2720,30 @@ fun MusicTogetherScreen(
                 Spacer(Modifier.windowInsetsPadding(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Top)))
 
                 StatusCard(
-                    state = sessionState, 
-                    onCopyLink = { link -> 
-                        clipboard.setText(AnnotatedString(link))
+                    state = sessionState,
+                    hostName = displayName,
+                    relayServerUrl = relayServerUrl,
+                    onCopyText = { value ->
+                        clipboard.setText(AnnotatedString(value))
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        Toast.makeText(context, R.string.copied, Toast.LENGTH_SHORT).show() 
-                    }, 
-                    onShareLink = { link -> 
-                        context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { 
+                        Toast.makeText(context, R.string.copied, Toast.LENGTH_SHORT).show()
+                    },
+                    onShareLink = { link ->
+                        context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
-                            putExtra(Intent.EXTRA_TEXT, link) 
-                        }, null)) 
-                    }, 
-                    onLeave = { playerConnection.service.leaveTogether() }, 
+                            putExtra(Intent.EXTRA_TEXT, link)
+                        }, null))
+                    },
+                    onLeave = { playerConnection.service.leaveTogether() },
                     modifier = Modifier.padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 12.dp)
                 )
+
+                if (isJoinedAsAcceptedGuest && roomSettingsActive.crossfadeEnabled) {
+                    GuestCrossfadeStatusCard(
+                        settings = roomSettingsActive,
+                        modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp)
+                    )
+                }
 
                 if (isHosting || isJoinedAsAcceptedGuest) {
                     val activeListeners = activeRoomState?.participants?.count { !it.isPending && it.isConnected }?.coerceAtLeast(1) ?: 1
@@ -2690,6 +2850,11 @@ fun MusicTogetherScreen(
                         autoEnqueue = autoEnqueue,
                         allowReactions = allowReactions,
                         allowChat = allowChat,
+                        crossfadeEnabled = togetherCrossfadeEnabled,
+                        crossfadeDurationSeconds = togetherCrossfadeDuration,
+                        crossfadeGapless = togetherCrossfadeGapless,
+                        crossfadeCurve = togetherCrossfadeCurve,
+                        crossfadeCustomCurve = togetherCrossfadeCustomCurve,
                         onShowNameDialog = { showNameDialog = true },
                         onShowPortDialog = { showPortDialog = true },
                         onAllowAddTracksChange = setAllowAddTracks,
@@ -2698,6 +2863,11 @@ fun MusicTogetherScreen(
                         onAutoEnqueueChange = setAutoEnqueue,
                         onAllowReactionsChange = setAllowReactions,
                         onAllowChatChange = setAllowChat,
+                        onCrossfadeEnabledChange = setTogetherCrossfadeEnabled,
+                        onCrossfadeDurationChange = setTogetherCrossfadeDuration,
+                        onCrossfadeGaplessChange = setTogetherCrossfadeGapless,
+                        onCrossfadeCurveChange = setTogetherCrossfadeCurve,
+                        onCrossfadeCustomCurveChange = setTogetherCrossfadeCustomCurve,
                         isStartEnabled = !isCreatingSessionLoading && !isJoining && !isHosting && !isReconnecting && sessionState !is TogetherSessionState.Joined,
                         isLoading = isCreatingSessionLoading,
                         onStartSession = {
@@ -2710,7 +2880,12 @@ fun MusicTogetherScreen(
                                     requireHostApprovalToJoin = requireApproval,
                                     autoEnqueueRequests = autoEnqueue,
                                     allowReactions = allowReactions,
-                                    allowChat = allowChat
+                                    allowChat = allowChat,
+                                    crossfadeEnabled = togetherCrossfadeEnabled,
+                                    crossfadeDurationSeconds = togetherCrossfadeDuration,
+                                    crossfadeGapless = togetherCrossfadeGapless,
+                                    crossfadeCurve = togetherCrossfadeCurveRaw,
+                                    crossfadeCustomCurveEncoded = togetherCrossfadeCustomCurveRaw,
                                 ),
                                 avatar = currentAvatar,
                                 isOnline = isOnlineMode,
@@ -2813,6 +2988,11 @@ private fun HostSectionCard(
     autoEnqueue: Boolean,
     allowReactions: Boolean,
     allowChat: Boolean,
+    crossfadeEnabled: Boolean,
+    crossfadeDurationSeconds: Float,
+    crossfadeGapless: Boolean,
+    crossfadeCurve: CrossfadeCurve,
+    crossfadeCustomCurve: CrossfadeCustomCurve,
     onShowNameDialog: () -> Unit,
     onShowPortDialog: () -> Unit,
     onAllowAddTracksChange: (Boolean) -> Unit,
@@ -2821,6 +3001,11 @@ private fun HostSectionCard(
     onAutoEnqueueChange: (Boolean) -> Unit,
     onAllowReactionsChange: (Boolean) -> Unit,
     onAllowChatChange: (Boolean) -> Unit,
+    onCrossfadeEnabledChange: (Boolean) -> Unit,
+    onCrossfadeDurationChange: (Float) -> Unit,
+    onCrossfadeGaplessChange: (Boolean) -> Unit,
+    onCrossfadeCurveChange: (CrossfadeCurve) -> Unit,
+    onCrossfadeCustomCurveChange: (CrossfadeCustomCurve) -> Unit,
     isStartEnabled: Boolean,
     isLoading: Boolean,
     onStartSession: () -> Unit,
@@ -2944,6 +3129,19 @@ private fun HostSectionCard(
             ToggleRow(icon = R.drawable.auto_awesome, title = stringResource(R.string.together_allow_reactions), checked = allowReactions, onCheckedChange = onAllowReactionsChange)
             SettingsDivider()
             ToggleRow(icon = R.drawable.lyrics, title = stringResource(R.string.together_allow_chat), checked = allowChat, onCheckedChange = onAllowChatChange)
+            SettingsDivider()
+            TogetherCrossfadeControlsSection(
+                enabled = crossfadeEnabled,
+                durationSeconds = crossfadeDurationSeconds,
+                gapless = crossfadeGapless,
+                curve = crossfadeCurve,
+                customCurve = crossfadeCustomCurve,
+                onEnabledChange = onCrossfadeEnabledChange,
+                onDurationChange = onCrossfadeDurationChange,
+                onGaplessChange = onCrossfadeGaplessChange,
+                onCurveChange = onCrossfadeCurveChange,
+                onCustomCurveChange = onCrossfadeCustomCurveChange,
+            )
             Spacer(Modifier.height(8.dp))
             
             val interactionSource = remember { MutableInteractionSource() }
@@ -2982,6 +3180,11 @@ private fun HostRoomSettingsModalSheet(
     onRequireApprovalChange: (Boolean) -> Unit,
     onAllowReactionsChange: (Boolean) -> Unit,
     onAllowChatChange: (Boolean) -> Unit,
+    onCrossfadeEnabledChange: (Boolean) -> Unit,
+    onCrossfadeDurationChange: (Float) -> Unit,
+    onCrossfadeGaplessChange: (Boolean) -> Unit,
+    onCrossfadeCurveChange: (CrossfadeCurve) -> Unit,
+    onCrossfadeCustomCurveChange: (CrossfadeCustomCurve) -> Unit,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState()
@@ -3055,12 +3258,228 @@ private fun HostRoomSettingsModalSheet(
             ToggleRow(icon = R.drawable.auto_awesome, title = stringResource(R.string.together_allow_reactions), checked = settings.allowReactions, onCheckedChange = onAllowReactionsChange)
             SettingsDivider()
             ToggleRow(icon = R.drawable.lyrics, title = stringResource(R.string.together_allow_chat), checked = settings.allowChat, onCheckedChange = onAllowChatChange)
+            SettingsDivider()
+            TogetherCrossfadeControlsSection(
+                enabled = settings.crossfadeEnabled,
+                durationSeconds = settings.crossfadeDurationSeconds,
+                gapless = settings.crossfadeGapless,
+                curve = settings.crossfadeCurve.toEnum(CrossfadeCurve.EASE_OUT_QUAD),
+                customCurve = CrossfadeCustomCurve.decode(settings.crossfadeCustomCurveEncoded.ifBlank { null }),
+                onEnabledChange = onCrossfadeEnabledChange,
+                onDurationChange = onCrossfadeDurationChange,
+                onGaplessChange = onCrossfadeGaplessChange,
+                onCurveChange = onCrossfadeCurveChange,
+                onCustomCurveChange = onCrossfadeCustomCurveChange,
+            )
         }
     }
 }
 
 @Composable
-private fun StatusCard(state: TogetherSessionState, onCopyLink: (String) -> Unit, onShareLink: (String) -> Unit, onLeave: () -> Unit, modifier: Modifier = Modifier) {
+private fun TogetherCrossfadeControlsSection(
+    enabled: Boolean,
+    durationSeconds: Float,
+    gapless: Boolean,
+    curve: CrossfadeCurve,
+    customCurve: CrossfadeCustomCurve,
+    onEnabledChange: (Boolean) -> Unit,
+    onDurationChange: (Float) -> Unit,
+    onGaplessChange: (Boolean) -> Unit,
+    onCurveChange: (CrossfadeCurve) -> Unit,
+    onCustomCurveChange: (CrossfadeCustomCurve) -> Unit,
+) {
+    var sliderValue by remember(durationSeconds) { mutableFloatStateOf(durationSeconds.coerceIn(1f, 12f)) }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        ToggleRow(
+            icon = R.drawable.graphic_eq,
+            title = stringResource(R.string.together_host_crossfade),
+            checked = enabled,
+            onCheckedChange = onEnabledChange,
+        )
+        AnimatedVisibility(
+            visible = enabled,
+            enter = expandVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
+            exit = shrinkVertically(spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp)
+                    .padding(bottom = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.crossfade_duration),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Text(
+                        text = String.format(Locale.US, "%.1fs", sliderValue),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                Slider(
+                    value = sliderValue,
+                    onValueChange = { raw ->
+                        sliderValue = (raw * 2f).roundToInt() / 2f
+                    },
+                    onValueChangeFinished = {
+                        onDurationChange(sliderValue)
+                    },
+                    valueRange = 1f..12f,
+                    steps = 21,
+                    modifier = Modifier.testTag("together_crossfade_duration_slider"),
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    CrossfadeCurve.entries.forEach { preset ->
+                        val label = when (preset) {
+                            CrossfadeCurve.EQUAL_POWER -> stringResource(R.string.crossfade_curve_entry_equal_power)
+                            CrossfadeCurve.EASE_OUT_QUAD -> stringResource(R.string.crossfade_curve_entry_ease_out_quad)
+                            CrossfadeCurve.EASE_OUT_CUBIC -> stringResource(R.string.crossfade_curve_entry_ease_out_cubic)
+                            CrossfadeCurve.SMOOTHSTEP -> stringResource(R.string.crossfade_curve_entry_smoothstep)
+                            CrossfadeCurve.CUSTOM -> stringResource(R.string.crossfade_curve_entry_custom)
+                        }
+                        FilterChip(
+                            selected = curve == preset,
+                            onClick = {
+                                if (preset == CrossfadeCurve.CUSTOM && curve != CrossfadeCurve.CUSTOM) {
+                                    onCustomCurveChange(CrossfadeCustomCurve.fromPreset(curve))
+                                }
+                                onCurveChange(preset)
+                            },
+                            label = { Text(label, style = MaterialTheme.typography.labelSmall) },
+                            modifier = Modifier.testTag("together_crossfade_curve_${preset.name.lowercase()}"),
+                        )
+                    }
+                }
+                CrossfadeCurvePreview(
+                    curve = curve,
+                    durationSeconds = sliderValue,
+                    customCurve = customCurve,
+                    onCustomCurveChange = onCustomCurveChange,
+                    onCustomizeClick = {
+                        onCustomCurveChange(CrossfadeCustomCurve.fromPreset(curve))
+                        onCurveChange(CrossfadeCurve.CUSTOM)
+                    },
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.crossfade_gapless),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Switch(
+                        checked = gapless,
+                        onCheckedChange = onGaplessChange,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GuestCrossfadeStatusCard(
+    settings: TogetherRoomSettings,
+    modifier: Modifier = Modifier,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val curve = remember(settings.crossfadeCurve) {
+        settings.crossfadeCurve.toEnum(CrossfadeCurve.EASE_OUT_QUAD)
+    }
+    val customCurve = remember(settings.crossfadeCustomCurveEncoded) {
+        CrossfadeCustomCurve.decode(settings.crossfadeCustomCurveEncoded.ifBlank { null })
+    }
+    val curveLabel = when (curve) {
+        CrossfadeCurve.EQUAL_POWER -> stringResource(R.string.crossfade_curve_entry_equal_power)
+        CrossfadeCurve.EASE_OUT_QUAD -> stringResource(R.string.crossfade_curve_entry_ease_out_quad)
+        CrossfadeCurve.EASE_OUT_CUBIC -> stringResource(R.string.crossfade_curve_entry_ease_out_cubic)
+        CrossfadeCurve.SMOOTHSTEP -> stringResource(R.string.crossfade_curve_entry_smoothstep)
+        CrossfadeCurve.CUSTOM -> stringResource(R.string.crossfade_curve_entry_custom)
+    }
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow)),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable { expanded = !expanded }
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.graphic_eq),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp),
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.together_host_crossfade_active),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = String.format(Locale.US, "%.1fs · %s", settings.crossfadeDurationSeconds, curveLabel),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Icon(
+                    painter = painterResource(if (expanded) R.drawable.expand_less else R.drawable.expand_more),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            AnimatedVisibility(visible = expanded) {
+                CrossfadeCurvePreview(
+                    curve = curve,
+                    durationSeconds = settings.crossfadeDurationSeconds,
+                    customCurve = customCurve,
+                    onCustomCurveChange = null,
+                    onCustomizeClick = null,
+                    modifier = Modifier.padding(top = 10.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusCard(
+    state: TogetherSessionState,
+    hostName: String,
+    relayServerUrl: String,
+    onCopyText: (String) -> Unit,
+    onShareLink: (String) -> Unit,
+    onLeave: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val isActive = state !is TogetherSessionState.Idle
     val isError  = state is TogetherSessionState.Error
     val isWaitingApproval = run { val joined = state as? TogetherSessionState.Joined ?: return@run false; joined.role is TogetherRole.Guest && joined.roomState.participants.firstOrNull { it.id == joined.selfParticipantId }?.isPending == true }
@@ -3120,11 +3539,13 @@ private fun StatusCard(state: TogetherSessionState, onCopyLink: (String) -> Unit
                         SessionLinkCard(
                             link = state.joinLink,
                             pin = state.pin,
+                            hostName = hostName,
+                            relayServerUrl = relayServerUrl,
                             localAddressHint = state.localAddressHint,
                             port = state.port,
                             isOnline = state.isOnline,
-                            onCopy = { onCopyLink(state.joinLink) },
-                            onShare = { onShareLink(state.joinLink) }
+                            onCopyText = onCopyText,
+                            onShare = onShareLink
                         )
                     }
                     is TogetherSessionState.Reconnecting -> {
@@ -3158,69 +3579,136 @@ private fun StatusCard(state: TogetherSessionState, onCopyLink: (String) -> Unit
 
 @Composable
 private fun SessionLinkCard(
-    link: String, 
-    pin: String, 
-    localAddressHint: String?, 
-    port: Int, 
+    link: String,
+    pin: String,
+    hostName: String,
+    relayServerUrl: String,
+    localAddressHint: String?,
+    port: Int,
     isOnline: Boolean,
-    onCopy: () -> Unit, 
-    onShare: () -> Unit
+    onCopyText: (String) -> Unit,
+    onShare: (String) -> Unit
 ) {
-    Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f)), elevation = CardDefaults.cardElevation(defaultElevation = 0.dp), modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    val qrContext = LocalContext.current
+    val publicInviteUrl = remember(isOnline, relayServerUrl, pin) {
+        if (isOnline && pin.isNotBlank()) TogetherLink.buildPublicInviteUrl(relayServerUrl, pin) else null
+    }
+    val qrPayload = publicInviteUrl ?: link
+    val shareTarget = publicInviteUrl ?: link
+    val formattedPin = remember(pin) { TogetherQrUtils.formatTogetherPin(pin) }
+    val shareMessage = stringResource(R.string.together_share_invite_message, formattedPin, shareTarget)
+
+    Card(
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
             Text(
-                stringResource(if (isOnline) R.string.together_share_pin_worldwide else R.string.together_join_with_pin), 
-                style = MaterialTheme.typography.labelMedium, 
+                stringResource(if (isOnline) R.string.together_share_pin_worldwide else R.string.together_join_with_pin),
+                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Text(pin, style = MaterialTheme.typography.displayMedium.copy(fontFamily = FontFamily.Monospace, letterSpacing = 8.sp), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
-            if (!isOnline && localAddressHint != null) { 
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { 
-                    Surface(shape = RoundedCornerShape(50.dp), color = MaterialTheme.colorScheme.primaryContainer) { 
-                        Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { 
-                            Icon(painterResource(R.drawable.wifi_proxy), contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(13.dp))
-                            Text(text = "$localAddressHint:$port", style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer) 
-                        } 
-                    }
-                    Text(stringResource(R.string.session_link), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold) 
-                } 
-            } else if (isOnline) {
-                Surface(shape = RoundedCornerShape(50.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
+            Surface(
+                onClick = { onCopyText(pin) },
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                modifier = Modifier.testTag("together_copy_pin_button")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Text(
-                        text = stringResource(R.string.together_worldwide_invite_link), 
-                        style = MaterialTheme.typography.labelMedium, 
-                        fontWeight = FontWeight.Bold, 
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                        text = formattedPin,
+                        style = MaterialTheme.typography.headlineLarge.copy(
+                            fontFamily = FontFamily.Monospace,
+                            letterSpacing = 5.sp
+                        ),
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Icon(
+                        painter = painterResource(R.drawable.content_copy),
+                        contentDescription = stringResource(R.string.copy),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
 
-            Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f), modifier = Modifier.fillMaxWidth()) { 
-                Box(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 10.dp)) { 
-                    Text(text = link, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace), color = MaterialTheme.colorScheme.primary, maxLines = 2) 
-                } 
+            if (!isOnline && localAddressHint != null) {
+                Surface(shape = RoundedCornerShape(50.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(painterResource(R.drawable.wifi_proxy), contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(13.dp))
+                        Text(text = "$localAddressHint:$port", style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                    }
+                }
+            } else if (publicInviteUrl != null) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = publicInviteUrl.removePrefix("https://").removePrefix("http://"),
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)
+                    )
+                }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { 
-                Button(onClick = onCopy, shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary), modifier = Modifier.weight(1f)) { 
+
+            TogetherQrInviteSection(
+                qrContent = qrPayload,
+                pin = pin,
+                hostName = hostName,
+                isOnline = isOnline,
+                onShareQr = { bmp ->
+                    TogetherQrUtils.shareQrInvite(
+                        context = qrContext,
+                        bitmap = bmp,
+                        inviteLink = shareTarget,
+                        shareText = shareMessage
+                    )
+                }
+            )
+
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                Button(
+                    onClick = { onCopyText(shareTarget) },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                    modifier = Modifier.weight(1f)
+                ) {
                     Icon(painterResource(R.drawable.content_copy), contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.copy_link), fontWeight = FontWeight.SemiBold) 
+                    Text(stringResource(R.string.copy_link), fontWeight = FontWeight.SemiBold)
                 }
-                FilledTonalButton(onClick = onShare, shape = RoundedCornerShape(14.dp), modifier = Modifier.weight(1f)) {
+                FilledTonalButton(
+                    onClick = { onShare(shareMessage) },
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
                     Icon(painterResource(R.drawable.share), contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.share), fontWeight = FontWeight.SemiBold)
                 }
             }
-            val qrContext = LocalContext.current
-            TogetherQrInviteSection(
-                link = link,
-                onShareQr = { bmp -> TogetherQrUtils.shareQrInvite(qrContext, bmp, link) }
-            )
         }
     }
 }

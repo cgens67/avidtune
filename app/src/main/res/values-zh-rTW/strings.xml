@@ -2202,9 +2202,16 @@
     <string name="crossfade_curve_entry_smoothstep">平滑階梯</string>
     <string name="crossfade_curve_preview_outgoing">淡出</string>
     <string name="crossfade_curve_preview_incoming">淡入</string>
-    <string name="crossfade_together_note">在「一起聽」房間內自動暫停</string>
+    <string name="crossfade_together_note">在「一起聽」房間內，由房主控制淡入淡出</string>
     <string name="crossfade_curve_entry_custom">自訂</string>
     <string name="crossfade_curve_customize">自訂</string>
     <string name="crossfade_curve_mirror">鏡像連動</string>
     <string name="crossfade_curve_drag_hint">拖曳控制點 1 和 2 以調整曲線形狀</string>
+    <string name="together_host_crossfade">房主淡入淡出</string>
+    <string name="together_host_crossfade_active">已啟用房主淡入淡出</string>
+    <string name="together_qr_invite_pass">邀請 QR 碼卡片</string>
+    <string name="together_qr_tap_to_enlarge">點擊放大或分享專屬邀請卡</string>
+    <string name="together_share_invite_card">分享卡片</string>
+    <string name="together_invite_card_hint">使用任意相機掃碼或在 AvidTune 中輸入 PIN 碼</string>
+    <string name="together_share_invite_message">加入我的 AvidTune 一起聽房間！PIN：%1$s\n%2$s</string>
 </resources>

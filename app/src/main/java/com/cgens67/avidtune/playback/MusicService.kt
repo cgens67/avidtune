@@ -726,9 +726,15 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         combine(
             dataStore.data.map { it[AudioOffload] ?: false },
             dataStore.data.map { it[CrossfadeEnabledKey] ?: false },
-        ) { offloadPref, cfEnabled ->
-            // Force disable offload if crossfade is enabled to prevent volume ramp issues
-            if (cfEnabled) false else offloadPref
+            togetherSessionState,
+        ) { offloadPref, cfEnabled, sessionState ->
+            val togetherCfEnabled = when (sessionState) {
+                is TogetherSessionState.Hosting -> (sessionState.roomState?.settings ?: sessionState.settings).crossfadeEnabled
+                is TogetherSessionState.Joined -> sessionState.roomState.settings.crossfadeEnabled
+                else -> cfEnabled
+            }
+            // Force disable offload if effective crossfade is enabled to prevent volume ramp issues
+            if (togetherCfEnabled) false else offloadPref
         }.distinctUntilChanged().collectLatest(scope) { useOffload ->
             player.setOffloadEnabled(useOffload)
             secondaryPlayer?.setOffloadEnabled(useOffload)
@@ -747,8 +753,23 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             },
             togetherSessionState,
         ) { settings, sessionState ->
-            val inTogetherRoom = sessionState is TogetherSessionState.Hosting || sessionState is TogetherSessionState.Joined
-            settings.copy(enabled = settings.enabled && !inTogetherRoom)
+            val roomSettings = when (sessionState) {
+                is TogetherSessionState.Hosting -> sessionState.roomState?.settings ?: sessionState.settings
+                is TogetherSessionState.Joined -> sessionState.roomState.settings
+                else -> null
+            }
+            if (roomSettings != null) {
+                CrossfadeSettings(
+                    enabled = roomSettings.crossfadeEnabled,
+                    durationSeconds = roomSettings.crossfadeDurationSeconds.coerceIn(1f, 12f),
+                    gapless = roomSettings.crossfadeGapless,
+                    manualSkip = false,
+                    curve = roomSettings.crossfadeCurve.toEnum(CrossfadeCurve.EASE_OUT_QUAD),
+                    customCurve = CrossfadeCustomCurve.decode(roomSettings.crossfadeCustomCurveEncoded.ifBlank { null }),
+                )
+            } else {
+                settings
+            }
         }.distinctUntilChanged().collect(scope) { settings ->
             val needsReschedule = crossfadeEnabled != settings.enabled ||
                 crossfadeDuration != settings.durationSeconds * 1000f ||

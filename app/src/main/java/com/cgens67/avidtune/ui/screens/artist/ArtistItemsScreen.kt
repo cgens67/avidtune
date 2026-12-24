@@ -171,6 +171,7 @@ fun ArtistItemsScreen(
                                                 albumItem = item,
                                                 navController = navController,
                                                 onDismiss = menuState::dismiss,
+                                                fallbackArtistName = artistName?.takeIf { it.isNotBlank() },
                                             )
 
                                         is ArtistItem ->
@@ -346,7 +347,8 @@ fun ArtistItemsScreen(
                                         is AlbumItem -> YouTubeAlbumMenu(
                                             albumItem = item,
                                             navController = navController,
-                                            onDismiss = menuState::dismiss
+                                            onDismiss = menuState::dismiss,
+                                            fallbackArtistName = artistName?.takeIf { it.isNotBlank() },
                                         )
 
                                         is ArtistItem -> YouTubeArtistMenu(

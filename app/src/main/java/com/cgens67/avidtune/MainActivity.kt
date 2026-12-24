@@ -454,8 +454,10 @@ class MainActivity : ComponentActivity() {
                                 AvatarPreferenceManager(this@MainActivity).getAvatarSelection.first()
                             )
                         }
+                        val joinTarget = com.cgens67.avidtune.together.TogetherLink.extractPinFromInput(activePendingTogether)
+                            ?: activePendingTogether
                         activePlayerConn.service.togetherManager.joinTogether(
-                            inputLink = activePendingTogether,
+                            inputLink = joinTarget,
                             displayName = displayName,
                             avatar = avatar,
                             relayServerUrl = relayUrl

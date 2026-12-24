@@ -419,12 +419,18 @@ fun AlbumScreen(
                 val shareArtists = it.artists.takeIf { list -> list.isNotEmpty() }
                     ?.joinToString { artist -> artist.name }
                     ?: run {
-                        val leadArtists = it.songs
+                        val leadCounts = it.songs
                             .mapNotNull { song -> song.artists.firstOrNull()?.takeIf { artist -> artist.name.isNotBlank() } }
-                            .distinctBy { artist -> artist.name.trim().lowercase() }
+                            .groupingBy { artist -> artist.name.trim().lowercase() }
+                            .eachCount()
+                        val topLead = leadCounts.maxByOrNull { entry -> entry.value }
                         when {
-                            leadArtists.size == 1 -> leadArtists.first().name
-                            leadArtists.size > 1 -> context.getString(R.string.various_artists)
+                            leadCounts.size == 1 -> it.songs.firstNotNullOfOrNull { song -> song.artists.firstOrNull()?.name?.takeIf(String::isNotBlank) }.orEmpty()
+                            topLead != null && topLead.value >= maxOf(2, (it.songs.size * 0.6f).toInt()) ->
+                                it.songs.firstNotNullOfOrNull { song ->
+                                    song.artists.firstOrNull()?.name?.takeIf { n -> n.trim().lowercase() == topLead.key }
+                                }.orEmpty()
+                            leadCounts.size > 1 -> context.getString(R.string.various_artists)
                             else -> ""
                         }
                     }

@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -41,6 +42,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.testTag
@@ -101,15 +105,19 @@ fun CrossfadeCurvePreview(
         CrossfadeCurve.CUSTOM -> stringResource(R.string.crossfade_curve_entry_custom)
     }
 
-    var draftCurve by remember(customCurve) { mutableStateOf(customCurve) }
+    var draftCurve by remember { mutableStateOf(customCurve) }
     var editingOutgoing by remember { mutableStateOf(true) }
     var mirrorLinked by remember { mutableStateOf(true) }
     var activeHandle by remember { mutableIntStateOf(-1) } // 0 = P1, 1 = P2
 
-    LaunchedEffect(customCurve) {
+    LaunchedEffect(customCurve, activeHandle) {
         if (activeHandle == -1) {
             draftCurve = customCurve
         }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { activeHandle = -1 }
     }
 
     val latestDraft by rememberUpdatedState(draftCurve)
@@ -179,7 +187,7 @@ fun CrossfadeCurvePreview(
                     val padRPx = 12.dp.toPx()
                     val padTPx = 12.dp.toPx()
                     val padBPx = 20.dp.toPx()
-                    val hitRadiusPx = 30.dp.toPx()
+                    val hitRadiusPx = 36.dp.toPx()
 
                     fun toNorm(pos: Offset): Pair<Float, Float> {
                         val gW = (size.width - padLPx - padRPx).coerceAtLeast(1f)
@@ -219,7 +227,10 @@ fun CrossfadeCurvePreview(
                     }
 
                     awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val down = awaitFirstDown(
+                            requireUnconsumed = false,
+                            pass = PointerEventPass.Initial,
+                        )
                         val cur = latestDraft
                         val p1 = if (latestEditingOutgoing) {
                             toScreen(cur.outX1, cur.outY1)
@@ -240,31 +251,43 @@ fun CrossfadeCurvePreview(
                         }
                         if (picked == -1) return@awaitEachGesture
 
+                        val pointerId = down.id
+                        var didChange = false
                         activeHandle = picked
                         down.consume()
                         try {
                             val (startNx, startNy) = toNorm(down.position)
                             applyHandle(picked, startNx, startNy)
+                            didChange = true
                             while (true) {
-                                val event = awaitPointerEvent()
-                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                if (!change.pressed) {
-                                    if (change.positionChanged()) {
-                                        val (nx, ny) = toNorm(change.position)
-                                        applyHandle(picked, nx, ny)
+                                val event = awaitPointerEvent(pass = PointerEventPass.Initial)
+                                if (event.type == PointerEventType.Release || event.changes.none { it.pressed }) {
+                                    event.changes.firstOrNull { it.id == pointerId }?.let { up ->
+                                        if (up.positionChanged()) {
+                                            val (nx, ny) = toNorm(up.position)
+                                            applyHandle(picked, nx, ny)
+                                        }
+                                        up.consume()
                                     }
-                                    change.consume()
+                                    break
+                                }
+                                val change = event.changes.firstOrNull { it.id == pointerId }
+                                if (change == null || !change.pressed || change.changedToUpIgnoreConsumed()) {
+                                    change?.consume()
                                     break
                                 }
                                 if (change.positionChanged()) {
                                     val (nx, ny) = toNorm(change.position)
                                     applyHandle(picked, nx, ny)
-                                    change.consume()
                                 }
+                                change.consume()
                             }
                         } finally {
-                            latestOnChange?.invoke(latestDraft)
+                            val finalDraft = latestDraft
                             activeHandle = -1
+                            if (didChange) {
+                                latestOnChange?.invoke(finalDraft)
+                            }
                         }
                     }
                 }

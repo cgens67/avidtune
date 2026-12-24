@@ -151,6 +151,32 @@ fun extractAlbumTrackArtists(
     }
 }
 
+/**
+ * Resolves the primary album artist from track-level credits when album-level
+ * artist metadata is missing or marked as "Various Artists".
+ *
+ * Ensures albums where a single artist performs the majority of tracks (e.g.
+ * a solo album with one featured artist track) resolve to that artist instead
+ * of being mislabeled as "Various Artists".
+ */
+fun resolveDominantAlbumTrackArtist(
+    trackArtists: List<AlbumTrackArtistEntry>,
+    totalSongCount: Int,
+): AlbumTrackArtistEntry? {
+    if (trackArtists.isEmpty()) return null
+    if (trackArtists.size == 1) return trackArtists.first()
+    val sorted = trackArtists.sortedByDescending { it.trackCount }
+    val top = sorted[0]
+    val runnerUp = sorted[1]
+    val effectiveTotal = totalSongCount.coerceAtLeast(top.trackCount)
+    val share = top.trackCount.toFloat() / effectiveTotal.toFloat()
+    return if (top.trackCount >= 2 && top.trackCount > runnerUp.trackCount && share >= 0.6f) {
+        top
+    } else {
+        null
+    }
+}
+
 @Composable
 fun AlbumArtistsDialog(
     artists: List<AlbumTrackArtistEntry>,

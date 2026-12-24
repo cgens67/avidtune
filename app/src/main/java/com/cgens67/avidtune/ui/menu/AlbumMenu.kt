@@ -83,6 +83,7 @@ import com.cgens67.avidtune.ui.component.NewAction
 import com.cgens67.avidtune.ui.component.NewActionGrid
 import com.cgens67.avidtune.ui.component.extractAlbumTrackArtists
 import com.cgens67.avidtune.ui.component.isVariousArtistsName
+import com.cgens67.avidtune.ui.component.resolveDominantAlbumTrackArtist
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
@@ -163,6 +164,9 @@ fun ColumnScope.AlbumMenu(
             albumTitle = album.album.title,
             localizedVariousLabel = variousArtistsLabel,
         )
+    }
+    val dominantTrackArtist = remember(albumTrackArtists, songs.size) {
+        resolveDominantAlbumTrackArtist(albumTrackArtists, songs.size)
     }
 
     var showErrorPlaylistAddDialog by rememberSaveable {
@@ -389,7 +393,11 @@ fun ColumnScope.AlbumMenu(
         // Grupo: Ver artista
         if (album.artists.isNotEmpty() || albumTrackArtists.isNotEmpty()) {
             val nonVariousArtists = album.artists.filterNot { isVariousArtistsName(it.name, variousArtistsLabel) }
-            val hasOnlyVariousArtists = album.artists.isNotEmpty() && nonVariousArtists.isEmpty()
+            val effectiveArtists = when {
+                nonVariousArtists.isNotEmpty() -> nonVariousArtists.map { it.name to it.id }
+                dominantTrackArtist != null -> listOf(dominantTrackArtist.name to dominantTrackArtist.id)
+                else -> emptyList()
+            }
             item {
                 MenuGroup(
                     items = listOf(
@@ -397,8 +405,7 @@ fun ColumnScope.AlbumMenu(
                             title = { Text(text = stringResource(R.string.view_artist)) },
                             description = {
                                 val descriptionText = when {
-                                    album.artists.isNotEmpty() -> album.artists.joinToString { it.name }
-                                    albumTrackArtists.size == 1 -> albumTrackArtists[0].name
+                                    effectiveArtists.isNotEmpty() -> effectiveArtists.joinToString { it.first }
                                     else -> variousArtistsLabel
                                 }
                                 Text(
@@ -416,15 +423,15 @@ fun ColumnScope.AlbumMenu(
                             },
                             onClick = {
                                 when {
-                                    album.artists.size == 1 && !hasOnlyVariousArtists -> {
-                                        navController.navigate("artist/${album.artists[0].id}")
+                                    effectiveArtists.size == 1 && effectiveArtists[0].second.isNotBlank() -> {
+                                        navController.navigate("artist/${effectiveArtists[0].second}")
                                         onDismiss()
                                     }
-                                    hasOnlyVariousArtists || album.artists.isEmpty() -> {
-                                        showAlbumArtistsDialog = true
+                                    nonVariousArtists.size > 1 -> {
+                                        showSelectArtistDialog = true
                                     }
                                     else -> {
-                                        showSelectArtistDialog = true
+                                        showAlbumArtistsDialog = true
                                     }
                                 }
                             }

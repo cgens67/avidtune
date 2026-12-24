@@ -75,6 +75,7 @@ import com.cgens67.avidtune.ui.component.NewAction
 import com.cgens67.avidtune.ui.component.NewActionGrid
 import com.cgens67.avidtune.ui.component.extractAlbumTrackArtists
 import com.cgens67.avidtune.ui.component.isVariousArtistsName
+import com.cgens67.avidtune.ui.component.resolveDominantAlbumTrackArtist
 import com.cgens67.avidtune.utils.reportException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -86,6 +87,8 @@ fun ColumnScope.YouTubeAlbumMenu(
     albumItem: AlbumItem,
     navController: NavController,
     onDismiss: () -> Unit,
+    fallbackArtistId: String? = null,
+    fallbackArtistName: String? = null,
 ) {
     val context = LocalContext.current
     val database = LocalDatabase.current
@@ -211,6 +214,9 @@ fun ColumnScope.YouTubeAlbumMenu(
             albumTitle = albumItem.title,
             localizedVariousLabel = variousArtistsLabel,
         )
+    }
+    val dominantTrackArtist = remember(albumTrackArtists, albumSongs.size) {
+        resolveDominantAlbumTrackArtist(albumTrackArtists, albumSongs.size)
     }
 
     if (showSelectArtistDialog) {
@@ -369,10 +375,25 @@ fun ColumnScope.YouTubeAlbumMenu(
         }
 
         // Grupo: Ver artista
-        val listedArtists = albumItem.artists.orEmpty()
-        if (listedArtists.isNotEmpty() || albumTrackArtists.isNotEmpty()) {
-            val nonVariousArtists = listedArtists.filterNot { isVariousArtistsName(it.name, variousArtistsLabel) }
-            val hasOnlyVariousArtists = listedArtists.isNotEmpty() && nonVariousArtists.isEmpty()
+        val rawListedArtists = albumItem.artists.orEmpty()
+            .map { it.name to it.id }
+            .ifEmpty { album?.artists.orEmpty().map { it.name to it.id } }
+        val nonVariousListed = rawListedArtists.filterNot { isVariousArtistsName(it.first, variousArtistsLabel) }
+        val fallbackPair = if (
+            !fallbackArtistName.isNullOrBlank() &&
+            !isVariousArtistsName(fallbackArtistName, variousArtistsLabel)
+        ) {
+            fallbackArtistName to fallbackArtistId
+        } else {
+            null
+        }
+        val effectiveArtists = when {
+            nonVariousListed.isNotEmpty() -> nonVariousListed
+            dominantTrackArtist != null -> listOf(dominantTrackArtist.name to dominantTrackArtist.id)
+            fallbackPair != null -> listOf(fallbackPair)
+            else -> emptyList()
+        }
+        if (rawListedArtists.isNotEmpty() || albumTrackArtists.isNotEmpty() || fallbackPair != null) {
             item {
                 MenuGroup(
                     items = listOf(
@@ -380,8 +401,7 @@ fun ColumnScope.YouTubeAlbumMenu(
                             title = { Text(text = stringResource(R.string.view_artist)) },
                             description = {
                                 val descriptionText = when {
-                                    listedArtists.isNotEmpty() -> listedArtists.joinToString { it.name }
-                                    albumTrackArtists.size == 1 -> albumTrackArtists[0].name
+                                    effectiveArtists.isNotEmpty() -> effectiveArtists.joinToString { it.first }
                                     else -> variousArtistsLabel
                                 }
                                 Text(
@@ -399,8 +419,8 @@ fun ColumnScope.YouTubeAlbumMenu(
                             },
                             onClick = {
                                 when {
-                                    listedArtists.size == 1 && !hasOnlyVariousArtists -> {
-                                        val singleId = listedArtists[0].id
+                                    effectiveArtists.size == 1 -> {
+                                        val singleId = effectiveArtists[0].second
                                         if (!singleId.isNullOrBlank()) {
                                             navController.navigate("artist/$singleId")
                                             onDismiss()
@@ -408,11 +428,11 @@ fun ColumnScope.YouTubeAlbumMenu(
                                             showAlbumArtistsDialog = true
                                         }
                                     }
-                                    hasOnlyVariousArtists || listedArtists.isEmpty() -> {
-                                        showAlbumArtistsDialog = true
+                                    nonVariousListed.size > 1 -> {
+                                        showSelectArtistDialog = true
                                     }
                                     else -> {
-                                        showSelectArtistDialog = true
+                                        showAlbumArtistsDialog = true
                                     }
                                 }
                             }

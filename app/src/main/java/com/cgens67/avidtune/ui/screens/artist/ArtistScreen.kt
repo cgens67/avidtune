@@ -980,6 +980,8 @@ fun ArtistScreen(
                                                         albumItem = latestAlbumItem,
                                                         navController = navController,
                                                         onDismiss = menuState::dismiss,
+                                                        fallbackArtistId = artistPage?.artist?.id ?: libraryArtist?.artist?.id,
+                                                        fallbackArtistName = artistPage?.artist?.title ?: libraryArtist?.artist?.name,
                                                     )
                                                 }
                                             },
@@ -1912,6 +1914,8 @@ private fun LazyListScope.artistSectionsContent(
                                                     albumItem = item,
                                                     navController = navController,
                                                     onDismiss = menuState::dismiss,
+                                                    fallbackArtistId = artistPage?.artist?.id ?: libraryArtist?.artist?.id,
+                                                    fallbackArtistName = artistPage?.artist?.title ?: libraryArtist?.artist?.name,
                                                 )
                                                 is ArtistItem -> YouTubeArtistMenu(
                                                     artist = item,
@@ -2131,6 +2135,8 @@ private fun LazyListScope.artistSectionsContent(
                                             albumItem = item,
                                             navController = navController,
                                             onDismiss = menuState::dismiss,
+                                            fallbackArtistId = artistPage?.artist?.id ?: libraryArtist?.artist?.id,
+                                            fallbackArtistName = artistPage?.artist?.title ?: libraryArtist?.artist?.name,
                                         )
                                         is ArtistItem -> YouTubeArtistMenu(
                                             artist = item,
