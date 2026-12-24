@@ -59,6 +59,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -77,6 +78,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -2503,10 +2505,19 @@ fun UpdateDownloadDialog(
     var downloadProgress by remember { mutableStateOf(0f) }
     var downloadStatus by remember { mutableStateOf(DownloadStatus.NOT_STARTED) }
     var downloadedApkUri by remember { mutableStateOf<Uri?>(null) }
+    var previewMediaUrl by remember(latestVersion) { mutableStateOf<String?>(null) }
+    var previewDescription by remember(latestVersion) { mutableStateOf<String?>(null) }
     val downloadScope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(
-        confirmValueChange = { downloadStatus != DownloadStatus.DOWNLOADING }
+        skipPartiallyExpanded = true,
+        confirmValueChange = { downloadStatus != DownloadStatus.DOWNLOADING },
     )
+
+    LaunchedEffect(latestVersion) {
+        val (mediaUrl, description) = fetchReleasePreviewMedia(context, latestVersion)
+        previewMediaUrl = mediaUrl
+        previewDescription = description
+    }
 
     val installPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -2533,9 +2544,14 @@ fun UpdateDownloadDialog(
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) }
     ) {
+        val buttonShapes = ButtonDefaults.shapes(
+            shape = CircleShape,
+            pressedShape = RoundedCornerShape(14.dp),
+        )
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .animateContentSize(animationSpec = spring(stiffness = Spring.StiffnessMediumLow))
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 32.dp)
@@ -2620,7 +2636,37 @@ fun UpdateDownloadDialog(
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.padding(horizontal = 16.dp)
                             )
-                            Spacer(modifier = Modifier.height(32.dp))
+                            val media = previewMediaUrl
+                            val desc = previewDescription
+                            if (!media.isNullOrBlank() || !desc.isNullOrBlank()) {
+                                Spacer(modifier = Modifier.height(16.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(22.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainer,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        if (!media.isNullOrBlank()) {
+                                            ChangelogMediaPreview(
+                                                mediaUrl = media,
+                                                modifier = Modifier.fillMaxWidth(),
+                                                maxHeight = 220.dp,
+                                            )
+                                        }
+                                        if (!desc.isNullOrBlank()) {
+                                            Text(
+                                                text = desc,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 4,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.padding(14.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(24.dp))
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -2633,8 +2679,8 @@ fun UpdateDownloadDialog(
                                             onDismiss()
                                         }
                                     },
-                                    modifier = Modifier.weight(1f).height(50.dp),
-                                    shape = RoundedCornerShape(16.dp)
+                                    modifier = Modifier.weight(1f).heightIn(min = 50.dp),
+                                    shapes = buttonShapes,
                                 ) {
                                     Text(stringResource(android.R.string.cancel))
                                 }
@@ -2654,8 +2700,8 @@ fun UpdateDownloadDialog(
                                             }
                                         }
                                     },
-                                    modifier = Modifier.weight(1f).height(50.dp),
-                                    shape = RoundedCornerShape(16.dp),
+                                    modifier = Modifier.weight(1f).heightIn(min = 50.dp),
+                                    shapes = buttonShapes,
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = iconTint
                                     )
@@ -2674,6 +2720,7 @@ fun UpdateDownloadDialog(
                                             onDismiss()
                                         }
                                     },
+                                    shapes = ButtonDefaults.shapes(),
                                 ) {
                                     Text(stringResource(R.string.update_skip_version))
                                 }
@@ -2749,8 +2796,8 @@ fun UpdateDownloadDialog(
                                             onDismiss()
                                         }
                                     },
-                                    modifier = Modifier.weight(1f).height(50.dp),
-                                    shape = RoundedCornerShape(16.dp)
+                                    modifier = Modifier.weight(1f).heightIn(min = 50.dp),
+                                    shapes = buttonShapes,
                                 ) {
                                     Text(stringResource(R.string.close))
                                 }
@@ -2772,8 +2819,8 @@ fun UpdateDownloadDialog(
                                             }
                                         }
                                     },
-                                    modifier = Modifier.weight(1f).height(50.dp),
-                                    shape = RoundedCornerShape(16.dp),
+                                    modifier = Modifier.weight(1f).heightIn(min = 50.dp),
+                                    shapes = buttonShapes,
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = iconTint
                                     )
@@ -2799,8 +2846,8 @@ fun UpdateDownloadDialog(
                                         onDismiss()
                                     }
                                 },
-                                modifier = Modifier.fillMaxWidth().height(50.dp),
-                                shape = RoundedCornerShape(16.dp),
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+                                shapes = buttonShapes,
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = MaterialTheme.colorScheme.error
                                 )

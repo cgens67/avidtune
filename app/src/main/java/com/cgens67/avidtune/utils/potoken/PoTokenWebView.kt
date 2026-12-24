@@ -670,9 +670,9 @@ class PoTokenWebView private constructor(
                     throw new Error('ODM:Invalid - result is not Uint8Array, got: ' + Object.prototype.toString.call(result));
                   }
 
-                  // Validate token size (modern PoTokens commonly vary between ~64 and ~256 bytes)
-                  if (result.length < 64 || result.length > 256) {
-                    console.warn('[obtainPoToken] Token size ' + result.length + ' bytes is outside expected range (64-256)');
+                  // Validate token size (modern BotGuard PoTokens can exceed 256 bytes, commonly ~64-1024+ bytes)
+                  if (result.length < 64 || result.length > 2048) {
+                    console.warn('[obtainPoToken] Token size ' + result.length + ' bytes is outside expected range (64-2048)');
                   }
 
                   return result;

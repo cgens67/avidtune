@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.cgens67.avidtune.together
 
 import android.annotation.SuppressLint
@@ -2632,14 +2634,20 @@ fun MusicTogetherScreen(
                         confirmTransferHostParticipantId = null
                         playerConnection.service.togetherManager.transferHost(pid)
                     },
-                    shape = RoundedCornerShape(16.dp),
+                    shapes = ButtonDefaults.shapes(
+                        shape = CircleShape,
+                        pressedShape = RoundedCornerShape(12.dp),
+                    ),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                 ) {
                     Text(stringResource(R.string.together_transfer_host), fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmTransferHostParticipantId = null }, shape = RoundedCornerShape(16.dp)) {
+                TextButton(
+                    onClick = { confirmTransferHostParticipantId = null },
+                    shapes = ButtonDefaults.shapes(),
+                ) {
                     Text(stringResource(R.string.dismiss))
                 }
             }
@@ -2653,8 +2661,8 @@ fun MusicTogetherScreen(
             containerColor = MaterialTheme.colorScheme.surface,
             title = { Text(stringResource(R.string.together_kick)) },
             text = { Text(stringResource(R.string.together_kick_confirm, confirmKickName ?: stringResource(R.string.unknown)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) },
-            confirmButton = { Button(onClick = { val pid = confirmKickParticipantId ?: return@Button; confirmKickParticipantId = null; playerConnection.service.kickTogetherParticipant(pid) }, shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) { Text(stringResource(R.string.together_kick), fontWeight = FontWeight.SemiBold) } },
-            dismissButton = { TextButton(onClick = { confirmKickParticipantId = null }, shape = RoundedCornerShape(16.dp)) { Text(stringResource(R.string.dismiss)) } },
+            confirmButton = { Button(onClick = { val pid = confirmKickParticipantId ?: return@Button; confirmKickParticipantId = null; playerConnection.service.kickTogetherParticipant(pid) }, shapes = ButtonDefaults.shapes(shape = CircleShape, pressedShape = RoundedCornerShape(12.dp)), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) { Text(stringResource(R.string.together_kick), fontWeight = FontWeight.SemiBold) } },
+            dismissButton = { TextButton(onClick = { confirmKickParticipantId = null }, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.dismiss)) } },
         )
     }
 
@@ -2665,8 +2673,8 @@ fun MusicTogetherScreen(
             containerColor = MaterialTheme.colorScheme.surface,
             title = { Text(stringResource(R.string.together_ban)) },
             text = { Text(stringResource(R.string.together_ban_confirm, confirmBanName ?: stringResource(R.string.unknown)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) },
-            confirmButton = { Button(onClick = { val pid = confirmBanParticipantId ?: return@Button; confirmBanParticipantId = null; playerConnection.service.banTogetherParticipant(pid) }, shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) { Text(stringResource(R.string.together_ban), fontWeight = FontWeight.SemiBold) } },
-            dismissButton = { TextButton(onClick = { confirmBanParticipantId = null }, shape = RoundedCornerShape(16.dp)) { Text(stringResource(R.string.dismiss)) } },
+            confirmButton = { Button(onClick = { val pid = confirmBanParticipantId ?: return@Button; confirmBanParticipantId = null; playerConnection.service.banTogetherParticipant(pid) }, shapes = ButtonDefaults.shapes(shape = CircleShape, pressedShape = RoundedCornerShape(12.dp)), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) { Text(stringResource(R.string.together_ban), fontWeight = FontWeight.SemiBold) } },
+            dismissButton = { TextButton(onClick = { confirmBanParticipantId = null }, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.dismiss)) } },
         )
     }
 
@@ -3143,27 +3151,29 @@ private fun HostSectionCard(
                 onCustomCurveChange = onCrossfadeCustomCurveChange,
             )
             Spacer(Modifier.height(8.dp))
-            
-            val interactionSource = remember { MutableInteractionSource() }
-            val isPressed by interactionSource.collectIsPressedAsState()
-            val scale by animateFloatAsState(targetValue = if (isPressed) 0.97f else 1f, animationSpec = spring(stiffness = Spring.StiffnessMedium), label = "scale")
-            
+
             Button(
-                enabled = isStartEnabled, 
-                onClick = onStartSession, 
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 10.dp).scale(scale), 
-                shape = RoundedCornerShape(18.dp), 
-                interactionSource = interactionSource, 
+                enabled = isStartEnabled,
+                onClick = onStartSession,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp)
+                    .padding(bottom = 10.dp)
+                    .heightIn(min = 50.dp),
+                shapes = ButtonDefaults.shapes(
+                    shape = CircleShape,
+                    pressedShape = RoundedCornerShape(14.dp),
+                ),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
             ) {
-                if (isLoading) { 
+                if (isLoading) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
                     Spacer(Modifier.width(10.dp))
-                    Text(stringResource(R.string.loading), fontWeight = FontWeight.SemiBold) 
-                } else { 
+                    Text(stringResource(R.string.loading), fontWeight = FontWeight.SemiBold)
+                } else {
                     Icon(painterResource(R.drawable.auto_awesome), null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(stringResource(if (isOnline) R.string.together_start_worldwide_session else R.string.start_session), fontWeight = FontWeight.SemiBold) 
+                    Text(stringResource(if (isOnline) R.string.together_start_worldwide_session else R.string.start_session), fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -3532,7 +3542,19 @@ private fun StatusCard(
                             }
                         }
                     }
-                    if (isActive) { FilledTonalButton(onClick = onLeave, shape = RoundedCornerShape(14.dp)) { Icon(painterResource(R.drawable.arrow_back), null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.leave), fontWeight = FontWeight.SemiBold) } }
+                    if (isActive) {
+                        FilledTonalButton(
+                            onClick = onLeave,
+                            shapes = ButtonDefaults.shapes(
+                                shape = CircleShape,
+                                pressedShape = RoundedCornerShape(12.dp),
+                            ),
+                        ) {
+                            Icon(painterResource(R.drawable.arrow_back), null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.leave), fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                 }
                 when (state) {
                     is TogetherSessionState.Hosting -> {
@@ -3688,10 +3710,14 @@ private fun SessionLinkCard(
                 }
             )
 
+            val linkButtonShapes = ButtonDefaults.shapes(
+                shape = CircleShape,
+                pressedShape = RoundedCornerShape(12.dp),
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 Button(
                     onClick = { onCopyText(shareTarget) },
-                    shape = RoundedCornerShape(14.dp),
+                    shapes = linkButtonShapes,
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                     modifier = Modifier.weight(1f)
                 ) {
@@ -3701,7 +3727,7 @@ private fun SessionLinkCard(
                 }
                 FilledTonalButton(
                     onClick = { onShare(shareMessage) },
-                    shape = RoundedCornerShape(14.dp),
+                    shapes = linkButtonShapes,
                     modifier = Modifier.weight(1f)
                 ) {
                     Icon(painterResource(R.drawable.share), contentDescription = null, modifier = Modifier.size(16.dp))
@@ -3825,66 +3851,65 @@ private fun OnlineParticipantsCard(
 
                             if (!participant.isHost) {
                                 Row(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     if (participant.isPending) {
-                                        Surface(
+                                        FilledTonalIconButton(
                                             onClick = { onApprove(participant.id, true) },
-                                            shape = CircleShape,
-                                            color = MaterialTheme.colorScheme.primaryContainer,
-                                            modifier = Modifier.size(36.dp)
+                                            shapes = IconButtonDefaults.shapes(),
+                                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            ),
                                         ) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Icon(painterResource(R.drawable.check), null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
-                                            }
+                                            Icon(painterResource(R.drawable.check), contentDescription = null, modifier = Modifier.size(18.dp))
                                         }
-                                        Surface(
+                                        FilledTonalIconButton(
                                             onClick = { onApprove(participant.id, false) },
-                                            shape = CircleShape,
-                                            color = MaterialTheme.colorScheme.errorContainer,
-                                            modifier = Modifier.size(36.dp)
+                                            shapes = IconButtonDefaults.shapes(),
+                                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                                containerColor = MaterialTheme.colorScheme.errorContainer,
+                                                contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                                            ),
                                         ) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Icon(painterResource(R.drawable.close), null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onErrorContainer)
-                                            }
+                                            Icon(painterResource(R.drawable.close), contentDescription = null, modifier = Modifier.size(18.dp))
                                         }
                                     } else {
-                                        Surface(
+                                        FilledTonalIconButton(
                                             onClick = { onTransferHost(participant.id) },
-                                            shape = CircleShape,
-                                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
-                                            modifier = Modifier.size(36.dp)
+                                            shapes = IconButtonDefaults.shapes(),
+                                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            ),
                                         ) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Icon(
-                                                    painter = painterResource(R.drawable.auto_awesome),
-                                                    contentDescription = stringResource(R.string.together_transfer_host),
-                                                    modifier = Modifier.size(18.dp),
-                                                    tint = MaterialTheme.colorScheme.onPrimaryContainer
-                                                )
-                                            }
+                                            Icon(
+                                                painter = painterResource(R.drawable.auto_awesome),
+                                                contentDescription = stringResource(R.string.together_transfer_host),
+                                                modifier = Modifier.size(18.dp),
+                                            )
                                         }
 
-                                        Surface(
+                                        FilledTonalIconButton(
                                             onClick = { onKick(participant.id) },
-                                            shape = CircleShape,
-                                            color = MaterialTheme.colorScheme.surfaceVariant,
-                                            modifier = Modifier.size(36.dp)
+                                            shapes = IconButtonDefaults.shapes(),
+                                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            ),
                                         ) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Icon(painterResource(R.drawable.remove), null, modifier = Modifier.size(18.dp))
-                                            }
+                                            Icon(painterResource(R.drawable.remove), contentDescription = stringResource(R.string.together_kick), modifier = Modifier.size(18.dp))
                                         }
-                                        Surface(
+                                        FilledTonalIconButton(
                                             onClick = { onBan(participant.id) },
-                                            shape = CircleShape,
-                                            color = MaterialTheme.colorScheme.errorContainer,
-                                            modifier = Modifier.size(36.dp)
+                                            shapes = IconButtonDefaults.shapes(),
+                                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                                containerColor = MaterialTheme.colorScheme.errorContainer,
+                                                contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                                            ),
                                         ) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Icon(painterResource(R.drawable.close), null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onErrorContainer)
-                                            }
+                                            Icon(painterResource(R.drawable.close), contentDescription = stringResource(R.string.together_ban), modifier = Modifier.size(18.dp))
                                         }
                                     }
                                 }
@@ -4013,7 +4038,14 @@ private fun WelcomeDialog(onGotIt: (Boolean) -> Unit, onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            Button(onClick = { onGotIt(dontShowAgain) }, shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)) {
+            Button(
+                onClick = { onGotIt(dontShowAgain) },
+                shapes = ButtonDefaults.shapes(
+                    shape = CircleShape,
+                    pressedShape = RoundedCornerShape(14.dp),
+                ),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+            ) {
                 Icon(painterResource(R.drawable.check), null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.got_it), fontWeight = FontWeight.SemiBold)
@@ -4214,7 +4246,14 @@ private fun OngoingSessionsCard(
                             Text(session.hostName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                             Text(stringResource(R.string.together_local_network), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        FilledTonalButton(onClick = { onJoin(session) }, contentPadding = PaddingValues(horizontal = 16.dp)) {
+                        FilledTonalButton(
+                            onClick = { onJoin(session) },
+                            shapes = ButtonDefaults.shapes(
+                                shape = CircleShape,
+                                pressedShape = RoundedCornerShape(12.dp),
+                            ),
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                        ) {
                             Text(stringResource(R.string.join), fontWeight = FontWeight.SemiBold)
                         }
                     }
@@ -4256,9 +4295,17 @@ private fun JoinSectionCard(
                     }
                 }
                 if (!disableJoinUi && !isJoining && !isJoined && !isWaitingApproval) {
-                    FilledTonalButton(onClick = onPasteFromClipboard, shape = RoundedCornerShape(16.dp), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp)) { Icon(painterResource(R.drawable.content_copy), contentDescription = null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.paste), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold) }
+                    FilledTonalButton(
+                        onClick = onPasteFromClipboard,
+                        shapes = ButtonDefaults.shapes(
+                            shape = CircleShape,
+                            pressedShape = RoundedCornerShape(12.dp),
+                        ),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+                    ) { Icon(painterResource(R.drawable.content_copy), contentDescription = null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.paste), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold) }
                     FilledTonalIconButton(
                         onClick = onScanQrImage,
+                        shapes = IconButtonDefaults.shapes(),
                         modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
@@ -4273,10 +4320,19 @@ private fun JoinSectionCard(
                 if (parsedLink != null) { Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f), modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(top = 4.dp)) { Row(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)) { Text(text = if (parsedLink.isOnline) stringResource(R.string.together_badge_worldwide) else "${parsedLink.host}:${parsedLink.port}", style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) }; Text(text = stringResource(R.string.together_session_id_format, parsedLink.sessionId.take(8)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant); Spacer(Modifier.weight(1f)); Icon(painterResource(R.drawable.check), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp)) } } }
             }
             Spacer(Modifier.height(10.dp))
-            val interactionSource = remember { MutableInteractionSource() }
-            val isPressed by interactionSource.collectIsPressedAsState()
-            val scale by animateFloatAsState(targetValue = if (isPressed) 0.97f else 1f, animationSpec = spring(stiffness = Spring.StiffnessMedium), label = "joinBtnScale")
-            FilledTonalButton(enabled = canJoin && !disableJoinUi && !isJoining && !isJoined && !isWaitingApproval, onClick = onJoin, modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 10.dp).scale(scale), shape = RoundedCornerShape(18.dp), interactionSource = interactionSource) {
+            FilledTonalButton(
+                enabled = canJoin && !disableJoinUi && !isJoining && !isJoined && !isWaitingApproval,
+                onClick = onJoin,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp)
+                    .padding(bottom = 10.dp)
+                    .heightIn(min = 50.dp),
+                shapes = ButtonDefaults.shapes(
+                    shape = CircleShape,
+                    pressedShape = RoundedCornerShape(14.dp),
+                ),
+            ) {
                 when {
                     isJoining -> { CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onSecondaryContainer); Spacer(Modifier.width(10.dp)); Text(stringResource(R.string.connecting), fontWeight = FontWeight.SemiBold) }
                     isWaitingApproval -> { CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onSecondaryContainer); Spacer(Modifier.width(10.dp)); Text(stringResource(R.string.together_waiting_approval), fontWeight = FontWeight.SemiBold) }
@@ -4393,7 +4449,10 @@ private fun CustomJoinDialog(
                     Spacer(Modifier.height(10.dp))
                     OutlinedButton(
                         onClick = onScanQrImage,
-                        shape = RoundedCornerShape(12.dp),
+                        shapes = ButtonDefaults.shapes(
+                            shape = CircleShape,
+                            pressedShape = RoundedCornerShape(12.dp),
+                        ),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Icon(painterResource(R.drawable.image), contentDescription = null, modifier = Modifier.size(18.dp))
@@ -4406,13 +4465,20 @@ private fun CustomJoinDialog(
         confirmButton = {
             Button(
                 onClick = { onJoin(if (isPinMode) pinInput else linkInput) },
-                enabled = if (isPinMode) pinInput.length == 6 else linkInput.isNotBlank()
+                enabled = if (isPinMode) pinInput.length == 6 else linkInput.isNotBlank(),
+                shapes = ButtonDefaults.shapes(
+                    shape = CircleShape,
+                    pressedShape = RoundedCornerShape(12.dp),
+                ),
             ) {
                 Text(stringResource(R.string.join))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                shapes = ButtonDefaults.shapes(),
+            ) {
                 Text(stringResource(android.R.string.cancel))
             }
         }
@@ -4485,7 +4551,10 @@ private fun RequestedTracksCard(
 
                 Button(
                     onClick = onRequestTrackClick,
-                    shape = RoundedCornerShape(12.dp),
+                    shapes = ButtonDefaults.shapes(
+                        shape = CircleShape,
+                        pressedShape = RoundedCornerShape(10.dp),
+                    ),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                 ) {
                     Icon(
@@ -4516,7 +4585,10 @@ private fun RequestedTracksCard(
             ) {
                 FilledTonalButton(
                     onClick = onLuckyTrackClick,
-                    shape = RoundedCornerShape(12.dp),
+                    shapes = ButtonDefaults.shapes(
+                        shape = CircleShape,
+                        pressedShape = RoundedCornerShape(10.dp),
+                    ),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                 ) {
                     Icon(
@@ -4537,7 +4609,10 @@ private fun RequestedTracksCard(
                 if (isHost && requestedQueue.isNotEmpty()) {
                     FilledTonalButton(
                         onClick = onShuffleRequestsClick,
-                        shape = RoundedCornerShape(12.dp),
+                        shapes = ButtonDefaults.shapes(
+                            shape = CircleShape,
+                            pressedShape = RoundedCornerShape(10.dp),
+                        ),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                     ) {
                         Icon(
@@ -4630,7 +4705,10 @@ private fun RequestedTracksCard(
 
                                 FilledTonalButton(
                                     onClick = { onUpvoteTrack(item.track.id) },
-                                    shape = RoundedCornerShape(12.dp),
+                                    shapes = ButtonDefaults.shapes(
+                                        shape = CircleShape,
+                                        pressedShape = RoundedCornerShape(10.dp),
+                                    ),
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                                     colors = if (hasUpvoted) {
                                         ButtonDefaults.filledTonalButtonColors(
@@ -4655,10 +4733,9 @@ private fun RequestedTracksCard(
                                 }
 
                                 if (isHost) {
-                                    Spacer(Modifier.width(4.dp))
                                     IconButton(
                                         onClick = { onPlayTrack(item.track.id) },
-                                        modifier = Modifier.size(36.dp)
+                                        shapes = IconButtonDefaults.shapes(),
                                     ) {
                                         Icon(
                                             painter = painterResource(R.drawable.play),
@@ -4669,7 +4746,7 @@ private fun RequestedTracksCard(
                                     }
                                     IconButton(
                                         onClick = { onRemoveTrack(item.track.id) },
-                                        modifier = Modifier.size(36.dp)
+                                        shapes = IconButtonDefaults.shapes(),
                                     ) {
                                         Icon(
                                             painter = painterResource(R.drawable.close),
@@ -4679,10 +4756,9 @@ private fun RequestedTracksCard(
                                         )
                                     }
                                 } else if (item.requesterId == selfParticipantId) {
-                                    Spacer(Modifier.width(4.dp))
                                     IconButton(
                                         onClick = { onRemoveTrack(item.track.id) },
-                                        modifier = Modifier.size(36.dp)
+                                        shapes = IconButtonDefaults.shapes(),
                                     ) {
                                         Icon(
                                             painter = painterResource(R.drawable.close),
@@ -4872,6 +4948,7 @@ private fun SearchAndRequestTrackDialog(
                     onClick = {
                         coroutineScope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
                     },
+                    shapes = IconButtonDefaults.shapes(),
                     modifier = Modifier.testTag("together_request_close_button")
                 ) {
                     Icon(

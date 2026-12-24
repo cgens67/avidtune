@@ -153,7 +153,7 @@ fun ContentSettings(
     // Share link format
     val (shareFormat, onShareFormatChange) = rememberEnumPreference(
         key = ShareLinkFormatKey,
-        defaultValue = ShareLinkFormat.AVIDTUNE
+        defaultValue = ShareLinkFormat.ASK
     )
 
     // Descriptions settings states

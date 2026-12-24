@@ -6,6 +6,9 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.util.Log
+import android.view.TextureView
+import android.view.ViewGroup
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -33,6 +36,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -54,6 +58,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -75,8 +80,10 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -87,6 +94,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -101,13 +109,34 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import coil.compose.AsyncImage
 import com.cgens67.avidtune.BuildConfig
 import com.cgens67.avidtune.LocalPlayerAwareWindowInsets
 import com.cgens67.avidtune.R
+import com.cgens67.avidtune.ui.component.AnimatedArtworkHelper
 import com.cgens67.avidtune.ui.component.LocaleManager
 import com.cgens67.avidtune.utils.TranslationHelper
 import com.cgens67.avidtune.utils.Updater
@@ -1254,11 +1283,9 @@ fun ReleasesContent(
                             elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            AsyncImage(
-                                model = imageUrl,
-                                contentDescription = null,
+                            ChangelogMediaPreview(
+                                mediaUrl = imageUrl,
                                 modifier = Modifier.fillMaxWidth(),
-                                contentScale = ContentScale.FillWidth
                             )
                             updateDescription?.let { desc ->
                                 val annotatedDesc = buildAnnotatedString {
@@ -1989,4 +2016,312 @@ private fun loadChangelogFromCache(
 fun String.extractUrls(): List<Pair<IntRange, String>> {
     val urlRegex = "(?i)\\b((?:https?://|www\\d{0,3}[.]|[a-z0-9.\\-]+[.][a-z]{2,4}/)(?:[^\\s()<>]+|\\(([^\\s()<>]+|(\\([^\\s()<>]+\\)))*\\))+(?:\\(([^\\s()<>]+|(\\([^\\s()<>]+\\)))*\\)|[^\\s`!()\\[\\]{};:'\".,<>?«»“”‘’]))".toRegex()
     return urlRegex.findAll(this).map { it.range to it.value }.toList()
+}
+
+internal fun isChangelogVideoUrl(url: String): Boolean {
+    val cleanPath = url.trim().substringBefore('?').substringBefore('#').lowercase()
+    return cleanPath.endsWith(".mp4") ||
+        cleanPath.endsWith(".m3u8") ||
+        cleanPath.endsWith(".webm") ||
+        cleanPath.endsWith(".mov") ||
+        cleanPath.endsWith(".mkv")
+}
+
+internal suspend fun fetchReleasePreviewMedia(
+    context: Context,
+    versionTag: String,
+): Pair<String?, String?> = withContext(Dispatchers.IO) {
+    val cleanTag = versionTag.trim()
+    if (cleanTag.isBlank()) return@withContext null to null
+
+    val targetLang = getEffectiveLanguage(context)
+    val normalizedLang = TranslationHelper.normalizeTargetLanguage(targetLang)
+    val isEnglish = normalizedLang.startsWith("en", ignoreCase = true)
+    val langCacheKey = if (isEnglish) "en" else normalizedLang
+
+    val tagCandidates = buildList {
+        add(cleanTag)
+        if (cleanTag.startsWith("v", ignoreCase = true)) {
+            add(cleanTag.drop(1))
+        } else {
+            add("v$cleanTag")
+        }
+    }.filter { it.isNotBlank() }.distinct()
+
+    for (tag in tagCandidates) {
+        val cached = loadChangelogFromCache(context, tag, langCacheKey)
+        if (cached != null && (!cached.image.isNullOrBlank() || !cached.description.isNullOrBlank())) {
+            return@withContext cached.image to cached.description
+        }
+    }
+
+    val httpClient = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
+        .followRedirects(true)
+        .followSslRedirects(true)
+        .build()
+
+    val fileCandidates = buildList {
+        if (!isEnglish) {
+            addAll(getLocalizedChangelogCandidates(context))
+        }
+        add("changelog.json")
+    }.distinct()
+
+    for (tag in tagCandidates) {
+        for (fileName in fileCandidates) {
+            val url = "https://github.com/cgens67/AvidTune/releases/download/$tag/$fileName"
+            val result = runCatching {
+                val request = Request.Builder()
+                    .url(url)
+                    .header("User-Agent", "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36")
+                    .build()
+                httpClient.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) return@use null
+                    val body = response.body?.string()?.takeIf { it.isNotBlank() } ?: return@use null
+                    val (sections, meta) = parseChangelogJson(body)
+                    if (sections.isNotEmpty() || !meta.first.isNullOrBlank() || !meta.second.isNullOrBlank()) {
+                        val isNative = fileName != "changelog.json" && !isEnglish
+                        val parsed = CachedChangelogData(
+                            sections = sections,
+                            image = meta.first,
+                            description = meta.second,
+                            warning = meta.third,
+                            isTranslated = false,
+                            isNativeLanguage = isNative,
+                            originalSections = sections,
+                            originalDescription = meta.second,
+                            originalWarning = meta.third,
+                        )
+                        saveChangelogToCache(context, tag, langCacheKey, parsed)
+                        meta.first to meta.second
+                    } else {
+                        null
+                    }
+                }
+            }.getOrNull()
+            if (result != null && (!result.first.isNullOrBlank() || !result.second.isNullOrBlank())) {
+                return@withContext result
+            }
+        }
+    }
+
+    null to null
+}
+
+@Composable
+internal fun ChangelogMediaPreview(
+    mediaUrl: String,
+    modifier: Modifier = Modifier,
+    maxHeight: Dp = Dp.Unspecified,
+) {
+    val trimmed = mediaUrl.trim()
+    if (trimmed.isBlank()) return
+
+    if (isChangelogVideoUrl(trimmed)) {
+        ChangelogVideoBanner(
+            videoUrl = trimmed,
+            modifier = modifier,
+            maxHeight = maxHeight,
+        )
+    } else {
+        AsyncImage(
+            model = trimmed,
+            contentDescription = null,
+            modifier = modifier
+                .fillMaxWidth()
+                .then(if (maxHeight != Dp.Unspecified) Modifier.heightIn(max = maxHeight) else Modifier),
+            contentScale = if (maxHeight != Dp.Unspecified) ContentScale.Crop else ContentScale.FillWidth,
+        )
+    }
+}
+
+@androidx.annotation.OptIn(UnstableApi::class)
+@Composable
+private fun ChangelogVideoBanner(
+    videoUrl: String,
+    modifier: Modifier = Modifier,
+    maxHeight: Dp = Dp.Unspecified,
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    var isLifecycleStarted by remember(lifecycleOwner) {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> isLifecycleStarted = true
+                Lifecycle.Event.ON_STOP -> isLifecycleStarted = false
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
+    var isVideoReady by remember(videoUrl) { mutableStateOf(false) }
+    var hasError by remember(videoUrl) { mutableStateOf(false) }
+    var videoAspect by remember(videoUrl) { mutableFloatStateOf(0f) }
+
+    if (hasError) {
+        return
+    }
+
+    val exoPlayer = remember(context) {
+        val httpFactory = OkHttpDataSource.Factory(AnimatedArtworkHelper.mediaOkHttpClient)
+        val upstreamFactory = DefaultDataSource.Factory(context, httpFactory)
+        val cacheFactory = runCatching {
+            CacheDataSource.Factory()
+                .setCache(AnimatedArtworkHelper.getOrCreateDiskCache(context))
+                .setUpstreamDataSourceFactory(upstreamFactory)
+                .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+        }.getOrDefault(upstreamFactory)
+
+        val mediaSourceFactory = DefaultMediaSourceFactory(cacheFactory)
+
+        val trackSelector = DefaultTrackSelector(context).apply {
+            setParameters(
+                buildUponParameters()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
+                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                    .setTrackTypeDisabled(C.TRACK_TYPE_METADATA, true)
+                    .setMaxVideoSize(1920, 1080)
+                    .setForceHighestSupportedBitrate(true)
+            )
+        }
+
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(2000, 8000, 500, 1500)
+            .setPrioritizeTimeOverSizeThresholds(true)
+            .build()
+
+        ExoPlayer.Builder(context)
+            .setMediaSourceFactory(mediaSourceFactory)
+            .setTrackSelector(trackSelector)
+            .setLoadControl(loadControl)
+            .setWakeMode(C.WAKE_MODE_NONE)
+            .setHandleAudioBecomingNoisy(false)
+            .build()
+            .apply {
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(C.USAGE_MEDIA)
+                        .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+                        .build(),
+                    false,
+                )
+                volume = 0f
+                repeatMode = Player.REPEAT_MODE_ONE
+                videoScalingMode = C.VIDEO_SCALING_MODE_SCALE_TO_FIT
+            }
+    }
+
+    DisposableEffect(exoPlayer) {
+        val listener = object : Player.Listener {
+            override fun onRenderedFirstFrame() {
+                val vs = exoPlayer.videoSize
+                val w = vs.width * vs.pixelWidthHeightRatio
+                if (w > 0f && vs.height > 0) {
+                    videoAspect = (w / vs.height).coerceIn(0.4f, 3f)
+                }
+                isVideoReady = true
+            }
+
+            override fun onVideoSizeChanged(videoSize: VideoSize) {
+                val w = videoSize.width * videoSize.pixelWidthHeightRatio
+                if (w > 0f && videoSize.height > 0) {
+                    videoAspect = (w / videoSize.height).coerceIn(0.4f, 3f)
+                }
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                hasError = true
+                isVideoReady = false
+            }
+        }
+        exoPlayer.addListener(listener)
+        onDispose {
+            exoPlayer.removeListener(listener)
+            exoPlayer.release()
+        }
+    }
+
+    LaunchedEffect(exoPlayer, videoUrl) {
+        try {
+            val cleanPath = videoUrl.substringBefore('?').substringBefore('#')
+            val mimeType = when {
+                cleanPath.endsWith(".m3u8", ignoreCase = true) -> MimeTypes.APPLICATION_M3U8
+                cleanPath.endsWith(".mp4", ignoreCase = true) -> MimeTypes.VIDEO_MP4
+                else -> null
+            }
+            val mediaItem = MediaItem.Builder()
+                .setUri(videoUrl)
+                .apply {
+                    if (mimeType != null) setMimeType(mimeType)
+                }
+                .build()
+
+            exoPlayer.stop()
+            isVideoReady = false
+            hasError = false
+            videoAspect = 0f
+            exoPlayer.setMediaItem(mediaItem)
+            exoPlayer.prepare()
+            exoPlayer.playWhenReady = isLifecycleStarted
+        } catch (_: Exception) {
+            hasError = true
+        }
+    }
+
+    LaunchedEffect(exoPlayer, isLifecycleStarted) {
+        exoPlayer.playWhenReady = isLifecycleStarted
+    }
+
+    val effectiveAspect = if (videoAspect > 0f) videoAspect else (16f / 9f)
+    val videoAlpha by animateFloatAsState(
+        targetValue = if (isVideoReady) 1f else 0f,
+        animationSpec = tween(durationMillis = 350),
+        label = "changelogVideoAlpha",
+    )
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .then(if (maxHeight != Dp.Unspecified) Modifier.heightIn(max = maxHeight) else Modifier)
+            .aspectRatio(effectiveAspect)
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            .clipToBounds(),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (!isVideoReady) {
+            CircularWavyProgressIndicator(
+                modifier = Modifier.size(32.dp),
+            )
+        }
+        AndroidView(
+            factory = { viewContext ->
+                TextureView(viewContext).apply {
+                    layoutParams = ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT)
+                    isOpaque = false
+                    alpha = 0f
+                    exoPlayer.setVideoTextureView(this)
+                }
+            },
+            update = { textureView ->
+                if (textureView.alpha != videoAlpha) {
+                    textureView.alpha = videoAlpha
+                }
+            },
+            onRelease = { textureView ->
+                exoPlayer.clearVideoTextureView(textureView)
+            },
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
 }

@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 
 package com.cgens67.avidtune.ui.screens.settings
 
@@ -28,8 +28,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +41,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -52,6 +56,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -280,51 +287,46 @@ fun UpdatePreferencesBottomSheet(
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
                 ) {
-                    UpdateChannel.entries.forEach { channel ->
+                    val channels = UpdateChannel.entries
+                    channels.forEachIndexed { index, channel ->
                         val selected = updateChannel == channel
                         val labelRes = when (channel) {
                             UpdateChannel.STABLE -> R.string.update_channel_stable
                             UpdateChannel.BETA -> R.string.update_channel_beta
                             UpdateChannel.BOTH -> R.string.update_channel_both
                         }
-                        Surface(
-                            onClick = {
-                                setUpdateChannel(channel)
-                                if (enableNotifications) {
-                                    UpdateNotificationManager.syncBackgroundWorker(context, true)
-                                    UpdateNotificationManager.triggerImmediateCheck(context)
+                        val connectedShapes = when (index) {
+                            0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                            channels.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                        }
+                        ToggleButton(
+                            checked = selected,
+                            onCheckedChange = { checked ->
+                                if (checked) {
+                                    setUpdateChannel(channel)
+                                    if (enableNotifications) {
+                                        UpdateNotificationManager.syncBackgroundWorker(context, true)
+                                        UpdateNotificationManager.triggerImmediateCheck(context)
+                                    }
                                 }
                             },
-                            shape = RoundedCornerShape(16.dp),
-                            color = if (selected) {
-                                MaterialTheme.colorScheme.primaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainerHigh
-                            },
+                            shapes = connectedShapes,
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = 48.dp)
+                                .semantics { role = Role.RadioButton }
                                 .testTag("update_channel_${channel.name.lowercase()}"),
                         ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
-                            ) {
-                                Text(
-                                    text = stringResource(labelRes),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
+                            Text(
+                                text = stringResource(labelRes),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
                 }
@@ -332,6 +334,10 @@ fun UpdatePreferencesBottomSheet(
 
             Spacer(modifier = Modifier.height(2.dp))
 
+            val sheetButtonShapes = ButtonDefaults.shapes(
+                shape = CircleShape,
+                pressedShape = RoundedCornerShape(14.dp),
+            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -343,7 +349,7 @@ fun UpdatePreferencesBottomSheet(
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 50.dp),
-                    shape = RoundedCornerShape(16.dp),
+                    shapes = sheetButtonShapes,
                 ) {
                     Text(stringResource(R.string.close))
                 }
@@ -371,7 +377,7 @@ fun UpdatePreferencesBottomSheet(
                         .weight(1f)
                         .heightIn(min = 50.dp)
                         .testTag("update_check_now_button"),
-                    shape = RoundedCornerShape(16.dp),
+                    shapes = sheetButtonShapes,
                 ) {
                     if (isChecking) {
                         CircularProgressIndicator(

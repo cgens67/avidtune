@@ -11,6 +11,7 @@ import com.cgens67.avidtune.R
 import com.cgens67.avidtune.db.MusicDatabase
 import com.cgens67.avidtune.db.entities.Album
 import com.cgens67.avidtune.db.entities.Artist
+import com.cgens67.avidtune.db.entities.deduplicateByName
 import com.cgens67.avidtune.db.entities.PlaylistEntity
 import com.cgens67.avidtune.db.entities.SongWithStats
 import com.cgens67.avidtune.ui.screens.PlaylistCreationState
@@ -173,10 +174,11 @@ class InsightViewModel @Inject constructor(
 
             val topSongsResult = allSongsStats.take(30)
             val topAlbumsResult = allAlbumsStats.take(5)
-            val topArtistsResult = allArtistsStats.filter { it.artist.isYouTubeArtist }.take(5)
+            val dedupedArtists = allArtistsStats.filter { it.artist.isYouTubeArtist }.deduplicateByName()
+            val topArtistsResult = dedupedArtists.take(5)
 
             val uniqueSongCount = allSongsStats.size
-            val uniqueArtistCount = allArtistsStats.size
+            val uniqueArtistCount = dedupedArtists.size
             val uniqueAlbumCount = allAlbumsStats.size
             val totalPlayTimeMs = allSongsStats.sumOf { it.timeListened ?: 0L }
 

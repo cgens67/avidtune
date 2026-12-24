@@ -15,6 +15,7 @@ import com.cgens67.avidtune.constants.QuickPicksKey
 import com.cgens67.avidtune.db.MusicDatabase
 import com.cgens67.avidtune.db.entities.Album
 import com.cgens67.avidtune.db.entities.Artist
+import com.cgens67.avidtune.db.entities.deduplicateByName
 import com.cgens67.avidtune.db.entities.LocalItem
 import com.cgens67.avidtune.db.entities.Playlist
 import com.cgens67.avidtune.db.entities.Song
@@ -92,8 +93,11 @@ class HomeViewModel @Inject constructor(
             .first().shuffled().take(10)
         val keepListeningAlbums = database.mostPlayedAlbums(fromTimeStamp, limit = 8, offset = 2)
             .first().filter { it.album.thumbnailUrl != null }.shuffled().take(5)
-        val keepListeningArtists = database.mostPlayedArtists(fromTimeStamp)
-            .first().filter { it.artist.isYouTubeArtist && it.artist.thumbnailUrl != null }
+        val keepListeningArtists = database.mostPlayedArtists(fromTimeStamp, limit = 20)
+            .first()
+            .filter { it.artist.isYouTubeArtist }
+            .deduplicateByName()
+            .filter { it.artist.thumbnailUrl != null }
             .shuffled().take(5)
         keepListening.value =
             (keepListeningSongs + keepListeningAlbums + keepListeningArtists).shuffled()
@@ -112,8 +116,9 @@ class HomeViewModel @Inject constructor(
 
         // Similar to artists
         val artistRecommendations =
-            database.mostPlayedArtists(fromTimeStamp, limit = 10).first()
+            database.mostPlayedArtists(fromTimeStamp, limit = 20).first()
                 .filter { it.artist.isYouTubeArtist }
+                .deduplicateByName()
                 .shuffled().take(3)
                 .mapNotNull {
                     val items = mutableListOf<YTItem>()

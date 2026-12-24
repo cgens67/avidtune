@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.cgens67.avidtune.together
 
 import android.graphics.Bitmap
@@ -38,9 +40,11 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -205,13 +209,17 @@ fun TogetherQrInviteSection(
                     ) {
                         TextButton(
                             onClick = { showFullQrDialog = false },
+                            shapes = ButtonDefaults.shapes(),
                             modifier = Modifier.weight(1f),
                         ) {
                             Text(stringResource(R.string.dismiss))
                         }
                         Button(
                             onClick = { buildAndShareCard() },
-                            shape = RoundedCornerShape(14.dp),
+                            shapes = ButtonDefaults.shapes(
+                                shape = CircleShape,
+                                pressedShape = RoundedCornerShape(14.dp),
+                            ),
                             modifier = Modifier
                                 .weight(1.4f)
                                 .testTag("together_share_qr_card_button"),
@@ -295,6 +303,7 @@ fun TogetherQrInviteSection(
 
                 FilledTonalIconButton(
                     onClick = { buildAndShareCard() },
+                    shapes = IconButtonDefaults.shapes(),
                     modifier = Modifier
                         .size(48.dp)
                         .testTag("together_share_qr_button"),
@@ -328,7 +337,10 @@ fun TogetherSkipVoteChip(
 ) {
     FilledTonalButton(
         onClick = onVoteSkip,
-        shape = RoundedCornerShape(12.dp),
+        shapes = ButtonDefaults.shapes(
+            shape = CircleShape,
+            pressedShape = RoundedCornerShape(12.dp),
+        ),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
         colors = if (hasVotedSkip) {
             ButtonDefaults.filledTonalButtonColors(
@@ -571,6 +583,7 @@ fun TogetherRoomChatCard(
                                     }
                                 },
                                 enabled = draft.trim().isNotEmpty(),
+                                shapes = IconButtonDefaults.shapes(),
                                 modifier = Modifier.size(48.dp).testTag("together_chat_send_button"),
                             ) {
                                 Icon(

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.cgens67.innertube.YouTube
 import com.cgens67.avidtune.constants.statToPeriod
 import com.cgens67.avidtune.db.MusicDatabase
+import com.cgens67.avidtune.db.entities.deduplicateByName
 import com.cgens67.avidtune.ui.screens.OptionStats
 import com.cgens67.avidtune.utils.reportException
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -106,7 +107,7 @@ constructor(
                                 statToPeriod(selection, t - 1)
                             },
                     ).map { artists ->
-                        artists.filter { it.artist.isYouTubeArtist }
+                        artists.filter { it.artist.isYouTubeArtist }.deduplicateByName()
                     }
             }
             .flowOn(Dispatchers.IO)

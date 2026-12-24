@@ -101,7 +101,7 @@ object ShareUtils {
     }
 
     fun buildSongShareUrl(context: Context, videoId: String, positionMs: Long? = null): String {
-        val format = context.dataStore.get(ShareLinkFormatKey).toEnum(ShareLinkFormat.AVIDTUNE)
+        val format = context.dataStore.get(ShareLinkFormatKey).toEnum(ShareLinkFormat.ASK)
         return when (format) {
             ShareLinkFormat.AVIDTUNE, ShareLinkFormat.ASK -> buildAvidTuneUrl(videoId, positionMs)
             ShareLinkFormat.YOUTUBE_MUSIC -> buildYouTubeMusicUrl(videoId, positionMs)
@@ -128,7 +128,7 @@ object ShareUtils {
         title: String? = null,
         positionMs: Long? = null,
     ) {
-        val format = context.dataStore.get(ShareLinkFormatKey).toEnum(ShareLinkFormat.AVIDTUNE)
+        val format = context.dataStore.get(ShareLinkFormatKey).toEnum(ShareLinkFormat.ASK)
 
         when (format) {
             ShareLinkFormat.AVIDTUNE -> launchShareIntent(context, buildAvidTuneUrl(videoId, positionMs))
