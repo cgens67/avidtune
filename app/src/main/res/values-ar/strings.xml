@@ -2222,9 +2222,16 @@
     <string name="crossfade_curve_entry_smoothstep">Smoothstep</string>
     <string name="crossfade_curve_preview_outgoing">Outgoing</string>
     <string name="crossfade_curve_preview_incoming">Incoming</string>
-    <string name="crossfade_together_note">Automatically paused while in a Music Together room</string>
+    <string name="crossfade_together_note">In Music Together rooms, the host controls crossfade</string>
     <string name="crossfade_curve_entry_custom">Custom</string>
     <string name="crossfade_curve_customize">Customize</string>
     <string name="crossfade_curve_mirror">Mirror</string>
     <string name="crossfade_curve_drag_hint">Drag points 1 and 2 to shape the curve</string>
+    <string name="together_host_crossfade">Host crossfade</string>
+    <string name="together_host_crossfade_active">Host crossfade enabled</string>
+    <string name="together_qr_invite_pass">Invite QR pass</string>
+    <string name="together_qr_tap_to_enlarge">Tap to enlarge or share branded card</string>
+    <string name="together_share_invite_card">Share card</string>
+    <string name="together_invite_card_hint">Scan with any camera or enter PIN in AvidTune</string>
+    <string name="together_share_invite_message">Join my AvidTune Music Together session! PIN: %1$s\n%2$s</string>
 </resources>
