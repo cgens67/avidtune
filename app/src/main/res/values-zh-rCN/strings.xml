@@ -2285,4 +2285,21 @@
     <string name="together_share_invite_card">分享卡片</string>
     <string name="together_invite_card_hint">使用任意相机扫码或在 AvidTune 中输入 PIN 码</string>
     <string name="together_share_invite_message">加入我的 AvidTune 一起听房间！PIN：%1$s\n%2$s</string>
+    <string name="app_updates">应用更新</string>
+    <string name="app_updates_subtitle">启动提示、通知提醒与更新通道</string>
+    <string name="update_bottom_sheet_title">更新可用弹窗</string>
+    <string name="update_bottom_sheet_desc">打开应用时若检测到新版本，则弹出更新提示面板</string>
+    <string name="update_notifications_title">更新通知</string>
+    <string name="update_notifications_desc">有新版本发布时在后台立即发送通知提醒</string>
+    <string name="update_channel_title">更新通道</string>
+    <string name="update_channel_stable">正式版</string>
+    <string name="update_channel_beta">测试版</string>
+    <string name="update_channel_both">全部</string>
+    <string name="update_skip_version">跳过此版本</string>
+    <string name="update_check_now">立即检查</string>
+    <string name="update_checking">检查中…</string>
+    <string name="update_up_to_date">当前已是最新版本</string>
+    <string name="update_notification_channel_name">应用更新</string>
+    <string name="update_notification_channel_desc">当 AvidTune 有新的正式版或测试版可用时提醒</string>
+    <string name="update_notification_permission_denied">需要授予通知权限才能接收更新提醒</string>
 </resources>

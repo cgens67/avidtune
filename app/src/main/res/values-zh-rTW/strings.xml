@@ -2215,4 +2215,21 @@
     <string name="together_share_invite_card">分享卡片</string>
     <string name="together_invite_card_hint">使用任意相機掃碼或在 AvidTune 中輸入 PIN 碼</string>
     <string name="together_share_invite_message">加入我的 AvidTune 一起聽房間！PIN：%1$s\n%2$s</string>
+    <string name="app_updates">應用程式更新</string>
+    <string name="app_updates_subtitle">啟動提示、通知提醒與更新通道</string>
+    <string name="update_bottom_sheet_title">更新可用面板</string>
+    <string name="update_bottom_sheet_desc">開啟應用程式時若偵測到新版本，則顯示更新提示面板</string>
+    <string name="update_notifications_title">更新通知</string>
+    <string name="update_notifications_desc">有新版本發布時在背景立即傳送通知提醒</string>
+    <string name="update_channel_title">更新通道</string>
+    <string name="update_channel_stable">正式版</string>
+    <string name="update_channel_beta">測試版</string>
+    <string name="update_channel_both">全部</string>
+    <string name="update_skip_version">略過此版本</string>
+    <string name="update_check_now">立即檢查</string>
+    <string name="update_checking">檢查中…</string>
+    <string name="update_up_to_date">目前已是最新版本</string>
+    <string name="update_notification_channel_name">應用程式更新</string>
+    <string name="update_notification_channel_desc">當 AvidTune 有新的正式版或測試版可用時提醒</string>
+    <string name="update_notification_permission_denied">需要授予通知權限才能接收更新提醒</string>
 </resources>

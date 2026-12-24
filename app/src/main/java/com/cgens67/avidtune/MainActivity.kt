@@ -312,6 +312,7 @@ class MainActivity : ComponentActivity() {
 
     private var latestVersionName by mutableStateOf(BuildConfig.VERSION_NAME)
     private var pendingTogetherLink by mutableStateOf<String?>(null)
+    private var pendingUpdateFromNotification by mutableStateOf<com.cgens67.avidtune.utils.AvailableUpdate?>(null)
 
     override fun onStart() {
         super.onStart()
@@ -415,13 +416,63 @@ class MainActivity : ComponentActivity() {
         intent?.let {
             handlevideoIdIntent(it)
             handleExportSheetIntent(it)
+            handleUpdateNotificationIntent(it)
         }
 
         setContent {
+            val enableUpdateBottomSheet by rememberPreference(
+                com.cgens67.avidtune.constants.EnableUpdateBottomSheetKey,
+                defaultValue = true,
+            )
+            val enableUpdateNotifications by rememberPreference(
+                com.cgens67.avidtune.constants.EnableUpdateNotificationsKey,
+                defaultValue = false,
+            )
+            val updateChannel by rememberEnumPreference(
+                com.cgens67.avidtune.constants.UpdateChannelKey,
+                defaultValue = com.cgens67.avidtune.constants.UpdateChannel.STABLE,
+            )
+            var startupUpdateToShow by remember { mutableStateOf<com.cgens67.avidtune.utils.AvailableUpdate?>(null) }
+            var checkedStartupUpdate by rememberSaveable { mutableStateOf(false) }
+
+            LaunchedEffect(enableUpdateNotifications) {
+                com.cgens67.avidtune.utils.UpdateNotificationManager.syncBackgroundWorker(
+                    this@MainActivity,
+                    enableUpdateNotifications,
+                )
+            }
+
             LaunchedEffect(Unit) {
                 if (System.currentTimeMillis() - Updater.lastCheckTime > 86400000L) {
                     Updater.getLatestVersionName().onSuccess {
                         latestVersionName = it
+                    }
+                }
+            }
+
+            LaunchedEffect(checkedStartupUpdate, updateChannel) {
+                if (!checkedStartupUpdate) {
+                    checkedStartupUpdate = true
+                    val found = withContext(Dispatchers.IO) {
+                        com.cgens67.avidtune.utils.UpdateNotificationManager.checkForAvailableUpdate(
+                            channel = updateChannel,
+                            currentVersion = BuildConfig.VERSION_NAME,
+                        )
+                    }
+                    if (found != null) {
+                        if (!found.isBeta) {
+                            latestVersionName = found.version
+                        }
+                        com.cgens67.avidtune.utils.UpdateNotificationManager.notifyIfNeeded(
+                            this@MainActivity,
+                            found,
+                        )
+                        val prefs = withContext(Dispatchers.IO) { this@MainActivity.dataStore.data.first() }
+                        val sheetEnabled = prefs[com.cgens67.avidtune.constants.EnableUpdateBottomSheetKey] ?: true
+                        val dismissedVersion = prefs[com.cgens67.avidtune.constants.DismissedUpdateVersionKey].orEmpty()
+                        if (sheetEnabled && found.version != dismissedVersion && pendingUpdateFromNotification == null) {
+                            startupUpdateToShow = found
+                        }
                     }
                 }
             }
@@ -1779,6 +1830,31 @@ class MainActivity : ComponentActivity() {
 
                                 AudioExportSheetHost(audioExportManager = audioExportManager)
 
+                                val activeUpdatePrompt = pendingUpdateFromNotification ?: startupUpdateToShow
+                                if (activeUpdatePrompt != null) {
+                                    val isFromNotification = pendingUpdateFromNotification != null
+                                    com.cgens67.avidtune.ui.screens.settings.UpdateDownloadDialog(
+                                        latestVersion = activeUpdatePrompt.version,
+                                        isBeta = activeUpdatePrompt.isBeta,
+                                        onSkipVersion = if (!isFromNotification) {
+                                            {
+                                                lifecycleScope.launch {
+                                                    this@MainActivity.dataStore.edit { settings ->
+                                                        settings[com.cgens67.avidtune.constants.DismissedUpdateVersionKey] =
+                                                            activeUpdatePrompt.version
+                                                    }
+                                                }
+                                            }
+                                        } else {
+                                            null
+                                        },
+                                        onDismiss = {
+                                            pendingUpdateFromNotification = null
+                                            startupUpdateToShow = null
+                                        },
+                                    )
+                                }
+
                                 sharedSong?.let { song ->
                                     playerConnection?.let {
                                         Dialog(
@@ -1974,6 +2050,23 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         handlevideoIdIntent(intent)
         handleExportSheetIntent(intent)
+        handleUpdateNotificationIntent(intent)
+    }
+
+    private fun handleUpdateNotificationIntent(intent: Intent) {
+        val version = intent.getStringExtra(
+            com.cgens67.avidtune.utils.UpdateNotificationManager.EXTRA_OPEN_UPDATE_VERSION
+        )?.takeIf { it.isNotBlank() } ?: return
+        val isBeta = intent.getBooleanExtra(
+            com.cgens67.avidtune.utils.UpdateNotificationManager.EXTRA_OPEN_UPDATE_IS_BETA,
+            false,
+        )
+        pendingUpdateFromNotification = com.cgens67.avidtune.utils.AvailableUpdate(
+            version = version,
+            isBeta = isBeta,
+        )
+        intent.removeExtra(com.cgens67.avidtune.utils.UpdateNotificationManager.EXTRA_OPEN_UPDATE_VERSION)
+        intent.removeExtra(com.cgens67.avidtune.utils.UpdateNotificationManager.EXTRA_OPEN_UPDATE_IS_BETA)
     }
 
     private fun handleExportSheetIntent(intent: Intent) {
@@ -2153,18 +2246,8 @@ private fun openNotificationSettings(context: Context) {
 suspend fun checkForUpdates(): String? =
     com.cgens67.avidtune.utils.Updater.fetchLatestReleaseTag(includePrerelease = false)
 
-fun isNewerVersion(remoteVersion: String, currentVersion: String): Boolean {
-    val remote = remoteVersion.removePrefix("v").split(".").map { it.toIntOrNull() ?: 0 }
-    val current = currentVersion.removePrefix("v").split(".").map { it.toIntOrNull() ?: 0 }
-
-    for (i in 0 until maxOf(remote.size, current.size)) {
-        val r = remote.getOrNull(i) ?: 0
-        val c = current.getOrNull(i) ?: 0
-        if (r > c) return true
-        if (r < c) return false
-    }
-    return false
-}
+fun isNewerVersion(remoteVersion: String, currentVersion: String): Boolean =
+    com.cgens67.avidtune.utils.UpdateNotificationManager.isNewerVersion(remoteVersion, currentVersion)
 
 @Composable
 fun ProfileIconWithUpdateBadge(
@@ -2175,6 +2258,10 @@ fun ProfileIconWithUpdateBadge(
     val context = LocalContext.current
     val avatarManager = remember { AvatarPreferenceManager(context) }
     val currentSelection by avatarManager.getAvatarSelection.collectAsState(initial = AvatarSelection.Default)
+    val updateChannel by rememberEnumPreference(
+        com.cgens67.avidtune.constants.UpdateChannelKey,
+        defaultValue = com.cgens67.avidtune.constants.UpdateChannel.STABLE,
+    )
     var showUpdateBadge by remember { mutableStateOf(false) }
     val updatedOnClick = rememberUpdatedState(onProfileClick)
 
@@ -2186,10 +2273,15 @@ fun ProfileIconWithUpdateBadge(
         label = "press_scale"
     )
 
-    LaunchedEffect(currentVersion) {
+    LaunchedEffect(currentVersion, updateChannel) {
         try {
-            val latestVersion = withContext(Dispatchers.IO) { checkForUpdates() }
-            showUpdateBadge = latestVersion?.let { isNewerVersion(it, currentVersion) } ?: false
+            val found = withContext(Dispatchers.IO) {
+                com.cgens67.avidtune.utils.UpdateNotificationManager.checkForAvailableUpdate(
+                    channel = updateChannel,
+                    currentVersion = currentVersion,
+                )
+            }
+            showUpdateBadge = found != null
         } catch (e: Exception) {
             Timber.tag("ProfileIcon").e("Error checking for updates: ${e.message}")
         }

@@ -225,11 +225,14 @@ fun ColumnScope.AlbumMenu(
     }
 
     if (showSelectArtistDialog) {
+        val selectableArtists = album.artists
+            .filterNot { isVariousArtistsName(it.name, variousArtistsLabel) }
+            .ifEmpty { album.artists }
         ListDialog(
             onDismiss = { showSelectArtistDialog = false },
         ) {
             items(
-                items = album.artists,
+                items = selectableArtists,
                 key = { it.id },
             ) { artist ->
                 Row(

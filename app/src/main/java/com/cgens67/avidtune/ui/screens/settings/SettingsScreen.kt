@@ -326,12 +326,18 @@ fun SettingsScreen(
 
     var showUpdateDialog by remember { mutableStateOf(false) }
     var showBetaUpdateDialog by remember { mutableStateOf(false) }
+    var showUpdateSettingsSheet by remember { mutableStateOf(false) }
 
     var hasUpdate by remember { mutableStateOf(false) }
     var fetchedLatestVersion by remember { mutableStateOf(BuildConfig.VERSION_NAME) }
 
     var hasBetaUpdate by remember { mutableStateOf(false) }
     var fetchedLatestBetaVersion by remember { mutableStateOf(BuildConfig.VERSION_NAME) }
+
+    val (updateChannel, _) = com.cgens67.avidtune.utils.rememberEnumPreference(
+        com.cgens67.avidtune.constants.UpdateChannelKey,
+        defaultValue = com.cgens67.avidtune.constants.UpdateChannel.STABLE,
+    )
 
     var showTogetherScreen by remember { mutableStateOf(false) }
 
@@ -344,18 +350,27 @@ fun SettingsScreen(
         return
     }
 
-    LaunchedEffect(Unit) {
-        val newVersion = checkForUpdates()
-        if (newVersion != null && isNewerVersion(newVersion, BuildConfig.VERSION_NAME)) {
-            hasUpdate = true
-            fetchedLatestVersion = newVersion
+    LaunchedEffect(updateChannel) {
+        hasUpdate = false
+        hasBetaUpdate = false
+        if (updateChannel == com.cgens67.avidtune.constants.UpdateChannel.STABLE ||
+            updateChannel == com.cgens67.avidtune.constants.UpdateChannel.BOTH
+        ) {
+            val newVersion = checkForUpdates()
+            if (newVersion != null && isNewerVersion(newVersion, BuildConfig.VERSION_NAME)) {
+                hasUpdate = true
+                fetchedLatestVersion = newVersion
+            }
         }
-        
-        val newBetaVersion = checkForBetaUpdates()
-        if (newBetaVersion != null && isNewerVersion(newBetaVersion, BuildConfig.VERSION_NAME)) {
-            if (newVersion == null || isNewerVersion(newBetaVersion, newVersion)) {
-                hasBetaUpdate = true
-                fetchedLatestBetaVersion = newBetaVersion
+        if (updateChannel == com.cgens67.avidtune.constants.UpdateChannel.BETA ||
+            updateChannel == com.cgens67.avidtune.constants.UpdateChannel.BOTH
+        ) {
+            val newBetaVersion = checkForBetaUpdates()
+            if (newBetaVersion != null && isNewerVersion(newBetaVersion, BuildConfig.VERSION_NAME)) {
+                if (!hasUpdate || isNewerVersion(newBetaVersion, fetchedLatestVersion)) {
+                    hasBetaUpdate = true
+                    fetchedLatestBetaVersion = newBetaVersion
+                }
             }
         }
     }
@@ -450,6 +465,7 @@ fun SettingsScreen(
         navController = navController,
         resetSearch = resetSearch,
         onChangelogClick = { navController.navigate("settings/changelog") },
+        onUpdateSettingsClick = { showUpdateSettingsSheet = true },
         hasUnreadNews = hasUnreadNews,
         isDownloadHappening = isDownloadHappening,
     )
@@ -623,6 +639,23 @@ fun SettingsScreen(
             onDismiss = { showBetaUpdateDialog = false }
         )
     }
+
+    if (showUpdateSettingsSheet) {
+        UpdatePreferencesBottomSheet(
+            onDismiss = { showUpdateSettingsSheet = false },
+            onUpdateFound = { update ->
+                if (update.isBeta) {
+                    fetchedLatestBetaVersion = update.version
+                    hasBetaUpdate = true
+                    showBetaUpdateDialog = true
+                } else {
+                    fetchedLatestVersion = update.version
+                    hasUpdate = true
+                    showUpdateDialog = true
+                }
+            },
+        )
+    }
 }
 
 // --- BUILDER FUNCTIONS ---
@@ -691,6 +724,7 @@ private fun buildSettingsGroups(
     navController: NavController,
     resetSearch: () -> Unit,
     onChangelogClick: () -> Unit,
+    onUpdateSettingsClick: () -> Unit,
     hasUnreadNews: Boolean,
     isDownloadHappening: Boolean = false,
 ): List<SettingsGroup> {
@@ -804,6 +838,14 @@ private fun buildSettingsGroups(
                     accentColor = MaterialTheme.colorScheme.error,
                     keywords = listOf("debug", "error", "logs", "crash", "exception", "trace", "stacktrace"),
                     onClick = { resetSearch(); navController.navigate("settings/logs") }
+                ),
+                SettingsItem(
+                    icon = painterResource(R.drawable.update),
+                    title = stringResource(R.string.app_updates),
+                    subtitle = stringResource(R.string.app_updates_subtitle),
+                    accentColor = MaterialTheme.colorScheme.primary,
+                    keywords = listOf("update", "updates", "beta", "stable", "notification", "notify", "sheet", "version"),
+                    onClick = { resetSearch(); onUpdateSettingsClick() }
                 ),
                 SettingsItem(
                     icon = painterResource(R.drawable.info),
@@ -2447,35 +2489,14 @@ suspend fun checkForUpdates(): String? =
 suspend fun checkForBetaUpdates(): String? =
     com.cgens67.avidtune.utils.Updater.fetchLatestReleaseTag(includePrerelease = true)
 
-fun isNewerVersion(remoteVersion: String, currentVersion: String): Boolean {
-    val cleanRemote = remoteVersion.removePrefix("v").substringBefore("-")
-    val cleanCurrent = currentVersion.removePrefix("v").substringBefore("-")
-    val remote = cleanRemote.split(".").map { it.toIntOrNull() ?: 0 }
-    val current = cleanCurrent.split(".").map { it.toIntOrNull() ?: 0 }
-
-    for (i in 0 until maxOf(remote.size, current.size)) {
-        val r = remote.getOrNull(i) ?: 0
-        val c = current.getOrNull(i) ?: 0
-        if (r > c) return true
-        if (r < c) return false
-    }
-
-    val remoteTag = remoteVersion.substringAfter("-", "")
-    val currentTag = currentVersion.substringAfter("-", "")
-
-    if (remoteTag.isEmpty() && currentTag.isNotEmpty()) return true
-    if (remoteTag.isNotEmpty() && currentTag.isEmpty()) return false
-    if (remoteTag.isNotEmpty() && currentTag.isNotEmpty()) {
-        return remoteTag > currentTag
-    }
-
-    return false
-}
+fun isNewerVersion(remoteVersion: String, currentVersion: String): Boolean =
+    com.cgens67.avidtune.utils.UpdateNotificationManager.isNewerVersion(remoteVersion, currentVersion)
 
 @Composable
 fun UpdateDownloadDialog(
     latestVersion: String,
     isBeta: Boolean = false,
+    onSkipVersion: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -2640,6 +2661,21 @@ fun UpdateDownloadDialog(
                                     )
                                 ) {
                                     Text(stringResource(R.string.download))
+                                }
+                            }
+                            if (onSkipVersion != null) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                TextButton(
+                                    onClick = {
+                                        downloadScope.launch {
+                                            sheetState.hide()
+                                        }.invokeOnCompletion {
+                                            onSkipVersion()
+                                            onDismiss()
+                                        }
+                                    },
+                                ) {
+                                    Text(stringResource(R.string.update_skip_version))
                                 }
                             }
                         }

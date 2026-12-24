@@ -352,6 +352,19 @@ val DisableScreenshotKey = booleanPreferencesKey("disableScreenshot")
 val LastSeenVersionCodeKey = intPreferencesKey("last_seen_version_code")
 val NewsLastReadTimestampKey = longPreferencesKey("news_last_read_timestamp")
 
+// App Update Preferences
+val UpdateChannelKey = stringPreferencesKey("updateChannel")
+val EnableUpdateBottomSheetKey = booleanPreferencesKey("enableUpdateBottomSheet")
+val EnableUpdateNotificationsKey = booleanPreferencesKey("enableUpdateNotifications")
+val LastNotifiedUpdateVersionKey = stringPreferencesKey("lastNotifiedUpdateVersion")
+val DismissedUpdateVersionKey = stringPreferencesKey("dismissedUpdateVersion")
+
+enum class UpdateChannel {
+    STABLE,
+    BETA,
+    BOTH,
+}
+
 val DiscordTokenKey = stringPreferencesKey("discordToken")
 val DiscordInfoDismissedKey = booleanPreferencesKey("discordInfoDismissed")
 val DiscordUsernameKey = stringPreferencesKey("discordUsername")

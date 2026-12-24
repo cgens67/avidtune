@@ -172,6 +172,62 @@ class NewsRepository @Inject constructor() {
         }.bodyAsText()
     }
 
+    private val _isTranslationEnabled = MutableStateFlow(false)
+    val isTranslationEnabled: StateFlow<Boolean> = _isTranslationEnabled.asStateFlow()
+
+    private val _translatedTitles = MutableStateFlow<Map<String, String>>(emptyMap())
+    val translatedTitles: StateFlow<Map<String, String>> = _translatedTitles.asStateFlow()
+
+    private val _translatedDescriptions = MutableStateFlow<Map<String, String>>(emptyMap())
+    val translatedDescriptions: StateFlow<Map<String, String>> = _translatedDescriptions.asStateFlow()
+
+    private val _translatedBodies = MutableStateFlow<Map<String, String>>(emptyMap())
+    val translatedBodies: StateFlow<Map<String, String>> = _translatedBodies.asStateFlow()
+
+    @Volatile private var cachedTargetLang: String? = null
+
+    fun ensureTranslationLanguage(targetLang: String) {
+        if (cachedTargetLang != targetLang) {
+            cachedTargetLang = targetLang
+            _translatedTitles.value = emptyMap()
+            _translatedDescriptions.value = emptyMap()
+            _translatedBodies.value = emptyMap()
+        }
+    }
+
+    fun setTranslationEnabled(enabled: Boolean) {
+        _isTranslationEnabled.value = enabled
+    }
+
+    fun putListTranslations(
+        targetLang: String,
+        titles: Map<String, String>,
+        descriptions: Map<String, String>,
+    ) {
+        ensureTranslationLanguage(targetLang)
+        if (titles.isNotEmpty()) {
+            _translatedTitles.update { it + titles }
+        }
+        if (descriptions.isNotEmpty()) {
+            _translatedDescriptions.update { it + descriptions }
+        }
+    }
+
+    fun putArticleTranslation(
+        targetLang: String,
+        key: String,
+        title: String?,
+        body: String,
+    ) {
+        ensureTranslationLanguage(targetLang)
+        if (!title.isNullOrBlank()) {
+            _translatedTitles.update { it + (key to title) }
+        }
+        if (body.isNotBlank()) {
+            _translatedBodies.update { it + (key to body) }
+        }
+    }
+
     fun getCachedItem(id: String): NewsItem? = metadataCache?.find { it.id == id }
 
     private companion object {
@@ -249,6 +305,70 @@ class NewsViewModel @Inject constructor(
         }
     }
 
+    val isTranslationEnabled: StateFlow<Boolean> = repository.isTranslationEnabled
+    val translatedTitles: StateFlow<Map<String, String>> = repository.translatedTitles
+    val translatedDescriptions: StateFlow<Map<String, String>> = repository.translatedDescriptions
+
+    private val _isTranslating = MutableStateFlow(false)
+    val isTranslating: StateFlow<Boolean> = _isTranslating.asStateFlow()
+
+    private val _translationFailed = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val translationFailed: SharedFlow<Unit> = _translationFailed.asSharedFlow()
+
+    private val translatingKeys = mutableSetOf<String>()
+
+    fun setTranslationEnabled(enabled: Boolean) {
+        repository.setTranslationEnabled(enabled)
+    }
+
+    fun translateItems(items: List<NewsItem>, enableWhenDone: Boolean = false) {
+        if (items.isEmpty()) return
+        val targetLang = TranslationHelper.getDefaultTargetLanguage()
+        repository.ensureTranslationLanguage(targetLang)
+        val cachedTitles = repository.translatedTitles.value
+        val missing = items.filter {
+            !cachedTitles.containsKey(it.stableKey) && translatingKeys.add(it.stableKey)
+        }
+        if (missing.isEmpty()) {
+            if (enableWhenDone && items.any { cachedTitles.containsKey(it.stableKey) }) {
+                repository.setTranslationEnabled(true)
+            }
+            return
+        }
+        viewModelScope.launch {
+            _isTranslating.value = true
+            try {
+                val newTitles = mutableMapOf<String, String>()
+                val newDescs = mutableMapOf<String, String>()
+                var anySuccess = false
+                for (news in missing) {
+                    val tTitle = TranslationHelper.translate(news.title, targetLang)
+                    if (!tTitle.isNullOrBlank()) {
+                        newTitles[news.stableKey] = tTitle
+                        anySuccess = true
+                    }
+                    if (news.description.isNotBlank()) {
+                        val tDesc = TranslationHelper.translate(news.description, targetLang)
+                        if (!tDesc.isNullOrBlank()) {
+                            newDescs[news.stableKey] = tDesc
+                        }
+                    }
+                }
+                if (anySuccess) {
+                    repository.putListTranslations(targetLang, newTitles, newDescs)
+                    if (enableWhenDone) {
+                        repository.setTranslationEnabled(true)
+                    }
+                } else if (enableWhenDone) {
+                    _translationFailed.tryEmit(Unit)
+                }
+            } finally {
+                translatingKeys.removeAll(missing.map { it.stableKey }.toSet())
+                _isTranslating.value = translatingKeys.isNotEmpty()
+            }
+        }
+    }
+
     fun markAllRead() {
         val latest = _rawItems.value.maxOfOrNull { it.timestamp } ?: return
         viewModelScope.launch {
@@ -273,8 +393,19 @@ class ViewNewsViewModel @Inject constructor(
 ) : ViewModel() {
     val newsId: String = savedStateHandle.get<String>("newsId") ?: ""
     val newsItem: NewsItem? = repository.getCachedItem(newsId)
+    val articleKey: String = newsItem?.stableKey ?: newsId
     private val _contentState = MutableStateFlow<ViewNewsUiState>(ViewNewsUiState.Loading)
     val contentState: StateFlow<ViewNewsUiState> = _contentState.asStateFlow()
+
+    val isTranslationEnabled: StateFlow<Boolean> = repository.isTranslationEnabled
+    val translatedTitles: StateFlow<Map<String, String>> = repository.translatedTitles
+    val translatedBodies: StateFlow<Map<String, String>> = repository.translatedBodies
+
+    private val _isTranslating = MutableStateFlow(false)
+    val isTranslating: StateFlow<Boolean> = _isTranslating.asStateFlow()
+
+    private val _translationFailed = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val translationFailed: SharedFlow<Unit> = _translationFailed.asSharedFlow()
 
     init { loadContent() }
 
@@ -284,6 +415,39 @@ class ViewNewsViewModel @Inject constructor(
             runCatching { repository.fetchNewsContent(newsId) }
                 .onSuccess { _contentState.value = ViewNewsUiState.Success(it) }
                 .onFailure { _contentState.value = ViewNewsUiState.Error(it.message ?: context.getString(R.string.error_unknown)) }
+        }
+    }
+
+    fun setTranslationEnabled(enabled: Boolean) {
+        repository.setTranslationEnabled(enabled)
+    }
+
+    fun translateArticle(rawBody: String, enableWhenDone: Boolean = false) {
+        if (rawBody.isBlank() || _isTranslating.value) return
+        val targetLang = TranslationHelper.getDefaultTargetLanguage()
+        repository.ensureTranslationLanguage(targetLang)
+        if (!repository.translatedBodies.value[articleKey].isNullOrBlank()) {
+            if (enableWhenDone) repository.setTranslationEnabled(true)
+            return
+        }
+        viewModelScope.launch {
+            _isTranslating.value = true
+            try {
+                val existingTitle = repository.translatedTitles.value[articleKey]
+                val newTitle = existingTitle?.takeIf { it.isNotBlank() }
+                    ?: newsItem?.title?.takeIf { it.isNotBlank() }?.let {
+                        TranslationHelper.translate(it, targetLang)
+                    }
+                val newBody = TranslationHelper.translate(rawBody, targetLang)
+                if (!newBody.isNullOrBlank()) {
+                    repository.putArticleTranslation(targetLang, articleKey, newTitle, newBody)
+                    if (enableWhenDone) repository.setTranslationEnabled(true)
+                } else if (enableWhenDone) {
+                    _translationFailed.tryEmit(Unit)
+                }
+            } finally {
+                _isTranslating.value = false
+            }
         }
     }
 }
@@ -353,51 +517,30 @@ fun NewsScreen(
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val focusRequester = remember { FocusRequester() }
     val context = LocalContext.current
-    val coroutineScope = rememberCoroutineScope()
-    var isTranslated by rememberSaveable { mutableStateOf(false) }
-    var isTranslating by remember { mutableStateOf(false) }
-    var translatedTitles by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    var translatedDescriptions by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    val isTranslated by viewModel.isTranslationEnabled.collectAsState()
+    val isTranslating by viewModel.isTranslating.collectAsState()
+    val translatedTitles by viewModel.translatedTitles.collectAsState()
+    val translatedDescriptions by viewModel.translatedDescriptions.collectAsState()
     val failedText = stringResource(R.string.translation_failed)
+
+    LaunchedEffect(Unit) {
+        viewModel.translationFailed.collect {
+            android.widget.Toast.makeText(context, failedText, android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    LaunchedEffect(isTranslated, uiState) {
+        if (isTranslated && uiState is NewsUiState.Success) {
+            viewModel.translateItems((uiState as NewsUiState.Success).items, enableWhenDone = false)
+        }
+    }
 
     val toggleListTranslation: () -> Unit = {
         if (isTranslated) {
-            isTranslated = false
+            viewModel.setTranslationEnabled(false)
         } else {
             val itemsToTranslate = (uiState as? NewsUiState.Success)?.items.orEmpty()
-            val missing = itemsToTranslate.filter { !translatedTitles.containsKey(it.stableKey) }
-            if (missing.isEmpty()) {
-                isTranslated = true
-            } else {
-                isTranslating = true
-                coroutineScope.launch {
-                    val targetLang = TranslationHelper.getDefaultTargetLanguage()
-                    val newTitles = translatedTitles.toMutableMap()
-                    val newDescs = translatedDescriptions.toMutableMap()
-                    var anySuccess = false
-                    for (news in missing) {
-                        val tTitle = TranslationHelper.translate(news.title, targetLang)
-                        if (!tTitle.isNullOrBlank()) {
-                            newTitles[news.stableKey] = tTitle
-                            anySuccess = true
-                        }
-                        if (news.description.isNotBlank()) {
-                            val tDesc = TranslationHelper.translate(news.description, targetLang)
-                            if (!tDesc.isNullOrBlank()) {
-                                newDescs[news.stableKey] = tDesc
-                            }
-                        }
-                    }
-                    translatedTitles = newTitles
-                    translatedDescriptions = newDescs
-                    isTranslating = false
-                    if (anySuccess) {
-                        isTranslated = true
-                    } else {
-                        android.widget.Toast.makeText(context, failedText, android.widget.Toast.LENGTH_SHORT).show()
-                    }
-                }
-            }
+            viewModel.translateItems(itemsToTranslate, enableWhenDone = true)
         }
     }
 
@@ -961,39 +1104,34 @@ fun ViewNewsScreen(
     val headerHeight = if (isLandscape) 200.dp else 350.dp
     val horizontalContentPadding = if (isLandscape) 64.dp else 24.dp
     val context = LocalContext.current
-    val coroutineScope = rememberCoroutineScope()
-    var isTranslated by rememberSaveable { mutableStateOf(false) }
-    var isTranslating by remember { mutableStateOf(false) }
-    var translatedTitle by remember { mutableStateOf<String?>(null) }
-    var translatedBody by remember { mutableStateOf<String?>(null) }
+    val isTranslated by viewModel.isTranslationEnabled.collectAsState()
+    val isTranslating by viewModel.isTranslating.collectAsState()
+    val translatedTitles by viewModel.translatedTitles.collectAsState()
+    val translatedBodies by viewModel.translatedBodies.collectAsState()
+    val translatedTitle = translatedTitles[viewModel.articleKey]
+    val translatedBody = translatedBodies[viewModel.articleKey]
     val failedText = stringResource(R.string.translation_failed)
+
+    LaunchedEffect(Unit) {
+        viewModel.translationFailed.collect {
+            android.widget.Toast.makeText(context, failedText, android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    LaunchedEffect(isTranslated, contentState) {
+        val rawBody = (contentState as? ViewNewsUiState.Success)?.content
+        if (isTranslated && !rawBody.isNullOrBlank() && translatedBody.isNullOrBlank()) {
+            viewModel.translateArticle(rawBody, enableWhenDone = false)
+        }
+    }
 
     val toggleArticleTranslation: () -> Unit = {
         if (isTranslated) {
-            isTranslated = false
+            viewModel.setTranslationEnabled(false)
         } else {
             val rawBody = (contentState as? ViewNewsUiState.Success)?.content
             if (!rawBody.isNullOrBlank()) {
-                if (!translatedBody.isNullOrBlank()) {
-                    isTranslated = true
-                } else {
-                    isTranslating = true
-                    coroutineScope.launch {
-                        val targetLang = TranslationHelper.getDefaultTargetLanguage()
-                        val newTitle = newsItem?.title?.takeIf { it.isNotBlank() }?.let {
-                            TranslationHelper.translate(it, targetLang)
-                        }
-                        val newBody = TranslationHelper.translate(rawBody, targetLang)
-                        isTranslating = false
-                        if (!newBody.isNullOrBlank()) {
-                            translatedTitle = newTitle
-                            translatedBody = newBody
-                            isTranslated = true
-                        } else {
-                            android.widget.Toast.makeText(context, failedText, android.widget.Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                }
+                viewModel.translateArticle(rawBody, enableWhenDone = true)
             }
         }
     }

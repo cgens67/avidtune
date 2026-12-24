@@ -219,27 +219,71 @@ fun ColumnScope.YouTubeAlbumMenu(
         resolveDominantAlbumTrackArtist(albumTrackArtists, albumSongs.size)
     }
 
+    val itemListedArtists = albumItem.artists.orEmpty().map { it.name to it.id }
+    val fetchedListedArtists = album?.artists.orEmpty().map { it.name to it.id }
+    val itemNonVarious = itemListedArtists.filterNot { isVariousArtistsName(it.first, variousArtistsLabel) }
+    val fetchedNonVarious = fetchedListedArtists.filterNot { isVariousArtistsName(it.first, variousArtistsLabel) }
+    val rawListedArtists = itemListedArtists.ifEmpty { fetchedListedArtists }
+    val nonVariousListed = when {
+        fetchedNonVarious.size > itemNonVarious.size -> fetchedNonVarious.map { (name, id) ->
+            val resolvedId = id.takeIf { it.isNotBlank() }
+                ?: itemNonVarious.firstOrNull { it.first.equals(name, ignoreCase = true) }?.second?.takeIf { it.isNotBlank() }
+                ?: albumTrackArtists.firstOrNull { it.name.equals(name, ignoreCase = true) }?.id?.takeIf { it.isNotBlank() }
+            name to resolvedId
+        }
+        itemNonVarious.isNotEmpty() -> itemNonVarious.map { (name, id) ->
+            val resolvedId = id?.takeIf { it.isNotBlank() }
+                ?: fetchedNonVarious.firstOrNull { it.first.equals(name, ignoreCase = true) }?.second?.takeIf { it.isNotBlank() }
+                ?: albumTrackArtists.firstOrNull { it.name.equals(name, ignoreCase = true) }?.id?.takeIf { it.isNotBlank() }
+            name to resolvedId
+        }
+        else -> emptyList()
+    }
+    val fallbackPair = if (
+        !fallbackArtistName.isNullOrBlank() &&
+        !isVariousArtistsName(fallbackArtistName, variousArtistsLabel)
+    ) {
+        val resolvedFallbackId = fallbackArtistId?.takeIf { it.isNotBlank() }
+            ?: nonVariousListed.firstOrNull { it.first.equals(fallbackArtistName, ignoreCase = true) }?.second?.takeIf { it.isNotBlank() }
+            ?: albumTrackArtists.firstOrNull { it.name.equals(fallbackArtistName, ignoreCase = true) }?.id?.takeIf { it.isNotBlank() }
+        fallbackArtistName to resolvedFallbackId
+    } else {
+        null
+    }
+    val effectiveArtists = when {
+        nonVariousListed.isNotEmpty() -> nonVariousListed
+        fallbackPair != null -> listOf(fallbackPair)
+        dominantTrackArtist != null -> listOf(dominantTrackArtist.name to dominantTrackArtist.id)
+        else -> emptyList()
+    }
+
     if (showSelectArtistDialog) {
+        val selectableArtists = effectiveArtists.ifEmpty {
+            album?.artists.orEmpty().map { it.name to it.id }
+        }
         ListDialog(
             onDismiss = { showSelectArtistDialog = false },
         ) {
             items(
-                items = album?.artists.orEmpty(),
-                key = { it.id },
-            ) { artist ->
+                items = selectableArtists,
+                key = { (name, id) -> id?.takeIf { it.isNotBlank() } ?: "name:$name" },
+            ) { (artistName, artistId) ->
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier =
                         Modifier
                             .height(ListItemHeight)
                             .clickable {
-                                if (isVariousArtistsName(artist.name, variousArtistsLabel)) {
+                                if (isVariousArtistsName(artistName, variousArtistsLabel)) {
                                     showSelectArtistDialog = false
                                     showAlbumArtistsDialog = true
-                                } else {
-                                    navController.navigate("artist/${artist.id}")
+                                } else if (!artistId.isNullOrBlank()) {
+                                    navController.navigate("artist/$artistId")
                                     showSelectArtistDialog = false
                                     onDismiss()
+                                } else {
+                                    showSelectArtistDialog = false
+                                    showAlbumArtistsDialog = true
                                 }
                             }
                             .padding(horizontal = 12.dp),
@@ -253,7 +297,7 @@ fun ColumnScope.YouTubeAlbumMenu(
                                 .padding(horizontal = 24.dp),
                     ) {
                         Text(
-                            text = artist.name,
+                            text = artistName,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -375,27 +419,6 @@ fun ColumnScope.YouTubeAlbumMenu(
         }
 
         // Grupo: Ver artista
-        val rawListedArtists = albumItem.artists.orEmpty()
-            .map { it.name to it.id }
-            .ifEmpty { album?.artists.orEmpty().map { it.name to it.id } }
-        val nonVariousListed = rawListedArtists.filterNot { isVariousArtistsName(it.first, variousArtistsLabel) }
-        val fallbackPair = if (
-            !fallbackArtistName.isNullOrBlank() &&
-            !isVariousArtistsName(fallbackArtistName, variousArtistsLabel)
-        ) {
-            val resolvedFallbackId = fallbackArtistId?.takeIf { it.isNotBlank() }
-                ?: nonVariousListed.firstOrNull { it.first.equals(fallbackArtistName, ignoreCase = true) }?.second?.takeIf { it.isNotBlank() }
-                ?: albumTrackArtists.firstOrNull { it.name.equals(fallbackArtistName, ignoreCase = true) }?.id?.takeIf { it.isNotBlank() }
-            fallbackArtistName to resolvedFallbackId
-        } else {
-            null
-        }
-        val effectiveArtists = when {
-            fallbackPair != null -> listOf(fallbackPair)
-            nonVariousListed.isNotEmpty() -> nonVariousListed
-            dominantTrackArtist != null -> listOf(dominantTrackArtist.name to dominantTrackArtist.id)
-            else -> emptyList()
-        }
         if (rawListedArtists.isNotEmpty() || albumTrackArtists.isNotEmpty() || fallbackPair != null) {
             item {
                 MenuGroup(
