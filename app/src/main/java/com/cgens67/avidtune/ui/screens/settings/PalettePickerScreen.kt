@@ -722,7 +722,7 @@ private fun ThemePreviewCard(
     val surfaceIsDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val effectiveIsDark = isDarkTheme && surfaceIsDark
 
-    val cardBgColor = if (effectiveIsDark) Color(0xFF0F1318) else Color(0xFFF3F7FA)
+    val cardBgColor = if (effectiveIsDark) MaterialTheme.colorScheme.surfaceContainerLowest else Color(0xFFF3F7FA)
 
     Card(
         modifier = modifier

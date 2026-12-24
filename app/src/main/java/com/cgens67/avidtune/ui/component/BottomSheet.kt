@@ -134,7 +134,8 @@ fun BottomSheet(
             Box(
                 modifier = Modifier
                     .graphicsLayer {
-                        alpha = 1f - (state.progress * 4).coerceAtMost(1f)
+                        val safeProgress = state.progress.let { if (it.isNaN()) 0f else it }
+                        alpha = (1f - (safeProgress * 4f)).coerceIn(0f, 1f)
                     }
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -185,7 +186,14 @@ class BottomSheetState(
         get() = targetAnchor == EXPANDED_ANCHOR
 
     val progress by derivedStateOf {
-        1f - (animatable.upperBound!! - animatable.value) / (animatable.upperBound!! - collapsedBound)
+        val upper = animatable.upperBound ?: return@derivedStateOf 0f
+        val denom = upper - collapsedBound
+        if (denom <= 0.dp) {
+            0f
+        } else {
+            val raw = 1f - (upper - animatable.value) / denom
+            if (raw.isNaN() || raw.isInfinite()) 0f else raw
+        }
     }
 
     val dismissProgress by derivedStateOf {
@@ -373,25 +381,20 @@ fun rememberBottomSheetState(
     var previousAnchor by rememberSaveable {
         mutableIntStateOf(initialAnchor)
     }
-    val animatable =
-        remember {
-            Animatable(0.dp, Dp.VectorConverter)
+    val animatable = remember {
+        val start = when (previousAnchor) {
+            EXPANDED_ANCHOR -> expandedBound
+            COLLAPSED_ANCHOR -> collapsedBound
+            else -> dismissedBound
         }
+        Animatable(start, Dp.VectorConverter)
+    }
 
-    return remember(dismissedBound, expandedBound, collapsedBound, coroutineScope) {
-        val initialValue =
-            when (previousAnchor) {
-                EXPANDED_ANCHOR -> expandedBound
-                COLLAPSED_ANCHOR -> collapsedBound
-                DISMISSED_ANCHOR -> dismissedBound
-                else -> error("Unknown BottomSheet anchor")
-            }
+    val safeUpper = expandedBound.coerceAtLeast(dismissedBound)
+    val safeCollapsed = collapsedBound.coerceIn(dismissedBound, safeUpper)
 
-        animatable.updateBounds(dismissedBound.coerceAtMost(expandedBound), expandedBound)
-        coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
-            animatable.animateTo(initialValue, NavigationBarAnimationSpec)
-        }
-
+    val state = remember(dismissedBound, safeUpper, safeCollapsed, coroutineScope) {
+        animatable.updateBounds(dismissedBound, safeUpper)
         BottomSheetState(
             draggableState =
                 DraggableState { delta ->
@@ -405,10 +408,24 @@ fun rememberBottomSheetState(
             onAnchorChanged = { previousAnchor = it },
             coroutineScope = coroutineScope,
             animatable = animatable,
-            collapsedBound = collapsedBound,
+            collapsedBound = safeCollapsed,
             initialAnchor = previousAnchor,
         )
     }
+
+    androidx.compose.runtime.LaunchedEffect(dismissedBound, safeUpper, safeCollapsed, state) {
+        val targetValue = when (state.targetAnchor) {
+            EXPANDED_ANCHOR -> safeUpper
+            COLLAPSED_ANCHOR -> safeCollapsed
+            DISMISSED_ANCHOR -> dismissedBound
+            else -> dismissedBound
+        }
+        if (animatable.value != targetValue) {
+            animatable.animateTo(targetValue, NavigationBarAnimationSpec)
+        }
+    }
+
+    return state
 }
 
 @Composable

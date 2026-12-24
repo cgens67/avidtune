@@ -17,11 +17,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -53,6 +55,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cgens67.avidtune.R
@@ -106,14 +109,22 @@ fun CrossfadeCurvePreview(
     }
 
     var draftCurve by remember { mutableStateOf(customCurve) }
+    var pendingCommitCurve by remember { mutableStateOf<CrossfadeCustomCurve?>(null) }
     var editingOutgoing by remember { mutableStateOf(true) }
     var mirrorLinked by remember { mutableStateOf(true) }
     var activeHandle by remember { mutableIntStateOf(-1) } // 0 = P1, 1 = P2
 
+    // Avoid overwriting draftCurve with a stale pre-commit value from DataStore before persistence echoes back.
     LaunchedEffect(customCurve, activeHandle) {
-        if (activeHandle == -1) {
-            draftCurve = customCurve
+        if (activeHandle != -1) return@LaunchedEffect
+        val pending = pendingCommitCurve
+        if (pending != null) {
+            if (customCurve == pending) {
+                pendingCommitCurve = null
+            }
+            return@LaunchedEffect
         }
+        draftCurve = customCurve
     }
 
     DisposableEffect(Unit) {
@@ -206,24 +217,27 @@ fun CrossfadeCurvePreview(
                         )
                     }
 
-                    fun applyHandle(handle: Int, nx: Float, ny: Float) {
-                        val cur = latestDraft
-                        val updated = if (latestEditingOutgoing) {
-                            val x1 = if (handle == 0) nx else cur.outX1
-                            val y1 = if (handle == 0) ny else cur.outY1
-                            val x2 = if (handle == 1) nx else cur.outX2
-                            val y2 = if (handle == 1) ny else cur.outY2
-                            if (latestMirrorLinked) cur.withMirroredFromOutgoing(x1, y1, x2, y2)
-                            else cur.withOutgoing(x1, y1, x2, y2)
-                        } else {
-                            val x1 = if (handle == 0) nx else cur.inX1
-                            val y1 = if (handle == 0) ny else cur.inY1
-                            val x2 = if (handle == 1) nx else cur.inX2
-                            val y2 = if (handle == 1) ny else cur.inY2
-                            if (latestMirrorLinked) cur.withMirroredFromIncoming(x1, y1, x2, y2)
-                            else cur.withIncoming(x1, y1, x2, y2)
-                        }
-                        draftCurve = updated
+                    fun computeUpdated(
+                        base: CrossfadeCustomCurve,
+                        editOut: Boolean,
+                        mirror: Boolean,
+                        handle: Int,
+                        nx: Float,
+                        ny: Float,
+                    ): CrossfadeCustomCurve = if (editOut) {
+                        val x1 = if (handle == 0) nx else base.outX1
+                        val y1 = if (handle == 0) ny else base.outY1
+                        val x2 = if (handle == 1) nx else base.outX2
+                        val y2 = if (handle == 1) ny else base.outY2
+                        if (mirror) base.withMirroredFromOutgoing(x1, y1, x2, y2)
+                        else base.withOutgoing(x1, y1, x2, y2)
+                    } else {
+                        val x1 = if (handle == 0) nx else base.inX1
+                        val y1 = if (handle == 0) ny else base.inY1
+                        val x2 = if (handle == 1) nx else base.inX2
+                        val y2 = if (handle == 1) ny else base.inY2
+                        if (mirror) base.withMirroredFromIncoming(x1, y1, x2, y2)
+                        else base.withIncoming(x1, y1, x2, y2)
                     }
 
                     awaitEachGesture {
@@ -231,16 +245,19 @@ fun CrossfadeCurvePreview(
                             requireUnconsumed = false,
                             pass = PointerEventPass.Initial,
                         )
-                        val cur = latestDraft
-                        val p1 = if (latestEditingOutgoing) {
-                            toScreen(cur.outX1, cur.outY1)
+                        val editOut = latestEditingOutgoing
+                        val mirror = latestMirrorLinked
+                        // Keep a synchronous gesture-local curve so rapid events never read stale recomposition state.
+                        var workingCurve = latestDraft
+                        val p1 = if (editOut) {
+                            toScreen(workingCurve.outX1, workingCurve.outY1)
                         } else {
-                            toScreen(cur.inX1, cur.inY1)
+                            toScreen(workingCurve.inX1, workingCurve.inY1)
                         }
-                        val p2 = if (latestEditingOutgoing) {
-                            toScreen(cur.outX2, cur.outY2)
+                        val p2 = if (editOut) {
+                            toScreen(workingCurve.outX2, workingCurve.outY2)
                         } else {
-                            toScreen(cur.inX2, cur.inY2)
+                            toScreen(workingCurve.inX2, workingCurve.inY2)
                         }
                         val d1 = hypot(down.position.x - p1.x, down.position.y - p1.y)
                         val d2 = hypot(down.position.x - p2.x, down.position.y - p2.y)
@@ -251,21 +268,27 @@ fun CrossfadeCurvePreview(
                         }
                         if (picked == -1) return@awaitEachGesture
 
+                        // Preserve initial grab offset so tapping slightly off-center never snaps/twitches the handle.
+                        val handlePos = if (picked == 0) p1 else p2
+                        val grabOffset = handlePos - down.position
                         val pointerId = down.id
                         var didChange = false
                         activeHandle = picked
+                        pendingCommitCurve = null
                         down.consume()
                         try {
-                            val (startNx, startNy) = toNorm(down.position)
-                            applyHandle(picked, startNx, startNy)
-                            didChange = true
                             while (true) {
                                 val event = awaitPointerEvent(pass = PointerEventPass.Initial)
                                 if (event.type == PointerEventType.Release || event.changes.none { it.pressed }) {
                                     event.changes.firstOrNull { it.id == pointerId }?.let { up ->
                                         if (up.positionChanged()) {
-                                            val (nx, ny) = toNorm(up.position)
-                                            applyHandle(picked, nx, ny)
+                                            val (nx, ny) = toNorm(up.position + grabOffset)
+                                            val updated = computeUpdated(workingCurve, editOut, mirror, picked, nx, ny)
+                                            if (updated != workingCurve) {
+                                                workingCurve = updated
+                                                draftCurve = updated
+                                                didChange = true
+                                            }
                                         }
                                         up.consume()
                                     }
@@ -277,16 +300,21 @@ fun CrossfadeCurvePreview(
                                     break
                                 }
                                 if (change.positionChanged()) {
-                                    val (nx, ny) = toNorm(change.position)
-                                    applyHandle(picked, nx, ny)
+                                    val (nx, ny) = toNorm(change.position + grabOffset)
+                                    val updated = computeUpdated(workingCurve, editOut, mirror, picked, nx, ny)
+                                    if (updated != workingCurve) {
+                                        workingCurve = updated
+                                        draftCurve = updated
+                                        didChange = true
+                                    }
                                 }
                                 change.consume()
                             }
                         } finally {
-                            val finalDraft = latestDraft
                             activeHandle = -1
                             if (didChange) {
-                                latestOnChange?.invoke(finalDraft)
+                                pendingCommitCurve = workingCurve
+                                latestOnChange?.invoke(workingCurve)
                             }
                         }
                     }
@@ -439,6 +467,7 @@ fun CrossfadeCurvePreview(
         if (isEditable) {
             Spacer(Modifier.height(8.dp))
 
+            val activeAccent = if (editingOutgoing) outgoingColor else incomingColor
             val px1 = ((if (editingOutgoing) displayedCurve.outX1 else displayedCurve.inX1) * 100f).roundToInt()
             val py1 = ((if (editingOutgoing) displayedCurve.outY1 else displayedCurve.inY1) * 100f).roundToInt()
             val px2 = ((if (editingOutgoing) displayedCurve.outX2 else displayedCurve.inX2) * 100f).roundToInt()
@@ -487,6 +516,7 @@ fun CrossfadeCurvePreview(
                 IconButton(
                     onClick = {
                         val reset = CrossfadeCustomCurve.DEFAULT
+                        pendingCommitCurve = reset
                         draftCurve = reset
                         onCustomCurveChange?.invoke(reset)
                     },
@@ -500,25 +530,64 @@ fun CrossfadeCurvePreview(
                 }
             }
 
-            Row(
+            Spacer(Modifier.height(4.dp))
+
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 2.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
                     text = stringResource(R.string.crossfade_curve_drag_hint),
                     style = labelStyle.copy(fontSize = 11.sp),
                     color = labelColor,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    text = "P1 ($px1%, $py1%) · P2 ($px2%, $py2%)",
-                    style = labelStyle.copy(fontSize = 10.sp),
-                    color = if (editingOutgoing) outgoingColor else incomingColor,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CoordinatePill(
+                        label = "P1 ($px1%, $py1%)",
+                        accentColor = activeAccent,
+                        isActive = activeHandle == 0,
+                    )
+                    CoordinatePill(
+                        label = "P2 ($px2%, $py2%)",
+                        accentColor = activeAccent,
+                        isActive = activeHandle == 1,
+                    )
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun CoordinatePill(
+    label: String,
+    accentColor: Color,
+    isActive: Boolean,
+) {
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = accentColor.copy(alpha = if (isActive) 0.22f else 0.12f),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 11.sp,
+                fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
+                fontFeatureSettings = "tnum",
+            ),
+            color = accentColor,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+        )
     }
 }
 

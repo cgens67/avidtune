@@ -3288,7 +3288,7 @@ private fun TogetherCrossfadeControlsSection(
     onCurveChange: (CrossfadeCurve) -> Unit,
     onCustomCurveChange: (CrossfadeCustomCurve) -> Unit,
 ) {
-    var sliderValue by remember(durationSeconds) { mutableFloatStateOf(durationSeconds.coerceIn(1f, 12f)) }
+    var sliderValue by remember(durationSeconds) { mutableFloatStateOf(durationSeconds.coerceIn(0.5f, 12f)) }
     Column(modifier = Modifier.fillMaxWidth()) {
         ToggleRow(
             icon = R.drawable.graphic_eq,
@@ -3328,13 +3328,13 @@ private fun TogetherCrossfadeControlsSection(
                 Slider(
                     value = sliderValue,
                     onValueChange = { raw ->
-                        sliderValue = (raw * 2f).roundToInt() / 2f
+                        sliderValue = ((raw * 2f).roundToInt() / 2f).coerceIn(0.5f, 12f)
                     },
                     onValueChangeFinished = {
-                        onDurationChange(sliderValue)
+                        onDurationChange(sliderValue.coerceIn(0.5f, 12f))
                     },
-                    valueRange = 1f..12f,
-                    steps = 21,
+                    valueRange = 0.5f..12f,
+                    steps = 22,
                     modifier = Modifier.testTag("together_crossfade_duration_slider"),
                 )
                 Row(

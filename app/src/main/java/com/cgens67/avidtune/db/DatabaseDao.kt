@@ -356,12 +356,17 @@ interface DatabaseDao {
     @Transaction
     @Query(
         """
-        SELECT artist.*,
-               (SELECT COUNT(1)
+        SELECT artist.id,
+               artist.name,
+               artist.thumbnailUrl,
+               artist.channelId,
+               (SELECT COUNT(DISTINCT song_artist_map.songId)
                 FROM song_artist_map
                          JOIN event ON song_artist_map.songId = event.songId
                 WHERE artistId = artist.id
                   AND timestamp > :fromTimeStamp AND timestamp <= :toTimeStamp) AS songCount,
+               artist.lastUpdateTime,
+               artist.bookmarkedAt,
                (SELECT SUM(event.playTime)
                 FROM song_artist_map
                          JOIN event ON song_artist_map.songId = event.songId

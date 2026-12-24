@@ -383,14 +383,17 @@ fun ColumnScope.YouTubeAlbumMenu(
             !fallbackArtistName.isNullOrBlank() &&
             !isVariousArtistsName(fallbackArtistName, variousArtistsLabel)
         ) {
-            fallbackArtistName to fallbackArtistId
+            val resolvedFallbackId = fallbackArtistId?.takeIf { it.isNotBlank() }
+                ?: nonVariousListed.firstOrNull { it.first.equals(fallbackArtistName, ignoreCase = true) }?.second?.takeIf { it.isNotBlank() }
+                ?: albumTrackArtists.firstOrNull { it.name.equals(fallbackArtistName, ignoreCase = true) }?.id?.takeIf { it.isNotBlank() }
+            fallbackArtistName to resolvedFallbackId
         } else {
             null
         }
         val effectiveArtists = when {
+            fallbackPair != null -> listOf(fallbackPair)
             nonVariousListed.isNotEmpty() -> nonVariousListed
             dominantTrackArtist != null -> listOf(dominantTrackArtist.name to dominantTrackArtist.id)
-            fallbackPair != null -> listOf(fallbackPair)
             else -> emptyList()
         }
         if (rawListedArtists.isNotEmpty() || albumTrackArtists.isNotEmpty() || fallbackPair != null) {
@@ -428,7 +431,7 @@ fun ColumnScope.YouTubeAlbumMenu(
                                             showAlbumArtistsDialog = true
                                         }
                                     }
-                                    nonVariousListed.size > 1 -> {
+                                    effectiveArtists.size > 1 -> {
                                         showSelectArtistDialog = true
                                     }
                                     else -> {

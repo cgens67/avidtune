@@ -744,7 +744,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             dataStore.data.map { prefs ->
                 CrossfadeSettings(
                     enabled = prefs[CrossfadeEnabledKey] ?: false,
-                    durationSeconds = prefs[CrossfadeDurationKey] ?: 6f,
+                    durationSeconds = (prefs[CrossfadeDurationKey] ?: 6f).coerceIn(0.5f, 12f),
                     gapless = prefs[CrossfadeGaplessKey] ?: true,
                     manualSkip = prefs[CrossfadeManualSkipKey] ?: false,
                     curve = prefs[CrossfadeCurveKey].toEnum(CrossfadeCurve.EASE_OUT_QUAD),
@@ -761,7 +761,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             if (roomSettings != null) {
                 CrossfadeSettings(
                     enabled = roomSettings.crossfadeEnabled,
-                    durationSeconds = roomSettings.crossfadeDurationSeconds.coerceIn(1f, 12f),
+                    durationSeconds = roomSettings.crossfadeDurationSeconds.coerceIn(0.5f, 12f),
                     gapless = roomSettings.crossfadeGapless,
                     manualSkip = false,
                     curve = roomSettings.crossfadeCurve.toEnum(CrossfadeCurve.EASE_OUT_QUAD),

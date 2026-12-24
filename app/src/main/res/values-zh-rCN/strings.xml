@@ -2261,8 +2261,9 @@
     <string name="crossfade_desc">平滑地将歌曲过渡至下一首曲目</string>
     <string name="crossfade_duration">交叉淡入淡出时长</string>
     <string name="crossfade_duration_desc">曲目之间重叠过渡的长度</string>
-    <string name="crossfade_gapless">无缝专辑跳过</string>
+    <string name="crossfade_gapless">专辑内跳过</string>
     <string name="crossfade_gapless_desc">同一专辑的连续曲目保持无缝播放，不启用交叉淡入淡出</string>
+    <string name="news_show_original">显示原文</string>
     <string name="crossfade_manual_skip">手动切歌时交叉淡入淡出</string>
     <string name="crossfade_manual_skip_desc">点击下一首、上一首或从队列选择歌曲时也启用交叉淡入淡出</string>
     <string name="crossfade_curve">淡入淡出曲线</string>

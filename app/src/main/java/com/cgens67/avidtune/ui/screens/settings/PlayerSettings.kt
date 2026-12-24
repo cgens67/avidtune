@@ -549,7 +549,7 @@ fun PlayerSettings(
                 {
                     Column {
                         var sliderDuration by remember(crossfadeDuration) {
-                            mutableFloatStateOf(crossfadeDuration.coerceIn(1f, 12f))
+                            mutableFloatStateOf(crossfadeDuration.coerceIn(0.5f, 12f))
                         }
                         val formattedDuration = remember(sliderDuration) {
                             val snapped = (sliderDuration * 2f).roundToInt() / 2f
@@ -630,13 +630,13 @@ fun PlayerSettings(
                                         value = sliderDuration,
                                         onValueChange = { raw ->
                                             val snapped = (raw * 2f).roundToInt() / 2f
-                                            sliderDuration = snapped.coerceIn(1f, 12f)
+                                            sliderDuration = snapped.coerceIn(0.5f, 12f)
                                         },
                                         onValueChangeFinished = {
-                                            onCrossfadeDurationChange(sliderDuration.coerceIn(1f, 12f))
+                                            onCrossfadeDurationChange(sliderDuration.coerceIn(0.5f, 12f))
                                         },
-                                        valueRange = 1f..12f,
-                                        steps = 21,
+                                        valueRange = 0.5f..12f,
+                                        steps = 22,
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .padding(start = 44.dp)

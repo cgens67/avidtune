@@ -833,16 +833,21 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    LaunchedEffect(playerConnection) {
+                    val currentMediaMetadataForSheet by remember(playerConnection) {
+                        playerConnection?.mediaMetadata ?: kotlinx.coroutines.flow.MutableStateFlow(null)
+                    }.collectAsState()
+
+                    LaunchedEffect(playerConnection, playerBottomSheetState, currentMediaMetadataForSheet?.id) {
                         val player = playerConnection?.player ?: return@LaunchedEffect
                         if (player.currentMediaItem == null) {
                             if (!playerBottomSheetState.isDismissed) {
                                 playerBottomSheetState.dismiss()
                             }
-                        } else {
-                            if (playerBottomSheetState.isDismissed) {
-                                playerBottomSheetState.collapseSoft()
-                            }
+                        } else if (
+                            playerBottomSheetState.isDismissed ||
+                            playerBottomSheetState.targetAnchor == com.cgens67.avidtune.ui.component.DISMISSED_ANCHOR
+                        ) {
+                            playerBottomSheetState.collapseSoft()
                         }
                     }
 
@@ -855,9 +860,9 @@ class MainActivity : ComponentActivity() {
                                     mediaItem: MediaItem?,
                                     reason: Int,
                                 ) {
-                                    if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED &&
-                                        mediaItem != null &&
-                                        playerBottomSheetState.isDismissed
+                                    if (mediaItem != null &&
+                                        (playerBottomSheetState.isDismissed ||
+                                            playerBottomSheetState.targetAnchor == com.cgens67.avidtune.ui.component.DISMISSED_ANCHOR)
                                     ) {
                                         playerBottomSheetState.collapseSoft()
                                     }

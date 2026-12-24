@@ -60,6 +60,7 @@ import com.cgens67.avidtune.rememberAppSystemBarsInsets
 import com.cgens67.avidtune.constants.NewsLastReadTimestampKey
 import com.cgens67.avidtune.ui.component.IconButton as AppIconButton
 import com.cgens67.avidtune.ui.utils.backToMain
+import com.cgens67.avidtune.utils.TranslationHelper
 import com.cgens67.avidtune.utils.dataStore
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
@@ -351,6 +352,54 @@ fun NewsScreen(
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val focusRequester = remember { FocusRequester() }
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    var isTranslated by rememberSaveable { mutableStateOf(false) }
+    var isTranslating by remember { mutableStateOf(false) }
+    var translatedTitles by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var translatedDescriptions by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    val failedText = stringResource(R.string.translation_failed)
+
+    val toggleListTranslation: () -> Unit = {
+        if (isTranslated) {
+            isTranslated = false
+        } else {
+            val itemsToTranslate = (uiState as? NewsUiState.Success)?.items.orEmpty()
+            val missing = itemsToTranslate.filter { !translatedTitles.containsKey(it.stableKey) }
+            if (missing.isEmpty()) {
+                isTranslated = true
+            } else {
+                isTranslating = true
+                coroutineScope.launch {
+                    val targetLang = TranslationHelper.getDefaultTargetLanguage()
+                    val newTitles = translatedTitles.toMutableMap()
+                    val newDescs = translatedDescriptions.toMutableMap()
+                    var anySuccess = false
+                    for (news in missing) {
+                        val tTitle = TranslationHelper.translate(news.title, targetLang)
+                        if (!tTitle.isNullOrBlank()) {
+                            newTitles[news.stableKey] = tTitle
+                            anySuccess = true
+                        }
+                        if (news.description.isNotBlank()) {
+                            val tDesc = TranslationHelper.translate(news.description, targetLang)
+                            if (!tDesc.isNullOrBlank()) {
+                                newDescs[news.stableKey] = tDesc
+                            }
+                        }
+                    }
+                    translatedTitles = newTitles
+                    translatedDescriptions = newDescs
+                    isTranslating = false
+                    if (anySuccess) {
+                        isTranslated = true
+                    } else {
+                        android.widget.Toast.makeText(context, failedText, android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }
+    }
 
     LaunchedEffect(uiState) {
         if (uiState is NewsUiState.Success) viewModel.markAllRead()
@@ -552,16 +601,25 @@ fun NewsScreen(
 
                             val isFullyLoaded = visible && alpha >= 0.99f
 
+                            val displayItem = if (isTranslated) {
+                                item.copy(
+                                    title = translatedTitles[item.stableKey] ?: item.title,
+                                    description = translatedDescriptions[item.stableKey] ?: item.description,
+                                )
+                            } else {
+                                item
+                            }
+
                             if (index == 0 && searchQuery.isBlank() && !filterImportant && sortOption == NewsSortOption.LATEST) {
                                 FeaturedNewsCard(
-                                    item = item, 
+                                    item = displayItem, 
                                     onNavigate = { navController.navigate("view_news/${Uri.encode(item.id)}") }, 
                                     modifier = cardModifier,
                                     isFullyVisible = isFullyLoaded
                                 )
                             } else {
                                 EnhancedNewsCard(
-                                    item = item, 
+                                    item = displayItem, 
                                     onNavigate = { navController.navigate("view_news/${Uri.encode(item.id)}") }, 
                                     modifier = cardModifier,
                                     isFullyVisible = isFullyLoaded
@@ -656,18 +714,40 @@ fun NewsScreen(
                                     color = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
                                 )
-                                Row {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    AppIconButton(
+                                        onClick = { if (!isTranslating) toggleListTranslation() },
+                                        onLongClick = {},
+                                        modifier = Modifier.testTag("news_translate_button"),
+                                    ) {
+                                        if (isTranslating) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(18.dp),
+                                                strokeWidth = 2.dp,
+                                                color = MaterialTheme.colorScheme.primary,
+                                            )
+                                        } else {
+                                            Icon(
+                                                painter = painterResource(R.drawable.translate),
+                                                contentDescription = stringResource(
+                                                    if (isTranslated) R.string.news_show_original else R.string.Translate
+                                                ),
+                                                tint = if (isTranslated) MaterialTheme.colorScheme.primary
+                                                else MaterialTheme.colorScheme.onSurface,
+                                            )
+                                        }
+                                    }
                                     AppIconButton(
                                         onClick = { isSearchActive = true },
                                         onLongClick = {}
                                     ) {
-                                        Icon(Icons.Default.Search, null)
+                                        Icon(Icons.Default.Search, contentDescription = stringResource(R.string.search))
                                     }
                                     AppIconButton(
                                         onClick = { viewModel.fetchNews(); haptic.performHapticFeedback(HapticFeedbackType.LongPress) },
                                         onLongClick = {}
                                     ) {
-                                        Icon(painterResource(R.drawable.sync), null)
+                                        Icon(painterResource(R.drawable.sync), contentDescription = stringResource(R.string.refetch))
                                     }
                                 }
                             }
@@ -880,6 +960,43 @@ fun ViewNewsScreen(
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     val headerHeight = if (isLandscape) 200.dp else 350.dp
     val horizontalContentPadding = if (isLandscape) 64.dp else 24.dp
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    var isTranslated by rememberSaveable { mutableStateOf(false) }
+    var isTranslating by remember { mutableStateOf(false) }
+    var translatedTitle by remember { mutableStateOf<String?>(null) }
+    var translatedBody by remember { mutableStateOf<String?>(null) }
+    val failedText = stringResource(R.string.translation_failed)
+
+    val toggleArticleTranslation: () -> Unit = {
+        if (isTranslated) {
+            isTranslated = false
+        } else {
+            val rawBody = (contentState as? ViewNewsUiState.Success)?.content
+            if (!rawBody.isNullOrBlank()) {
+                if (!translatedBody.isNullOrBlank()) {
+                    isTranslated = true
+                } else {
+                    isTranslating = true
+                    coroutineScope.launch {
+                        val targetLang = TranslationHelper.getDefaultTargetLanguage()
+                        val newTitle = newsItem?.title?.takeIf { it.isNotBlank() }?.let {
+                            TranslationHelper.translate(it, targetLang)
+                        }
+                        val newBody = TranslationHelper.translate(rawBody, targetLang)
+                        isTranslating = false
+                        if (!newBody.isNullOrBlank()) {
+                            translatedTitle = newTitle
+                            translatedBody = newBody
+                            isTranslated = true
+                        } else {
+                            android.widget.Toast.makeText(context, failedText, android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -923,7 +1040,12 @@ fun ViewNewsScreen(
                                                 Text(stringResource(R.string.important).uppercase(), color = MaterialTheme.colorScheme.onError, fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
                                             }
                                         }
-                                        Text(newsItem.title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, color = Color.White)
+                                        Text(
+                                            text = if (isTranslated) translatedTitle ?: newsItem.title else newsItem.title,
+                                            style = MaterialTheme.typography.headlineMedium,
+                                            fontWeight = FontWeight.Black,
+                                            color = Color.White,
+                                        )
                                         Spacer(Modifier.height(12.dp))
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Surface(color = Color.White.copy(alpha = 0.2f), shape = CircleShape) {
@@ -938,7 +1060,12 @@ fun ViewNewsScreen(
                             } else {
                                 // Text only header
                                 Column(modifier = Modifier.fillMaxWidth().padding(top = rememberAppSystemBarsInsets().asPaddingValues().calculateTopPadding() + 60.dp, start = 24.dp, end = 24.dp, bottom = 24.dp)) {
-                                    Text(newsItem?.title ?: "", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onBackground)
+                                    Text(
+                                        text = if (isTranslated) translatedTitle ?: newsItem?.title.orEmpty() else newsItem?.title.orEmpty(),
+                                        style = MaterialTheme.typography.headlineMedium,
+                                        fontWeight = FontWeight.Black,
+                                        color = MaterialTheme.colorScheme.onBackground,
+                                    )
                                     Spacer(Modifier.height(16.dp))
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = CircleShape) {
@@ -952,7 +1079,7 @@ fun ViewNewsScreen(
                             
                             // Article Body
                             AdvancedMarkdownText(
-                                markdown = state.content,
+                                markdown = if (isTranslated) translatedBody ?: state.content else state.content,
                                 style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 28.sp),
                                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.85f),
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = horizontalContentPadding)
@@ -976,7 +1103,59 @@ fun ViewNewsScreen(
                     onLongClick = { navController.backToMain() },
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    Icon(painterResource(R.drawable.arrow_back), null, tint = MaterialTheme.colorScheme.onSurface)
+                    Icon(painterResource(R.drawable.arrow_back), contentDescription = stringResource(R.string.back), tint = MaterialTheme.colorScheme.onSurface)
+                }
+            }
+
+            // Glassmorphism Translate Button
+            if (contentState is ViewNewsUiState.Success) {
+                Surface(
+                    onClick = toggleArticleTranslation,
+                    enabled = !isTranslating,
+                    shape = CircleShape,
+                    color = if (isTranslated) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.92f)
+                    } else {
+                        MaterialTheme.colorScheme.surface.copy(alpha = 0.78f)
+                    },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = rememberAppSystemBarsInsets().asPaddingValues().calculateTopPadding() + 16.dp, end = 16.dp)
+                        .heightIn(min = 48.dp)
+                        .testTag("view_news_translate_button"),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    ) {
+                        if (isTranslating) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        } else {
+                            Icon(
+                                painter = painterResource(R.drawable.translate),
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                                tint = if (isTranslated) MaterialTheme.colorScheme.onPrimaryContainer
+                                else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = when {
+                                isTranslating -> stringResource(R.string.translating)
+                                isTranslated -> stringResource(R.string.news_show_original)
+                                else -> stringResource(R.string.Translate)
+                            },
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isTranslated) MaterialTheme.colorScheme.onPrimaryContainer
+                            else MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
                 }
             }
         }
