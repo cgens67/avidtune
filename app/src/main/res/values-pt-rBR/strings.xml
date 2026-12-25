@@ -1395,6 +1395,12 @@
     <string name="together_allow_reactions">Permitir reações flutuantes</string>
     <!-- Player Design & Canvas Settings -->
     <string name="player_design_expressive">Expressivo (v3)</string>
+    <string name="player_design_wave">Wave (v4)</string>
+    <string name="v4_up_next">Up next</string>
+    <string name="v4_jump_to_current">Jump to current</string>
+    <string name="v4_no_lyrics">No lyrics found</string>
+    <string name="v4_liked">Liked</string>
+    <string name="v4_instrumental">Instrumental</string>
     <string name="enable_avidcanvas_artist_canvas_desc">Exibir loops animados de canvas do AvidCanvas</string>
     <string name="enable_apple_music_artist_canvas_desc">Exibir loops animados de canvas do Apple Music</string>
     <string name="enable_animated_artwork">Capa animada</string>
