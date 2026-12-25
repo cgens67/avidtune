@@ -228,8 +228,8 @@ internal fun QueueV4(
         } else {
             Brush.verticalGradient(
                 listOf(
-                    Color(0xFF0E0D0B).copy(alpha = 0.86f),
-                    Color(0xFF090807).copy(alpha = 0.93f),
+                    Color(0xFF0E0D0B).copy(alpha = 0.96f),
+                    Color(0xFF090807).copy(alpha = 0.98f),
                 )
             )
         }

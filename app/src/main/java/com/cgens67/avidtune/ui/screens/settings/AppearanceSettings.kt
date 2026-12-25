@@ -216,7 +216,7 @@ fun AppearanceSettings(
     )
     val (sliderStyle, onSliderStyleChange) = rememberEnumPreference(
         SliderStyleKey,
-        defaultValue = SliderStyle.SQUIGGLY
+        defaultValue = SliderStyle.DEFAULT
     )
     val (miniPlayerStyle, onMiniPlayerStyleChange) = rememberEnumPreference(
         MiniPlayerStyleKey,

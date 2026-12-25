@@ -43,7 +43,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -53,6 +52,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -63,15 +63,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -82,21 +79,22 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.CachePolicy
 import coil.request.ImageRequest
 import com.cgens67.avidtune.LocalDatabase
 import com.cgens67.avidtune.LocalPlayerConnection
 import com.cgens67.avidtune.R
+import com.cgens67.avidtune.constants.AnimateLyricsKey
+import com.cgens67.avidtune.constants.AppleMusicLyricsBlurKey
+import com.cgens67.avidtune.constants.DisableBlurKey
+import com.cgens67.avidtune.constants.LyricsClickKey
+import com.cgens67.avidtune.constants.LyricsTextPositionKey
 import com.cgens67.avidtune.db.entities.LyricsEntity
 import com.cgens67.avidtune.db.entities.LyricsEntity.Companion.LYRICS_NOT_FOUND
 import com.cgens67.avidtune.di.LyricsHelperEntryPoint
@@ -104,16 +102,21 @@ import com.cgens67.avidtune.lyrics.LyricsEntry
 import com.cgens67.avidtune.lyrics.LyricsUtils
 import com.cgens67.avidtune.models.MediaMetadata
 import com.cgens67.avidtune.rememberAppSystemBarsInsets
+import com.cgens67.avidtune.ui.component.LocalLyricsAppleMusicBlur
+import com.cgens67.avidtune.ui.component.LocalLyricsDisableBlur
+import com.cgens67.avidtune.ui.component.LocalLyricsTextMeasurer
+import com.cgens67.avidtune.ui.component.LyricsLine
+import com.cgens67.avidtune.ui.screens.settings.LyricsPosition
 import com.cgens67.avidtune.ui.utils.fadingEdge
 import com.cgens67.avidtune.ui.utils.resize
+import com.cgens67.avidtune.utils.rememberEnumPreference
+import com.cgens67.avidtune.utils.rememberPreference
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
-
-private const val V4_INSTRUMENTAL_GAP_MS = 8_000L
 
 private data class WaveParsedLyrics(
     val provider: String?,
@@ -146,6 +149,13 @@ internal fun LyricsV4(
     val coroutineScope = rememberCoroutineScope()
     val appSystemBarsInsets = rememberAppSystemBarsInsets()
 
+    val lyricsTextPosition by rememberEnumPreference(LyricsTextPositionKey, LyricsPosition.CENTER)
+    val changeLyrics by rememberPreference(LyricsClickKey, true)
+    val animateLyrics by rememberPreference(AnimateLyricsKey, true)
+    val disableBlur by rememberPreference(DisableBlurKey, false)
+    val appleMusicLyricsBlur by rememberPreference(AppleMusicLyricsBlurKey, true)
+    val sharedTextMeasurer = rememberTextMeasurer()
+
     val songId = mediaMetadata?.id
     var lyricsCache by remember { mutableStateOf<Map<String, LyricsEntity>>(emptyMap()) }
     var currentLyricsEntity by remember(songId) { mutableStateOf(lyricsCache[songId]) }
@@ -156,7 +166,29 @@ internal fun LyricsV4(
     val activeLyricsEntity = observedLyrics?.takeIf { it.id == songId } ?: currentLyricsEntity
 
     var scrubbedPosition by remember { mutableStateOf<Long?>(null) }
-    val displayPos = scrubbedPosition ?: positionMs
+    var seekLockUntilMs by remember { mutableLongStateOf(0L) }
+    var livePosMs by remember { mutableLongStateOf(positionMs) }
+
+    LaunchedEffect(positionMs) {
+        val now = System.currentTimeMillis()
+        if (scrubbedPosition == null && (now >= seekLockUntilMs || kotlin.math.abs(positionMs - livePosMs) < 1_000L)) {
+            livePosMs = positionMs
+        }
+    }
+    LaunchedEffect(isPlaying, songId) {
+        val player = playerConnection?.player ?: return@LaunchedEffect
+        while (isPlaying) {
+            if (scrubbedPosition == null) {
+                val p = player.currentPosition.coerceAtLeast(0L)
+                val now = System.currentTimeMillis()
+                if (now >= seekLockUntilMs || kotlin.math.abs(p - livePosMs) < 1_000L) {
+                    livePosMs = p
+                }
+            }
+            kotlinx.coroutines.delay(33L)
+        }
+    }
+    val displayPos = scrubbedPosition ?: livePosMs
 
     LaunchedEffect(songId) {
         val metadata = mediaMetadata ?: return@LaunchedEffect
@@ -277,14 +309,27 @@ internal fun LyricsV4(
     }
 
     val effectiveTimeMs = (displayPos - (parsed?.offsetMs ?: 0L)).coerceAtLeast(0L)
+    val associatedMainIndices = remember(parsed?.syncedLines) {
+        val lines = parsed?.syncedLines ?: return@remember IntArray(0)
+        var lastMain = -1
+        IntArray(lines.size) { idx ->
+            val line = lines[idx]
+            if (!line.isBackground) {
+                lastMain = idx
+                idx
+            } else {
+                lastMain
+            }
+        }
+    }
     val currentLineIndex = remember(parsed?.syncedLines, effectiveTimeMs) {
         val lines = parsed?.syncedLines ?: return@remember -1
         if (lines.isEmpty()) return@remember -1
         var idx = -1
         for (i in lines.indices) {
-            if (lines[i].time <= effectiveTimeMs + 120L) {
+            if (!lines[i].isBackground && lines[i].time <= effectiveTimeMs + 120L) {
                 idx = i
-            } else {
+            } else if (lines[i].time > effectiveTimeMs + 120L) {
                 break
             }
         }
@@ -328,8 +373,8 @@ internal fun LyricsV4(
         } else {
             Brush.verticalGradient(
                 listOf(
-                    Color(0xFF0E0D0B).copy(alpha = 0.86f),
-                    Color(0xFF090807).copy(alpha = 0.93f),
+                    Color(0xFF0E0D0B).copy(alpha = 0.96f),
+                    Color(0xFF090807).copy(alpha = 0.98f),
                 )
             )
         }
@@ -373,14 +418,11 @@ internal fun LyricsV4(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(1.dp),
                 ) {
-                    Text(
+                    WaveMarqueeText(
                         text = mediaMetadata?.title.orEmpty(),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                         color = waveColors.primaryText,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
+                        fadeWidth = 14.dp,
                     )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -486,62 +528,68 @@ internal fun LyricsV4(
                     }
 
                     parsed.isSynced -> {
-                        LazyColumn(
-                            state = listState,
-                            contentPadding = PaddingValues(
-                                start = 20.dp,
-                                end = 20.dp,
-                                top = 36.dp,
-                                bottom = 120.dp,
-                            ),
-                            verticalArrangement = Arrangement.spacedBy(14.dp),
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .nestedScroll(nestedScrollConnection)
-                                .fadingEdge(top = 28.dp, bottom = 36.dp),
+                        // Reuse LyricsLine visuals and animations from Lyrics v1/v2 (excluding instrumental indicator)
+                        CompositionLocalProvider(
+                            LocalLyricsAppleMusicBlur provides appleMusicLyricsBlur,
+                            LocalLyricsDisableBlur provides disableBlur,
+                            LocalLyricsTextMeasurer provides sharedTextMeasurer,
                         ) {
-                            itemsIndexed(
-                                items = parsed.syncedLines,
-                                key = { idx, entry -> "${entry.time}_$idx" },
-                            ) { index, entry ->
-                                val prevTime = if (index == 0) 0L else parsed.syncedLines[index - 1].time
-                                val gapMs = entry.time - prevTime
-                                val showInstrumentalBefore = gapMs >= V4_INSTRUMENTAL_GAP_MS
-                                val isInstrumentalActive = showInstrumentalBefore &&
-                                    effectiveTimeMs in (prevTime + 600L) until (entry.time - 200L)
+                            LazyColumn(
+                                state = listState,
+                                contentPadding = PaddingValues(
+                                    start = 8.dp,
+                                    end = 8.dp,
+                                    top = 40.dp,
+                                    bottom = 140.dp,
+                                ),
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .nestedScroll(nestedScrollConnection)
+                                    .fadingEdge(vertical = 32.dp),
+                            ) {
+                                itemsIndexed(
+                                    items = parsed.syncedLines,
+                                    key = { idx, entry -> "${entry.time}_$idx" },
+                                    contentType = { _, _ -> "lyric_line" },
+                                ) { index, entry ->
+                                    val isAssociatedBg = entry.isBackground &&
+                                        currentLineIndex >= 0 &&
+                                        index > currentLineIndex &&
+                                        index < associatedMainIndices.size &&
+                                        associatedMainIndices[index] == currentLineIndex
+                                    val isActiveLine = index == currentLineIndex || isAssociatedBg
+                                    val distance = when {
+                                        isActiveLine -> 0
+                                        currentLineIndex >= 0 -> kotlin.math.abs(index - currentLineIndex)
+                                        else -> index + 1
+                                    }
 
-                                if (showInstrumentalBefore) {
-                                    WaveInstrumentalRow(
-                                        isActive = isInstrumentalActive,
-                                        isPlaying = isPlaying,
-                                        waveColors = waveColors,
-                                        modifier = Modifier.padding(bottom = 10.dp),
+                                    LyricsLine(
+                                        entry = entry,
+                                        romanizedText = null,
+                                        isSynced = true,
+                                        isActive = isActiveLine,
+                                        distanceFromCurrent = distance,
+                                        lyricsTextPosition = lyricsTextPosition,
+                                        textColor = waveColors.primaryText,
+                                        textSize = 25f,
+                                        lineSpacing = 4f,
+                                        onClick = {
+                                            if (controlsEnabled && changeLyrics) {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                val seekTarget = (entry.time + parsed.offsetMs).coerceAtLeast(0L)
+                                                onSeekTo(seekTarget)
+                                                autoScrollEnabled = true
+                                            }
+                                        },
+                                        onLongClick = {},
+                                        isSelected = false,
+                                        isSelectionModeActive = false,
+                                        isAutoScrollActive = autoScrollEnabled,
+                                        animateLyrics = animateLyrics,
+                                        lyricsOffset = parsed.offsetMs,
                                     )
                                 }
-
-                                val distance = if (currentLineIndex >= 0) {
-                                    kotlin.math.abs(index - currentLineIndex)
-                                } else {
-                                    index + 1
-                                }
-                                val isActive = index == currentLineIndex
-                                val isPast = currentLineIndex >= 0 && index < currentLineIndex
-
-                                WaveSyncedLyricLine(
-                                    entry = entry,
-                                    isActive = isActive,
-                                    isPast = isPast,
-                                    distance = distance,
-                                    currentTimeMs = effectiveTimeMs,
-                                    waveColors = waveColors,
-                                    enabled = controlsEnabled,
-                                    onClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        val seekTarget = (entry.time + parsed.offsetMs).coerceAtLeast(0L)
-                                        onSeekTo(seekTarget)
-                                        autoScrollEnabled = true
-                                    },
-                                )
                             }
                         }
 
@@ -598,26 +646,48 @@ internal fun LyricsV4(
                     }
 
                     else -> {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .verticalScroll(rememberScrollState())
-                                .fadingEdge(top = 24.dp, bottom = 32.dp)
-                                .padding(horizontal = 24.dp, vertical = 20.dp),
-                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                        val plainEntries = remember(parsed.plainLines) {
+                            parsed.plainLines.map { line -> LyricsEntry(time = 0L, text = line) }
+                        }
+                        CompositionLocalProvider(
+                            LocalLyricsAppleMusicBlur provides false,
+                            LocalLyricsDisableBlur provides true,
+                            LocalLyricsTextMeasurer provides sharedTextMeasurer,
                         ) {
-                            parsed.plainLines.forEach { line ->
-                                Text(
-                                    text = line,
-                                    style = MaterialTheme.typography.headlineSmall.copy(
-                                        fontSize = 22.sp,
-                                        lineHeight = 31.sp,
-                                        fontWeight = FontWeight.Medium,
-                                    ),
-                                    color = waveColors.primaryText.copy(alpha = 0.88f),
-                                )
+                            LazyColumn(
+                                contentPadding = PaddingValues(
+                                    start = 8.dp,
+                                    end = 8.dp,
+                                    top = 24.dp,
+                                    bottom = 64.dp,
+                                ),
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .fadingEdge(vertical = 32.dp),
+                            ) {
+                                itemsIndexed(
+                                    items = plainEntries,
+                                    key = { idx, _ -> "plain_$idx" },
+                                ) { _, entry ->
+                                    LyricsLine(
+                                        entry = entry,
+                                        romanizedText = null,
+                                        isSynced = false,
+                                        isActive = false,
+                                        distanceFromCurrent = 0,
+                                        lyricsTextPosition = lyricsTextPosition,
+                                        textColor = waveColors.primaryText,
+                                        textSize = 23f,
+                                        lineSpacing = 4f,
+                                        onClick = {},
+                                        onLongClick = {},
+                                        isSelected = false,
+                                        isSelectionModeActive = false,
+                                        isAutoScrollActive = true,
+                                        animateLyrics = animateLyrics,
+                                    )
+                                }
                             }
-                            Spacer(Modifier.height(48.dp))
                         }
                     }
                 }
@@ -632,6 +702,7 @@ internal fun LyricsV4(
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 WaveScrubberWithTimes(
+                    mediaId = songId,
                     positionMs = displayPos,
                     durationMs = durationMs,
                     isPlaying = isPlaying,
@@ -640,8 +711,10 @@ internal fun LyricsV4(
                     enabled = controlsEnabled,
                     onScrubChange = { scrubbedPosition = it },
                     onScrubFinished = { finalPos ->
-                        onSeekTo(finalPos)
+                        seekLockUntilMs = System.currentTimeMillis() + 700L
+                        livePosMs = finalPos
                         scrubbedPosition = null
+                        onSeekTo(finalPos)
                     },
                     modifier = Modifier.weight(1f),
                 )
@@ -655,8 +728,8 @@ internal fun LyricsV4(
                 )
                 val playCorner by animateDpAsState(
                     targetValue = when {
-                        playPressed -> 14.dp
-                        isPlaying -> 18.dp
+                        playPressed -> 15.dp
+                        isPlaying -> 20.dp
                         else -> 27.dp
                     },
                     animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
@@ -702,157 +775,6 @@ internal fun LyricsV4(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun WaveSyncedLyricLine(
-    entry: LyricsEntry,
-    isActive: Boolean,
-    isPast: Boolean,
-    distance: Int,
-    currentTimeMs: Long,
-    waveColors: WaveThemeColors,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    val targetAlpha = when {
-        isActive -> 1f
-        isPast -> (0.44f - (distance - 1) * 0.08f).coerceAtLeast(0.22f)
-        else -> (0.52f - (distance - 1) * 0.09f).coerceAtLeast(0.24f)
-    }
-    val alpha by animateFloatAsState(
-        targetValue = targetAlpha,
-        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-        label = "v4LyricAlpha",
-    )
-    val scale by animateFloatAsState(
-        targetValue = if (isActive) 1f else 0.94f,
-        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-        label = "v4LyricScale",
-    )
-    val accentBarWidth by animateDpAsState(
-        targetValue = if (isActive) 4.dp else 0.dp,
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "v4LyricBarWidth",
-    )
-    val accentBarAlpha by animateFloatAsState(
-        targetValue = if (isActive) 1f else 0f,
-        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-        label = "v4LyricBarAlpha",
-    )
-    val textColor by animateColorAsState(
-        targetValue = if (isActive) waveColors.primaryText else waveColors.primaryText.copy(alpha = 0.78f),
-        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-        label = "v4LyricColor",
-    )
-
-    val displayText = remember(entry, isActive, currentTimeMs / 60L, waveColors.primaryText, waveColors.waveActive) {
-        val words = entry.words
-        if (isActive && !words.isNullOrEmpty()) {
-            val nowSec = currentTimeMs / 1000.0
-            buildAnnotatedString {
-                words.forEachIndexed { idx, word ->
-                    val isSung = nowSec >= word.startTime
-                    val isCurrent = nowSec in word.startTime..word.endTime
-                    val color = when {
-                        isCurrent -> waveColors.waveActive
-                        isSung -> waveColors.primaryText
-                        else -> waveColors.primaryText.copy(alpha = 0.42f)
-                    }
-                    pushStyle(
-                        SpanStyle(
-                            color = color,
-                            fontWeight = if (isCurrent || isSung) FontWeight.Bold else FontWeight.SemiBold,
-                        )
-                    )
-                    append(word.text)
-                    pop()
-                    if (word.hasTrailingSpace && !word.text.endsWith(" ") && idx < words.lastIndex) {
-                        append(" ")
-                    }
-                }
-            }
-        } else {
-            buildAnnotatedString { append(entry.text) }
-        }
-    }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(vertical = 4.dp, horizontal = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .width(accentBarWidth)
-                .height(if (entry.isBackground) 20.dp else 28.dp)
-                .alpha(accentBarAlpha)
-                .clip(CircleShape)
-                .background(waveColors.waveActive),
-        )
-        if (accentBarWidth > 0.dp) {
-            Spacer(Modifier.width(12.dp))
-        }
-        Text(
-            text = displayText,
-            style = MaterialTheme.typography.headlineSmall.copy(
-                fontSize = if (entry.isBackground) 19.sp else 25.sp,
-                lineHeight = if (entry.isBackground) 26.sp else 33.sp,
-                fontWeight = if (isActive) FontWeight.Bold else FontWeight.SemiBold,
-                fontStyle = if (entry.isBackground) FontStyle.Italic else FontStyle.Normal,
-                letterSpacing = (-0.3).sp,
-            ),
-            color = textColor,
-            modifier = Modifier
-                .weight(1f)
-                .alpha(alpha)
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                    transformOrigin = TransformOrigin(0f, 0.5f)
-                },
-        )
-    }
-}
-
-@Composable
-private fun WaveInstrumentalRow(
-    isActive: Boolean,
-    isPlaying: Boolean,
-    waveColors: WaveThemeColors,
-    modifier: Modifier = Modifier,
-) {
-    val bgAlpha by animateFloatAsState(
-        targetValue = if (isActive) 1f else 0.45f,
-        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-        label = "v4InstrumentalAlpha",
-    )
-    Surface(
-        shape = CircleShape,
-        color = waveColors.pillInactive.copy(alpha = 0.72f * bgAlpha),
-        modifier = modifier,
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            WaveMiniBars(
-                isPlaying = isActive && isPlaying,
-                color = if (isActive) waveColors.waveActive else waveColors.secondaryText,
-                modifier = Modifier.size(width = 18.dp, height = 14.dp),
-            )
-            Text(
-                text = stringResource(R.string.v4_instrumental),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Medium,
-                color = if (isActive) waveColors.primaryText else waveColors.secondaryText,
-            )
         }
     }
 }

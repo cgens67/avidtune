@@ -31,8 +31,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -73,16 +75,20 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -95,6 +101,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -102,7 +109,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -130,6 +139,7 @@ import com.cgens67.avidtune.extensions.toggleRepeatMode
 import com.cgens67.avidtune.local.isLocalMediaId
 import com.cgens67.avidtune.local.localArtistRoute
 import com.cgens67.avidtune.models.MediaMetadata
+import com.cgens67.avidtune.playback.LiveWaveformState
 import com.cgens67.avidtune.rememberAppSystemBarsInsets
 import com.cgens67.avidtune.ui.component.AnimatedArtworkVideo
 import com.cgens67.avidtune.ui.component.BottomSheetState
@@ -308,7 +318,19 @@ fun PlayerV4(
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
     var scrubbedPosition by remember { mutableStateOf<Long?>(null) }
+    var seekLockUntilMs by remember { mutableLongStateOf(0L) }
     var activeOverlay by remember { mutableStateOf(WaveOverlay.NONE) }
+
+    val isImmersiveBackground = playerBackground == PlayerBackgroundStyle.APPLE_MUSIC ||
+        playerBackground == PlayerBackgroundStyle.IMMERSIVE_ARTWORK
+    val showsVideo = rememberShowsMusicVideo(currentMetadata)
+    val videoAspect by MusicVideoEngine.aspect.collectAsState()
+    val targetCardAspect = if (showsVideo) videoAspect.coerceIn(1.2f, 2.0f) else 1f
+    val animatedCardAspect by animateFloatAsState(
+        targetValue = targetCardAspect,
+        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+        label = "waveCardAspect",
+    )
 
     var showSeekFeedback by remember { mutableStateOf(false) }
     var seekDirectionText by remember { mutableStateOf("") }
@@ -323,7 +345,11 @@ fun PlayerV4(
     LaunchedEffect(isPlaying, isFullscreenVideoActive, state.isCollapsed) {
         if (scrubbedPosition == null) {
             val rawDuration = playerConnection.player.duration
-            position = playerConnection.player.currentPosition.coerceAtLeast(0L)
+            val livePos = playerConnection.player.currentPosition.coerceAtLeast(0L)
+            val now = System.currentTimeMillis()
+            if (now >= seekLockUntilMs || kotlin.math.abs(livePos - position) < 1_200L) {
+                position = livePos
+            }
             duration = if (rawDuration == C.TIME_UNSET || rawDuration < 0) 0L else rawDuration
         }
         if (isPlaying && !isFullscreenVideoActive && !state.isCollapsed) {
@@ -331,7 +357,15 @@ fun PlayerV4(
                 delay(120L)
                 if (scrubbedPosition == null) {
                     val rawDuration = playerConnection.player.duration
-                    position = playerConnection.player.currentPosition.coerceAtLeast(0L)
+                    val livePos = playerConnection.player.currentPosition.coerceAtLeast(0L)
+                    val now = System.currentTimeMillis()
+                    val caughtUp = kotlin.math.abs(livePos - position) < 1_200L
+                    if (now >= seekLockUntilMs || caughtUp) {
+                        position = livePos
+                        if (caughtUp && now < seekLockUntilMs) {
+                            seekLockUntilMs = 0L
+                        }
+                    }
                     duration = if (rawDuration == C.TIME_UNSET || rawDuration < 0) 0L else rawDuration
                 }
             }
@@ -410,7 +444,7 @@ fun PlayerV4(
             label = "v4PlayerDepthScale",
         )
         val playerDepthAlpha by animateFloatAsState(
-            targetValue = if (isOverlayOpen) 0.55f else 1f,
+            targetValue = if (isOverlayOpen) 0f else 1f,
             animationSpec = overlayEffectsSpec,
             label = "v4PlayerDepthAlpha",
         )
@@ -445,6 +479,7 @@ fun PlayerV4(
                             coverResolution = coverResolution,
                             waveColors = waveColors,
                             isPlaying = isPlaying,
+                            isImmersiveBackground = isImmersiveBackground,
                             isArtworkActive = !state.isCollapsed && activeOverlay == WaveOverlay.NONE,
                             swipeEnabled = isSwipeToSkipEnabled,
                             showSeekFeedback = showSeekFeedback,
@@ -455,21 +490,21 @@ fun PlayerV4(
                             onSwipeNext = { if (canSkipNext) playerConnection.seekToNext() },
                             onDoubleTapRewind = {
                                 if (!isUnboundedLive) {
-                                    val newPos = (playerConnection.player.currentPosition - 10_000L).coerceAtLeast(0L)
-                                    playerConnection.player.seekTo(newPos)
+                                    playerConnection.rewind()
+                                    val newPos = playerConnection.player.currentPosition.coerceAtLeast(0L)
                                     position = newPos
-                                    seekDirectionText = "-10s"
+                                    seekLockUntilMs = System.currentTimeMillis() + 500L
+                                    seekDirectionText = "-${playerConnection.seekIncrementMs / 1000}s"
                                     showSeekFeedback = true
                                 }
                             },
                             onDoubleTapForward = {
                                 if (!isUnboundedLive) {
-                                    val dur = playerConnection.player.duration.takeIf { it > 0L && it != C.TIME_UNSET }
-                                        ?: Long.MAX_VALUE
-                                    val newPos = (playerConnection.player.currentPosition + 10_000L).coerceAtMost(dur)
-                                    playerConnection.player.seekTo(newPos)
+                                    playerConnection.fastForward()
+                                    val newPos = playerConnection.player.currentPosition.coerceAtLeast(0L)
                                     position = newPos
-                                    seekDirectionText = "+10s"
+                                    seekLockUntilMs = System.currentTimeMillis() + 500L
+                                    seekDirectionText = "+${playerConnection.seekIncrementMs / 1000}s"
                                     showSeekFeedback = true
                                 }
                             },
@@ -477,7 +512,7 @@ fun PlayerV4(
                             onOpenVideoQuality = onOpenVideoQuality,
                             modifier = Modifier
                                 .fillMaxHeight(0.86f)
-                                .aspectRatio(1f),
+                                .aspectRatio(animatedCardAspect),
                         )
                     }
 
@@ -507,12 +542,15 @@ fun PlayerV4(
                         WaveMetadataRow(
                             title = currentMetadata?.title.orEmpty(),
                             artist = currentMetadata?.artists?.joinToString(", ") { it.name }.orEmpty(),
+                            isLiked = isLiked,
                             waveColors = waveColors,
                             onArtistClick = openArtist,
+                            onToggleLike = { playerConnection.toggleLike() },
                             onMenuClick = openMenu,
                         )
 
                         WaveScrubberWithTimes(
+                            mediaId = currentMetadata?.id,
                             positionMs = currentDisplayPos,
                             durationMs = duration,
                             isPlaying = isPlaying,
@@ -521,9 +559,10 @@ fun PlayerV4(
                             enabled = !isUnboundedLive && !playerConnection.isGuestPlaybackRestricted,
                             onScrubChange = { scrubbedPosition = it },
                             onScrubFinished = { finalPos ->
-                                playerConnection.player.seekTo(finalPos)
+                                seekLockUntilMs = System.currentTimeMillis() + 700L
                                 position = finalPos
                                 scrubbedPosition = null
+                                playerConnection.player.seekTo(finalPos)
                             },
                         )
 
@@ -536,20 +575,18 @@ fun PlayerV4(
                             onPrevious = { playerConnection.seekToPrevious() },
                             onPlayPause = { playerConnection.togglePlayPause() },
                             onNext = { playerConnection.seekToNext() },
-                            podHeight = 96.dp,
-                            playButtonSize = 72.dp,
+                            podHeight = 100.dp,
+                            playButtonSize = 64.dp,
                             sideButtonSize = 48.dp,
                         )
 
                         WaveBottomActionBar(
-                            isLiked = isLiked,
                             shuffleEnabled = shuffleModeEnabled,
                             repeatMode = repeatMode,
                             isLyricsOpen = activeOverlay == WaveOverlay.LYRICS,
                             isQueueOpen = activeOverlay == WaveOverlay.QUEUE,
                             controlsEnabled = !playerConnection.isGuestPlaybackRestricted,
                             waveColors = waveColors,
-                            onToggleLike = { playerConnection.toggleLike() },
                             onToggleShuffle = {
                                 playerConnection.player.shuffleModeEnabled = !shuffleModeEnabled
                             },
@@ -591,12 +628,19 @@ fun PlayerV4(
                             .fillMaxWidth(),
                         contentAlignment = Alignment.Center,
                     ) {
-                        val artSize = minOf(maxWidth - 12.dp, maxHeight - 16.dp).coerceAtLeast(180.dp)
+                        val availW = (maxWidth - 8.dp).coerceAtLeast(180.dp)
+                        val availH = (maxHeight - 12.dp).coerceAtLeast(180.dp)
+                        val (cardW, cardH) = if (availW / animatedCardAspect <= availH) {
+                            availW to (availW / animatedCardAspect)
+                        } else {
+                            (availH * animatedCardAspect) to availH
+                        }
                         WaveArtworkCard(
                             mediaMetadata = currentMetadata,
                             coverResolution = coverResolution,
                             waveColors = waveColors,
                             isPlaying = isPlaying,
+                            isImmersiveBackground = isImmersiveBackground,
                             isArtworkActive = !state.isCollapsed && activeOverlay == WaveOverlay.NONE,
                             swipeEnabled = isSwipeToSkipEnabled,
                             showSeekFeedback = showSeekFeedback,
@@ -607,27 +651,27 @@ fun PlayerV4(
                             onSwipeNext = { if (canSkipNext) playerConnection.seekToNext() },
                             onDoubleTapRewind = {
                                 if (!isUnboundedLive) {
-                                    val newPos = (playerConnection.player.currentPosition - 10_000L).coerceAtLeast(0L)
-                                    playerConnection.player.seekTo(newPos)
+                                    playerConnection.rewind()
+                                    val newPos = playerConnection.player.currentPosition.coerceAtLeast(0L)
                                     position = newPos
-                                    seekDirectionText = "-10s"
+                                    seekLockUntilMs = System.currentTimeMillis() + 500L
+                                    seekDirectionText = "-${playerConnection.seekIncrementMs / 1000}s"
                                     showSeekFeedback = true
                                 }
                             },
                             onDoubleTapForward = {
                                 if (!isUnboundedLive) {
-                                    val dur = playerConnection.player.duration.takeIf { it > 0L && it != C.TIME_UNSET }
-                                        ?: Long.MAX_VALUE
-                                    val newPos = (playerConnection.player.currentPosition + 10_000L).coerceAtMost(dur)
-                                    playerConnection.player.seekTo(newPos)
+                                    playerConnection.fastForward()
+                                    val newPos = playerConnection.player.currentPosition.coerceAtLeast(0L)
                                     position = newPos
-                                    seekDirectionText = "+10s"
+                                    seekLockUntilMs = System.currentTimeMillis() + 500L
+                                    seekDirectionText = "+${playerConnection.seekIncrementMs / 1000}s"
                                     showSeekFeedback = true
                                 }
                             },
                             onOpenFullscreenVideo = onOpenFullscreenVideo,
                             onOpenVideoQuality = onOpenVideoQuality,
-                            modifier = Modifier.size(artSize),
+                            modifier = Modifier.size(width = cardW, height = cardH),
                         )
                     }
 
@@ -636,14 +680,17 @@ fun PlayerV4(
                     WaveMetadataRow(
                         title = currentMetadata?.title.orEmpty(),
                         artist = currentMetadata?.artists?.joinToString(", ") { it.name }.orEmpty(),
+                        isLiked = isLiked,
                         waveColors = waveColors,
                         onArtistClick = openArtist,
+                        onToggleLike = { playerConnection.toggleLike() },
                         onMenuClick = openMenu,
                     )
 
                     Spacer(Modifier.height(14.dp))
 
                     WaveScrubberWithTimes(
+                        mediaId = currentMetadata?.id,
                         positionMs = currentDisplayPos,
                         durationMs = duration,
                         isPlaying = isPlaying,
@@ -652,9 +699,10 @@ fun PlayerV4(
                         enabled = !isUnboundedLive && !playerConnection.isGuestPlaybackRestricted,
                         onScrubChange = { scrubbedPosition = it },
                         onScrubFinished = { finalPos ->
-                            playerConnection.player.seekTo(finalPos)
+                            seekLockUntilMs = System.currentTimeMillis() + 700L
                             position = finalPos
                             scrubbedPosition = null
+                            playerConnection.player.seekTo(finalPos)
                         },
                     )
 
@@ -674,14 +722,12 @@ fun PlayerV4(
                     Spacer(Modifier.height(22.dp))
 
                     WaveBottomActionBar(
-                        isLiked = isLiked,
                         shuffleEnabled = shuffleModeEnabled,
                         repeatMode = repeatMode,
                         isLyricsOpen = activeOverlay == WaveOverlay.LYRICS,
                         isQueueOpen = activeOverlay == WaveOverlay.QUEUE,
                         controlsEnabled = !playerConnection.isGuestPlaybackRestricted,
                         waveColors = waveColors,
-                        onToggleLike = { playerConnection.toggleLike() },
                         onToggleShuffle = {
                             playerConnection.player.shuffleModeEnabled = !shuffleModeEnabled
                         },
@@ -794,6 +840,7 @@ private fun WaveArtworkCard(
     coverResolution: CoverResolution,
     waveColors: WaveThemeColors,
     isPlaying: Boolean,
+    isImmersiveBackground: Boolean,
     isArtworkActive: Boolean,
     swipeEnabled: Boolean,
     showSeekFeedback: Boolean,
@@ -812,7 +859,7 @@ private fun WaveArtworkCard(
     val enableAnimatedArtwork by rememberPreference(EnableAnimatedArtworkKey, true)
     val animatedArtworkUrl = rememberAnimatedArtworkUrl(
         mediaMetadata = mediaMetadata,
-        enabled = enableAnimatedArtwork && !showsVideo,
+        enabled = enableAnimatedArtwork && !showsVideo && !isImmersiveBackground,
     )
     var videoRendered by remember(mediaMetadata?.id) { mutableStateOf(false) }
 
@@ -824,17 +871,21 @@ private fun WaveArtworkCard(
     val defaultEffectsFloat = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
 
     val backTilt by animateFloatAsState(
-        targetValue = if (isPlaying) -6.5f else -3.5f,
+        targetValue = if (showsVideo || isImmersiveBackground) 0f else if (isPlaying) -6.5f else -3.5f,
         animationSpec = slowSpatialFloat,
         label = "waveBackTilt",
     )
     val coverScale by animateFloatAsState(
-        targetValue = if (isPlaying) 1f else 0.955f,
+        targetValue = if (isPlaying || showsVideo) 1f else 0.955f,
         animationSpec = defaultSpatialFloat,
         label = "waveCoverScale",
     )
     val coverCorner by animateDpAsState(
-        targetValue = if (isPlaying) 36.dp else 28.dp,
+        targetValue = when {
+            showsVideo -> 24.dp
+            isPlaying -> 36.dp
+            else -> 28.dp
+        },
         animationSpec = defaultSpatialDp,
         label = "waveCoverCorner",
     )
@@ -844,35 +895,46 @@ private fun WaveArtworkCard(
         label = "waveBackingCorner",
     )
     val coverShape = RoundedCornerShape(coverCorner)
+    val showBackingCard = !showsVideo && !isImmersiveBackground
+    val hideStaticArtwork = isImmersiveBackground && !showsVideo
 
     Box(
         modifier = modifier,
         contentAlignment = Alignment.Center,
     ) {
-        // Tilted translucent backing card behind the cover
-        Box(
-            modifier = Modifier
-                .fillMaxSize(0.95f)
-                .graphicsLayer {
-                    rotationZ = backTilt
-                    scaleX = coverScale * 1.01f
-                    scaleY = coverScale * 1.01f
-                }
-                .clip(RoundedCornerShape(backingCorner))
-                .background(waveColors.backingCard),
-        )
+        // Tilted translucent backing card behind the cover (hidden for video & Apple Music/Immersive Artwork)
+        if (showBackingCard) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize(0.95f)
+                    .graphicsLayer {
+                        rotationZ = backTilt
+                        scaleX = coverScale * 1.01f
+                        scaleY = coverScale * 1.01f
+                    }
+                    .clip(RoundedCornerShape(backingCorner))
+                    .background(waveColors.backingCard),
+            )
+        }
 
-        // Foreground album cover / animated artwork / video
+        // Foreground album cover / animated artwork / video / transparent gesture zone for immersive themes
         Box(
             modifier = Modifier
-                .fillMaxSize(0.95f)
+                .fillMaxSize(if (showsVideo || isImmersiveBackground) 1f else 0.95f)
                 .graphicsLayer {
                     scaleX = coverScale
                     scaleY = coverScale
                 }
-                .shadow(elevation = 18.dp, shape = coverShape, clip = false)
-                .clip(coverShape)
-                .background(if (showsVideo) Color.Black else Color(0xFF1F1D1B))
+                .then(
+                    if (hideStaticArtwork) {
+                        Modifier
+                    } else {
+                        Modifier
+                            .shadow(elevation = 18.dp, shape = coverShape, clip = false)
+                            .clip(coverShape)
+                            .background(if (showsVideo) Color.Black else Color(0xFF1F1D1B))
+                    }
+                )
                 .pointerInput(Unit) {
                     detectTapGestures(
                         onTap = { onTap() },
@@ -891,33 +953,41 @@ private fun WaveArtworkCard(
                 .testTag("player_v4_artwork"),
             contentAlignment = Alignment.Center,
         ) {
-            AnimatedContent(
-                targetState = mediaMetadata?.thumbnailUrl,
-                transitionSpec = {
-                    (fadeIn(defaultEffectsFloat) + scaleIn(defaultSpatialFloat, initialScale = 0.94f)) togetherWith
-                        (fadeOut(fastEffectsFloat) + scaleOut(fastSpatialFloat, targetScale = 1.04f))
-                },
-                label = "waveArtworkTransition",
-            ) { thumbnailUrl ->
-                AsyncImage(
-                    model = ImageRequest.Builder(LocalContext.current)
-                        .data(thumbnailUrl?.resize(coverResolution.size, coverResolution.size))
-                        .memoryCachePolicy(CachePolicy.ENABLED)
-                        .diskCachePolicy(CachePolicy.ENABLED)
-                        .crossfade(true)
-                        .build(),
-                    contentDescription = stringResource(R.string.cover_art),
-                    contentScale = ContentScale.Crop,
+            if (isImmersiveBackground && showsVideo && !videoRendered) {
+                VideoLoadingBackdrop(
                     modifier = Modifier.fillMaxSize(),
+                    videoId = mediaMetadata?.id,
                 )
+            } else if (!hideStaticArtwork && !showsVideo) {
+                AnimatedContent(
+                    targetState = mediaMetadata?.thumbnailUrl,
+                    transitionSpec = {
+                        (fadeIn(defaultEffectsFloat) + scaleIn(defaultSpatialFloat, initialScale = 0.94f)) togetherWith
+                            (fadeOut(fastEffectsFloat) + scaleOut(fastSpatialFloat, targetScale = 1.04f))
+                    },
+                    label = "waveArtworkTransition",
+                ) { thumbnailUrl ->
+                    AsyncImage(
+                        model = ImageRequest.Builder(LocalContext.current)
+                            .data(thumbnailUrl?.resize(coverResolution.size, coverResolution.size))
+                            .memoryCachePolicy(CachePolicy.ENABLED)
+                            .diskCachePolicy(CachePolicy.ENABLED)
+                            .crossfade(true)
+                            .build(),
+                        contentDescription = stringResource(R.string.cover_art),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                if (animatedArtworkUrl != null) {
+                    AnimatedArtworkVideo(
+                        videoUrl = animatedArtworkUrl,
+                        isActive = isArtworkActive,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
-            if (animatedArtworkUrl != null && !showsVideo) {
-                AnimatedArtworkVideo(
-                    videoUrl = animatedArtworkUrl,
-                    isActive = isArtworkActive,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
+
             if (showsVideo && mediaMetadata != null) {
                 AndroidMusicVideo(
                     videoId = mediaMetadata.id,
@@ -925,7 +995,7 @@ private fun WaveArtworkCard(
                     onRenderedChanged = { videoRendered = it },
                     modifier = Modifier.fillMaxSize(),
                     priority = 1,
-                    showLoadingOverlay = true,
+                    showLoadingOverlay = !isImmersiveBackground,
                 )
                 VideoCornerControls(
                     fullscreen = false,
@@ -962,14 +1032,87 @@ private fun WaveArtworkCard(
 }
 
 @Composable
+internal fun WaveMarqueeText(
+    text: String,
+    style: TextStyle,
+    color: Color,
+    modifier: Modifier = Modifier,
+    fadeWidth: Dp = 18.dp,
+) {
+    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val fadeWidthPx = with(density) { fadeWidth.toPx() }
+
+    BoxWithConstraints(modifier = modifier) {
+        val maxWidthPx = constraints.maxWidth
+        val overflows = remember(text, style, maxWidthPx) {
+            if (text.isEmpty() || maxWidthPx <= 0 || maxWidthPx == Int.MAX_VALUE) {
+                false
+            } else {
+                val measured = textMeasurer.measure(
+                    text = text,
+                    style = style,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+                measured.size.width > maxWidthPx
+            }
+        }
+
+        Text(
+            text = text,
+            style = style,
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Clip,
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (overflows) {
+                        Modifier
+                            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                            .drawWithContent {
+                                drawContent()
+                                val w = size.width
+                                if (w > 1f) {
+                                    val edgeStop = (fadeWidthPx / w).coerceIn(0.02f, 0.22f)
+                                    drawRect(
+                                        brush = Brush.horizontalGradient(
+                                            0f to Color.Transparent,
+                                            edgeStop to Color.Black,
+                                            (1f - edgeStop) to Color.Black,
+                                            1f to Color.Transparent,
+                                        ),
+                                        blendMode = BlendMode.DstIn,
+                                    )
+                                }
+                            }
+                            .basicMarquee(
+                                iterations = Int.MAX_VALUE,
+                                initialDelayMillis = 1200,
+                                repeatDelayMillis = 1200,
+                                spacing = androidx.compose.foundation.MarqueeSpacing(28.dp),
+                            )
+                    } else {
+                        Modifier
+                    }
+                ),
+        )
+    }
+}
+
+@Composable
 private fun WaveMetadataRow(
     title: String,
     artist: String,
+    isLiked: Boolean,
     waveColors: WaveThemeColors,
     onArtistClick: () -> Unit,
+    onToggleLike: () -> Unit,
     onMenuClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val haptic = LocalHapticFeedback.current
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -977,6 +1120,14 @@ private fun WaveMetadataRow(
         val metaSpatialOffset = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
         val metaEffectsFloat = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
         val metaFastEffectsFloat = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+        val likeFastSpatialFloat = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+        val likeFastEffectsColor = MaterialTheme.motionScheme.fastEffectsSpec<Color>()
+        val likeTint by animateColorAsState(
+            targetValue = if (isLiked) waveColors.waveActive else waveColors.secondaryText,
+            animationSpec = likeFastEffectsColor,
+            label = "v4MetadataLikeTint",
+        )
+
         AnimatedContent(
             targetState = title to artist,
             transitionSpec = {
@@ -989,32 +1140,54 @@ private fun WaveMetadataRow(
             Column(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                Text(
+                WaveMarqueeText(
                     text = trackTitle,
                     style = MaterialTheme.typography.headlineMedium.copy(
                         fontWeight = FontWeight.Bold,
                         letterSpacing = (-0.4).sp,
                     ),
                     color = waveColors.primaryText,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
+                    fadeWidth = 20.dp,
                 )
                 if (trackArtist.isNotBlank()) {
-                    Text(
+                    WaveMarqueeText(
                         text = trackArtist,
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontWeight = FontWeight.Normal,
                         ),
                         color = waveColors.secondaryText,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        fadeWidth = 14.dp,
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
-                            .clickable(onClick = onArtistClick)
-                            .basicMarquee(iterations = Int.MAX_VALUE),
+                            .clickable(onClick = onArtistClick),
                     )
                 }
+            }
+        }
+
+        Spacer(Modifier.width(4.dp))
+
+        IconButton(
+            onClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                onToggleLike()
+            },
+            modifier = Modifier.testTag("player_v4_like_button"),
+        ) {
+            AnimatedContent(
+                targetState = isLiked,
+                transitionSpec = {
+                    (scaleIn(likeFastSpatialFloat, initialScale = 0.52f) + fadeIn(metaFastEffectsFloat)) togetherWith
+                        (scaleOut(likeFastSpatialFloat, targetScale = 0.52f) + fadeOut(metaFastEffectsFloat))
+                },
+                label = "v4LikeIconMorph",
+            ) { liked ->
+                Icon(
+                    painter = painterResource(if (liked) R.drawable.favorite else R.drawable.favorite_border),
+                    contentDescription = stringResource(if (liked) R.string.v4_liked else R.string.like),
+                    tint = likeTint,
+                    modifier = Modifier.size(24.dp),
+                )
             }
         }
 
@@ -1043,6 +1216,7 @@ internal fun WaveScrubberWithTimes(
     onScrubChange: (Long) -> Unit,
     onScrubFinished: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    mediaId: String? = null,
 ) {
     val safeDuration = durationMs.coerceAtLeast(1L)
     val fraction = if (isLive) 1f else (positionMs.toFloat() / safeDuration.toFloat()).coerceIn(0f, 1f)
@@ -1050,6 +1224,7 @@ internal fun WaveScrubberWithTimes(
 
     Column(modifier = modifier.fillMaxWidth()) {
         WaveScrubber(
+            mediaId = mediaId,
             progress = fraction,
             isPlaying = isPlaying,
             enabled = enabled,
@@ -1093,6 +1268,7 @@ internal fun WaveScrubber(
     onProgressChange: (Float) -> Unit,
     onProgressChangeFinished: (Float) -> Unit,
     modifier: Modifier = Modifier,
+    mediaId: String? = null,
 ) {
     val haptic = LocalHapticFeedback.current
     var isDragging by remember { mutableStateOf(false) }
@@ -1100,13 +1276,21 @@ internal fun WaveScrubber(
     var lastHapticTick by remember { mutableIntStateOf(-1) }
 
     val displayProgress = if (isDragging) dragFraction else progress.coerceIn(0f, 1f)
+    val currentDisplayProgress by rememberUpdatedState(displayProgress)
+    val currentMediaId by rememberUpdatedState(mediaId)
 
-    // Smooth M3 Expressive wave amplitude: expressive when playing, calm flat-ish when paused/scrubbing
+    LaunchedEffect(mediaId) {
+        if (mediaId != null) {
+            LiveWaveformState.ensureTrack(mediaId)
+        }
+    }
+
+    // Smooth M3 Expressive wave baseline multiplier: expressive when playing, calm when paused/scrubbing
     val amplitudeFactor by animateFloatAsState(
         targetValue = when {
-            isDragging -> 0.25f
+            isDragging -> 0.30f
             isPlaying -> 1f
-            else -> 0.14f
+            else -> 0.16f
         },
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "waveAmplitude",
@@ -1117,20 +1301,52 @@ internal fun WaveScrubber(
         label = "waveThumbScale",
     )
 
-    // Continuous smooth wave phase driven by frame clock when playing
+    // Real PCM audio energy sampling & smooth phase clock
     var phase by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(isPlaying, isDragging) {
+    var liveRms by remember { mutableFloatStateOf(0f) }
+    var livePeak by remember { mutableFloatStateOf(0f) }
+    val recentSamples = remember { FloatArray(LiveWaveformState.HISTORY_SIZE) }
+    val bucketValues = remember { FloatArray(LiveWaveformState.TRACK_BUCKETS) }
+    val bucketFilled = remember { BooleanArray(LiveWaveformState.TRACK_BUCKETS) }
+    var frameTick by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(isPlaying, isDragging, mediaId) {
+        // Always refresh snapshot once on track/state change
+        LiveWaveformState.snapshotTrackBuckets(mediaId, bucketValues, bucketFilled)
+        LiveWaveformState.copyRecentSamples(recentSamples)
         if (!isPlaying && !isDragging) return@LaunchedEffect
+
         var lastNanos = withFrameNanos { it }
         while (isActive) {
             val now = withFrameNanos { it }
             val dt = ((now - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
             lastNanos = now
-            val speed = if (isDragging) 1.4f else 2.6f
+
+            val freshnessMs = (now - LiveWaveformState.lastUpdateNanos) / 1_000_000L
+            val hasFreshPcm = isPlaying && freshnessMs in 0..450L
+            val targetRms = if (hasFreshPcm) LiveWaveformState.currentAmplitude else if (isPlaying) 0.22f else 0f
+            val targetPeak = if (hasFreshPcm) LiveWaveformState.peakAmplitude else if (isPlaying) 0.24f else 0f
+
+            // Responsive attack, silky release
+            val attack = if (targetRms > liveRms) 0.45f else 0.14f
+            liveRms += (targetRms - liveRms) * attack
+            livePeak += (targetPeak - livePeak) * (if (targetPeak > livePeak) 0.55f else 0.12f)
+
+            if (isPlaying && hasFreshPcm && !isDragging) {
+                LiveWaveformState.recordBucket(currentMediaId, currentDisplayProgress, targetRms)
+            }
+            LiveWaveformState.copyRecentSamples(recentSamples)
+            LiveWaveformState.snapshotTrackBuckets(currentMediaId, bucketValues, bucketFilled)
+
+            val energySpeed = 1.6f + liveRms * 2.2f
+            val speed = if (isDragging) 1.2f else energySpeed
             phase = (phase + dt * speed) % (200f * PI.toFloat())
+            frameTick = (frameTick + 1) and 0x7FFF
         }
     }
 
+    val currentOnProgressChange by rememberUpdatedState(onProgressChange)
+    val currentOnProgressChangeFinished by rememberUpdatedState(onProgressChangeFinished)
     val wavePath = remember { Path() }
 
     Box(
@@ -1142,53 +1358,61 @@ internal fun WaveScrubber(
             }
             .pointerInput(enabled) {
                 if (!enabled) return@pointerInput
-                detectTapGestures { offset ->
-                    val frac = (offset.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
-                    haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
-                    onProgressChangeFinished(frac)
+                val padX = 8.dp.toPx()
+                fun xToFraction(x: Float): Float {
+                    val usableW = (size.width - padX * 2f).coerceAtLeast(1f)
+                    return ((x - padX) / usableW).coerceIn(0f, 1f)
                 }
-            }
-            .pointerInput(enabled) {
-                if (!enabled) return@pointerInput
-                detectHorizontalDragGestures(
-                    onDragStart = { start ->
-                        isDragging = true
-                        lastHapticTick = -1
-                        val frac = (start.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
-                        dragFraction = frac
-                        onProgressChange(frac)
-                    },
-                    onHorizontalDrag = { change, _ ->
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val startFrac = xToFraction(down.position.x)
+                    var dragged = false
+                    dragFraction = startFrac
+                    isDragging = true
+                    lastHapticTick = -1
+                    currentOnProgressChange(startFrac)
+
+                    val completed = horizontalDrag(down.id) { change ->
                         change.consume()
-                        val frac = (change.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                        dragged = true
+                        val frac = xToFraction(change.position.x)
                         dragFraction = frac
                         val tick = (frac * 24f).roundToInt()
                         if (tick != lastHapticTick) {
                             haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
                             lastHapticTick = tick
                         }
-                        onProgressChange(frac)
-                    },
-                    onDragEnd = {
-                        isDragging = false
-                        onProgressChangeFinished(dragFraction)
-                    },
-                    onDragCancel = {
-                        isDragging = false
-                    },
-                )
+                        currentOnProgressChange(frac)
+                    }
+
+                    val finalFrac = dragFraction
+                    isDragging = false
+                    if (completed || !dragged) {
+                        if (!dragged) {
+                            haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                        }
+                        currentOnProgressChangeFinished(finalFrac)
+                    }
+                }
             }
             .testTag("player_v4_wave_scrubber"),
         contentAlignment = Alignment.Center,
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
+            // Read frameTick so Canvas invalidates cleanly with real PCM samples
+            val unusedTick = frameTick
+            @Suppress("UNUSED_EXPRESSION")
+            unusedTick
+
             val centerY = size.height / 2f
             val padX = 8.dp.toPx()
             val usableW = (size.width - padX * 2f).coerceAtLeast(1f)
             val thumbX = padX + usableW * displayProgress
-            val maxAmp = (size.height * 0.42f) * amplitudeFactor
+            val maxAmp = (size.height * 0.44f) * amplitudeFactor
             val strokePx = 2.8.dp.toPx()
             val trackStrokePx = 3.dp.toPx()
+            val bucketCount = LiveWaveformState.TRACK_BUCKETS
+            val histLen = LiveWaveformState.HISTORY_SIZE
 
             // Inactive flat line on the right of the thumb
             if (thumbX < size.width - padX) {
@@ -1201,7 +1425,7 @@ internal fun WaveScrubber(
                 )
             }
 
-            // Active organic sculpted wave line on the left of the thumb
+            // Active sculpted real-audio wave on the left of the thumb
             if (thumbX > padX + 1f) {
                 wavePath.reset()
                 val stepPx = 2.5.dp.toPx()
@@ -1211,25 +1435,60 @@ internal fun WaveScrubber(
                 for (i in 0..samples) {
                     val t = i.toFloat() / samples.toFloat()
                     val x = padX + playedW * t
-                    // Smooth taper near both start edge and thumb so the wave merges cleanly into the dot
-                    val edgeFade = sin(t * PI).toFloat().pow(0.7f)
-                    val envelope = (0.35f + 0.65f * edgeFade) * (1f - t * 0.08f)
-                    // Layered harmonic wave for organic sculpted motion
-                    val freqBase = x / 18.dp.toPx()
+                    val songFrac = (t * displayProgress).coerceIn(0f, 0.9999f)
+
+                    // Look up recorded real PCM energy bucket along the track
+                    val fIdx = songFrac * (bucketCount - 1)
+                    val b0 = fIdx.toInt().coerceIn(0, bucketCount - 1)
+                    val b1 = (b0 + 1).coerceAtMost(bucketCount - 1)
+                    val bFrac = fIdx - b0
+                    val e0 = if (bucketFilled[b0]) bucketValues[b0] else -1f
+                    val e1 = if (bucketFilled[b1]) bucketValues[b1] else -1f
+                    val recordedEnergy = when {
+                        e0 >= 0f && e1 >= 0f -> e0 + (e1 - e0) * bFrac
+                        e0 >= 0f -> e0
+                        e1 >= 0f -> e1
+                        else -> -1f
+                    }
+
+                    // Near the thumb (t -> 1), blend in the real-time rolling PCM energy tail for crisp beat response
+                    val hPos = (t * (histLen - 1)).coerceIn(0f, (histLen - 1).toFloat())
+                    val h0 = hPos.toInt().coerceIn(0, histLen - 1)
+                    val h1 = (h0 + 1).coerceAtMost(histLen - 1)
+                    val hEnergy = recentSamples[h0] + (recentSamples[h1] - recentSamples[h0]) * (hPos - h0)
+                    val tailWeight = ((t - 0.55f) / 0.45f).coerceIn(0f, 1f)
+
+                    val baseEnergy = if (recordedEnergy >= 0f) {
+                        recordedEnergy
+                    } else {
+                        // Gentle baseline ripple for skipped-past segments until real audio fills them
+                        (0.18f + 0.12f * liveRms)
+                    }
+                    val combinedEnergy = (baseEnergy * (1f - tailWeight * 0.65f) +
+                        maxOf(hEnergy, liveRms * 0.9f) * (tailWeight * 0.65f) +
+                        livePeak * tailWeight * 0.16f).coerceIn(0.06f, 1.15f)
+
+                    // Smooth taper near both edges so the wave merges organically into the start & thumb
+                    val edgeFade = sin(t * PI).toFloat().pow(0.65f)
+                    val envelope = (0.30f + 0.70f * edgeFade) * combinedEnergy
+
+                    // Sculpted harmonic carrier modulated strictly by real decoded PCM amplitude
+                    val freqBase = x / 17.dp.toPx()
                     val wave1 = sin(freqBase - phase)
-                    val wave2 = 0.42f * sin(freqBase * 1.95f - phase * 1.35f + 1.2f)
-                    val wave3 = 0.2f * cos(freqBase * 0.62f + phase * 0.7f)
-                    val y = centerY + (wave1 + wave2 + wave3) * (maxAmp * 0.64f) * envelope
+                    val wave2 = 0.45f * sin(freqBase * 1.92f - phase * 1.25f + 0.9f)
+                    val wave3 = 0.22f * cos(freqBase * 0.68f + phase * 0.55f)
+                    val y = centerY + (wave1 + wave2 + wave3) * (maxAmp * 0.72f) * envelope
+
                     if (i == 0) {
                         wavePath.moveTo(x, y)
                     } else {
                         wavePath.lineTo(x, y)
                     }
                 }
-                // Subtle soft glow under the wave
+                // Subtle soft glow under the real waveform
                 drawPath(
                     path = wavePath,
-                    color = activeColor.copy(alpha = 0.20f),
+                    color = activeColor.copy(alpha = 0.16f + 0.14f * liveRms),
                     style = Stroke(width = strokePx * 2.4f, cap = StrokeCap.Round, join = StrokeJoin.Round),
                 )
                 drawPath(
@@ -1239,10 +1498,11 @@ internal fun WaveScrubber(
                 )
             }
 
-            // Thumb dot
-            val thumbRadius = 6.5.dp.toPx() * thumbScale
+            // Thumb dot pulsing subtly with live audio peak
+            val liveThumbPulse = if (isPlaying && !isDragging) 1f + livePeak * 0.14f else 1f
+            val thumbRadius = 6.5.dp.toPx() * thumbScale * liveThumbPulse
             drawCircle(
-                color = thumbColor.copy(alpha = 0.24f),
+                color = thumbColor.copy(alpha = 0.20f + 0.14f * livePeak),
                 radius = thumbRadius * 1.6f,
                 center = Offset(thumbX, centerY),
             )
@@ -1266,9 +1526,9 @@ private fun WaveTransportPod(
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
-    podHeight: Dp = 114.dp,
-    playButtonSize: Dp = 80.dp,
-    sideButtonSize: Dp = 54.dp,
+    podHeight: Dp = 120.dp,
+    playButtonSize: Dp = 70.dp,
+    sideButtonSize: Dp = 52.dp,
 ) {
     val haptic = LocalHapticFeedback.current
     val prevInteraction = remember { MutableInteractionSource() }
@@ -1302,8 +1562,8 @@ private fun WaveTransportPod(
     )
     val playCorner by animateDpAsState(
         targetValue = when {
-            playPressed -> 20.dp
-            isPlaying -> 24.dp
+            playPressed -> 21.dp
+            isPlaying -> 25.dp
             else -> playButtonSize / 2
         },
         animationSpec = fastSpatialDp,
@@ -1354,21 +1614,21 @@ private fun WaveTransportPod(
             val w = size.width
             val h = size.height
             val cy = h / 2f
-            val endR = h * 0.36f
-            val bulgeY = h * (0.14f - 0.10f * bulgeFactor)
+            val endR = h * 0.35f
+            val bulgeY = h * (0.08f - 0.06f * bulgeFactor)
 
-            // Continuous organic hourglass silhouette matching the mockup
+            // Continuous silky-smooth hourglass silhouette with horizontal tangents at top/bottom crests
             podPath.reset()
             podPath.moveTo(endR, cy - endR)
-            // Top curve dipping subtly in then swelling over center play button
+            // Top curve: gentle transition from left cap into a smooth rounded dome apex (dy/dx = 0 at 0.50w)
             podPath.cubicTo(
-                w * 0.25f, cy - endR * 1.05f,
-                w * 0.36f, cy - endR * 0.82f,
+                w * 0.25f, cy - endR * 1.0f,
+                w * 0.36f, bulgeY,
                 w * 0.50f, bulgeY,
             )
             podPath.cubicTo(
-                w * 0.64f, cy - endR * 0.82f,
-                w * 0.75f, cy - endR * 1.05f,
+                w * 0.64f, bulgeY,
+                w * 0.75f, cy - endR * 1.0f,
                 w - endR, cy - endR,
             )
             // Right semicircular cap
@@ -1378,15 +1638,15 @@ private fun WaveTransportPod(
                 sweepAngleDegrees = 180f,
                 forceMoveTo = false,
             )
-            // Bottom curve mirroring the top
+            // Bottom curve mirroring the top with horizontal tangents at (0.50w, h - bulgeY)
             podPath.cubicTo(
-                w * 0.75f, cy + endR * 1.05f,
-                w * 0.64f, cy + endR * 0.82f,
+                w * 0.75f, cy + endR * 1.0f,
+                w * 0.64f, h - bulgeY,
                 w * 0.50f, h - bulgeY,
             )
             podPath.cubicTo(
-                w * 0.36f, cy + endR * 0.82f,
-                w * 0.25f, cy + endR * 1.05f,
+                w * 0.36f, h - bulgeY,
+                w * 0.25f, cy + endR * 1.0f,
                 endR, cy + endR,
             )
             // Left semicircular cap
@@ -1400,30 +1660,27 @@ private fun WaveTransportPod(
 
             drawPath(path = podPath, color = waveColors.podSurface)
 
-            // Concentric sculpted halo rings radiating around Play/Pause
-            val baseR = playButtonSize.toPx() / 2f
-            val center = Offset(w / 2f, cy)
-            drawCircle(
-                color = waveColors.podIcon.copy(alpha = 0.08f),
-                radius = baseR + 10.dp.toPx(),
-                center = center,
-                style = Stroke(width = 1.5.dp.toPx()),
-            )
-            drawCircle(
-                color = waveColors.podIcon.copy(alpha = 0.05f),
-                radius = baseR + 18.dp.toPx(),
-                center = center,
-                style = Stroke(width = 1.dp.toPx()),
-            )
-            if (haloStrength > 0.01f) {
-                val expand = haloBreath * 22.dp.toPx()
-                val ringAlpha = (1f - haloBreath) * 0.16f * haloStrength
-                drawCircle(
-                    color = waveColors.podIcon.copy(alpha = ringAlpha),
-                    radius = baseR + expand,
-                    center = center,
-                    style = Stroke(width = 2.dp.toPx()),
+            // Concentric sculpted halo rings matching the Play/Pause button's morphing corner radius
+            val btnSizePx = playButtonSize.toPx()
+            val btnCornerPx = playCorner.toPx()
+            val cx = w / 2f
+            fun drawHalo(pad: Float, alpha: Float, strokeW: Float) {
+                val half = btnSizePx / 2f + pad
+                val r = (btnCornerPx + pad * 0.7f).coerceAtMost(half)
+                drawRoundRect(
+                    color = waveColors.podIcon.copy(alpha = alpha),
+                    topLeft = Offset(cx - half, cy - half),
+                    size = androidx.compose.ui.geometry.Size(half * 2f, half * 2f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r),
+                    style = Stroke(width = strokeW),
                 )
+            }
+            drawHalo(pad = 8.dp.toPx(), alpha = 0.08f, strokeW = 1.4.dp.toPx())
+            drawHalo(pad = 15.dp.toPx(), alpha = 0.05f, strokeW = 1.dp.toPx())
+            if (haloStrength > 0.01f) {
+                val expand = haloBreath * 18.dp.toPx()
+                val ringAlpha = (1f - haloBreath) * 0.16f * haloStrength
+                drawHalo(pad = expand, alpha = ringAlpha, strokeW = 1.8.dp.toPx())
             }
         }
 
@@ -1549,14 +1806,12 @@ private fun WaveTransportPod(
 
 @Composable
 private fun WaveBottomActionBar(
-    isLiked: Boolean,
     shuffleEnabled: Boolean,
     repeatMode: Int,
     isLyricsOpen: Boolean,
     isQueueOpen: Boolean,
     controlsEnabled: Boolean,
     waveColors: WaveThemeColors,
-    onToggleLike: () -> Unit,
     onToggleShuffle: () -> Unit,
     onToggleRepeat: () -> Unit,
     onOpenLyrics: () -> Unit,
@@ -1565,7 +1820,7 @@ private fun WaveBottomActionBar(
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val actionFastSpatialFloat = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
@@ -1573,42 +1828,7 @@ private fun WaveBottomActionBar(
         val actionFastEffectsColor = MaterialTheme.motionScheme.fastEffectsSpec<Color>()
         val actionFastSpatialDp = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
 
-        // Slot 1: Like pill
-        WaveActionPill(
-            active = isLiked,
-            waveColors = waveColors,
-            onClick = onToggleLike,
-            modifier = Modifier
-                .weight(1f)
-                .testTag("player_v4_like_button"),
-        ) { contentColor ->
-            AnimatedContent(
-                targetState = isLiked,
-                transitionSpec = {
-                    (scaleIn(actionFastSpatialFloat, initialScale = 0.55f) + fadeIn(actionFastEffectsFloat)) togetherWith
-                        (scaleOut(actionFastSpatialFloat, targetScale = 0.55f) + fadeOut(actionFastEffectsFloat))
-                },
-                label = "v4LikeIconMorph",
-            ) { liked ->
-                Icon(
-                    painter = painterResource(if (liked) R.drawable.favorite else R.drawable.favorite_border),
-                    contentDescription = stringResource(R.string.like),
-                    tint = contentColor,
-                    modifier = Modifier.size(17.dp),
-                )
-            }
-            Spacer(Modifier.width(5.dp))
-            Text(
-                text = stringResource(if (isLiked) R.string.v4_liked else R.string.like),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = contentColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-
-        // Slot 2: Connected Shuffle + Repeat split pill
+        // Slot 1: Connected Shuffle + Repeat split pill
         val modeContainer by animateColorAsState(
             targetValue = if (shuffleEnabled || repeatMode != Player.REPEAT_MODE_OFF) {
                 waveColors.pillActive
@@ -1636,13 +1856,13 @@ private fun WaveBottomActionBar(
             color = modeContainer,
             shape = CircleShape,
             modifier = Modifier
-                .weight(1.1f)
+                .weight(1.08f)
                 .height(48.dp),
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 4.dp),
+                    .padding(horizontal = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
@@ -1677,7 +1897,7 @@ private fun WaveBottomActionBar(
                             } else {
                                 inactiveGlyphColor
                             },
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(19.dp),
                         )
                     }
                 }
@@ -1719,54 +1939,56 @@ private fun WaveBottomActionBar(
                             } else {
                                 inactiveGlyphColor
                             },
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(19.dp),
                         )
                     }
                 }
             }
         }
 
-        // Slot 3: Dedicated Lyrics v4 pill
+        // Slot 2: Dedicated Lyrics v4 pill
         WaveActionPill(
             active = isLyricsOpen,
             waveColors = waveColors,
             onClick = onOpenLyrics,
             modifier = Modifier
-                .weight(0.95f)
+                .weight(0.92f)
                 .testTag("player_v4_lyrics_button"),
         ) { contentColor ->
             Text(
                 text = stringResource(R.string.lyrics),
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
                 fontWeight = FontWeight.SemiBold,
                 color = contentColor,
                 maxLines = 1,
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis,
             )
         }
 
-        // Slot 4: Dedicated Queue v4 pill
+        // Slot 3: Dedicated Queue v4 pill
         WaveActionPill(
             active = isQueueOpen,
             waveColors = waveColors,
             onClick = onOpenQueue,
             modifier = Modifier
-                .weight(1f)
+                .weight(1.0f)
                 .testTag("player_v4_queue_button"),
         ) { contentColor ->
             Icon(
                 painter = painterResource(R.drawable.queue_music),
                 contentDescription = stringResource(R.string.queue),
                 tint = contentColor,
-                modifier = Modifier.size(17.dp),
+                modifier = Modifier.size(18.dp),
             )
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.width(6.dp))
             Text(
                 text = stringResource(R.string.queue),
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
                 fontWeight = FontWeight.SemiBold,
                 color = contentColor,
                 maxLines = 1,
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -1820,7 +2042,7 @@ private fun WaveActionPill(
                 indication = androidx.compose.material3.ripple(),
                 onClick = onClick,
             )
-            .padding(horizontal = 10.dp),
+            .padding(horizontal = 6.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {

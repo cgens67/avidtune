@@ -1371,7 +1371,7 @@ fun PlayerV2(
 
     val sliderStyle by rememberEnumPreference<SliderStyle>(
         key = SliderStyleKey,
-        defaultValue = SliderStyle.EXPANDING
+        defaultValue = SliderStyle.DEFAULT
     )
 
     val showPlayerThumbnailShadow by rememberPreference(ShowPlayerThumbnailShadowKey, defaultValue = false)

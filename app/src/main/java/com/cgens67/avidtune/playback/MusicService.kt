@@ -458,6 +458,13 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         equalizerService.add(eqProcessor)
         val silenceProcessor = SilenceSkippingAudioProcessor(2_000_000, 20_000, 256)
         val sonicProcessor = SonicAudioProcessor()
+        val playerRef = java.util.concurrent.atomic.AtomicReference<ExoPlayer?>(null)
+        val waveformProcessor = WaveformAudioProcessor(
+            isActiveSource = {
+                val owner = playerRef.get()
+                owner != null && this@MusicService.isPlayerInitializedAndMatches(owner)
+            },
+        )
 
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
@@ -472,7 +479,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
 
         val exo = ExoPlayer.Builder(this)
             .setMediaSourceFactory(createMediaSourceFactory())
-            .setRenderersFactory(createRenderersFactory(eqProcessor, silenceProcessor, sonicProcessor))
+            .setRenderersFactory(createRenderersFactory(eqProcessor, silenceProcessor, sonicProcessor, waveformProcessor))
             .setLoadControl(loadControl)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(currentWakeMode)
@@ -487,6 +494,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             .setSeekForwardIncrementMs(cachedSeekIncrementMs)
             .build()
 
+        playerRef.set(exo)
         playerEqualizerProcessors[exo] = eqProcessor
 
         exo.apply {
@@ -500,6 +508,9 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         }
         return exo
     }
+
+    private fun isPlayerInitializedAndMatches(candidate: ExoPlayer): Boolean =
+        ::player.isInitialized && player === candidate
 
     private fun releaseExoPlayer(exo: ExoPlayer) {
         playerEqualizerProcessors.remove(exo)?.let(equalizerService::remove)
@@ -3236,6 +3247,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         eqProcessor: CustomEqualizerAudioProcessor,
         silenceProcessor: SilenceSkippingAudioProcessor,
         sonicProcessor: SonicAudioProcessor,
+        waveformProcessor: WaveformAudioProcessor,
     ) =
         object : DefaultRenderersFactory(this) {
             init {
@@ -3256,6 +3268,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                                 eqProcessor,
                                 silenceProcessor,
                                 sonicProcessor,
+                                waveformProcessor,
                             )
 
                             override fun getAudioProcessors(): Array<AudioProcessor> = processors
