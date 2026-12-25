@@ -1392,6 +1392,12 @@
     <string name="together_allow_reactions">플로팅 반응 허용</string>
     <!-- Player Design & Canvas Settings -->
     <string name="player_design_expressive">익스프레시브 (v3)</string>
+    <string name="player_design_wave">Wave (v4)</string>
+    <string name="v4_up_next">Up next</string>
+    <string name="v4_jump_to_current">Jump to current</string>
+    <string name="v4_no_lyrics">No lyrics found</string>
+    <string name="v4_liked">Liked</string>
+    <string name="v4_instrumental">Instrumental</string>
     <string name="enable_avidcanvas_artist_canvas_desc">AvidCanvas의 움직이는 캔버스 루프 표시</string>
     <string name="enable_apple_music_artist_canvas_desc">Apple Music의 움직이는 캔버스 루프 표시</string>
     <string name="enable_animated_artwork">움직이는 아트워크</string>
