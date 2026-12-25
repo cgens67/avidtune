@@ -19,6 +19,7 @@ import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.upstream.Allocator
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import com.cgens67.avidtune.utils.YTPlayerUtils
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -159,12 +160,19 @@ internal class LivestreamMediaSourceFactory(
             }
 
             resolveJob = resolverScope.launch {
-                val result = runCatching { resolveStreamKind(mediaId) }
+                val result = try {
+                    Result.success(resolveStreamKind(mediaId))
+                } catch (ce: CancellationException) {
+                    return@launch
+                } catch (t: Throwable) {
+                    Result.failure(t)
+                }
                 handler.post {
                     if (isReleased || generation != prepareGeneration) return@post
                     result.onSuccess { kind ->
                         attachChild(buildChildSource(kind))
                     }.onFailure { throwable ->
+                        if (throwable is CancellationException) return@post
                         Timber.tag("LivestreamMediaSource").e(
                             throwable,
                             "Failed to resolve media source for mediaId=%s",

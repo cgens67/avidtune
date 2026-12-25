@@ -1456,6 +1456,12 @@
     <string name="together_auto_enqueue_requests">自動將點歌加入播放佇列</string>
     <string name="together_allow_reactions">允許浮動表情反應</string>
     <string name="player_design_expressive">靈動 (v3)</string>
+    <string name="player_design_wave">律動 (v4)</string>
+    <string name="v4_up_next">接下來播放</string>
+    <string name="v4_jump_to_current">回到目前歌詞</string>
+    <string name="v4_no_lyrics">暫無歌詞</string>
+    <string name="v4_liked">已喜歡</string>
+    <string name="v4_instrumental">純音樂</string>
     <string name="enable_avidcanvas_artist_canvas_desc">顯示來自 AvidCanvas 的動態畫布循環背景</string>
     <string name="enable_animated_artwork">動態封面</string>
     <string name="enable_animated_artwork_desc">在播放器中載入並循環播放社群動態專輯封面</string>

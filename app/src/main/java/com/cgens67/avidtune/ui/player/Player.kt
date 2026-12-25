@@ -616,6 +616,79 @@ fun BottomSheetPlayer(
         return
     }
 
+    if (playerVersion == PlayerVersion.V4) {
+        BottomSheet(
+            state = state,
+            modifier = modifier,
+            slidingBackground = playerBackground == PlayerBackgroundStyle.APPLE_MUSIC || playerBackground == PlayerBackgroundStyle.IMMERSIVE_ARTWORK,
+            background = {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(bottomSheetBackgroundColor)
+                ) {
+                    if (isCustomBackground) {
+                        PlayerBackground(
+                            playerBackground = playerBackground,
+                            mediaMetadata = mediaMetadata,
+                            gradientColors = gradientColors,
+                            disableBlur = disableBlur,
+                            isPlaying = isPlaying,
+                            isSheetVisibleProvider = { !state.isCollapsed && !isFullscreenVideoActive },
+                        )
+                        if (playerBackground != PlayerBackgroundStyle.APPLE_MUSIC && playerBackground != PlayerBackgroundStyle.IMMERSIVE_ARTWORK) {
+                            val scrimAlpha = if (playerBackground == PlayerBackgroundStyle.GRADIENT) {
+                                if (useDarkTheme) 0.18f else 0.25f
+                            } else {
+                                if (useDarkTheme) 0.3f else 0.45f
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(Color.Black.copy(alpha = scrimAlpha))
+                            )
+                        }
+                    }
+                }
+            },
+            onDismiss = {
+                coroutineScope.launch {
+                    val player = playerConnection.player
+                    val currentVol = player.volume
+                    val steps = 10
+                    val delayMs = 25L
+                    for (i in steps downTo 1) {
+                        player.volume = currentVol * (i / steps.toFloat())
+                        delay(delayMs)
+                    }
+                    player.pause()
+                    player.stop()
+                    player.clearMediaItems()
+                    player.volume = currentVol
+                }
+            },
+            collapsedContent = {
+                MiniPlayer(
+                    position = position,
+                    duration = duration,
+                )
+            },
+        ) {
+            PlayerV4(
+                state = state,
+                navController = navController,
+                gradientColors = gradientColors,
+                onOpenFullscreenVideo = onOpenFullscreenVideo,
+                onOpenVideoQuality = { showVideoQualitySheet = true },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        if (showVideoQualitySheet) {
+            VideoQualitySheet(onDismiss = { showVideoQualitySheet = false })
+        }
+        return
+    }
+
     val rawV1Metadata = mediaMetadata ?: playerConnection.player.currentMediaItem?.metadata ?: playerConnection.player.currentMetadata
     val resolvedV1Metadata = rememberResolvedPlayerMetadata(
         rawMediaMetadata = rawV1Metadata,

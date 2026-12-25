@@ -779,7 +779,7 @@ fun AppearanceSettings(
                 {
                     EnumListPreference(
                         modifier = Modifier.highlightSetting(
-                            *(if (playerVersion != PlayerVersion.V3) arrayOf("player_design") else arrayOf("player_design", "player_buttons_style", "player_slider_style"))
+                            *(if (playerVersion != PlayerVersion.V3 && playerVersion != PlayerVersion.V4) arrayOf("player_design") else arrayOf("player_design", "player_buttons_style", "player_slider_style"))
                         ),
                         title = { Text(stringResource(R.string.player_design)) },
                         icon = { Icon(painterResource(R.drawable.play), null) },
@@ -790,6 +790,7 @@ fun AppearanceSettings(
                                 PlayerVersion.V1 -> stringResource(R.string.player_design_classic)
                                 PlayerVersion.V2 -> stringResource(R.string.player_design_modern)
                                 PlayerVersion.V3 -> stringResource(R.string.player_design_expressive)
+                                PlayerVersion.V4 -> stringResource(R.string.player_design_wave)
                             }
                         },
                     )
@@ -842,7 +843,7 @@ fun AppearanceSettings(
                     )
                 },
                 {
-                    AnimatedVisibility(visible = playerVersion != PlayerVersion.V3) {
+                    AnimatedVisibility(visible = playerVersion != PlayerVersion.V3 && playerVersion != PlayerVersion.V4) {
                         Column {
                             EnumListPreference(
                                 modifier = Modifier.highlightSetting("player_buttons_style"),

@@ -275,14 +275,40 @@ object AppleMusicMotionartworkProvider {
                     else if (inTerm != inResult && inResult) score -= 3
                 }
 
-                if (!album.isNullOrBlank() && resultCollectionName.isNotBlank()) {
-                    val normAlbum = album.normalizeForComparison()
+                if (!album.isNullOrBlank()) {
+                    if (resultCollectionName.isBlank()) {
+                        return@mapNotNull null
+                    }
+                    val cleanRequestedAlbum = album
+                        .replace(Regex("\\s*-\\s*(Single|EP)$", RegexOption.IGNORE_CASE), "")
+                        .substringBefore("(")
+                        .substringBefore("[")
+                        .trim()
+                    val normAlbum = cleanRequestedAlbum.normalizeForComparison()
+                    val normFullAlbum = album.normalizeForComparison()
                     val normCollection = resultCollectionName.normalizeForComparison()
-                    val albumMatch = normCollection == normAlbum
-                    val albumFuzzy = normCollection.contains(normAlbum) || normAlbum.contains(normCollection)
+                    val cleanCollection = resultCollectionName
+                        .replace(Regex("\\s*-\\s*(Single|EP)$", RegexOption.IGNORE_CASE), "")
+                        .substringBefore("(")
+                        .substringBefore("[")
+                        .trim()
+                        .normalizeForComparison()
 
-                    if (albumMatch) score += 20
-                    else if (albumFuzzy) score += 10
+                    val albumMatch = normCollection == normFullAlbum ||
+                        normCollection == normAlbum ||
+                        cleanCollection == normAlbum
+                    val albumFuzzy = (normAlbum.isNotBlank() && (cleanCollection.contains(normAlbum) || normAlbum.contains(cleanCollection)))
+
+                    if (albumMatch) {
+                        score += 20
+                    } else if (albumFuzzy) {
+                        score += 10
+                    } else if (type == "songs") {
+                        AppleMotionartworkLogger.d(
+                            "  - Skipping album mismatch for '$resultName': got '$resultCollectionName', expected '$album'"
+                        )
+                        return@mapNotNull null
+                    }
                 }
 
                 AppleMotionartworkLogger.d("  - Result: '$resultName' by '$resultArtistName' (Album: '$resultCollectionName', ID: ${obj["id"]}) -> Score: $score")

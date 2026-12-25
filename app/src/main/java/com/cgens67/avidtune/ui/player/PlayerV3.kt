@@ -917,7 +917,7 @@ fun PlayerV3(
             onOpenSettings = {
                 showDeviceOutputSheet = false
                 state.collapseSoft()
-                navController.navigate("settings/player")
+                navController.navigate("settings/multi_device")
             },
         )
     }

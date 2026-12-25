@@ -1487,6 +1487,12 @@
     
     <!-- 播放器样式与画布设置 -->
     <string name="player_design_expressive">灵动 (v3)</string>
+    <string name="player_design_wave">律动 (v4)</string>
+    <string name="v4_up_next">接下来播放</string>
+    <string name="v4_jump_to_current">回到当前歌词</string>
+    <string name="v4_no_lyrics">暂无歌词</string>
+    <string name="v4_liked">已喜欢</string>
+    <string name="v4_instrumental">纯音乐</string>
     <string name="enable_avidcanvas_artist_canvas_desc">播放来自 AvidCanvas 的动态画布循环背景</string>
     <string name="enable_animated_artwork">动态封面</string>
     <string name="enable_animated_artwork_desc">在播放器中加载并循环播放社区动态专辑封面</string>

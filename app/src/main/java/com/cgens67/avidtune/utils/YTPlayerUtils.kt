@@ -31,7 +31,13 @@ import com.metrolist.innertubex.extraction.strategy.PoTokenProviderKind
 import com.metrolist.innertubex.models.YouTubeClient
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.firstOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -54,7 +60,8 @@ object YTPlayerUtils {
     @Volatile
     private var lastActiveStreamHeaders: Map<String, String> = emptyMap()
     private val failedClientsByVideoId = ConcurrentHashMap<String, MutableSet<String>>()
-    private val inFlightPlaybackRequests = ConcurrentHashMap<String, CompletableDeferred<Result<PlaybackData>>>()
+    private val playbackResolutionScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val inFlightPlaybackRequests = ConcurrentHashMap<String, Deferred<Result<PlaybackData>>>()
 
     private fun normalizeClientKey(clientName: String?): String? {
         val cleaned = clientName
@@ -510,34 +517,54 @@ object YTPlayerUtils {
         requireProgressiveForDownload: Boolean = false,
     ): Result<PlaybackData> {
         val requestKey = "$videoId|${audioQuality.name}|dl=$requireProgressiveForDownload"
-        val existingDeferred = inFlightPlaybackRequests[requestKey]
-        if (existingDeferred != null && !existingDeferred.isCancelled) {
-            return existingDeferred.await()
-        }
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val existingDeferred = inFlightPlaybackRequests[requestKey]
+            if (existingDeferred != null && !existingDeferred.isCancelled) {
+                try {
+                    return existingDeferred.await()
+                } catch (ce: CancellationException) {
+                    currentCoroutineContext().ensureActive()
+                    inFlightPlaybackRequests.remove(requestKey, existingDeferred)
+                    continue
+                }
+            }
 
-        val deferred = CompletableDeferred<Result<PlaybackData>>()
-        val raceWinner = inFlightPlaybackRequests.putIfAbsent(requestKey, deferred)
-        if (raceWinner != null && !raceWinner.isCancelled) {
-            return raceWinner.await()
-        }
+            val deferred = playbackResolutionScope.async {
+                executePlayerResponseForPlayback(
+                    videoId = videoId,
+                    playlistId = playlistId,
+                    audioQuality = audioQuality,
+                    connectivityManager = connectivityManager,
+                    context = context,
+                    requireProgressiveForDownload = requireProgressiveForDownload,
+                )
+            }
+            val raceWinner = inFlightPlaybackRequests.putIfAbsent(requestKey, deferred)
+            if (raceWinner != null) {
+                deferred.cancel()
+                if (!raceWinner.isCancelled) {
+                    try {
+                        return raceWinner.await()
+                    } catch (ce: CancellationException) {
+                        currentCoroutineContext().ensureActive()
+                        inFlightPlaybackRequests.remove(requestKey, raceWinner)
+                        continue
+                    }
+                }
+                continue
+            }
 
-        return try {
-            val result = executePlayerResponseForPlayback(
-                videoId = videoId,
-                playlistId = playlistId,
-                audioQuality = audioQuality,
-                connectivityManager = connectivityManager,
-                context = context,
-                requireProgressiveForDownload = requireProgressiveForDownload,
-            )
-            deferred.complete(result)
-            result
-        } catch (t: Throwable) {
-            val failure = Result.failure<PlaybackData>(t)
-            deferred.complete(failure)
-            failure
-        } finally {
-            inFlightPlaybackRequests.remove(requestKey, deferred)
+            deferred.invokeOnCompletion {
+                inFlightPlaybackRequests.remove(requestKey, deferred)
+            }
+            try {
+                return deferred.await()
+            } catch (ce: CancellationException) {
+                currentCoroutineContext().ensureActive()
+                inFlightPlaybackRequests.remove(requestKey, deferred)
+                continue
+            }
         }
     }
 
@@ -548,7 +575,7 @@ object YTPlayerUtils {
         connectivityManager: ConnectivityManager?,
         context: Context = App.instance,
         requireProgressiveForDownload: Boolean = false,
-    ): Result<PlaybackData> = runCatching {
+    ): Result<PlaybackData> = try {
         val saavnEnabled = runCatching { context.dataStore[EnableSaavnStreamingKey] ?: false }.getOrDefault(false)
         val saavnQuality = runCatching {
             val raw = context.dataStore[SaavnAudioQualityKey] ?: SaavnAudioQuality.HIGH.name
@@ -628,7 +655,7 @@ object YTPlayerUtils {
                         cipher = null,
                         audioTrack = null,
                     )
-                    return@runCatching PlaybackData(
+                    return Result.success(PlaybackData(
                         audioConfig = null,
                         videoDetails = null,
                         playbackTracking = null,
@@ -637,7 +664,7 @@ object YTPlayerUtils {
                         streamExpiresInSeconds = 21600,
                         clientName = alt.clientName,
                         musicVideoType = null,
-                    )
+                    ))
                 }
                 continue
             }
@@ -653,7 +680,7 @@ object YTPlayerUtils {
                         saavnQuality = saavnQuality,
                         saavnEnabled = saavnEnabled,
                         preFetchedDetails = cachedMetadataFallback,
-                    )?.let { return@runCatching it }
+                    )?.let { return Result.success(it) }
                 }
                 continue
             }
@@ -827,7 +854,7 @@ object YTPlayerUtils {
                     saavnQuality = saavnQuality,
                     saavnEnabled = saavnEnabled,
                     preFetchedDetails = cachedMetadataFallback,
-                )?.let { return@runCatching it }
+                )?.let { return Result.success(it) }
             }
             val saavnHint = SaavnDiagnostics.getReportForMedia(videoId)?.summary
             val message = when {
@@ -842,7 +869,11 @@ object YTPlayerUtils {
             )
         }
 
-        resolvedPlaybackData
+        Result.success(resolvedPlaybackData)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (t: Throwable) {
+        Result.failure(t)
     }
 
     private suspend fun resolveJioSaavnPlayback(

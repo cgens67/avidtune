@@ -53,50 +53,29 @@ import com.cgens67.avidtune.constants.EnableTidalMotionArtworkKey
 import com.cgens67.avidtune.local.isLocalMediaId
 import com.cgens67.avidtune.models.MediaMetadata
 import com.cgens67.avidtune.motionartwork.apple.AppleMusicMotionartworkProvider
+import com.cgens67.avidtune.motionartwork.avid.AvidArtworkMotionartworkProvider
 import com.cgens67.avidtune.motionartwork.tidal.TidalMotionartworkProvider
 import com.cgens67.avidtune.utils.dataStore
 import com.cgens67.avidtune.utils.rememberPreference
-import kotlinx.coroutines.flow.first
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.okhttp.OkHttp
-import io.ktor.client.plugins.HttpTimeout
-import io.ktor.client.request.head
-import io.ktor.http.HttpStatusCode
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import java.io.File
-import java.text.Normalizer
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.coroutineContext
 import kotlin.math.roundToInt
 
 /**
- * Resolves community-driven looping animated album artworks (.m3u8 and .mp4) from:
- * https://github.com/cgens67/avidtune-artworks
- *
- * Hierarchy (checks .m3u8 first, then .mp4 for each candidate):
- * 1. albums/artists/{artist_slug}/{playlistId}  (OLAK5uy_... only, case-sensitive)
- * 2. albums/artists/{artist_slug}/{album_title_slug}
- * 3. albums/artists/{artist_slug}/{albumId}     (case-sensitive)
- * 4. albums/artists/{artist_slug}/{track_title_slug} (for singles/EPs)
- * 5. albums/{playlistId}
- * 6. albums/{album_title_slug}
- * 7. albums/{albumId}
- * 8. albums/{track_title_slug}
+ * Coordinates animated album artwork lookup across AvidArtwork, Apple Music, and Tidal
+ * and renders/caches looping video covers cleanly on top of static artwork.
  */
 @OptIn(UnstableApi::class)
 object AnimatedArtworkHelper {
-    private const val RAW_BASE_URL =
-        "https://raw.githubusercontent.com/cgens67/avidtune-artworks/main/"
-
     private const val MISS_SENTINEL = ""
     const val MAX_DISK_CACHE_SIZE_BYTES = 150L * 1024L * 1024L
     private const val MAX_DISK_CACHE_BYTES = MAX_DISK_CACHE_SIZE_BYTES
@@ -113,16 +92,6 @@ object AnimatedArtworkHelper {
 
     @Volatile
     private var artworkDiskCache: SimpleCache? = null
-
-    private val client by lazy {
-        HttpClient(OkHttp) {
-            install(HttpTimeout) {
-                requestTimeoutMillis = 4000
-                connectTimeoutMillis = 3000
-            }
-            expectSuccess = false
-        }
-    }
 
     internal val mediaOkHttpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
@@ -296,6 +265,7 @@ object AnimatedArtworkHelper {
 
     fun clearDiskCache(context: Context) {
         urlCache.clear()
+        AvidArtworkMotionartworkProvider.clearCache()
         AppleMusicMotionartworkProvider.clearCache()
         TidalMotionartworkProvider.clearCache()
         val existingCache = artworkDiskCache
@@ -315,48 +285,7 @@ object AnimatedArtworkHelper {
 
     fun clearCache() {
         urlCache.clear()
-    }
-
-    private fun toSlug(raw: String): String {
-        val normalized = Normalizer.normalize(raw, Normalizer.Form.NFD)
-            .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
-        return normalized.lowercase(Locale.ROOT)
-            .replace(Regex("[^a-z0-9]+"), "_")
-            .trim('_')
-    }
-
-    private fun titleSlugCandidates(rawTitle: String?): List<String> {
-        if (rawTitle.isNullOrBlank()) return emptyList()
-        val trimmed = rawTitle.trim()
-        val withoutSuffix = trimmed
-            .replace(Regex("\\s*-\\s*(Single|EP)$", RegexOption.IGNORE_CASE), "")
-            .trim()
-        val withoutParens = withoutSuffix
-            .substringBefore("(")
-            .substringBefore("[")
-            .trim()
-
-        return buildList {
-            toSlug(withoutParens).takeIf { it.isNotBlank() }?.let(::add)
-            toSlug(withoutSuffix).takeIf { it.isNotBlank() }?.let(::add)
-            toSlug(trimmed).takeIf { it.isNotBlank() }?.let(::add)
-        }.distinct()
-    }
-
-    private fun validAlbumPlaylistId(playlistId: String?): String? {
-        val trimmed = playlistId?.trim().orEmpty()
-        return trimmed.takeIf { it.startsWith("OLAK5uy_") }
-    }
-
-    private suspend fun urlExists(url: String): Boolean {
-        return try {
-            val response = client.head(url)
-            response.status == HttpStatusCode.OK
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            false
-        }
+        AvidArtworkMotionartworkProvider.clearCache()
     }
 
     suspend fun getAnimatedArtworkUrl(
@@ -367,14 +296,14 @@ object AnimatedArtworkHelper {
         trackTitle: String?,
         context: Context? = null,
     ): String? {
-        val validPlaylistId = validAlbumPlaylistId(playlistId)
+        val validPlaylistId = AvidArtworkMotionartworkProvider.validAlbumPlaylistId(playlistId)
         val cleanAlbumId = albumId?.trim()?.takeIf { it.isNotBlank() }
         val cleanArtist = artistName?.trim()?.takeIf { it.isNotBlank() }
         val cleanAlbumTitle = albumTitle?.trim()?.takeIf { it.isNotBlank() }
         val cleanTrackTitle = trackTitle?.trim()?.takeIf { it.isNotBlank() }
-        val artistSlug = cleanArtist?.let(::toSlug)?.takeIf { it.isNotBlank() }
-        val albumSlugs = titleSlugCandidates(cleanAlbumTitle)
-        val trackSlugs = titleSlugCandidates(cleanTrackTitle)
+        val artistSlug = cleanArtist?.let(AvidArtworkMotionartworkProvider::toSlug)?.takeIf { it.isNotBlank() }
+        val albumSlugs = AvidArtworkMotionartworkProvider.titleSlugCandidates(cleanAlbumTitle)
+        val trackSlugs = AvidArtworkMotionartworkProvider.titleSlugCandidates(cleanTrackTitle)
 
         if (validPlaylistId == null && cleanAlbumId == null && albumSlugs.isEmpty() && trackSlugs.isEmpty()) {
             return null
@@ -427,13 +356,13 @@ object AnimatedArtworkHelper {
         for (provider in activeProviders) {
             coroutineContext.ensureActive()
             val foundUrl = when (provider) {
-                PROVIDER_AVID -> resolveAvidArtworkUrl(
-                    artistSlug = artistSlug,
-                    validPlaylistId = validPlaylistId,
-                    cleanAlbumId = cleanAlbumId,
-                    albumSlugs = albumSlugs,
-                    trackSlugs = trackSlugs,
-                )
+                PROVIDER_AVID -> AvidArtworkMotionartworkProvider.getMotionArtwork(
+                    artistName = cleanArtist,
+                    albumId = cleanAlbumId,
+                    playlistId = validPlaylistId,
+                    albumTitle = cleanAlbumTitle,
+                    trackTitle = cleanTrackTitle,
+                )?.preferredAnimationUrl
                 PROVIDER_APPLE_MUSIC -> resolveAppleMusicMotionArtworkUrl(
                     artistName = cleanArtist,
                     albumTitle = cleanAlbumTitle,
@@ -455,52 +384,6 @@ object AnimatedArtworkHelper {
         }
 
         urlCache[cacheKey] = MISS_SENTINEL
-        return null
-    }
-
-    private suspend fun resolveAvidArtworkUrl(
-        artistSlug: String?,
-        validPlaylistId: String?,
-        cleanAlbumId: String?,
-        albumSlugs: List<String>,
-        trackSlugs: List<String>,
-    ): String? {
-        val candidateBases = buildList {
-            if (artistSlug != null) {
-                validPlaylistId?.let { add("albums/artists/$artistSlug/$it") }
-                albumSlugs.forEach { add("albums/artists/$artistSlug/$it") }
-                cleanAlbumId?.let { add("albums/artists/$artistSlug/$it") }
-                trackSlugs.forEach { add("albums/artists/$artistSlug/$it") }
-            }
-            validPlaylistId?.let { add("albums/$it") }
-            albumSlugs.forEach { add("albums/$it") }
-            cleanAlbumId?.let { add("albums/$it") }
-            trackSlugs.forEach { add("albums/$it") }
-        }.distinct()
-
-        for (base in candidateBases) {
-            coroutineContext.ensureActive()
-            val m3u8Url = "$RAW_BASE_URL$base.m3u8"
-            val mp4Url = "$RAW_BASE_URL$base.mp4"
-
-            val foundUrl = coroutineScope {
-                val m3u8Deferred = async { urlExists(m3u8Url) }
-                val mp4Deferred = async { urlExists(mp4Url) }
-                when {
-                    m3u8Deferred.await() -> {
-                        mp4Deferred.cancel()
-                        m3u8Url
-                    }
-                    mp4Deferred.await() -> mp4Url
-                    else -> null
-                }
-            }
-
-            if (foundUrl != null) {
-                return foundUrl
-            }
-        }
-
         return null
     }
 

@@ -3059,6 +3059,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                 context = this@MusicService,
             ).getOrElse { throwable ->
                 when (throwable) {
+                    is CancellationException -> throw throwable
                     is PlaybackException -> throw throwable
                     is ConnectException, is UnknownHostException -> {
                         throw PlaybackException(
@@ -3133,6 +3134,8 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             }
 
             return playbackData
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Timber.tag(ytLogTag).e(e, "Stream resolution failed for $mediaId")
             throw e

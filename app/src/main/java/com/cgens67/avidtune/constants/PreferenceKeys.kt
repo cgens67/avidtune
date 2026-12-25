@@ -77,6 +77,7 @@ enum class PlayerVersion {
     V1,
     V2,
     V3,
+    V4,
 }
 
 val ShowPlayerThumbnailShadowKey = booleanPreferencesKey("showPlayerThumbnailShadow")
