@@ -5,15 +5,18 @@ import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.abs
+import kotlin.math.pow
 import kotlin.math.sqrt
 
 /**
- * Thread-safe snapshot of real-time PCM audio energy captured from ExoPlayer's audio pipeline.
- * Requires zero runtime permissions (no Visualizer / RECORD_AUDIO).
+ * Thread-safe snapshot of real-time PCM audio energy and downsampled waveform trace
+ * captured directly from ExoPlayer's decoded audio pipeline (no RECORD_AUDIO permission).
  */
 object LiveWaveformState {
-    const val HISTORY_SIZE = 64
-    const val TRACK_BUCKETS = 96
+    const val HISTORY_SIZE = 128
+    const val LIVE_WAVE_SAMPLES = 96
+    const val TRACK_BUCKETS = 160
 
     @Volatile
     var currentAmplitude: Float = 0f
@@ -24,6 +27,10 @@ object LiveWaveformState {
         private set
 
     @Volatile
+    var zeroCrossingRate: Float = 0f
+        private set
+
+    @Volatile
     var writeIndex: Int = 0
         private set
 
@@ -31,45 +38,71 @@ object LiveWaveformState {
     var lastUpdateNanos: Long = 0L
         private set
 
-    val recentSamples: FloatArray = FloatArray(HISTORY_SIZE)
+    private val recentRms: FloatArray = FloatArray(HISTORY_SIZE)
+    private val recentPeak: FloatArray = FloatArray(HISTORY_SIZE)
+    private val liveWaveTrace: FloatArray = FloatArray(LIVE_WAVE_SAMPLES)
 
     private var trackMediaId: String? = null
-    private val trackBuckets: FloatArray = FloatArray(TRACK_BUCKETS)
+    private val trackPeak: FloatArray = FloatArray(TRACK_BUCKETS)
+    private val trackRms: FloatArray = FloatArray(TRACK_BUCKETS)
+    private val trackZcr: FloatArray = FloatArray(TRACK_BUCKETS)
     private val trackFilled: BooleanArray = BooleanArray(TRACK_BUCKETS)
 
     @Volatile
     var trackVersion: Int = 0
         private set
 
-    internal fun onAudioEnergy(rms: Float, peak: Float) {
-        val clampedRms = rms.coerceIn(0f, 1f)
-        val clampedPeak = peak.coerceIn(0f, 1f)
+    internal fun onAudioFrame(
+        rms: Float,
+        peak: Float,
+        zcr: Float,
+        waveSamples: FloatArray,
+    ) {
+        // Wide dynamic range: silence stays truly flat, drops & kicks pop dramatically
+        val gatedRms = if (rms < 0.012f) 0f else rms
+        val gatedPeak = if (peak < 0.02f) 0f else peak
+        val clampedRms = gatedRms.coerceIn(0f, 1f)
+        val clampedPeak = gatedPeak.coerceIn(0f, 1f)
+        val clampedZcr = zcr.coerceIn(0f, 1f)
 
-        // Fast attack, smooth release for organic musical motion
+        // Very snappy attack for drum/vocal transients, clean decay without smearing into mush
         val prev = currentAmplitude
         val next = if (clampedRms > prev) {
-            prev + (clampedRms - prev) * 0.52f
+            prev + (clampedRms - prev) * 0.72f
         } else {
-            prev + (clampedRms - prev) * 0.16f
+            prev + (clampedRms - prev) * 0.28f
         }
-        currentAmplitude = next
+        currentAmplitude = if (next < 0.008f) 0f else next
 
         val prevPeak = peakAmplitude
         peakAmplitude = if (clampedPeak > prevPeak) {
             clampedPeak
         } else {
-            (prevPeak * 0.88f).coerceAtLeast(next)
+            (prevPeak * 0.80f).coerceAtLeast(next)
         }
 
+        val prevZcr = zeroCrossingRate
+        zeroCrossingRate = prevZcr + (clampedZcr - prevZcr) * 0.35f
+
         val idx = writeIndex
-        recentSamples[idx] = next
+        recentRms[idx] = next
+        recentPeak[idx] = clampedPeak
         writeIndex = (idx + 1) % HISTORY_SIZE
+
+        // Store the actual signed waveform snapshot (fast low-lag blend to prevent jitter)
+        val n = minOf(waveSamples.size, LIVE_WAVE_SAMPLES)
+        for (i in 0 until n) {
+            liveWaveTrace[i] = liveWaveTrace[i] * 0.22f + waveSamples[i] * 0.78f
+        }
+
         lastUpdateNanos = System.nanoTime()
     }
 
     internal fun resetLiveEnergy() {
         currentAmplitude = 0f
         peakAmplitude = 0f
+        zeroCrossingRate = 0f
+        liveWaveTrace.fill(0f)
         lastUpdateNanos = System.nanoTime()
     }
 
@@ -77,56 +110,86 @@ object LiveWaveformState {
     fun ensureTrack(mediaId: String?) {
         if (mediaId == trackMediaId) return
         trackMediaId = mediaId
-        trackBuckets.fill(0f)
+        trackPeak.fill(0f)
+        trackRms.fill(0f)
+        trackZcr.fill(0f)
         trackFilled.fill(false)
         trackVersion++
     }
 
     @Synchronized
-    fun recordBucket(mediaId: String?, progressFraction: Float, amplitude: Float) {
+    fun recordBucket(
+        mediaId: String?,
+        progressFraction: Float,
+        rms: Float,
+        peak: Float,
+        zcr: Float,
+    ) {
         if (mediaId == null) return
         if (mediaId != trackMediaId) {
             ensureTrack(mediaId)
         }
-        val clamped = amplitude.coerceIn(0f, 1f)
         val idx = (progressFraction.coerceIn(0f, 0.9999f) * TRACK_BUCKETS).toInt()
+        val cRms = rms.coerceIn(0f, 1f)
+        val cPeak = peak.coerceIn(0f, 1f)
+        val cZcr = zcr.coerceIn(0f, 1f)
+
         if (!trackFilled[idx]) {
-            trackBuckets[idx] = clamped
+            trackRms[idx] = cRms
+            trackPeak[idx] = cPeak
+            trackZcr[idx] = cZcr
             trackFilled[idx] = true
             trackVersion++
         } else {
-            // Smoothly refine bucket if real live audio is stronger or newly sampled
-            val blended = trackBuckets[idx] * 0.65f + clamped * 0.35f
-            trackBuckets[idx] = blended
+            // Preserve real transient peaks inside each bucket while keeping average energy accurate
+            trackPeak[idx] = maxOf(trackPeak[idx] * 0.96f, cPeak)
+            trackRms[idx] = trackRms[idx] * 0.6f + cRms * 0.4f
+            trackZcr[idx] = trackZcr[idx] * 0.7f + cZcr * 0.3f
         }
     }
 
     @Synchronized
-    fun snapshotTrackBuckets(mediaId: String?, outValues: FloatArray, outFilled: BooleanArray) {
+    fun snapshotTrackBuckets(
+        mediaId: String?,
+        outPeak: FloatArray,
+        outRms: FloatArray,
+        outZcr: FloatArray,
+        outFilled: BooleanArray,
+    ) {
         if (mediaId != trackMediaId) {
-            outValues.fill(0f)
+            outPeak.fill(0f)
+            outRms.fill(0f)
+            outZcr.fill(0f)
             outFilled.fill(false)
             return
         }
-        val n = minOf(outValues.size, outFilled.size, TRACK_BUCKETS)
-        System.arraycopy(trackBuckets, 0, outValues, 0, n)
+        val n = minOf(outPeak.size, outRms.size, outZcr.size, outFilled.size, TRACK_BUCKETS)
+        System.arraycopy(trackPeak, 0, outPeak, 0, n)
+        System.arraycopy(trackRms, 0, outRms, 0, n)
+        System.arraycopy(trackZcr, 0, outZcr, 0, n)
         System.arraycopy(trackFilled, 0, outFilled, 0, n)
     }
 
-    fun copyRecentSamples(out: FloatArray) {
-        val len = minOf(out.size, HISTORY_SIZE)
+    fun copyLiveWaveTrace(out: FloatArray) {
+        val len = minOf(out.size, LIVE_WAVE_SAMPLES)
+        System.arraycopy(liveWaveTrace, 0, out, 0, len)
+    }
+
+    fun copyRecentEnvelopes(outRms: FloatArray, outPeak: FloatArray) {
+        val len = minOf(outRms.size, outPeak.size, HISTORY_SIZE)
         val head = writeIndex
         for (i in 0 until len) {
-            // Oldest to newest ending right at head - 1
             val src = (head - len + i + HISTORY_SIZE * 2) % HISTORY_SIZE
-            out[i] = recentSamples[src]
+            outRms[i] = recentRms[src]
+            outPeak[i] = recentPeak[src]
         }
     }
 }
 
 /**
- * Zero-allocation pass-through [AudioProcessor] that computes real RMS and peak energy
- * directly from ExoPlayer's decoded PCM audio buffers without modifying the audio stream.
+ * Zero-allocation pass-through [AudioProcessor] that captures real RMS, peak transient,
+ * zero-crossing density, and downsampled signed PCM waveform samples directly from
+ * ExoPlayer's decoded audio buffers without modifying audio playback.
  */
 @UnstableApi
 class WaveformAudioProcessor(
@@ -140,6 +203,7 @@ class WaveformAudioProcessor(
 
     private var copyBuffer: ByteBuffer = AudioProcessor.EMPTY_BUFFER
     private var outputBuffer: ByteBuffer = AudioProcessor.EMPTY_BUFFER
+    private val traceScratch: FloatArray = FloatArray(LiveWaveformState.LIVE_WAVE_SAMPLES)
 
     override fun configure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         val supported = inputAudioFormat.encoding == C.ENCODING_PCM_16BIT ||
@@ -162,9 +226,9 @@ class WaveformAudioProcessor(
         val remaining = inputBuffer.remaining()
         if (remaining == 0) return
 
-        // Measure energy before copying, without mutating input position
+        // Measure energy & real PCM trace before copying, without mutating input position
         if (isActiveSource()) {
-            analyzeEnergy(inputBuffer, remaining)
+            analyzeFrame(inputBuffer, remaining)
         }
 
         if (copyBuffer.capacity() < remaining) {
@@ -177,49 +241,74 @@ class WaveformAudioProcessor(
         outputBuffer = copyBuffer
     }
 
-    private fun analyzeEnergy(buf: ByteBuffer, byteCount: Int) {
+    private fun analyzeFrame(buf: ByteBuffer, byteCount: Int) {
         val startPos = buf.position()
-        val endPos = startPos + byteCount
+        val ch = channelCount.coerceAtLeast(1)
+        val bytesPerSample = if (encoding == C.ENCODING_PCM_FLOAT) 4 else 2
+        val frameBytes = ch * bytesPerSample
+        val totalFrames = byteCount / frameBytes
+        if (totalFrames <= 0) return
+
+        // Downsample into LIVE_WAVE_SAMPLES bins preserving peak polarity inside each bin
+        val bins = LiveWaveformState.LIVE_WAVE_SAMPLES
+        traceScratch.fill(0f)
 
         var sumSquares = 0.0
         var maxAbs = 0f
-        var count = 0
+        var zeroCrossings = 0
+        var prevSample = 0f
+        var sampledCount = 0
 
-        if (encoding == C.ENCODING_PCM_16BIT) {
-            // Subsample slightly for minimal CPU while keeping full transient accuracy
-            val sampleCount = byteCount / 2
-            val stride = (sampleCount / 256).coerceAtLeast(1)
-            val stepBytes = stride * 2
-            var p = startPos
-            while (p + 1 < endPos) {
-                val sample = buf.getShort(p).toFloat() / 32768f
-                val absSample = if (sample < 0f) -sample else sample
-                if (absSample > maxAbs) maxAbs = absSample
-                sumSquares += (sample * sample).toDouble()
-                count++
-                p += stepBytes
+        val stride = (totalFrames / 384).coerceAtLeast(1)
+        var frameIdx = 0
+        while (frameIdx < totalFrames) {
+            val baseOffset = startPos + frameIdx * frameBytes
+            // Average channels to mono so stereo pans never drop out
+            var mono = 0f
+            if (encoding == C.ENCODING_PCM_16BIT) {
+                for (c in 0 until ch) {
+                    mono += buf.getShort(baseOffset + c * 2).toFloat() / 32768f
+                }
+            } else {
+                for (c in 0 until ch) {
+                    mono += buf.getFloat(baseOffset + c * 4)
+                }
             }
-        } else if (encoding == C.ENCODING_PCM_FLOAT) {
-            val sampleCount = byteCount / 4
-            val stride = (sampleCount / 256).coerceAtLeast(1)
-            val stepBytes = stride * 4
-            var p = startPos
-            while (p + 3 < endPos) {
-                val sample = buf.getFloat(p)
-                val absSample = if (sample < 0f) -sample else sample
-                if (absSample > maxAbs) maxAbs = absSample
-                sumSquares += (sample * sample).toDouble()
-                count++
-                p += stepBytes
+            mono /= ch.toFloat()
+
+            val absVal = abs(mono)
+            if (absVal > maxAbs) maxAbs = absVal
+            sumSquares += (mono * mono).toDouble()
+
+            if (sampledCount > 0 && ((prevSample >= 0f && mono < 0f) || (prevSample < 0f && mono >= 0f))) {
+                zeroCrossings++
             }
+            prevSample = mono
+            sampledCount++
+
+            // Preserve the strongest positive or negative excursion in each waveform bin
+            val binIdx = ((frameIdx.toLong() * bins) / totalFrames).toInt().coerceIn(0, bins - 1)
+            if (absVal > abs(traceScratch[binIdx])) {
+                traceScratch[binIdx] = (mono * 1.35f).coerceIn(-1f, 1f)
+            }
+
+            frameIdx += stride
         }
 
-        if (count > 0) {
-            val rawRms = sqrt(sumSquares / count).toFloat()
-            // Apply gentle perceptual gain curve so quiet verses still move subtly and drops swell nicely
-            val perceptualRms = (rawRms * 2.75f).let { sqrt(it.coerceIn(0f, 1f).toDouble()).toFloat() }
-            val perceptualPeak = (maxAbs * 1.45f).coerceIn(0f, 1f)
-            LiveWaveformState.onAudioEnergy(perceptualRms, perceptualPeak)
+        if (sampledCount > 0) {
+            val rawRms = sqrt(sumSquares / sampledCount).toFloat()
+            // Preserve genuine dynamic range (no sqrt compression):
+            // quiet intros stay low (~0.05-0.18), loud choruses & drops surge up to 1.0
+            val dynamicRms = (rawRms * 2.1f).coerceIn(0f, 1f).pow(1.18f)
+            val dynamicPeak = (maxAbs * 1.25f).coerceIn(0f, 1f).pow(1.08f)
+            val zcr = (zeroCrossings.toFloat() / sampledCount.toFloat() * 2.4f).coerceIn(0f, 1f)
+
+            LiveWaveformState.onAudioFrame(
+                rms = dynamicRms,
+                peak = dynamicPeak,
+                zcr = zcr,
+                waveSamples = traceScratch,
+            )
         }
     }
 
