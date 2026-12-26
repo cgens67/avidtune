@@ -637,6 +637,9 @@
     <string name="show_original">원문 보기</string>
     <string name="translation_failed">번역 실패</string>
     <string name="new_version_available">새로운 버전 있습니다</string>
+    <string name="new_stable_version_available">New stable version available!</string>
+    <string name="loading_changelog">Loading changelog…</string>
+    <string name="changelog_unavailable">No changelog details available for this version.</string>
     <string name="update_version">버전 %1$s 업데이트</string>
     <string name="download_update_prompt">업데이트를 다운로드하시겠습니까?</string>
     <string name="downloading">다운로드 중</string>
@@ -1791,6 +1794,11 @@
     <!-- Comments -->
     <string name="comments">댓글</string>
     <string name="comments_header">댓글</string>
+    <string name="live_chat">Live chat</string>
+    <string name="live_chat_empty">No live chat messages yet</string>
+    <string name="live_chat_placeholder">Chat…</string>
+    <string name="sign_in_to_live_chat">Sign in to join live chat</string>
+    <string name="live_chat_unavailable">Live chat isn\'t available for this stream yet</string>
     <string name="top_comments">인기순</string>
     <string name="newest_comments">최신순</string>
     <string name="timed_comments">타임스탬프</string>
