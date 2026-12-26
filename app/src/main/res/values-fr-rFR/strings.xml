@@ -1802,6 +1802,8 @@
     <string name="live_chat_placeholder">Chat…</string>
     <string name="sign_in_to_live_chat">Sign in to join live chat</string>
     <string name="live_chat_unavailable">Live chat isn\'t available for this stream yet</string>
+    <string name="live_chat_auto_translate">Auto-translate</string>
+    <string name="live_chat_jump_to_latest">Latest</string>
     <string name="top_comments">Populaires</string>
     <string name="newest_comments">Plus récents</string>
     <string name="timed_comments">Horodatés</string>
