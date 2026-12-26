@@ -1,384 +1,459 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="home">"ホーム"</string>
-    <string name="songs">"楽曲"</string>
-    <string name="artists">"アーティスト"</string>
-    <string name="albums">"アルバム"</string>
-    <string name="playlists">"プレイリスト"</string>
-    <string name="history">"履歴"</string>
-    <string name="stats">"統計"</string>
-    <string name="mood_and_genres">"雰囲気、ジャンル"</string>
-    <string name="account">"アカウント"</string>
-    <string name="quick_picks">"クイックピック"</string>
-    <string name="quick_picks_empty">"曲を聞いてあなたのクイックピックを作成します"</string>
-    <string name="new_release_albums">"新作リリース"</string>
-    <string name="similar_to">"これに似ている"</string>
-    <string name="keep_listening">"聴き続ける"</string>
-    <string name="your_ytb_playlists">"あなたのyoutubeアカウント"</string>
-    <string name="today">"今日"</string>
-    <string name="yesterday">"昨日"</string>
-    <string name="this_week">"今週"</string>
-    <string name="last_week">"先週"</string>
-    <string name="local_history">"ローカル"</string>
-    <string name="remote_history">"リモート"</string>
-    <string name="most_played_songs">"最も再生した楽曲"</string>
-    <string name="most_played_artists">"最も再生したアーティスト"</string>
-    <string name="most_played_albums">"最も再生したアルバム"</string>
-    <string name="weeks">"週"</string>
-    <string name="months">"月"</string>
-    <string name="years">"年"</string>
-    <string name="continuous">"連続"</string>
-    <string name="search">"検索"</string>
-    <string name="search_yt_music">"youtube musicを検索…"</string>
-    <string name="search_library">"ライブラリを検索…"</string>
-    <string name="filter_library">"ライブラリ"</string>
-    <string name="filter_liked">"いいねした"</string>
-    <string name="filter_downloaded">"ダウンロードした"</string>
-    <string name="filter_all">"すべて"</string>
-    <string name="filter_songs">"楽曲"</string>
-    <string name="filter_videos">"動画"</string>
-    <string name="filter_albums">"アルバム"</string>
-    <string name="filter_artists">"アーティスト"</string>
-    <string name="filter_playlists">"プレイリスト"</string>
-    <string name="filter_community_playlists">"コミュニティのプレイリスト"</string>
-    <string name="filter_featured_playlists">"おすすめのプレイリスト"</string>
-    <string name="filter_bookmarked">"ブックマーク済み"</string>
-    <string name="no_results_found">"結果がありません"</string>
-    <string name="other_versions">"他のバージョン"</string>
-    <string name="liked">"いいね済み"</string>
-    <string name="offline">"ダウンロード済み"</string>
-    <string name="my_top">"私の1番"</string>
-    <string name="library_song_empty">"ライブラリの楽曲がここに表示されます"</string>
-    <string name="library_artist_empty">"ライブラリのアーティストがここに表示されます"</string>
-    <string name="library_album_empty">"ライブラリのアルバムがここに表示されます"</string>
-    <string name="library_playlist_empty">"あなたのプレイリストがここに表示されます"</string>
-    <string name="liked_songs">"いいねした楽曲"</string>
-    <string name="downloaded_songs">"ダウンロードした楽曲"</string>
-    <string name="sync_playlist">"プレイリストの同期"</string>
-    <string name="playlist_is_empty">"プレイリストが空です"</string>
-    <string name="remove_download_playlist_confirm">"ダウンロード済み楽曲のストレージからプレイリスト \"%s\" の楽曲をすべて削除しますか？"</string>
-    <string name="delete_playlist_confirm">"プレイリスト \"%s\" を削除しますか？"</string>
-    <string name="elements_selected">"%1$d個 選択済み"</string>
-    <string name="allows_for_sync_witch_youtube">"注意 : これを行うと Youtube Music と同期が行われます。この設定は後から変更できません。"</string>
-    <string name="retry">"再試行"</string>
-    <string name="radio">"ラジオ"</string>
-    <string name="shuffle">"シャッフル"</string>
-    <string name="reset">"リセット"</string>
-    <string name="details">"詳細"</string>
-    <string name="edit">"編集"</string>
-    <string name="start_radio">"ラジオを開始"</string>
-    <string name="play">"再生"</string>
-    <string name="play_next">"次の楽曲を再生"</string>
-    <string name="add_to_queue">"キューに追加"</string>
-    <string name="add_to_library">"ライブラリに追加"</string>
-    <string name="remove_from_library">"ライブラリから削除"</string>
-    <string name="remove_from_playlist">"プレイリストから削除"</string>
-    <string name="download">"ダウンロード"</string>
-    <string name="remove_download">"ダウンロードを削除"</string>
-    <string name="import_playlist">"プレイリストをインポート"</string>
-    <string name="add_to_playlist">"プレイリストに追加"</string>
-    <string name="view_artist">"アーティストを見る"</string>
-    <string name="view_album">"アルバムを見る"</string>
-    <string name="refetch">"再取得"</string>
-    <string name="share">"共有"</string>
-    <string name="delete">"削除"</string>
-    <string name="remove_from_history">"履歴から削除"</string>
-    <string name="search_online">"オンライン検索"</string>
-    <string name="sync">"同期"</string>
-    <string name="advanced">"高度な設定"</string>
-    <string name="select">"すべて選択"</string>
-    <string name="like_all">"すべていいねする"</string>
-    <string name="dislike_all">"すべていいねを外す"</string>
-    <string name="tempo_and_pitch">"早さとピッチ"</string>
-    <string name="sort_by_create_date">"追加した日"</string>
-    <string name="sort_by_last_updated">"更新した日"</string>
-    <string name="sort_by_name">"名前"</string>
-    <string name="sort_by_artist">"アーティスト"</string>
-    <string name="sort_by_year">"年"</string>
-    <string name="sort_by_song_count">"楽曲数"</string>
-    <string name="sort_by_length">"長さ"</string>
-    <string name="sort_by_play_time">"聞いた時間"</string>
-    <string name="sort_by_custom">"カスタム"</string>
-    <string name="mime_type">"MIMEタイプ"</string>
-    <string name="codecs">"コーデック"</string>
-    <string name="loudness">"ラウドネス"</string>
-    <string name="volume">"音量"</string>
-    <string name="file_size">"ファイルサイズ"</string>
-    <string name="unknown">"不明"</string>
-    <string name="copied">"クリップボードにコピーしました"</string>
-    <string name="edit_lyrics">"歌詞を編集"</string>
-    <string name="search_lyrics">"歌詞を検索"</string>
-    <string name="lyrics">"歌詞"</string>
-    <string name="edit_song">"楽曲を編集"</string>
-    <string name="song_title">"楽曲名"</string>
-    <string name="song_artists">"楽曲のアーティスト"</string>
-    <string name="error_song_title_empty">"タイトルは空欄にできません。"</string>
-    <string name="error_song_artist_empty">"アーティストは空欄にできません。"</string>
-    <string name="save">"保存"</string>
-    <string name="choose_playlist">"プレイリストを選択"</string>
-    <string name="edit_playlist">"プレイリストを編集"</string>
-    <string name="create_playlist">"プレイリストを作成"</string>
-    <string name="playlist_name">"プレイリスト名"</string>
-    <string name="error_playlist_name_empty">"プレイリスト名は空欄にできません。"</string>
-    <string name="already_in_playlist">"すでにプレイリストにあります:"</string>
-    <string name="edit_artist">"アーティストを編集"</string>
-    <string name="artist_name">"アーティスト名"</string>
-    <string name="error_artist_name_empty">"アーティスト名は空欄にできません。"</string>
-    <string name="duplicates">"複製"</string>
-    <string name="skip_duplicates">"複製をスキップ"</string>
-    <string name="add_anyway">"とりあえず追加"</string>
-    <string name="duplicates_description_single">"この楽曲はすでにプレイリストに追加されています"</string>
-    <string name="duplicates_description_multiple">"%d 個の曲がすでにプレイリストに追加されています"</string>
-    <string name="playlist_imported">"プレイリストをインポートしました"</string>
-    <string name="imported_playlist">"インポートしたプレイリスト"</string>
-    <string name="removed_song_from_playlist">"プレイリストから「%s」を削除しました"</string>
-    <string name="playlist_synced">"プレイリストを同期しました"</string>
-    <string name="undo">"元に戻す"</string>
-    <string name="lyrics_not_found">"歌詞が見つかりません"</string>
-    <string name="sleep_timer">"スリープタイマー"</string>
-    <string name="end_of_song">"楽曲の終わり"</string>
-    <string name="error_no_stream">"利用できるストリームがありません"</string>
-    <string name="error_no_internet">"インターネット接続がありません"</string>
-    <string name="error_timeout">"タイムアウト"</string>
-    <string name="error_unknown">"不明なエラー"</string>
-    <string name="seek_backward">"5秒戻る"</string>
-    <string name="seek_forward">"5秒進む"</string>
-    <string name="action_like">"いいね"</string>
-    <string name="action_remove_like">"いいねを外す"</string>
-    <string name="action_shuffle_on">"シャッフル"</string>
-    <string name="action_shuffle_off">"シャッフルをしない"</string>
-    <string name="repeat_mode_off">"リピートしない"</string>
-    <string name="repeat_mode_one">"今の楽曲をリピート"</string>
-    <string name="repeat_mode_all">"キューをリピート"</string>
-    <string name="queue_all_songs">"すべての楽曲"</string>
-    <string name="queue_searched_songs">"検索した楽曲"</string>
-    <string name="similar_content">"似ているコンテンツ"</string>
-    <string name="music_player">"音楽プレイヤー"</string>
-    <string name="settings">"設定"</string>
-    <string name="login_settings">"ログイン設定"</string>
-    <string name="use_login_for_browse">"プレミアムのコンテンツを使用するにはログインしてください"</string>
-    <string name="use_login_for_browse_desc">"このアルバムはプレミアムのみ閲覧できます"</string>
-    <string name="general_settings">"一般設定"</string>
-    <string name="appearance">"外観"</string>
-    <string name="theme">"テーマ"</string>
-    <string name="enable_dynamic_theme">"ダイナミックテーマの有効化"</string>
-    <string name="dark_theme">"ダークテーマの有効化"</string>
-    <string name="dark_theme_on">"オン"</string>
-    <string name="dark_theme_off">"オフ"</string>
-    <string name="dark_theme_follow_system">"デバイスの設定を使用"</string>
-    <string name="player_background_style">"音楽プレイヤーの背景スタイル"</string>
-    <string name="follow_theme">"テーマと同じものを使用"</string>
-    <string name="gradient">"グラデーション"</string>
-    <string name="player_background_blur">"ぼかし"</string>
-    <string name="enable_squiggly_slider">"波線形式のスライダーを有効化"</string>
-    <string name="enable_swipe_thumbnail">"スワイプして楽曲を変更するようにする"</string>
-    <string name="pure_black">"ピュアブラックな外観"</string>
-    <string name="customize_navigation_tabs">"ナビゲーションタブをカスタマイズ"</string>
-    <string name="player">"プレイヤー"</string>
-    <string name="player_text_alignment">"プレイヤーの文字配置"</string>
-    <string name="lyrics_text_position">"歌詞の文字配置"</string>
-    <string name="sided">"両側"</string>
-    <string name="left">"左側"</string>
-    <string name="center">"中心"</string>
-    <string name="right">"右側"</string>
-    <string name="lyrics_click_change">"クリックして歌詞の変更"</string>
-    <string name="grid_cell_size">"ホームのブロックの大きさ"</string>
-    <string name="small">"小"</string>
-    <string name="big">"大"</string>
-    <string name="player_slider_style">"音楽プレイヤーの見た目"</string>
-    <string name="default_">"デフォルト"</string>
-    <string name="squiggly">"波線"</string>
-    <string name="slim">"細線"</string>
-    <string name="misc">"その他"</string>
-    <string name="default_open_tab">"起動時にデフォルトでタブを開く"</string>
-    <string name="slim_navbar">"下部のナビゲーションバーを表示しない"</string>
-    <string name="content">"コンテンツ"</string>
-    <string name="google">"Google"</string>
-    <string name="discord">"Discord"</string>
-    <string name="login">"ログイン"</string>
-    <string name="advanced_login">"高度なログイン(トークンから)"</string>
-    <string name="logout">"ログアウト"</string>
-    <string name="not_logged_in">"ログインしていません"</string>
-    <string name="token_hidden">"タップしてトークンを表示します"</string>
-    <string name="token_shown">"もう一度タップしてコピーもしくは編集します"</string>
-    <string name="token_adv_login_description">"これは高度なログイン方法で、ウェブからログインする代わりに、ここでログインのトークンを直接入力することもできます。例えば、複数のデバイスからログインするときに使用できます。正しいトークンの形式でないと認識されません。"</string>
-    <string name="ytm_sync">"Youtube Musicと自動で同期します"</string>
-    <string name="general">"一般"</string>
-    <string name="content_language">"デフォルトの言語"</string>
-    <string name="content_country">"デフォルトの国"</string>
-    <string name="system_default">"デバイスの設定を使用"</string>
-    <string name="proxy">"プロキシ"</string>
-    <string name="enable_proxy">"プロキシをオン"</string>
-    <string name="proxy_type">"プロキシのタイプ"</string>
-    <string name="proxy_url">"プロキシのURL"</string>
-    <string name="default_lib_chips">"デフォルトのライブラリのチップを変更"</string>
-    <string name="set_quick_picks">"クイックピックを設定"</string>
-    <string name="last_song_listened">"最後に聴いた曲に基づいて"</string>
-    <string name="restart_to_take_effect">"再起動により有効化されます"</string>
-    <string name="app_language">"アプリの言語(ベータ版)"</string>
-    <string name="configure_app_language">"アプリの言語設定"</string>
-    <string name="intent_app_language_not_found">"アプリの言語設定が見つかりません、手動で設定を行ってください"</string>
-    <string name="open_supported_links">"サポートされたリンクはデフォルトで開く"</string>
-    <string name="configure_supported_links">"サポートされたリンクを構成する"</string>
-    <string name="intent_supported_links_not_found">"リンク設定が見つかりません、手動で設定を行ってください"</string>
-    <string name="enable_kugou">"KuGouの歌詞プロバイダーを使用する"</string>
-    <string name="enable_lrclib">"LrcLibの歌詞プロバイダーを使用する"</string>
-    <string name="set_first_lyrics_provider">"推奨された歌詞プロバイダーを使用する"</string>
-    <string name="player_and_audio">"プレイヤーと音声"</string>
-    <string name="audio_quality">"音質"</string>
-    <string name="audio_quality_max">"最高品質(ベータ版)"</string>
-    <string name="audio_quality_auto">"自動"</string>
-    <string name="audio_quality_high">"高品質"</string>
-    <string name="audio_quality_low">"低品質"</string>
-    <string name="queue">"キュー"</string>
-    <string name="persistent_queue">"キューを続ける"</string>
-    <string name="persistent_queue_desc">"最後に使用したキューをアプリの起動時に復元する"</string>
-    <string name="auto_load_more">"他の楽曲を自動で読み込む"</string>
-    <string name="auto_load_more_desc">"キューの最後に可能なら自動で楽曲を追加する"</string>
-    <string name="enable_similar_content">"似ている楽曲を有効化"</string>
-    <string name="similar_content_desc">"キューの最後に可能なら似ている楽曲を自動で追加する"</string>
-    <string name="skip_silence">"無音をスキップする"</string>
-    <string name="audio_normalization">"音量を揃える"</string>
-    <string name="auto_skip_next_on_error">"エラーが発生したら自動で楽曲をスキップする"</string>
-    <string name="auto_skip_next_on_error_desc">"継続的に再生する"</string>
-    <string name="stop_music_on_task_clear">"タブが消されたら楽曲を止める"</string>
-    <string name="equalizer">"イコライザー"</string>
-    <string name="storage">"ストレージ"</string>
-    <string name="cache">"キャッシュ"</string>
-    <string name="image_cache">"画像のキャッシュ"</string>
-    <string name="song_cache">"楽曲のキャッシュ"</string>
-    <string name="max_cache_size">"最大のキャッシュサイズ"</string>
-    <string name="unlimited">"制限なし"</string>
-    <string name="clear_all_downloads">"すべてのダウンロードを削除"</string>
-    <string name="max_image_cache_size">"最大の画像キャッシュサイズ"</string>
-    <string name="clear_image_cache">"画像キャッシュを削除"</string>
-    <string name="max_song_cache_size">"最大の楽曲キャッシュサイズ"</string>
-    <string name="clear_song_cache">"楽曲のキャッシュを削除"</string>
-    <string name="size_used">"%s 使用済み"</string>
-    <string name="privacy">"プライバシー"</string>
-    <string name="listen_history">"楽曲履歴"</string>
-    <string name="search_history">"検索履歴"</string>
-    <string name="pause_listen_history">"楽曲履歴の保存を一時停止"</string>
-    <string name="clear_listen_history">"楽曲履歴を削除"</string>
-    <string name="clear_listen_history_confirm">"楽曲履歴を完全に削除しますか？"</string>
-    <string name="pause_search_history">"検索履歴の保存を一時停止"</string>
-    <string name="clear_search_history">"検索履歴を削除"</string>
-    <string name="clear_search_history_confirm">"検索履歴を完全に削除しますか？"</string>
-    <string name="disable_screenshot">"スクリーンショットを無効化"</string>
-    <string name="disable_screenshot_desc">"有効化すると、スクリーンショットを撮影しても画面は表示されないようになります。"</string>
-    <string name="hide_explicit">"露骨なコンテンツを非表示"</string>
-    <string name="backup_restore">"バックアップと復元"</string>
-    <string name="backup">"バックアップ"</string>
-    <string name="restore">"復元"</string>
-    <string name="backup_create_success">"バックアップの作成が成功しました"</string>
-    <string name="backup_create_failed">"バックアップの作成に失敗しました"</string>
-    <string name="restore_failed">"バックアップの復元に失敗しました"</string>
-    <string name="discord_integration">"Discordと接続"</string>
-    <string name="discord_information">"AvidTuneはKizzyRPCライブラリを使用してDiscordアカウントのステータスを設定します。これにはDiscord ゲートウェイ接続が使用されるため、Discordの利用規約違反とみなされる可能性があります。ただし、この理由でユーザーアカウントが停止された事例は確認されていません。この設定の使用は完全に自己責任です。AvidTuneはトークンのみを抽出し、その他の情報はローカルに保存されるため安全です。"</string>
-    <string name="dismiss">"キャンセル"</string>
-    <string name="options">"設定"</string>
-    <string name="preview">"プレビュー"</string>
-    <string name="login_failed">"ログインに失敗しました"</string>
-    <string name="enable_discord_rpc">"Discordのリッチプレゼンスを使用"</string>
-    <string name="default_links">"サポートされたリンクを開く"</string>
-    <string name="open_app_settings_error">"アプリの設定を開けませんでした"</string>
-    <string name="release_notes">"更新履歴"</string>
-    <string name="about">"アプリについて"</string>
-    <string name="app_version">"アプリのバージョン"</string>
-    <string name="translation_models">"翻訳モデル"</string>
-    <string name="clear_translation_models">"翻訳モデルを削除"</string>
-    <string name="all_time">"全て"</string>
-    <string name="past_24_hours">"24時間以内"</string>
-    <string name="past_week">"1週間以内"</string>
-    <string name="past_month">"1ヶ月以内"</string>
-    <string name="past_year">"1年以内"</string>
-    <string name="top_length">"一番長いリスト"</string>
-    <string name="history_duration">"履歴の期間"</string>
-    <string name="contributors">"貢献者"</string>
-    <string name="Donate">"寄付する"</string>
-    <string name="Telegramchanel">"テレグラムのチャンネル"</string>
-    <string name="contribution">"貢献する"</string>
-    <string name="Hi">"こんにちは"</string>
-    <string name="NewVersion">"新しいバージョン"</string>
-    <string name="Changelog">"変更履歴"</string>
-    <string name="changelogs">"複数の変更履歴"</string>
-    <string name="no_changes">"変更なし"</string>
-    <string name="Translate">"翻訳を手伝う"</string>
-    <string name="Redirección">"転送"</string>
-    <string name="poeditor_redirect">"poeditor.comにアクセスします"</string>
-    <string name="barwar">"バックアップを復元する際に、以前にダウンロードした曲はダウンロードされないことに注意してください。ダウンロードエラーの回避のために、復元した曲を再生することを強くお勧めします。"</string>
-    <string name="backup_link_title">"バックアップのアップロードに成功しました"</string>
-    <string name="backup_link_description">"バックアップは14日間利用できます。"</string>
-    <string name="copy_link">"リンクをコピーする"</string>
-    <string name="customize_thumbnail_corner_radius">"画像の角の丸みの変更"</string>
-    <string name="corner_radius_label">"現在の半径: %1$s"</string>
-    <string name="unmute">"ミュート解除"</string>
-    <string name="mute">"ミュート"</string>
-    <string name="explore">"探索する"</string>
+    <!-- Bottom navigation -->
+    <string name="home">ホーム</string>
+    <string name="songs">楽曲</string>
+    <string name="artists">アーティスト</string>
+    <string name="albums">アルバム</string>
+    <string name="playlists">プレイリスト</string>
+    <!-- Top bar -->
+    <plurals name="n_selected">
+        <item quantity="other">%d 件選択中</item>
+    </plurals>
+    <!-- Home -->
+    <string name="history">履歴</string>
+    <string name="stats">統計</string>
+    <string name="mood_and_genres">雰囲気、ジャンル</string>
+    <string name="account">アカウント</string>
+    <string name="quick_picks">クイックピック</string>
+    <string name="quick_picks_empty">曲を聞いてあなたのクイックピックを作成します</string>
+    <string name="new_release_albums">新作リリース</string>
+    <string name="similar_to">これに似ている</string>
+    <string name="keep_listening">聴き続ける</string>
+    <string name="your_ytb_playlists">あなたのyoutubeアカウント</string>
+    <!-- History -->
+    <string name="today">今日</string>
+    <string name="yesterday">昨日</string>
+    <string name="this_week">今週</string>
+    <string name="last_week">先週</string>
+    <string name="local_history">ローカル</string>
+    <string name="remote_history">リモート</string>
+    <!-- Stats -->
+    <string name="most_played_songs">最も再生した楽曲</string>
+    <string name="most_played_artists">最も再生したアーティスト</string>
+    <string name="most_played_albums">最も再生したアルバム</string>
+    <string name="weeks">週</string>
+    <string name="months">月</string>
+    <string name="years">年</string>
+    <string name="continuous">連続</string>
+    <!-- Search -->
+    <string name="search">検索</string>
+    <string name="search_yt_music">youtube musicを検索…</string>
+    <string name="search_library">ライブラリを検索…</string>
+    <string name="filter_library">ライブラリ</string>
+    <string name="filter_liked">いいねした</string>
+    <string name="filter_downloaded">ダウンロードした</string>
+    <string name="filter_all">すべて</string>
+    <string name="filter_songs">楽曲</string>
+    <string name="filter_videos">動画</string>
+    <string name="filter_albums">アルバム</string>
+    <string name="filter_artists">アーティスト</string>
+    <string name="filter_playlists">プレイリスト</string>
+    <string name="filter_community_playlists">コミュニティのプレイリスト</string>
+    <string name="filter_featured_playlists">おすすめのプレイリスト</string>
+    <string name="filter_bookmarked">ブックマーク済み</string>
+    <string name="no_results_found">結果がありません</string>
+    <!-- Album screen -->
+    <string name="other_versions">他のバージョン</string>
+    <!-- Library -->
+    <string name="liked">いいね済み</string>
+    <string name="offline">ダウンロード済み</string>
+    <string name="my_top">私の1番</string>
+    <string name="library_song_empty">ライブラリの楽曲がここに表示されます</string>
+    <string name="library_artist_empty">ライブラリのアーティストがここに表示されます</string>
+    <string name="library_album_empty">ライブラリのアルバムがここに表示されます</string>
+    <string name="library_playlist_empty">あなたのプレイリストがここに表示されます</string>
+    <!-- Playlist -->
+    <string name="liked_songs">いいねした楽曲</string>
+    <string name="downloaded_songs">ダウンロードした楽曲</string>
+    <string name="sync_playlist">プレイリストの同期</string>
+    <string name="playlist_is_empty">プレイリストが空です</string>
+    <string name="remove_download_playlist_confirm">ダウンロード済み楽曲のストレージからプレイリスト \"%s\" の楽曲をすべて削除しますか？</string>
+    <string name="delete_playlist_confirm">プレイリスト \"%s\" を削除しますか？</string>
+    <string name="elements_selected">%1$d個 選択済み</string>
+    <string name="allows_for_sync_witch_youtube">注意 : これを行うと Youtube Music と同期が行われます。この設定は後から変更できません。</string>
+    <!-- Button -->
+    <string name="retry">再試行</string>
+    <string name="radio">ラジオ</string>
+    <string name="shuffle">シャッフル</string>
+    <string name="reset">リセット</string>
+    <!-- Menu -->
+    <string name="details">詳細</string>
+    <string name="edit">編集</string>
+    <string name="start_radio">ラジオを開始</string>
+    <string name="play">再生</string>
+    <string name="play_next">次の楽曲を再生</string>
+    <string name="add_to_queue">キューに追加</string>
+    <string name="add_to_library">ライブラリに追加</string>
+    <string name="remove_from_library">ライブラリから削除</string>
+    <string name="remove_from_playlist">プレイリストから削除</string>
+    <string name="download">ダウンロード</string>
+    <string name="remove_download">ダウンロードを削除</string>
+    <string name="import_playlist">プレイリストをインポート</string>
+    <string name="add_to_playlist">プレイリストに追加</string>
+    <string name="view_artist">アーティストを見る</string>
+    <string name="view_album">アルバムを見る</string>
+    <string name="refetch">再取得</string>
+    <string name="share">共有</string>
+    <string name="delete">削除</string>
+    <string name="remove_from_history">履歴から削除</string>
+    <string name="search_online">オンライン検索</string>
+    <string name="sync">同期</string>
+    <string name="advanced">高度な設定</string>
+    <string name="select">すべて選択</string>
+    <string name="like_all">すべていいねする</string>
+    <string name="dislike_all">すべていいねを外す</string>
+    <string name="tempo_and_pitch">早さとピッチ</string>
+    <!-- Sort menu -->
+    <string name="sort_by_create_date">追加した日</string>
+    <string name="sort_by_last_updated">更新した日</string>
+    <string name="sort_by_name">名前</string>
+    <string name="sort_by_artist">アーティスト</string>
+    <string name="sort_by_year">年</string>
+    <string name="sort_by_song_count">楽曲数</string>
+    <string name="sort_by_length">長さ</string>
+    <string name="sort_by_play_time">聞いた時間</string>
+    <string name="sort_by_custom">カスタム</string>
+    <string name="sort_by_time_entered">追加日時</string>
+    <string name="sort_by_album">アルバム</string>
+    <string name="sort_by_size">サイズ</string>
+    <!-- Dialog -->
+    <string name="mime_type">MIMEタイプ</string>
+    <string name="codecs">コーデック</string>
+    <string name="loudness">ラウドネス</string>
+    <string name="volume">音量</string>
+    <string name="file_size">ファイルサイズ</string>
+    <string name="unknown">不明</string>
+    <string name="copied">クリップボードにコピーしました</string>
+    <string name="edit_lyrics">歌詞を編集</string>
+    <string name="search_lyrics">歌詞を検索</string>
+    <string name="lyrics">歌詞</string>
+    <string name="edit_song">楽曲を編集</string>
+    <string name="song_title">楽曲名</string>
+    <string name="song_artists">楽曲のアーティスト</string>
+    <string name="error_song_title_empty">タイトルは空欄にできません。</string>
+    <string name="error_song_artist_empty">アーティストは空欄にできません。</string>
+    <string name="save">保存</string>
+    <string name="choose_playlist">プレイリストを選択</string>
+    <string name="edit_playlist">プレイリストを編集</string>
+    <string name="create_playlist">プレイリストを作成</string>
+    <string name="playlist_name">プレイリスト名</string>
+    <string name="error_playlist_name_empty">プレイリスト名は空欄にできません。</string>
+    <string name="already_in_playlist">すでにプレイリストにあります:</string>
+    <string name="edit_artist">アーティストを編集</string>
+    <string name="artist_name">アーティスト名</string>
+    <string name="error_artist_name_empty">アーティスト名は空欄にできません。</string>
+    <string name="duplicates">複製</string>
+    <string name="skip_duplicates">複製をスキップ</string>
+    <string name="add_anyway">とりあえず追加</string>
+    <string name="duplicates_description_single">この楽曲はすでにプレイリストに追加されています</string>
+    <string name="duplicates_description_multiple">%d 個の曲がすでにプレイリストに追加されています</string>
+    <!-- Noun -->
+    <plurals name="n_song">
+        <item quantity="other">%d 曲</item>
+    </plurals>
+    <plurals name="n_episode">
+        <item quantity="other">%d エピソード</item>
+    </plurals>
+    <plurals name="n_artist">
+        <item quantity="other">%d 人のアーティスト</item>
+    </plurals>
+    <plurals name="n_album">
+        <item quantity="other">%d 枚のアルバム</item>
+    </plurals>
+    <plurals name="n_release">
+        <item quantity="other">%d 件のリリース</item>
+    </plurals>
+    <plurals name="n_ep">
+        <item quantity="other">%d 件のEP</item>
+    </plurals>
+    <plurals name="n_single">
+        <item quantity="other">%d 件のシングル</item>
+    </plurals>
+    <plurals name="n_playlist">
+        <item quantity="other">%d 件のプレイリスト</item>
+    </plurals>
+    <plurals name="n_week">
+        <item quantity="other">%d 週間</item>
+    </plurals>
+    <plurals name="n_month">
+        <item quantity="other">%d か月</item>
+    </plurals>
+    <plurals name="n_year">
+        <item quantity="other">%d 年</item>
+    </plurals>
+    <plurals name="n_element">
+        <item quantity="other">%d 件の要素</item>
+    </plurals>
+    <plurals name="n_time">
+        <item quantity="other">%d 回</item>
+    </plurals>
+    <!-- Snackbar -->
+    <string name="playlist_imported">プレイリストをインポートしました</string>
+    <string name="imported_playlist">インポートしたプレイリスト</string>
+    <string name="removed_song_from_playlist">プレイリストから「%s」を削除しました</string>
+    <string name="playlist_synced">プレイリストを同期しました</string>
+    <string name="undo">元に戻す</string>
+    <!-- Player -->
+    <string name="lyrics_not_found">歌詞が見つかりません</string>
+    <string name="sleep_timer">スリープタイマー</string>
+    <string name="end_of_song">楽曲の終わり</string>
+    <plurals name="hour">
+        <item quantity="other">%d 時間</item>
+    </plurals>
+    <plurals name="minute">
+        <item quantity="other">%d 分</item>
+    </plurals>
+    <string name="error_no_stream">利用できるストリームがありません</string>
+    <string name="error_no_internet">インターネット接続がありません</string>
+    <string name="error_timeout">タイムアウト</string>
+    <string name="error_unknown">不明なエラー</string>
+    <string name="seek_backward">5秒戻る</string>
+    <string name="seek_forward">5秒進む</string>
+    <!-- Player action -->
+    <string name="action_like">いいね</string>
+    <string name="action_remove_like">いいねを外す</string>
+    <string name="action_shuffle_on">シャッフル</string>
+    <string name="action_shuffle_off">シャッフルをしない</string>
+    <string name="repeat_mode_off">リピートしない</string>
+    <string name="repeat_mode_one">今の楽曲をリピート</string>
+    <string name="repeat_mode_all">キューをリピート</string>
+    <!-- Queue Title -->
+    <string name="queue_all_songs">すべての楽曲</string>
+    <string name="queue_searched_songs">検索した楽曲</string>
+    <string name="similar_content">似ているコンテンツ</string>
+    <!-- Notification name -->
+    <string name="music_player">音楽プレイヤー</string>
+    <!-- Settings -->
+    <string name="settings">設定</string>
+    <string name="login_settings">ログイン設定</string>
+    <string name="use_login_for_browse">プレミアムのコンテンツを使用するにはログインしてください</string>
+    <string name="use_login_for_browse_desc">このアルバムはプレミアムのみ閲覧できます</string>
+    <string name="general_settings">一般設定</string>
+    <string name="appearance">外観</string>
+    <string name="theme">テーマ</string>
+    <string name="enable_dynamic_theme">ダイナミックテーマの有効化</string>
+    <string name="dark_theme">ダークテーマの有効化</string>
+    <string name="dark_theme_on">オン</string>
+    <string name="dark_theme_off">オフ</string>
+    <string name="dark_theme_follow_system">デバイスの設定を使用</string>
+    <string name="player_background_style">音楽プレイヤーの背景スタイル</string>
+    <string name="follow_theme">テーマと同じものを使用</string>
+    <string name="gradient">グラデーション</string>
+    <string name="player_background_blur">ぼかし</string>
+    <string name="enable_squiggly_slider">波線形式のスライダーを有効化</string>
+    <string name="enable_swipe_thumbnail">スワイプして楽曲を変更するようにする</string>
+    <string name="pure_black">ピュアブラックな外観</string>
+    <string name="customize_navigation_tabs">ナビゲーションタブをカスタマイズ</string>
+    <string name="player">プレイヤー</string>
+    <string name="player_text_alignment">プレイヤーの文字配置</string>
+    <string name="lyrics_text_position">歌詞の文字配置</string>
+    <string name="sided">両側</string>
+    <string name="left">左側</string>
+    <string name="center">中心</string>
+    <string name="right">右側</string>
+    <string name="lyrics_click_change">クリックして歌詞の変更</string>
+    <string name="grid_cell_size">ホームのブロックの大きさ</string>
+    <string name="small">小</string>
+    <string name="big">大</string>
+    <string name="player_slider_style">音楽プレイヤーの見た目</string>
+    <string name="default_">デフォルト</string>
+    <string name="squiggly">波線</string>
+    <string name="slim">細線</string>
+    <string name="misc">その他</string>
+    <string name="default_open_tab">起動時にデフォルトでタブを開く</string>
+    <string name="slim_navbar">下部のナビゲーションバーを表示しない</string>
+    <string name="content">コンテンツ</string>
+    <string name="google">Google</string>
+    <string name="discord">Discord</string>
+    <string name="login">ログイン</string>
+    <string name="advanced_login">高度なログイン(トークンから)</string>
+    <string name="logout">ログアウト</string>
+    <string name="not_logged_in">ログインしていません</string>
+    <string name="token_hidden">タップしてトークンを表示します</string>
+    <string name="token_shown">もう一度タップしてコピーもしくは編集します</string>
+    <string name="token_adv_login_description">これは高度なログイン方法で、ウェブからログインする代わりに、ここでログインのトークンを直接入力することもできます。例えば、複数のデバイスからログインするときに使用できます。正しいトークンの形式でないと認識されません。</string>
+    <string name="ytm_sync">Youtube Musicと自動で同期します</string>
+    <string name="general">一般</string>
+    <string name="content_language">デフォルトの言語</string>
+    <string name="content_country">デフォルトの国</string>
+    <string name="system_default">デバイスの設定を使用</string>
+    <string name="proxy">プロキシ</string>
+    <string name="enable_proxy">プロキシをオン</string>
+    <string name="proxy_type">プロキシのタイプ</string>
+    <string name="proxy_url">プロキシのURL</string>
+    <string name="default_lib_chips">デフォルトのライブラリのチップを変更</string>
+    <string name="set_quick_picks">クイックピックを設定</string>
+    <string name="last_song_listened">最後に聴いた曲に基づいて</string>
+    <string name="restart_to_take_effect">再起動により有効化されます</string>
+    <string name="app_language">アプリの言語(ベータ版)</string>
+    <string name="configure_app_language">アプリの言語設定</string>
+    <string name="intent_app_language_not_found">アプリの言語設定が見つかりません、手動で設定を行ってください</string>
+    <string name="open_supported_links">サポートされたリンクはデフォルトで開く</string>
+    <string name="configure_supported_links">サポートされたリンクを構成する</string>
+    <string name="intent_supported_links_not_found">リンク設定が見つかりません、手動で設定を行ってください</string>
+    <string name="enable_kugou">KuGouの歌詞プロバイダーを使用する</string>
+    <string name="enable_lrclib">LrcLibの歌詞プロバイダーを使用する</string>
+    <string name="set_first_lyrics_provider">推奨された歌詞プロバイダーを使用する</string>
+    <string name="player_and_audio">プレイヤーと音声</string>
+    <string name="audio_quality">音質</string>
+    <string name="audio_quality_max">最高品質(ベータ版)</string>
+    <string name="audio_quality_auto">自動</string>
+    <string name="audio_quality_high">高品質</string>
+    <string name="audio_quality_low">低品質</string>
+    <string name="queue">キュー</string>
+    <string name="persistent_queue">キューを続ける</string>
+    <string name="persistent_queue_desc">最後に使用したキューをアプリの起動時に復元する</string>
+    <string name="auto_load_more">他の楽曲を自動で読み込む</string>
+    <string name="auto_load_more_desc">キューの最後に可能なら自動で楽曲を追加する</string>
+    <string name="enable_similar_content">似ている楽曲を有効化</string>
+    <string name="similar_content_desc">キューの最後に可能なら似ている楽曲を自動で追加する</string>
+    <string name="skip_silence">無音をスキップする</string>
+    <string name="audio_normalization">音量を揃える</string>
+    <string name="auto_skip_next_on_error">エラーが発生したら自動で楽曲をスキップする</string>
+    <string name="auto_skip_next_on_error_desc">継続的に再生する</string>
+    <string name="stop_music_on_task_clear">タブが消されたら楽曲を止める</string>
+    <string name="equalizer">イコライザー</string>
+    <string name="storage">ストレージ</string>
+    <string name="cache">キャッシュ</string>
+    <string name="image_cache">画像のキャッシュ</string>
+    <string name="song_cache">楽曲のキャッシュ</string>
+    <string name="max_cache_size">最大のキャッシュサイズ</string>
+    <string name="unlimited">制限なし</string>
+    <string name="clear_all_downloads">すべてのダウンロードを削除</string>
+    <string name="max_image_cache_size">最大の画像キャッシュサイズ</string>
+    <string name="clear_image_cache">画像キャッシュを削除</string>
+    <string name="max_song_cache_size">最大の楽曲キャッシュサイズ</string>
+    <string name="clear_song_cache">楽曲のキャッシュを削除</string>
+    <string name="size_used">%s 使用済み</string>
+    <string name="privacy">プライバシー</string>
+    <string name="listen_history">楽曲履歴</string>
+    <string name="search_history">検索履歴</string>
+    <string name="pause_listen_history">楽曲履歴の保存を一時停止</string>
+    <string name="clear_listen_history">楽曲履歴を削除</string>
+    <string name="clear_listen_history_confirm">楽曲履歴を完全に削除しますか？</string>
+    <string name="pause_search_history">検索履歴の保存を一時停止</string>
+    <string name="clear_search_history">検索履歴を削除</string>
+    <string name="clear_search_history_confirm">検索履歴を完全に削除しますか？</string>
+    <string name="disable_screenshot">スクリーンショットを無効化</string>
+    <string name="disable_screenshot_desc">有効化すると、スクリーンショットを撮影しても画面は表示されないようになります。</string>
+    <string name="hide_explicit">露骨なコンテンツを非表示</string>
+    <string name="backup_restore">バックアップと復元</string>
+    <string name="backup">バックアップ</string>
+    <string name="restore">復元</string>
+    <string name="backup_create_success">バックアップの作成が成功しました</string>
+    <string name="backup_create_failed">バックアップの作成に失敗しました</string>
+    <string name="restore_failed">バックアップの復元に失敗しました</string>
+    <string name="discord_integration">Discordと接続</string>
+    <string name="discord_information">AvidTuneはKizzyRPCライブラリを使用してDiscordアカウントのステータスを設定します。これにはDiscord ゲートウェイ接続が使用されるため、Discordの利用規約違反とみなされる可能性があります。ただし、この理由でユーザーアカウントが停止された事例は確認されていません。この設定の使用は完全に自己責任です。AvidTuneはトークンのみを抽出し、その他の情報はローカルに保存されるため安全です。</string>
+    <string name="dismiss">キャンセル</string>
+    <string name="options">設定</string>
+    <string name="preview">プレビュー</string>
+    <string name="login_failed">ログインに失敗しました</string>
+    <string name="enable_discord_rpc">Discordのリッチプレゼンスを使用</string>
+    <string name="default_links">サポートされたリンクを開く</string>
+    <string name="open_app_settings_error">アプリの設定を開けませんでした</string>
+    <string name="release_notes">更新履歴</string>
+    <string name="about">アプリについて</string>
+    <string name="app_version">アプリのバージョン</string>
+    <string name="translation_models">翻訳モデル</string>
+    <string name="clear_translation_models">翻訳モデルを削除</string>
+    <string name="all_time">全て</string>
+    <string name="past_24_hours">24時間以内</string>
+    <string name="past_week">1週間以内</string>
+    <string name="past_month">1ヶ月以内</string>
+    <string name="past_year">1年以内</string>
+    <string name="top_length">一番長いリスト</string>
+    <string name="history_duration">履歴の期間</string>
+    <string name="contributors">貢献者</string>
+    <string name="Donate">寄付する</string>
+    <string name="Telegramchanel">テレグラムのチャンネル</string>
+    <string name="contribution">貢献する</string>
+    <string name="Hi">こんにちは</string>
+    <string name="NewVersion">新しいバージョン</string>
+    <string name="Changelog">変更履歴</string>
+    <string name="changelogs">複数の変更履歴</string>
+    <string name="no_changes">変更なし</string>
+    <string name="Translate">翻訳を手伝う</string>
+    <string name="convert">変換</string>
+    <string name="Redirección">転送</string>
+    <string name="poeditor_redirect">poeditor.comにアクセスします</string>
+    <string name="barwar">バックアップを復元する際に、以前にダウンロードした曲はダウンロードされないことに注意してください。ダウンロードエラーの回避のために、復元した曲を再生することを強くお勧めします。</string>
+    <string name="backup_link_title">バックアップのアップロードに成功しました</string>
+    <string name="backup_link_description">バックアップは14日間利用できます。</string>
+    <string name="copy_link">リンクをコピーする</string>
+    <string name="customize_thumbnail_corner_radius">画像の角の丸みの変更</string>
+    <string name="corner_radius_label">現在の半径: %1$s</string>
+    <string name="unmute">ミュート解除</string>
+    <plurals name="seconds">
+        <item quantity="other">%d 秒</item>
+    </plurals>
+    <string name="mute">ミュート</string>
+    <string name="explore">探索する</string>
     <string name="custom_avatar">"カスタムアバター(ベータ版)"</string>
-    <string name="custom_avatar_beta">"カスタムアバター(ベータ版)"</string>
-    <string name="select_image">"画像を選択"</string>
-    <string name="default_avatar">"デフォルトのアバター"</string>
-    <string name="restore_default_avatar">"デフォルトのアバターを復元"</string>
-    <string name="SearchResutls">"検索結果"</string>
-    <string name="Sujestions">"提案"</string>
-    <string name="SearchHistory">"検索履歴"</string>
-    <string name="collapse">"崩壊"</string>
-    <string name="expand">"拡大"</string>
-    <string name="reset_to_default">"デフォルトに戻す"</string>
-    <string name="Presets">"プリセット"</string>
-    <string name="custom">"カスタム"</string>
-    <string name="close">"閉める"</string>
-    <string name="custom_value">"カスタムの値"</string>
-    <string name="adjust_radius">"半径を調整"</string>
-    <string name="cancel">"キャンセル"</string>
-    <string name="apply">"適用"</string>
-    <string name="player_buttons_style">"音楽プレイヤーのスタイル"</string>
-    <string name="default_style">"デフォルト"</string>
-    <string name="secondary_color_style">"2つの色のスタイル"</string>
-    <string name="download_question">"新しいバージョンをダウンロードしますか？"</string>
-    <string name="downloadup">"ダウンロード"</string>
-    <string name="downloadingup">"アップデートをダウンロード中..."</string>
-    <string name="tap_to_update">"タップでアップデート"</string>
-    <string name="info_title">"情報"</string>
-    <string name="info_description">"ここでは、データのセキュリティや、情報の安全性を維持し、簡単にアクセスできるようにする方法など、バックアップと復元のプロセスに関する重要な詳細について説明します。"</string>
-    <string name="backup_info_title">"重要な情報"</string>
-    <string name="backup_info_description">"データのバックアップにはダウンロードデータは含まれません。最適なパフォーマンスを得るには、アプリからキャッシュをクリアすることをお勧めします。そうすれば、バックアップサービスは安全で、データのプライバシーが保護されます。"</string>
-    <string name="backup_description">"現在のバックアップを作成"</string>
-    <string name="restore_description">"バックアップからデータを上書き"</string>
-    <string name="link_copied">"リンクをコピーしました"</string>
-    <string name="redireccion">"転送"</string>
-    <string name="Version">"バージョン"</string>
-    <string name="notification">"通知"</string>
-    <string name="cached_playlist">"プレイリストのキャッシュ"</string>
-    <string name="added_to_queue">"キューに追加"</string>
-    <string name="warn">"警告"</string>
-    <string name="edit_thumbnail">"サムネイルの編集"</string>
-    <string name="remove_thumbnail">"サムネイルを削除"</string>
-    <string name="add_thumbnail">"サムネイルを追加"</string>
-    <string name="storage_overview">"ストレージの情報"</string>
-    <string name="clear_downloads_confirmation">"ダウンロードの確認を削除"</string>
-    <string name="clear_song_cache_confirmation">"楽曲のキャッシュの確認を削除"</string>
-    <string name="clear_image_cache_confirmation">"画像キャッシュの確認を削除"</string>
-    <string name="confirm">"確認"</string>
-    <string name="problem_solver">"問題を解決"</string>
-    <string name="action_login">"ログイン方法"</string>
-    <string name="generating_image">"画像を生成"</string>
-    <string name="please_wait">"お待ち下さい"</string>
-    <string name="share_lyrics">"歌詞を共有"</string>
-    <string name="share_as_text">"文字を共有"</string>
-    <string name="share_as_image">"画像を共有"</string>
+    <string name="custom_avatar_beta">カスタムアバター(ベータ版)</string>
+    <string name="select_image">画像を選択</string>
+    <string name="default_avatar">デフォルトのアバター</string>
+    <string name="restore_default_avatar">デフォルトのアバターを復元</string>
+    <string name="SearchResutls">検索結果</string>
+    <string name="Sujestions">提案</string>
+    <string name="SearchHistory">検索履歴</string>
+    <string name="collapse">崩壊</string>
+    <string name="expand">拡大</string>
+    <string name="reset_to_default">デフォルトに戻す</string>
+    <string name="Presets">プリセット</string>
+    <string name="custom">カスタム</string>
+    <string name="close">閉める</string>
+    <string name="custom_value">カスタムの値</string>
+    <string name="adjust_radius">半径を調整</string>
+    <string name="cancel">キャンセル</string>
+    <string name="apply">適用</string>
+    <string name="player_buttons_style">音楽プレイヤーのスタイル</string>
+    <string name="default_style">デフォルト</string>
+    <string name="secondary_color_style">2つの色のスタイル</string>
+    <string name="download_question">新しいバージョンをダウンロードしますか？</string>
+    <string name="downloadup">ダウンロード</string>
+    <string name="downloadingup">アップデートをダウンロード中...</string>
+    <string name="tap_to_update">タップでアップデート</string>
+    <string name="info_title">情報</string>
+    <string name="info_description">ここでは、データのセキュリティや、情報の安全性を維持し、簡単にアクセスできるようにする方法など、バックアップと復元のプロセスに関する重要な詳細について説明します。</string>
+    <string name="backup_info_title">重要な情報</string>
+    <string name="backup_info_description">データのバックアップにはダウンロードデータは含まれません。最適なパフォーマンスを得るには、アプリからキャッシュをクリアすることをお勧めします。そうすれば、バックアップサービスは安全で、データのプライバシーが保護されます。</string>
+    <string name="backup_description">現在のバックアップを作成</string>
+    <string name="restore_description">バックアップからデータを上書き</string>
+    <string name="link_copied">リンクをコピーしました</string>
+    <string name="redireccion">転送</string>
+    <string name="Version">バージョン</string>
+    <string name="notification">通知</string>
+    <string name="cached_playlist">プレイリストのキャッシュ</string>
+    <string name="added_to_queue">キューに追加</string>
+    <string name="warn">警告</string>
+    <string name="edit_thumbnail">サムネイルの編集</string>
+    <string name="remove_thumbnail">サムネイルを削除</string>
+    <string name="add_thumbnail">サムネイルを追加</string>
+    <string name="storage_overview">ストレージの情報</string>
+    <string name="clear_downloads_confirmation">ダウンロードの確認を削除</string>
+    <string name="clear_song_cache_confirmation">楽曲のキャッシュの確認を削除</string>
+    <string name="clear_image_cache_confirmation">画像キャッシュの確認を削除</string>
+    <string name="confirm">確認</string>
+    <string name="problem_solver">問題を解決</string>
+    <string name="action_login">ログイン方法</string>
+    <string name="generating_image">画像を生成</string>
+    <string name="please_wait">お待ち下さい</string>
+    <string name="share_lyrics">歌詞を共有</string>
+    <string name="share_as_text">文字を共有</string>
+    <string name="share_as_image">画像を共有</string>
     <string name="max_selection_limit">選択上限：%1$d</string>
-    <string name="share_selected">"共有を選択"</string>
-    <string name="customize_colors">"色のカスタマイズ"</string>
-    <string name="more_options">"その他の設定"</string>
-    <string name="text_color">"テキストの色"</string>
-    <string name="secondary_text_color">"2つ目のテキストの色"</string>
-    <string name="background_color">"背景色"</string>
-    <string name="back">"戻る"</string>
-    <string name="navigation_error">"Error de navegación"</string>
-    <string name="notifications_enabled">"Notificaciones habilitadas"</string>
-    <string name="notifications_disabled">"Notificaciones desabilitadas"</string>
+    <string name="share_selected">共有を選択</string>
+    <string name="customize_colors">色のカスタマイズ</string>
+    <string name="more_options">その他の設定</string>
+    <string name="text_color">テキストの色</string>
+    <string name="secondary_text_color">2つ目のテキストの色</string>
+    <string name="background_color">背景色</string>
+    <string name="back">戻る</string>
+    <string name="navigation_error">Error de navegación</string>
+    <string name="notifications_enabled">Notificaciones habilitadas</string>
+    <string name="notifications_disabled">Notificaciones desabilitadas</string>
     <string name="visitor_data_title">トラブルシューティング</string>
     <string name="visitor_data_description">YouTubeとの接続に問題がある場合は、VISITOR_DATAをリセットすると改善することがあります。</string>
     <string name="visitor_data_info_button">これは何ですか？</string>
@@ -399,14 +474,16 @@
     <string name="visitor_data_reset_confirm">リセット</string>
     <string name="visitor_data_reset_cancel">キャンセル</string>
     <string name="widget_title">ミュージックウィジェット</string>
-    <string name="error_saving_image">"Error al guardar imagen"</string>
-    <string name="processing">"Procesando"</string>
-    <string name="subscribed">"登録済み"</string>
-    <string name="subscribe">"登録"</string>
-    <string name="language">"言語"</string>
+    <string name="error_saving_image">Error al guardar imagen</string>
+    <string name="processing">Procesando</string>
+    <string name="subscribed">登録済み</string>
+    <string name="subscribe">登録</string>
+    <string name="language">言語</string>
     <string name="selection_mode_active">選択モード有効</string>
+    <!-- Avatar Selection -->
     <string name="avatar_selection">アバターの選択</string>
     <string name="choose_predefined_avatar">定義済みアバターを選択</string>
+    <!-- Avatar Descriptions for Predefined Avatars -->
     <string name="geometric_avatar_1">ジオメトリックアバター 1</string>
     <string name="geometric_avatar_2">ジオメトリックアバター 2</string>
     <string name="geometric_avatar_3">ジオメトリックアバター 3</string>
@@ -533,12 +610,14 @@
     <string name="start_timer">開始</string>
     <string name="sleep_timer_active">有効なタイマー：</string>
     <string name="sleep_timer_desc">自動停止をスケジュール</string>
+    <!-- Thumbnail Corner Radius Selector -->
     <string name="shape_and_corners">形状と角丸</string>
     <string name="album_preview">アルバムプレビュー</string>
     <string name="fine_tune_radius">半径</string>
     <string name="decrease">小さくする</string>
     <string name="increase">大きくする</string>
     <string name="quick_presets">クイックプリセット</string>
+    <!-- Lyrics Settings -->
     <string name="enable_lyrics_plus">LyricsPlusを有効にする</string>
     <string name="enable_better_lyrics">BetterLyricsを有効にする</string>
     <string name="enable_paxsenix">Paxsenixを有効にする</string>
@@ -551,21 +630,27 @@
     <string name="visual_effects">視覚効果</string>
     <string name="background_blur_intensity">背景ぼかしの強さ</string>
     <string name="network">ネットワーク</string>
+    <!-- Lyrics Translate -->
     <string name="translate_lyrics_prompt">この曲にはお使いの言語以外の歌詞が含まれているようです。翻訳しますか？</string>
     <string name="translate_zh_tw_prompt">この曲は繁体字中国語のようです。簡体字中国語に変換しますか？</string>
     <string name="translate_zh_cn_prompt">この曲は簡体字中国語のようです。繁体字中国語に変換しますか？</string>
     <string name="show_original">原文を表示</string>
     <string name="translation_failed">翻訳に失敗しました</string>
-    <string name="new_version_available">"アプリが更新できます"</string>
-    <string name="update_version">"アップデートバージョン %1$s"</string>
+    <string name="new_version_available">アプリが更新できます</string>
+    <string name="new_stable_version_available">New stable version available!</string>
+    <string name="loading_changelog">Loading changelog…</string>
+    <string name="changelog_unavailable">No changelog details available for this version.</string>
+    <string name="update_version">アップデートバージョン %1$s</string>
     <string name="download_update_prompt">アップデートをダウンロードしますか？</string>
-    <string name="downloading">"ダウンロード中"</string>
-    <string name="download_errorup">"アップデートのダウンロードでエラーが発生しました"</string>
-    <string name="download_completed">"ダウンロード完了"</string>
-    <string name="install">"インストール"</string>
+    <string name="downloading">ダウンロード中</string>
+    <string name="download_errorup">アップデートのダウンロードでエラーが発生しました</string>
+    <string name="download_completed">ダウンロード完了</string>
+    <string name="install">インストール</string>
     <string name="download_error">ダウンロードエラー</string>
     <string name="disable_blur_effects">ぼかし効果を無効にする</string>
     <string name="disable_blur_effects_desc">背景のぼかしを無効にしてパフォーマンスを向上させます</string>
+    <string name="disable_liquid_glass">Liquid Glass を無効にする</string>
+    <string name="disable_liquid_glass_desc">フローティングナビゲーションバーの屈折ガラス効果を無効にします</string>
     <string name="show_nerd_stats">詳細統計情報を表示</string>
     <string name="show_nerd_stats_desc">詳細な再生統計を表示します</string>
     <string name="nerd_stats">詳細統計情報</string>
@@ -573,8 +658,8 @@
     <string name="track">トラック</string>
     <string name="no_track_playing">再生中のトラックはありません</string>
     <string name="codec">コーデック</string>
-    <string name="bitrate">"ビットレート"</string>
-    <string name="sample_rate">"サンプリングレート"</string>
+    <string name="bitrate">ビットレート</string>
+    <string name="sample_rate">サンプリングレート</string>
     <string name="size">サイズ</string>
     <string name="loading_format_details">フォーマット詳細を読み込み中…</string>
     <string name="buffer_health">バッファ状態</string>
@@ -585,26 +670,31 @@
     <string name="state_ready">準備完了</string>
     <string name="state_ended">終了</string>
     <string name="speed">再生速度</string>
-    <string name="media_id">"メディアid"</string>
+    <string name="media_id">メディアid</string>
     <string name="n_a">N/A</string>
+    <!-- String formats -->
     <string name="format_kbps">%1$d kbps</string>
     <string name="format_khz">%1$d kHz</string>
     <string name="format_mb">%1$s MB</string>
     <string name="format_speed">%1$sx</string>
     <string name="version_name">v%1$s</string>
+    <!-- Appearance & Theme Settings -->
     <string name="color_palette">カラーパレット</string>
     <string name="choose_custom_color_theme">カスタムカラーテーマを選択</string>
     <string name="custom_theme">カスタムテーマ</string>
     <string name="import_theme">テーマをインポート</string>
     <string name="theme_imported_successfully">テーマをインポートしました</string>
     <string name="theme_import_failed">テーマのインポートに失敗しました</string>
+    <!-- Avatar Selection -->
     <string name="avatars">アバター</string>
     <string name="select_an_avatar">アバターを選択</string>
     <string name="choose_a_style">スタイルを選択</string>
+    <!-- Custom Theme Color Sliders -->
     <string name="red_colon">赤：%1$d</string>
     <string name="green_colon">緑：%1$d</string>
     <string name="blue_colon">青：%1$d</string>
     <string name="selected_theme_color">選択中のテーマカラー</string>
+    <!-- Changelog & Release Notes -->
     <string name="loading_releases">リリースを読み込み中…</string>
     <string name="no_releases_available">利用可能なリリースはありません</string>
     <string name="loading_commits">コミットを読み込み中…</string>
@@ -630,15 +720,18 @@
     <string name="note_security">セキュリティ</string>
     <string name="note_deprecation">非推奨</string>
     <string name="note_error">エラー</string>
+    <!-- Language Settings & Locale Manager -->
     <string name="system_language">システム（%1$s）</string>
     <string name="search_language_placeholder">言語を検索…</string>
     <string name="clear_search">検索をクリア</string>
     <string name="applying">適用中…</string>
     <string name="restarting">再起動中…</string>
     <string name="try_another_term">別のキーワードをお試しください</string>
+    <!-- Language Status Badges -->
     <string name="status_incomplete">未完了</string>
     <string name="status_beta">ベータ</string>
     <string name="status_experimental">実験</string>
+    <!-- About Screen -->
     <string name="developers">開発者</string>
     <string name="supporters">サポーター</string>
     <string name="about_app">アプリについて</string>
@@ -656,6 +749,7 @@
     <string name="about_app_desc_part1">"AvidTuneは基本的に "</string>
     <string name="about_app_desc_ganvo">Ganvo Music</string>
     <string name="about_app_desc_part2">" のモバイル版であり、外出先でもお気に入りの曲を快適に楽しめる、洗練されて高速かつ多機能な体験を提供します。パフォーマンスを考慮して設計されており、指先ひとつですべてのYouTube Musicの楽曲に簡単にアクセスできます。"</string>
+    <string name="about_app_description">AvidTuneは、AndroidでYouTube Musicのストリームと端末内のオーディオファイルを再生するアプリです。オフライン再生向けの保存、同期歌詞の表示、SponsorBlock区間のスキップ、イコライザーでの音質調整に対応しています。プレイリストと再生履歴は端末に保存され、必要に応じてYouTubeアカウントと同期できます。</string>
     <string name="use_system_font">システムフォントを使用</string>
     <string name="use_system_font_desc">アプリフォントの代わりに端末のフォントを使用</string>
     <string name="permissions_title">権限</string>
@@ -675,6 +769,7 @@
 負の値（-ms）で歌詞が遅く表示されます。</string>
     <string name="romanize">ローマ字表記</string>
     <string name="hide_romanized">ローマ字表記を非表示</string>
+    <!-- Insight Strings -->
     <string name="avidtune_insight">AvidTune Insight</string>
     <string name="insight_discover_year">あなたの音楽の1年を発見</string>
     <string name="insight_your_musical_year">あなたの音楽の1年</string>
@@ -735,10 +830,14 @@
     <string name="insight_thank_you">お聴きいただきありがとうございます</string>
     <string name="insight_see_you">また次回お会いしましょう！</string>
     <string name="insight_close">Insightを閉じる</string>
+    <!-- News -->
     <string name="news">ニュース</string>
     <string name="search_news_placeholder">ニュースを検索…</string>
     <string name="search_results">検索結果</string>
     <string name="latest_news">最新ニュース</string>
+    <plurals name="n_articles">
+        <item quantity="other">%d 件の記事</item>
+    </plurals>
     <string name="important">重要</string>
     <string name="read_more">続きを読む</string>
     <string name="loading_news">ニュースを読み込み中…</string>
@@ -750,6 +849,7 @@
     <string name="loading">読み込み中…</string>
     <string name="error">エラー</string>
     <string name="could_not_load_article">記事を読み込めませんでした</string>
+    <!-- SponsorBlock setting -->
     <string name="enable_sponsorblock">SponsorBlockを有効にする</string>
     <string name="enable_sponsorblock_desc">ミュージックビデオ内の音楽以外の部分、イントロ、スポンサー区間を自動的にスキップします</string>
     <string name="skipped_sponsor">区間をスキップしました（SponsorBlock）</string>
@@ -758,6 +858,7 @@
     <string name="error_loading_changelog">変更履歴の読み込みエラー</string>
     <string name="error_loading_commits">コミットの読み込みエラー</string>
     <string name="cached">キャッシュ済み</string>
+    <!-- Settings Search & Layout -->
     <string name="internal_settings">内部設定</string>
     <string name="github">GitHub</string>
     <string name="new_badge">新着</string>
@@ -807,12 +908,14 @@
     <string name="connecting">接続中…</string>
     <string name="participants">参加者</string>
     <string name="got_it">了解</string>
+    <!-- 1.2.0 -->
     <string name="double_tap_to_seek">ダブルタップでシーク</string>
     <string name="turn_on_artist_canvas">アーティストキャンバスを有効にする</string>
     <string name="turn_on_artist_canvas_desc">アーティストプロフィールにアニメーション動画背景を表示します。</string>
     <string name="hide_music_videos">ミュージックビデオを非表示</string>
     <string name="premium_audio_fading">プレミアムオーディオフェード</string>
     <string name="premium_audio_fading_desc">再生・一時停止・スキップ時に音量を滑らかにフェードイン/フェードアウトします</string>
+    <!-- 1.2.1 -->
     <string name="artist_top_songs">人気曲</string>
     <string name="artist_albums">アルバム</string>
     <string name="artist_singles_eps">シングル &amp; EP</string>
@@ -823,13 +926,14 @@
     <string name="artist_featured_on">参加作品</string>
     <string name="artist_fans_might_also_like">おすすめのアーティスト</string>
     <string name="view_all">すべて表示</string>
+    <!-- Home Section Titles -->
     <string name="albums_for_you">おすすめのアルバム</string>
     <string name="new_releases">ニューリリース</string>
     <string name="similar_to_caps">似ているコンテンツ</string>
     <string name="fresh_finds_old_favorites">新しい発見と懐かしの名曲</string>
-    <string name="from_your_library">"あなたのライブラリから"</string>
+    <string name="from_your_library">あなたのライブラリから</string>
     <string name="from_the_community">コミュニティより</string>
-    <string name="forgotten_favorites">"忘れたお気に入りの楽曲"</string>
+    <string name="forgotten_favorites">忘れたお気に入りの楽曲</string>
     <string name="music_videos_for_you">おすすめのミュージックビデオ</string>
     <string name="todays_hits">今日のヒット曲</string>
     <string name="mixed_for_you">あなた向けのミックス</string>
@@ -869,6 +973,7 @@
     <string name="trending_albums">トレンドのアルバム</string>
     <string name="loading_item">%1$sを読み込み中…</string>
     <string name="trending">トレンド</string>
+    <!-- Changelog & Time -->
     <string name="beta_releases">ベータリリース</string>
     <string name="no_beta_releases">利用可能なベータリリースはありません。</string>
     <string name="no_stable_releases">利用可能な安定版リリースはありません。</string>
@@ -885,9 +990,11 @@
     <string name="months_ago">%1$dか月前</string>
     <string name="one_year_ago">1年前</string>
     <string name="years_ago">%1$d年前</string>
+    <!-- 1.3.1 -->
     <string name="export">エクスポート</string>
     <string name="random">ランダム</string>
     <string name="github_api_rate_limit_exceeded">GitHub APIレート制限を超過しました（HTTP 403）。しばらくしてからもう一度お試しください。</string>
+    <!-- Playback Clients & Nerd Stats -->
     <string name="playback_client">再生クライアント</string>
     <string name="playback_fallback_priority">再生フォールバックの優先順位</string>
     <string name="playback_fallback_priority_desc">ストリーミングクライアントの優先順位を並び替えて安定性を最適化し、YouTubeの再生ブロックを回避します。</string>
@@ -909,15 +1016,30 @@
     <string name="client_desc_android_vr_1_61_48">Android VR v1.61クライアント。ログアウト時のみ使用可能（YouTubeにより制限）</string>
     <string name="client_desc_android_vr_no_auth">認証なしのAndroid VRクライアント。現在制限されています</string>
     <string name="client_desc_android_vr">バーチャルリアリティクライアント。現在YouTubeにより制限されています</string>
+    <string name="client_desc_web_kids">YouTube Kids Webクライアント。ログイン不要で安定した直接ストリームのフォールバック</string>
+    <string name="client_desc_android_kids">YouTube Kids Androidクライアント。制限付き再生向けの軽量フォールバック</string>
+    <string name="client_desc_ios_producer">YouTube Studio iOSクライアント。プログレッシブ再生対応のフォールバックエンドポイント</string>
+    <string name="client_desc_tvhtml5_samsung">Samsung Smart TVクライアント。直接HTML5ストリームのフォールバック</string>
+    <string name="client_name_web_remix">YouTube Music Web</string>
+    <string name="client_name_tvhtml5_simply">スマートTV（簡易版）</string>
+    <string name="client_name_web_creator">YouTube Studio Web</string>
+    <string name="client_name_web_kids">YouTube Kids Web</string>
+    <string name="client_name_android_kids">YouTube Kids Android</string>
+    <string name="client_name_ios_producer">YouTube Studio iOS</string>
+    <string name="client_name_tvhtml5_samsung">Samsung スマートTV</string>
+    <string name="client_name_visionos">Apple VisionOS</string>
+    <!-- Storage Settings -->
     <string name="manage_storage_categories">ストレージカテゴリの管理</string>
     <string name="total_managed_space">管理中の合計容量</string>
     <string name="limit_info">%2$s 中 %1$s</string>
+    <!-- Premium Collapsing Header Titles -->
     <string name="library_title">ライブラリ</string>
     <string name="library_subtitle">オフライン＆同期された音楽コレクション</string>
     <string name="library_playlists_subtitle">カスタムミックスとプレイリスト</string>
     <string name="library_songs_subtitle">保存済み＆オフラインのすべての曲</string>
     <string name="library_artists_subtitle">登録済み＆ローカルのクリエイター</string>
     <string name="library_albums_subtitle">コレクション内のフルアルバム</string>
+    <!-- Shortcut Descriptions -->
     <string name="instant_playback">即時オフラインキャッシュ</string>
     <string name="most_played_sort">再生回数順</string>
     <string name="together_ongoing_sessions_title">進行中のセッション</string>
@@ -937,6 +1059,7 @@
     <string name="episodes">エピソード</string>
     <string name="podcasts">ポッドキャスト</string>
     <string name="other">その他</string>
+    <!-- Export Sheet Strings -->
     <string name="export_to_device">端末にエクスポート</string>
     <string name="download_as_audio_file">音声ファイルとしてダウンロード</string>
     <string name="format">フォーマット</string>
@@ -957,6 +1080,10 @@
     <string name="enable_simpmusic">SimpMusicを有効にする</string>
     <string name="continue_playing">再生を続ける</string>
     <string name="autoplaying_similar_content">関連コンテンツを自動再生中</string>
+    <plurals name="removed_songs_from_queue">
+        <item quantity="other">キューから %d 曲を削除しました</item>
+    </plurals>
+    <!-- ShowMediaInfo -->
     <string name="media_info_numbers">数値データ</string>
     <string name="action_copy">コピー</string>
     <string name="description">説明</string>
@@ -965,11 +1092,18 @@
     <string name="likes">高評価</string>
     <string name="dislikes">低評価</string>
     <string name="itag">Itag</string>
+    <!-- Equalizer & Profiles -->
     <string name="import_error_title">インポートエラー</string>
     <string name="error_file_read">ファイルの読み込みエラー</string>
     <string name="error_file_open">ファイルを開けません：%1$s</string>
     <string name="equalizer_header">イコライザー</string>
+    <plurals name="profiles_count">
+        <item quantity="other">%1$d 件のプロファイル</item>
+    </plurals>
     <string name="eq_disabled">無効</string>
+    <plurals name="band_count">
+        <item quantity="other">%1$d バンド</item>
+    </plurals>
     <string name="delete_profile_desc">プロファイルを削除</string>
     <string name="delete_profile_confirmation">%1$sを削除してもよろしいですか？</string>
     <string name="no_profiles">プロファイルが見つかりません</string>
@@ -1014,6 +1148,7 @@
     <string name="eq_preset_dirac_movie">Dirac ムービー</string>
     <string name="eq_preset_dirac_game">Dirac ゲーム</string>
     <string name="eq_reset">リセット</string>
+    <!-- Music Together Extensions -->
     <string name="together_reactions">リアクション</string>
     <string name="together_requests_count">リクエスト（%1$d）</string>
     <string name="together_request_track">曲をリクエスト</string>
@@ -1024,7 +1159,7 @@
     <string name="together_search_ytm_desc">YouTube Musicを検索して曲をキューに追加</string>
     <string name="together_search_placeholder">曲名やアーティスト名を検索…</string>
     <string name="together_search_empty_prompt">上の欄に入力して曲を検索</string>
-    <string name="together_no_songs_found">"%1$s" に一致する曲が見つかりません</string>
+    <string name="together_no_songs_found">\"%1$s\" に一致する曲が見つかりません</string>
     <string name="together_request_button">リクエスト</string>
     <string name="together_clear">クリア</string>
     <string name="together_selected">選択済み</string>
@@ -1051,6 +1186,7 @@
     <string name="enable_apple_music_artist_canvas">Apple Musicアーティストキャンバスを有効にする</string>
     <string name="artist_canvas_provider_priority">アーティストキャンバスの優先順位</string>
     <string name="artist_canvas_provider_priority_desc">アーティストキャンバスプロバイダーの順序を変更します</string>
+    <!-- Alarms -->
     <string name="alarms">アラーム</string>
     <string name="alarm">アラーム</string>
     <string name="alarm_wake_up">おはよう！</string>
@@ -1084,6 +1220,11 @@
     <string name="alarm_search_placeholder">曲を検索…</string>
     <string name="alarm_type_to_search">入力して曲を検索</string>
     <string name="alarm_no_songs_found">\'%1$s\' に一致する曲が見つかりません</string>
+    <string name="alarm_specific_date">特定の日付</string>
+    <string name="alarm_specific_date_desc">指定したカレンダーの日付に1回だけ鳴らす</string>
+    <string name="alarm_specific_date_active">この日付に予約済み（繰り返し無効）</string>
+    <string name="alarm_set_date">日付を設定</string>
+    <string name="alarm_clear_date">日付をクリア</string>
     <string name="profiles">プロファイル</string>
     <string name="plays">回再生</string>
     <string name="cover_resolution">アルバムカバーの解像度</string>
@@ -1096,7 +1237,7 @@
     <string name="app_font">アプリのフォント</string>
     <string name="font_system">システムフォント</string>
     <string name="font_inter">Inter</string>
-    <string name="font_google_sans">Google Sans</string>
+    <string name="font_google_sans">Google Sans Flex</string>
     <string name="font_space_grotesk">Space Grotesk</string>
     <string name="last_updated_version">最終更新：%1$s</string>
     <string name="update_files">ファイルを更新</string>
@@ -1133,6 +1274,7 @@
     <string name="single_text">シングル</string>
     <string name="ep_text">EP</string>
     <string name="enable_binilyrics">BiniLyricsを有効にする</string>
+    <!-- Debug & Error Log Viewer Strings -->
     <string name="debug_and_error_logs">デバッグとエラーログ</string>
     <string name="debug_logs_subtitle">例外とクラッシュトレースを確認</string>
     <string name="search_logs_placeholder">エラーや例外をフィルター…</string>
@@ -1155,6 +1297,7 @@
     <string name="export_all_logs_chooser">すべてのログをエクスポート</string>
     <string name="share_exception">例外を共有</string>
     <string name="exception_tag">例外</string>
+    <!-- Share Lyrics Studio -->
     <string name="lyrics_share_tab_image">画像カード</string>
     <string name="lyrics_share_tab_text">テキスト引用</string>
     <string name="lyrics_share_cat_themes">テーマ</string>
@@ -1196,6 +1339,7 @@
     <string name="lyrics_share_logo_position">ロゴの位置</string>
     <string name="lyrics_share_logo_size">ロゴのサイズ</string>
     <string name="lyrics_share_pattern_opacity">パターンの不透明度</string>
+    <!-- Descriptions Settings -->
     <string name="descriptions_title">説明を表示</string>
     <string name="descriptions_desc">オンラインソースからアーティストとアルバムの説明を表示します</string>
     <string name="avid_descriptions_desc">AvidDescriptionsから説明を取得</string>
@@ -1204,6 +1348,7 @@
     <string name="ytm_desc">YouTube Musicからアーティストの経歴と説明を取得</string>
     <string name="description_provider_priority">説明プロバイダーの優先順位</string>
     <string name="description_provider_priority_desc">ドラッグして説明ソースの順序を調整します</string>
+    <!-- Music Together Worldwide Extensions -->
     <string name="together_mode_worldwide">ワールドワイド（クラウド）</string>
     <string name="together_mode_lan">ローカル（同じWi-Fi）</string>
     <string name="together_desc_worldwide">ワールドワイド（インターネットリレー）</string>
@@ -1219,6 +1364,7 @@
     <string name="together_status_lan_guest">LANゲスト</string>
     <string name="together_share_pin_worldwide">PINを共有（世界中どこからでも接続）</string>
     <string name="together_worldwide_invite_link">ワールドワイド招待リンク</string>
+    <!-- Lyrics Providers Descriptions -->
     <string name="enable_avid_lyrics_desc">AvidTune向けの厳選コミュニティリポジトリ。同期歌詞に対応</string>
     <string name="enable_lyrics_plus_desc">単語単位同期と複数ボーカルに対応したコミュニティTTML API</string>
     <string name="enable_better_lyrics_desc">同期歌詞と単語単位歌詞に対応した豊富なカタログ</string>
@@ -1247,15 +1393,33 @@
     <string name="together_lucky_failed">サプライズトラックが見つかりませんでした。</string>
     <string name="together_auto_enqueue_requests">リクエストを再生キューに自動追加</string>
     <string name="together_allow_reactions">フローティングリアクションを許可</string>
+    <!-- Player Design & Canvas Settings -->
     <string name="player_design_expressive">Expressive（v3）</string>
+    <string name="player_design_wave">Wave (v4)</string>
+    <string name="v4_up_next">Up next</string>
+    <string name="v4_jump_to_current">Jump to current</string>
+    <string name="v4_no_lyrics">No lyrics found</string>
+    <string name="v4_liked">Liked</string>
+    <string name="v4_instrumental">Instrumental</string>
     <string name="enable_avidcanvas_artist_canvas_desc">AvidCanvasのアニメーションキャンバスループを表示</string>
+    <string name="enable_apple_music_artist_canvas_desc">Apple Musicのアニメーションキャンバスループを表示</string>
     <string name="enable_animated_artwork">アニメーションアートワーク</string>
-    <string name="enable_animated_artwork_desc">プレーヤーでコミュニティの動くアルバムジャケットをストリーミングしてループ再生します</string>
+    <string name="enable_animated_artwork_desc">Stream and loop animated album covers in the player</string>
+    <string name="animated_artwork_providers">Animated artwork providers</string>
+    <string name="animated_artwork_providers_desc">Choose which sources provide animated album artwork</string>
+    <string name="animated_artwork_provider_priority">Animated artwork provider priority</string>
+    <string name="animated_artwork_provider_priority_desc">Change the order of animated artwork providers</string>
+    <string name="enable_avid_animated_artwork">AvidArtwork</string>
+    <string name="enable_avid_animated_artwork_desc">Community animated album covers from AvidTune</string>
+    <string name="enable_apple_music_motion_artwork">Apple Music</string>
+    <string name="enable_apple_music_motion_artwork_desc">Square motion artwork (1:1) from Apple Music</string>
+    <string name="enable_tidal_motion_artwork">Tidal</string>
+    <string name="enable_tidal_motion_artwork_desc">Animated square album covers from Tidal</string>
     <string name="animated_artwork_cache">アニメーションアートワークキャッシュ</string>
     <string name="storage_desc_animated_artwork_cache">スムーズなループ再生と省電力のためにキャッシュされた .m3u8 および .mp4 のアニメーションアートワーク</string>
     <string name="clear_animated_artwork_cache">アニメーションアートワークキャッシュを消去</string>
     <string name="animated_artwork_cache_cleared">アニメーションアートワークキャッシュを消去しました</string>
-    <string name="enable_apple_music_artist_canvas_desc">Apple Musicのアニメーションキャンバスループを表示</string>
+    <!-- Share Format & Providers -->
     <string name="share_format_avidtune">AvidTune (avidtune.vercel.app)</string>
     <string name="share_format_youtube_music">YouTube Music (music.youtube.com)</string>
     <string name="share_format_ask">毎回確認する</string>
@@ -1291,6 +1455,7 @@
     <string name="alarm_exact_permission">正確なアラーム</string>
     <string name="alarm_fullscreen_permission">ロック画面</string>
     <string name="off">オフ</string>
+    <!-- Music Video Playback -->
     <string name="show_music_videos">ミュージックビデオを表示</string>
     <string name="show_music_videos_desc">ミュージックビデオ再生時に同期動画を再生します</string>
     <string name="video_quality">動画画質</string>
@@ -1337,6 +1502,7 @@
     <string name="crash_dialog_subtitle">前回のセッション中にAvidTuneが予期せず終了しました。</string>
     <string name="crash_copied">クラッシュログをクリップボードにコピーしました</string>
     <string name="crash_share_title">クラッシュログを共有</string>
+    <!-- Additional UI, Errors, Shapes, Export, Palettes & Avatars -->
     <string name="dicebear_avatar">DiceBearアバター</string>
     <string name="update_available">アップデートが利用可能です</string>
     <string name="randomize_avatars">アバターをランダム化</string>
@@ -1365,6 +1531,7 @@
     <string name="error_code_format">%1$s（コード %2$d）</string>
     <string name="error_http_format">%1$s（HTTP %2$d）</string>
     <string name="song_mix">%1$s ミックス</string>
+    <!-- Mini-Player Shape Selector -->
     <string name="mini_player_shape">ミニプレーヤーの形状</string>
     <string name="select_artwork_shape">アートワークの形状を選択</string>
     <string name="mini_player_shape_desc">ミニプレーヤーのアートワークの形状をカスタマイズします</string>
@@ -1373,6 +1540,7 @@
     <string name="shape_pentagon">五角形</string>
     <string name="shape_ghostish">ゴースト風</string>
     <string name="shape_cookie">クッキー</string>
+    <!-- Export Audio -->
     <string name="unknown_size">サイズ不明</string>
     <string name="quality_highest">最高</string>
     <string name="quality_lowest">最低</string>
@@ -1385,6 +1553,7 @@
     <string name="export_error_mediastore">MediaStoreにファイルを作成できませんでした</string>
     <string name="export_error_network">ネットワークエラー</string>
     <string name="export_error_extraction_failed">抽出に失敗しました：YouTubeストリームの取得または復号ができませんでした。</string>
+    <!-- Share Lyrics Presets -->
     <string name="lyrics_share_high_res_note">画像は高解像度で保存されます</string>
     <string name="preset_dark">ダーク</string>
     <string name="preset_light">ライト</string>
@@ -1395,16 +1564,20 @@
     <string name="preset_gradient_blue">グラデーションブルー</string>
     <string name="preset_gradient_purple">グラデーションパープル</string>
     <string name="preset_gradient_sunset">グラデーションサンセット</string>
+    <!-- Discord Preview -->
     <string name="discord_listening">Discordでリスニング中</string>
     <string name="live_badge">LIVE</string>
     <string name="unknown_artist">不明なアーティスト</string>
+    <!-- Auto Playlists -->
     <string name="auto_playlist_desc_like">お気に入りの曲がすべてここに。YouTube Musicで高評価した曲が自動的に同期され、すぐに再生できます。</string>
     <string name="auto_playlist_desc_download">ダウンロード済みのすべての曲をオフラインで再生できます。インターネット接続なしでいつでもどこでも楽しめます。</string>
     <string name="auto_playlist_desc_uploaded">あなた個人の音楽コレクション。ライブラリからYouTube Musicにアップロードした曲です。</string>
     <string name="auto_playlist_desc_default">快適に音楽を楽しめるように整理された、あなただけの厳選プレイリストです。</string>
+    <!-- Apple Music Suggestions -->
     <string name="track_not_available_ytm">「%1$s」はYouTube Musicで利用できません</string>
     <string name="trending_music_videos">トレンドのミュージックビデオ</string>
     <string name="view_more_apple_music">Apple Musicでさらに表示</string>
+    <!-- Theme Export & Palettes -->
     <string name="theme_exported_successfully">テーマをエクスポートしました</string>
     <string name="theme_export_failed">テーマのエクスポートに失敗しました</string>
     <string name="palette_default">デフォルト</string>
@@ -1473,6 +1646,7 @@
     <string name="palette_aurora">オーロラ</string>
     <string name="palette_candy">キャンディ</string>
     <string name="palette_rainbow">レインボー</string>
+    <!-- DiceBear Styles -->
     <string name="dicebear_style_adventurer">Adventurer</string>
     <string name="dicebear_style_adventurer_neutral">Adventurer Neutral</string>
     <string name="dicebear_style_avataaars">Avataaars</string>
@@ -1503,6 +1677,7 @@
     <string name="dicebear_style_rings">Rings</string>
     <string name="dicebear_style_shapes">Shapes</string>
     <string name="dicebear_style_thumbs">Thumbs</string>
+    <!-- Clipboard Labels -->
     <string name="clip_lyrics">歌詞</string>
     <string name="clip_crash_log">AvidTune クラッシュログ</string>
     <string name="clip_log_entry">ログエントリ</string>
@@ -1511,6 +1686,7 @@
     <string name="clip_artist_link">アーティストリンク</string>
     <string name="clip_album_link">アルバムリンク</string>
     <string name="clip_song_link">曲のリンク</string>
+    <!-- Audio Export Metadata & Batch Export -->
     <string name="export_metadata_options_title">タグとファイル名</string>
     <string name="export_embed_metadata">メタデータタグを埋め込む</string>
     <string name="export_embed_metadata_desc">エクスポートした音声にタイトル、アーティスト、アルバム、年を書き込みます</string>
@@ -1548,6 +1724,9 @@
     <string name="export_notification_failed_title">音声のエクスポートに失敗しました</string>
     <string name="export_another">もう一度エクスポート</string>
     <string name="export_fetching_tracks">プレイリストの曲を読み込み中…</string>
+    <!-- Music Together Quality-of-Life -->
+    <string name="together_room_settings">ルーム設定</string>
+    <string name="together_room_settings_desc">権限やルーム機能をリアルタイムで変更</string>
     <string name="together_allow_chat">ルームチャットを許可</string>
     <string name="together_room_chat">ルームチャット</string>
     <string name="together_chat_empty">まだメッセージはありません</string>
@@ -1569,6 +1748,7 @@
     <string name="together_skip_now">曲をスキップ</string>
     <string name="together_vote_skip_count">スキップ投票（%1$d/%2$d）</string>
     <string name="together_skip_vote_passed">過半数の投票により次の曲へスキップしました</string>
+    <!-- Multi-Device Ecosystem Support -->
     <string name="auto_quick_picks_subtitle">パーソナライズされたミックスに戻る</string>
     <string name="output_devices">出力とデバイス</string>
     <string name="playback_destination_casting">%s にキャスト中</string>
@@ -1611,15 +1791,23 @@
     <string name="wear_os_section">スマートウォッチ＆Wear OS</string>
     <string name="show_watch_quick_actions">ウォッチのクイック操作</string>
     <string name="show_watch_quick_actions_desc">ペアリングされたWear OSウォッチに高評価、シャッフル、リピート操作を表示します</string>
+    <!-- Comments -->
     <string name="comments">コメント</string>
     <string name="comments_header">コメント</string>
+    <string name="live_chat">Live chat</string>
+    <string name="live_chat_empty">No live chat messages yet</string>
+    <string name="live_chat_placeholder">Chat…</string>
+    <string name="sign_in_to_live_chat">Sign in to join live chat</string>
+    <string name="live_chat_unavailable">Live chat isn\'t available for this stream yet</string>
+    <string name="live_chat_auto_translate">Auto-translate</string>
+    <string name="live_chat_jump_to_latest">Latest</string>
     <string name="top_comments">人気</string>
     <string name="newest_comments">最新</string>
     <string name="timed_comments">時間指定</string>
     <string name="no_comments">まだコメントはありません</string>
     <string name="replies">返信</string>
     <string name="reply">返信</string>
-    <string name="replying_to">@%1$s への返信</string>
+    <string name="replying_to">\@%1$s への返信</string>
     <string name="reply_to_comment">%1$s へ返信…</string>
     <string name="add_a_comment">コメントを追加…</string>
     <string name="sign_in_to_comment">ログインしてコメントする</string>
@@ -1634,75 +1822,12 @@
     <string name="translating">翻訳中…</string>
     <string name="translated">翻訳済み</string>
     <string name="comment_gif">コメントGIF</string>
-    <plurals name="n_selected">
-        <item quantity="other">%d 件選択中</item>
-    </plurals>
-    <plurals name="n_song">
-        <item quantity="other">%d 曲</item>
-    </plurals>
-    <plurals name="n_episode">
-        <item quantity="other">%d エピソード</item>
-    </plurals>
-    <plurals name="n_artist">
-        <item quantity="other">%d 人のアーティスト</item>
-    </plurals>
-    <plurals name="n_album">
-        <item quantity="other">%d 枚のアルバム</item>
-    </plurals>
-    <plurals name="n_release">
-        <item quantity="other">%d 件のリリース</item>
-    </plurals>
-    <plurals name="n_ep">
-        <item quantity="other">%d 件のEP</item>
-    </plurals>
-    <plurals name="n_single">
-        <item quantity="other">%d 件のシングル</item>
-    </plurals>
-    <plurals name="n_playlist">
-        <item quantity="other">%d 件のプレイリスト</item>
-    </plurals>
-    <plurals name="n_week">
-        <item quantity="other">%d 週間</item>
-    </plurals>
-    <plurals name="n_month">
-        <item quantity="other">%d か月</item>
-    </plurals>
-    <plurals name="n_year">
-        <item quantity="other">%d 年</item>
-    </plurals>
-    <plurals name="n_element">
-        <item quantity="other">%d 件の要素</item>
-    </plurals>
-    <plurals name="n_time">
-        <item quantity="other">%d 回</item>
-    </plurals>
-    <plurals name="minute">
-        <item quantity="other">%d 分</item>
-    </plurals>
-    <plurals name="seconds">
-        <item quantity="other">%d 秒</item>
-    </plurals>
-    <plurals name="n_articles">
-        <item quantity="other">%d 件の記事</item>
-    </plurals>
-    <plurals name="removed_songs_from_queue">
-        <item quantity="other">キューから %d 曲を削除しました</item>
-    </plurals>
-    <plurals name="profiles_count">
-        <item quantity="other">%1$d 件のプロファイル</item>
-    </plurals>
-    <plurals name="hour">
-        <item quantity="other">%d 時間</item>
-    </plurals>
-    <plurals name="band_count">
-        <item quantity="other">%1$d バンド</item>
-    </plurals>
-
+    <!-- Playlist Descriptions -->
     <string name="playlist_description_hm">この厳選されたプレイリストには %1$s が収録されています。合計 %2$s %3$s の音楽をお楽しみください。</string>
     <string name="playlist_description_h">この厳選されたプレイリストには %1$s が収録されています。合計 %2$s の音楽をお楽しみください。</string>
     <string name="playlist_description_m">この厳選されたプレイリストには %1$s が収録されています。合計 %2$s の音楽をお楽しみください。</string>
     <string name="playlist_description_short">この厳選されたプレイリストには %1$s が収録されています。音楽をお楽しみください。</string>
-
+    <!-- New Releases Filters & Sorting -->
     <string name="filter_eps">EP</string>
     <string name="filter_singles">シングル</string>
     <string name="sort_recommended">おすすめ順</string>
@@ -1713,7 +1838,7 @@
     <string name="new_releases_empty_filter">選択したフィルターに一致するリリースがありません</string>
     <string name="reset_filters">フィルターをリセット</string>
     <string name="load_failed_retry">ニューリリースを読み込めませんでした</string>
-
+    <!-- Ongoing Downloads & Expressive Storage -->
     <string name="ongoing_downloads">進行中のダウンロード</string>
     <string name="ongoing_downloads_subtitle">オフラインダウンロードとデバイスへの書き出しを管理</string>
     <string name="ongoing_downloads_active_count">%1$d 件進行中、%2$d 件一時停止中</string>
@@ -1734,68 +1859,60 @@
     <string name="storage_hero_subtitle">グラフの各項目をタップして使用容量を確認できます</string>
     <string name="storage_limit_label">キャッシュ上限</string>
     <string name="view_ongoing_downloads">進行中を表示</string>
-    <string name="audio_quality_medium">中音質 (61–120 kbps)</string>
-    <string name="cancel_all_downloads_confirm_message">進行中のすべてのダウンロードと書き出しをキャンセルしてもよろしいですか？未完了の進行状況は失われます。</string>
-    <string name="cancel_all_downloads_confirm_title">すべての転送をキャンセルしますか？</string>
-    <string name="cancel_download_confirm_message">「%1$s」をキャンセルしてもよろしいですか？未完了の進行状況は失われます。</string>
-    <string name="cancel_download_confirm_title">転送をキャンセルしますか？</string>
-    <string name="client_desc_alternative_streams">YouTube の直接クライアントが失敗したときに使用される代替プロキシインスタンス</string>
-    <string name="client_desc_jiosaavn">自動マッチングされる外部音声カタログ（最終フォールバック）</string>
-    <string name="client_desc_jiosaavn_pinned">JioSaavn ストリーミングが有効な間は 1 位に固定されます</string>
-    <string name="client_locked_top_desc">最上部に固定</string>
-    <string name="client_name_alternative_streams">Piped と Invidious</string>
-    <string name="client_name_jiosaavn">JioSaavn</string>
-    <string name="confirm_cancel_transfer">はい、キャンセル</string>
-    <string name="convert">変換</string>
-    <string name="enable_jiosaavn">JioSaavn ストリーミング</string>
-    <string name="enable_jiosaavn_desc">JioSaavn から自動マッチングされた音声をストリーミング（最大 320 kbps）</string>
-    <string name="export_audio_mp3_note">音声は ID3v2 タグ、アートワーク、歌詞付きの汎用 MP3 にエンコードされます（必要に応じてテンポ・ピッチ調整も含まれます）。</string>
-    <string name="export_effects_m4a_note">テンポとピッチの調整は、再生に影響を与えずに M4A (AAC) へ反映されます。</string>
-    <string name="export_phase_encoding_mp3">MP3 にエンコード中…</string>
     <string name="export_phase_processing">テンポとピッチを適用中…</string>
+    <string name="export_phase_encoding_mp3">MP3 にエンコード中…</string>
+    <string name="audio_quality_medium">中音質 (61–120 kbps)</string>
     <string name="export_tempo_pitch_original">オリジナル (1.00x)</string>
     <string name="export_tempo_pitch_summary">テンポ %1$.2fx • ピッチ %2$.2fx</string>
-    <string name="jiosaavn_audio_quality">JioSaavn 音質</string>
-    <string name="jiosaavn_enable_confirm">有効にする</string>
-    <string name="jiosaavn_error_log_subtitle">JioSaavn でこのトラックを取得できませんでした。問題の診断のためにこのログをコピーまたは送信できます。</string>
-    <string name="jiosaavn_error_log_title">JioSaavn エラーログ</string>
-    <string name="jiosaavn_error_snackbar">JioSaavn エラー: %1$s</string>
+    <string name="export_effects_m4a_note">テンポとピッチの調整は、再生に影響を与えずに M4A (AAC) へ反映されます。</string>
+    <string name="export_audio_mp3_note">音声は ID3v2 タグ、アートワーク、歌詞付きの汎用 MP3 にエンコードされます（必要に応じてテンポ・ピッチ調整も含まれます）。</string>
+    <!-- JioSaavn & Fallback Clients -->
+    <string name="enable_jiosaavn">JioSaavn ストリーミング</string>
+    <string name="enable_jiosaavn_desc">JioSaavn から自動マッチングされた音声をストリーミング（最大 320 kbps）</string>
+    <string name="jiosaavn_warning_title">JioSaavn ストリーミングを有効にしますか？</string>
+    <string name="jiosaavn_warning_message">楽曲は YouTube Music と JioSaavn の間で自動マッチングされるため、別のバージョン・編集版・リリースが再生される場合があります。</string>
     <string name="jiosaavn_fallback_note">無効の場合でも、他のすべての再生クライアントが失敗すると JioSaavn が最終フォールバックとして自動的に使用されます。</string>
     <string name="jiosaavn_quality_badge">最大 320 kbps</string>
-    <string name="jiosaavn_warning_message">楽曲は YouTube Music と JioSaavn の間で自動マッチングされるため、別のバージョン・編集版・リリースが再生される場合があります。</string>
-    <string name="jiosaavn_warning_title">JioSaavn ストリーミングを有効にしますか？</string>
+    <string name="jiosaavn_enable_confirm">有効にする</string>
+    <string name="jiosaavn_audio_quality">JioSaavn 音質</string>
+    <string name="saavn_quality_high">高音質 (320 kbps)</string>
+    <string name="saavn_quality_medium">中音質 (160 kbps)</string>
+    <string name="saavn_quality_low">低音質 (96 kbps)</string>
+    <string name="client_name_alternative_streams">Piped と Invidious</string>
+    <string name="client_desc_alternative_streams">YouTube の直接クライアントが失敗したときに使用される代替プロキシインスタンス</string>
+    <string name="client_name_jiosaavn">JioSaavn</string>
+    <string name="client_desc_jiosaavn">自動マッチングされる外部音声カタログ（最終フォールバック）</string>
+    <!-- Ongoing Downloads Confirmations & Video Zoom -->
+    <string name="cancel_all_downloads_confirm_title">すべての転送をキャンセルしますか？</string>
+    <string name="cancel_all_downloads_confirm_message">進行中のすべてのダウンロードと書き出しをキャンセルしてもよろしいですか？未完了の進行状況は失われます。</string>
+    <string name="cancel_download_confirm_title">転送をキャンセルしますか？</string>
+    <string name="cancel_download_confirm_message">「%1$s」をキャンセルしてもよろしいですか？未完了の進行状況は失われます。</string>
     <string name="keep_downloading">続行</string>
-    <string name="mini_player_capsule">フローティングカプセル</string>
-    <string name="mini_player_docked">ドックバー</string>
+    <string name="confirm_cancel_transfer">はい、キャンセル</string>
+    <string name="video_zoom_reset">リセット</string>
+    <!-- Mini-Player Styles -->
     <string name="mini_player_expressive_card">エクスプレッシブカード</string>
     <string name="mini_player_vinyl">レコード盤</string>
+    <string name="mini_player_docked">ドックバー</string>
+    <string name="mini_player_capsule">フローティングカプセル</string>
+    <!-- JioSaavn Diagnostics & Priority Pinning -->
+    <string name="send_error_log">ログを送信</string>
+    <string name="jiosaavn_error_snackbar">JioSaavn エラー: %1$s</string>
+    <string name="jiosaavn_error_log_title">JioSaavn エラーログ</string>
+    <string name="jiosaavn_error_log_subtitle">JioSaavn でこのトラックを取得できませんでした。問題の診断のためにこのログをコピーまたは送信できます。</string>
+    <string name="client_desc_jiosaavn_pinned">JioSaavn ストリーミングが有効な間は 1 位に固定されます</string>
+    <string name="client_locked_top_desc">最上部に固定</string>
     <string name="refetch_audio_desc">キャッシュ済み音声を消去してストリームを再読み込み</string>
     <string name="refetching_audio">音声を再取得中…</string>
-    <string name="saavn_quality_high">高音質 (320 kbps)</string>
-    <string name="saavn_quality_low">低音質 (96 kbps)</string>
-    <string name="saavn_quality_medium">中音質 (160 kbps)</string>
-    <string name="send_error_log">ログを送信</string>
-    <string name="together_room_settings">ルーム設定</string>
-    <string name="together_room_settings_desc">権限やルーム機能をリアルタイムで変更</string>
-    <string name="video_zoom_reset">リセット</string>
+    <!-- Lyrics Prompt Settings -->
     <string name="show_lyrics_translate_prompt">歌詞の翻訳プロンプト</string>
     <string name="show_lyrics_translate_prompt_desc">歌詞の翻訳や中国語表記の変換を自動で提案します</string>
-    <string name="alarm_specific_date">特定の日付</string>
-    <string name="alarm_specific_date_desc">指定したカレンダーの日付に1回だけ鳴らす</string>
-    <string name="alarm_specific_date_active">この日付に予約済み（繰り返し無効）</string>
-    <string name="alarm_set_date">日付を設定</string>
-    <string name="alarm_clear_date">日付をクリア</string>
-
-    <!-- v1.7.0 completed translations -->
-    <string name="sort_by_time_entered">追加日時</string>
-    <string name="sort_by_album">アルバム</string>
-    <string name="sort_by_size">サイズ</string>
-    <string name="disable_liquid_glass">Liquid Glass を無効にする</string>
-    <string name="disable_liquid_glass_desc">フローティングナビゲーションバーの屈折ガラス効果を無効にします</string>
+    <!-- Livestream Playback -->
     <string name="streaming_live">ライブ配信中</string>
     <string name="jump_to_live">ライブの最新位置へ移動</string>
     <string name="livestream_download_unsupported">ライブ配信はダウンロードできません</string>
     <string name="livestream_export_unsupported">ライブ配信はエクスポートできません</string>
+    <!-- Enhanced Storage & Cache Visibility -->
     <string name="music_video_cache">ミュージックビデオキャッシュ</string>
     <string name="storage_inspect">詳細を見る</string>
     <string name="storage_cache_behavior">キャッシュの動作とルール</string>
@@ -1816,13 +1933,19 @@
     <string name="storage_sheet_videos_title">キャッシュされたミュージックビデオ</string>
     <string name="storage_sheet_images_title">キャッシュされたアートワーク</string>
     <string name="storage_sheet_images_subtitle">ディスクキャッシュに保存されているサムネイルを表示中</string>
+    <string name="storage_sheet_animated_artwork_title">Animated artwork preview</string>
+    <string name="storage_sheet_animated_artwork_subtitle">Tap any item to preview looping playback</string>
     <string name="storage_sheet_updates_title">アップデート用インストーラー</string>
     <string name="storage_sheet_empty_downloads">ダウンロード済みの曲はまだありません</string>
     <string name="storage_sheet_empty_videos">キャッシュされたミュージックビデオはありません</string>
     <string name="storage_sheet_empty_images">ディスク上にキャッシュされた画像が見つかりません</string>
+    <string name="storage_sheet_empty_animated_artwork">No cached animated artworks found</string>
     <string name="storage_sheet_empty_updates">APK インストーラーが見つかりません</string>
+    <string name="storage_preview_close">Close preview</string>
     <string name="storage_remove_item">削除</string>
     <string name="storage_video_resolution_tag">%1$dp • %2$s</string>
+    <string name="various_artists">Various Artists</string>
+    <!-- Local Files Playback -->
     <string name="local_files">ローカルファイル</string>
     <string name="local_files_subtitle">端末内の音声</string>
     <string name="local_files_filter_audio">音声</string>
@@ -1884,17 +2007,199 @@
     <string name="hide_system_bars_desc">上部のステータスバーと下部のナビゲーションバーを非表示にして、全画面で端まで表示します。上端または下端からスワイプすると一時的に表示されます。</string>
     <string name="artist_latest_release">最新リリース</string>
     <string name="artist_about_name">%1$s について</string>
-    <string name="about_app_description">AvidTuneは、AndroidでYouTube Musicのストリームと端末内のオーディオファイルを再生するアプリです。オフライン再生向けの保存、同期歌詞の表示、SponsorBlock区間のスキップ、イコライザーでの音質調整に対応しています。プレイリストと再生履歴は端末に保存され、必要に応じてYouTubeアカウントと同期できます。</string>
-    <string name="client_desc_web_kids">YouTube Kids Webクライアント。ログイン不要で安定した直接ストリームのフォールバック</string>
-    <string name="client_desc_android_kids">YouTube Kids Androidクライアント。制限付き再生向けの軽量フォールバック</string>
-    <string name="client_desc_ios_producer">YouTube Studio iOSクライアント。プログレッシブ再生対応のフォールバックエンドポイント</string>
-    <string name="client_desc_tvhtml5_samsung">Samsung Smart TVクライアント。直接HTML5ストリームのフォールバック</string>
-    <string name="client_name_web_remix">YouTube Music Web</string>
-    <string name="client_name_tvhtml5_simply">スマートTV（簡易版）</string>
-    <string name="client_name_web_creator">YouTube Studio Web</string>
-    <string name="client_name_web_kids">YouTube Kids Web</string>
-    <string name="client_name_android_kids">YouTube Kids Android</string>
-    <string name="client_name_ios_producer">YouTube Studio iOS</string>
-    <string name="client_name_tvhtml5_samsung">Samsung スマートTV</string>
-    <string name="client_name_visionos">Apple VisionOS</string>
+    <string name="tag_editor_action">Edit tags</string>
+    <string name="tag_editor_title">Tag editor</string>
+    <string name="tag_editor_cover_art">Cover artwork</string>
+    <string name="tag_editor_change_cover">Change cover</string>
+    <string name="tag_editor_remove_cover">Remove</string>
+    <string name="tag_editor_cover_removed">Cover art will be removed on save</string>
+    <string name="tag_editor_field_title">Title</string>
+    <string name="tag_editor_field_artist">Artist</string>
+    <string name="tag_editor_field_album">Album</string>
+    <string name="tag_editor_field_album_artist">Album artist</string>
+    <string name="tag_editor_field_composer">Composer</string>
+    <string name="tag_editor_field_genre">Genre</string>
+    <string name="tag_editor_field_year">Year</string>
+    <string name="tag_editor_field_track">Track #</string>
+    <string name="tag_editor_field_disc">Disc #</string>
+    <string name="tag_editor_field_lyrics">Embedded lyrics</string>
+    <string name="tag_editor_save">Save tags</string>
+    <string name="tag_editor_saving">Saving…</string>
+    <string name="tag_editor_saved">Tags saved</string>
+    <string name="tag_editor_unsupported">Tag editing is not supported for %1$s files</string>
+    <string name="tag_editor_permission_denied">Storage permission is needed to edit this file</string>
+    <string name="tag_editor_error_generic">Could not save tags: %1$s</string>
+    <string name="artist_sections">Sections</string>
+    <string name="artist_empty_state">No releases or tracks found yet</string>
+    <string name="album_artists_dialog_title">Artists on this album</string>
+    <string name="album_artists_empty">No artist details available for this album.</string>
+    <!-- Repair Mode -->
+    <string name="repair_mode">Repair mode</string>
+    <string name="repair_mode_entry_subtitle">Reset stale streams, audio chunks &amp; caches</string>
+    <string name="repair_mode_duration_note">Usually takes 1–3 seconds</string>
+    <string name="repair_mode_hero_title">Fix playback &amp; caches</string>
+    <string name="repair_mode_run_again">Run again</string>
+    <string name="repair_mode_desc">Fix streaming failures, buffering, playback errors, and display glitches by resetting stale stream URLs, temporary audio chunks, format data, and image caches. Your library, playlists, offline downloads, lyrics, and account settings stay safe.</string>
+    <string name="repair_mode_run">Run repair</string>
+    <string name="repair_mode_logs">Repair logs</string>
+    <string name="repair_mode_logs_count">Repair logs (%1$d)</string>
+    <string name="repair_mode_confirm_title">Run Repair mode?</string>
+    <string name="repair_mode_confirm_body">AvidTune will refresh temporary playback and display caches in the background. Usually takes just a few seconds.</string>
+    <string name="repair_mode_will_refresh">Will be refreshed</string>
+    <string name="repair_mode_will_refresh_list">• Expired stream URLs &amp; playback client cache\n• Temporary/incomplete audio stream chunks\n• Audio format metadata\n• Image thumbnails &amp; animated artwork cache\n• Temp export &amp; update metadata caches</string>
+    <string name="repair_mode_kept_safe">Kept safe (not erased)</string>
+    <string name="repair_mode_kept_safe_list">• Music library &amp; playlists\n• Offline downloaded songs\n• Saved &amp; edited lyrics\n• Listen history &amp; account settings</string>
+    <string name="repair_mode_start">Start repair</string>
+    <string name="repair_mode_running_title">Repairing AvidTune…</string>
+    <string name="repair_mode_running_subtitle">Please keep this screen open while temporary caches are refreshed.</string>
+    <string name="repair_mode_done_title">Repair complete</string>
+    <string name="repair_mode_done_title_warnings">Repair finished with warnings</string>
+    <string name="repair_mode_done_subtitle">Fresh stream connections, audio data, and artwork will reload smoothly as you listen.</string>
+    <string name="repair_mode_step_pause">Pausing active stream</string>
+    <string name="repair_mode_step_urls">Resetting stream URLs &amp; clients</string>
+    <string name="repair_mode_step_chunks">Clearing temporary audio chunks</string>
+    <string name="repair_mode_step_formats">Refreshing audio format data</string>
+    <string name="repair_mode_step_media">Clearing image &amp; artwork caches</string>
+    <string name="repair_mode_step_log">Saving repair log &amp; restoring</string>
+    <string name="repair_mode_stat_freed">Freed</string>
+    <string name="repair_mode_stat_time">Time</string>
+    <string name="repair_mode_stat_urls">URLs reset</string>
+    <string name="repair_mode_stat_chunks">Streams</string>
+    <string name="repair_mode_saved_to">Log saved in AvidTune files: %1$s</string>
+    <string name="repair_mode_saved_fallback">Log recorded in Debug Log.</string>
+    <string name="repair_log_copy">Copy log</string>
+    <string name="repair_log_share">Share log</string>
+    <string name="repair_log_github">GitHub issue</string>
+    <string name="repair_log_clip_label">AvidTune Repair Log</string>
+    <string name="repair_log_copied">Repair log copied</string>
+    <string name="repair_log_copied_for_github">Full repair log copied — paste it into the GitHub issue</string>
+    <string name="repair_log_github_fallback">Could not open browser. Repair log copied to clipboard.</string>
+    <string name="repair_logs_sheet_title">Saved repair logs</string>
+    <string name="repair_logs_sheet_subtitle">Stored inside AvidTune\'s private app files</string>
+    <string name="repair_logs_empty">No repair logs saved yet</string>
+    <string name="repair_logs_empty_desc">Run Repair mode when you hit streaming, buffering, or display glitches to generate a troubleshooting report.</string>
+    <string name="repair_logs_clear_all">Clear all</string>
+    <string name="repair_logs_deleted">Repair log deleted</string>
+    <string name="repair_logs_delete_log">Delete log</string>
+    <string name="repair_logs_clear_confirm_title">Clear all repair logs?</string>
+    <string name="repair_logs_clear_confirm_body">This permanently removes all %1$d saved troubleshooting reports from this device.</string>
+    <string name="repair_mode_step_progress">Step %1$d of %2$d</string>
+    <string name="repair_mode_refresh_urls">Stream URLs &amp; playback clients</string>
+    <string name="repair_mode_refresh_chunks">Temporary audio stream chunks</string>
+    <string name="repair_mode_refresh_formats">Audio format metadata</string>
+    <string name="repair_mode_refresh_artwork">Image &amp; animated artwork caches</string>
+    <string name="repair_mode_refresh_temp">Temporary export &amp; update caches</string>
+    <string name="repair_mode_safe_library">Music library &amp; playlists</string>
+    <string name="repair_mode_safe_downloads">Offline downloaded songs</string>
+    <string name="repair_mode_safe_lyrics">Saved &amp; edited lyrics</string>
+    <string name="repair_mode_safe_account">Listen history &amp; account settings</string>
+    <string name="repair_mode_status_pending">Waiting</string>
+    <string name="repair_mode_status_running">In progress</string>
+    <string name="repair_mode_status_done">Done</string>
+    <string name="repair_mode_status_skipped">Skipped</string>
+    <string name="repair_mode_status_warning">Warning</string>
+    <string name="repair_mode_github_short">GitHub</string>
+    <string name="repair_mode_state_expanded">Expanded</string>
+    <string name="repair_mode_state_collapsed">Collapsed</string>
+    <string name="repair_mode_show_log">Show log details</string>
+    <string name="repair_mode_hide_log">Hide log details</string>
+    <string name="repair_mode_select_all">Select all</string>
+    <string name="repair_mode_select_one_hint">Select at least one option to run repair.</string>
+    <string name="repair_mode_selected_count">%1$d of %2$d selected</string>
+    <string name="repair_mode_refresh_urls_desc">Fixes expired links and playback errors</string>
+    <string name="repair_mode_refresh_chunks_desc">Temporary streaming cache (downloads stay safe)</string>
+    <string name="repair_mode_refresh_formats_desc">Re-fetches codec &amp; bitrate info on play</string>
+    <string name="repair_mode_refresh_artwork_desc">Thumbnails, animated covers &amp; artist canvas</string>
+    <string name="repair_mode_refresh_temp_desc">Video cache, export temp &amp; update metadata</string>
+    <string name="repair_mode_audio_mode_broken">Broken only</string>
+    <string name="repair_mode_audio_mode_all">All streams</string>
+    <string name="repair_mode_audio_mode_broken_hint">Removes empty or partial streams; keeps intact cached audio.</string>
+    <string name="repair_mode_audio_mode_all_hint">Clears every temporary stream to also fix corrupted complete audio.</string>
+    <string name="repair_mode_stat_kept">Kept intact</string>
+    <string name="enable_instrumental_indicator">Enable instrumental indicator</string>
+    <string name="enable_instrumental_indicator_desc">Show a progress indicator during long music breaks between lyrics</string>
+    <string name="instrumental_indicator_delay">Instrumental indicator delay</string>
+    <string name="instrumental_indicator_delay_desc">Show after %1$d seconds without lyrics</string>
+    <string name="instrumental_indicator_delay_value">%1$d s</string>
+    <string name="lyrics_providers">Lyrics providers</string>
+    <string name="lyrics_providers_desc">Choose which sources AvidTune checks for lyrics</string>
+    <string name="artist_canvas_providers">Artist Canvas providers</string>
+    <string name="artist_canvas_providers_desc">Choose which sources provide Artist Canvas videos</string>
+    <string name="providers_enabled_count">%1$d/%2$d enabled</string>
+    <string name="description_providers">Description providers</string>
+    <string name="description_providers_desc">Choose which sources provide artist and album descriptions</string>
+    <string name="lyrics_settings_subtitle">Providers, display, breaks &amp; romanization</string>
+    <string name="lyrics_category_providers">Providers</string>
+    <string name="lyrics_category_display">Display &amp; playback</string>
+    <string name="lyrics_category_translation_romanization">Translation &amp; romanization</string>
+    <string name="crossfade">Crossfade</string>
+    <string name="crossfade_desc">Smoothly blend songs together into the next track</string>
+    <string name="crossfade_duration">Crossfade duration</string>
+    <string name="crossfade_duration_desc">Length of overlap between tracks</string>
+    <string name="crossfade_gapless">Skip on albums</string>
+    <string name="crossfade_gapless_desc">Keep consecutive songs from the same album playing seamlessly without crossfading</string>
+    <string name="news_show_original">Show original</string>
+    <string name="crossfade_manual_skip">Crossfade on manual skip</string>
+    <string name="crossfade_manual_skip_desc">Also crossfade when you tap next, previous, or pick a song from the queue</string>
+    <string name="crossfade_curve">Crossfade curve</string>
+    <string name="crossfade_curve_entry_equal_power">Equal power</string>
+    <string name="crossfade_curve_entry_ease_out_quad">Ease-out quad</string>
+    <string name="crossfade_curve_entry_ease_out_cubic">Ease-out cubic</string>
+    <string name="crossfade_curve_entry_smoothstep">Smoothstep</string>
+    <string name="crossfade_curve_preview_outgoing">Outgoing</string>
+    <string name="crossfade_curve_preview_incoming">Incoming</string>
+    <string name="crossfade_together_note">In Music Together rooms, the host controls crossfade</string>
+    <string name="crossfade_curve_entry_custom">Custom</string>
+    <string name="crossfade_curve_customize">Customize</string>
+    <string name="crossfade_curve_mirror">Mirror</string>
+    <string name="crossfade_curve_drag_hint">Drag points 1 and 2 to shape the curve</string>
+    <string name="together_host_crossfade">Host crossfade</string>
+    <string name="together_host_crossfade_active">Host crossfade enabled</string>
+    <string name="together_qr_invite_pass">Invite QR pass</string>
+    <string name="together_qr_tap_to_enlarge">Tap to enlarge or share branded card</string>
+    <string name="together_share_invite_card">Share card</string>
+    <string name="together_invite_card_hint">Scan with any camera or enter PIN in AvidTune</string>
+    <string name="together_share_invite_message">Join my AvidTune Music Together session! PIN: %1$s\n%2$s</string>
+    <string name="app_updates">App updates</string>
+    <string name="app_updates_subtitle">Startup prompt, notifications, and channel</string>
+    <string name="update_bottom_sheet_title">Update available sheet</string>
+    <string name="update_bottom_sheet_desc">Show a bottom sheet when opening the app if an update is available</string>
+    <string name="update_notifications_title">Update notifications</string>
+    <string name="update_notifications_desc">Notify in the background as soon as a new release is out</string>
+    <string name="update_channel_title">Update channel</string>
+    <string name="update_channel_stable">Stable</string>
+    <string name="update_channel_beta">Beta</string>
+    <string name="update_channel_both">Both</string>
+    <string name="update_skip_version">Skip this version</string>
+    <string name="update_check_now">Check now</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_up_to_date">You\'re on the latest version</string>
+    <string name="update_notification_channel_name">App updates</string>
+    <string name="update_notification_channel_desc">Alerts when a new stable or beta version of AvidTune is available</string>
+    <string name="update_notification_permission_denied">Notification permission is required for update alerts</string>
+    <string name="developer_settings">Developer settings</string>
+    <string name="developer_settings_subtitle">Internal tools for testing updates, notifications, and audio</string>
+    <string name="dev_section_updates">Update testing</string>
+    <string name="dev_test_version_label">Mock target version</string>
+    <string name="dev_test_stable_sheet">Open stable update sheet</string>
+    <string name="dev_test_beta_sheet">Open beta update sheet</string>
+    <string name="dev_test_stable_notification">Send stable update notification</string>
+    <string name="dev_test_beta_notification">Send beta update notification</string>
+    <string name="dev_reset_update_state">Reset notified and skipped versions</string>
+    <string name="dev_notification_sent">Test update notification posted</string>
+    <string name="dev_update_state_reset">Cleared notified and skipped update versions</string>
+    <string name="dev_section_waveform">Live audio waveform</string>
+    <string name="dev_waveform_rms">RMS</string>
+    <string name="dev_waveform_peak">Peak</string>
+    <string name="dev_waveform_zcr">ZCR</string>
+    <string name="dev_waveform_buckets">Buckets</string>
+    <string name="dev_section_diagnostics">Diagnostics and logs</string>
+    <string name="dev_inject_info_log">Add test info log</string>
+    <string name="dev_inject_error_log">Add test error log</string>
+    <string name="dev_log_added">Log entry added to Debug &amp; Error Logs</string>
+    <string name="dev_section_build">Build info</string>
+    <string name="dev_build_package">Package</string>
+    <string name="dev_build_version">Version</string>
+    <string name="dev_build_debuggable">isDebuggable</string>
+    <string name="dev_build_sdk">Android SDK</string>
 </resources>

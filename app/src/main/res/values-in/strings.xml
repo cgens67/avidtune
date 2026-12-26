@@ -1,10 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Bottom navigation -->
     <string name="home">Rumah</string>
     <string name="songs">Lagu</string>
     <string name="artists">Seniman</string>
     <string name="albums">Album</string>
     <string name="playlists">Daftar putar</string>
+    <!-- Top bar -->
+    <plurals name="n_selected">
+        <item quantity="other">%d dipilih</item>
+    </plurals>
+    <!-- Home -->
     <string name="history">Sejarah</string>
     <string name="stats">Statistik</string>
     <string name="mood_and_genres">Suasana hati dan genre</string>
@@ -15,12 +21,14 @@
     <string name="similar_to">Mirip dengan</string>
     <string name="keep_listening">Terus mendengarkan</string>
     <string name="your_ytb_playlists">Akun YouTube Anda</string>
+    <!-- History -->
     <string name="today">Hari ini</string>
     <string name="yesterday">Kemarin</string>
     <string name="this_week">Minggu ini</string>
     <string name="last_week">Minggu lalu</string>
     <string name="local_history">Lokal</string>
     <string name="remote_history">Terpencil</string>
+    <!-- Stats -->
     <string name="most_played_songs">Lagu paling banyak diputar</string>
     <string name="most_played_artists">Artis yang paling dimainkan</string>
     <string name="most_played_albums">Album paling banyak dimainkan</string>
@@ -28,6 +36,7 @@
     <string name="months">Berbulan -bulan</string>
     <string name="years">Bertahun-tahun</string>
     <string name="continuous">Kontinu</string>
+    <!-- Search -->
     <string name="search">Mencari</string>
     <string name="search_yt_music">Cari musik YouTube…</string>
     <string name="search_library">Cari Perpustakaan…</string>
@@ -44,7 +53,9 @@
     <string name="filter_featured_playlists">Daftar putar unggulan</string>
     <string name="filter_bookmarked">Bookmark</string>
     <string name="no_results_found">Tidak ada hasil yang ditemukan</string>
+    <!-- Album screen -->
     <string name="other_versions">Versi lainnya</string>
+    <!-- Library -->
     <string name="liked">Disukai</string>
     <string name="offline">Diunduh</string>
     <string name="my_top">Atasan saya</string>
@@ -52,18 +63,21 @@
     <string name="library_artist_empty">Artis perpustakaan akan muncul di sini</string>
     <string name="library_album_empty">Album perpustakaan akan muncul di sini</string>
     <string name="library_playlist_empty">Daftar putar Anda akan muncul di sini</string>
+    <!-- Playlist -->
     <string name="liked_songs">Menyukai lagu</string>
     <string name="downloaded_songs">Lagu yang diunduh</string>
     <string name="sync_playlist">Sinkronkan daftar putar</string>
     <string name="playlist_is_empty">Daftar putar kosong</string>
-    <string name="remove_download_playlist_confirm">Apakah Anda benar -benar ingin menghapus semua lagu playlist \ "%s \" dari penyimpanan lagu yang diunduh?</string>
-    <string name="delete_playlist_confirm">Apakah Anda benar -benar ingin menghapus daftar putar \ "%s \"?</string>
+    <string name="remove_download_playlist_confirm">Apakah Anda benar -benar ingin menghapus semua lagu playlist \ \"%s \" dari penyimpanan lagu yang diunduh?</string>
+    <string name="delete_playlist_confirm">Apakah Anda benar -benar ingin menghapus daftar putar \ \"%s \"?</string>
     <string name="elements_selected">%1$d elemen dipilih</string>
     <string name="allows_for_sync_witch_youtube">Catatan: Ini memungkinkan untuk menyinkronkan dengan musik YouTube. Ini tidak bisa diubah nanti.</string>
+    <!-- Button -->
     <string name="retry">Mencoba kembali</string>
     <string name="radio">Radio</string>
     <string name="shuffle">Acak</string>
     <string name="reset">Mengatur ulang</string>
+    <!-- Menu -->
     <string name="details">Detail</string>
     <string name="edit">Sunting</string>
     <string name="start_radio">Mulai radio</string>
@@ -90,6 +104,7 @@
     <string name="like_all">Seperti semua</string>
     <string name="dislike_all">Tidak suka semua</string>
     <string name="tempo_and_pitch">Waktu dan nada</string>
+    <!-- Sort menu -->
     <string name="sort_by_create_date">Tanggal ditambahkan</string>
     <string name="sort_by_last_updated">Tanggal diperbarui</string>
     <string name="sort_by_name">Nama</string>
@@ -99,6 +114,10 @@
     <string name="sort_by_length">Panjang</string>
     <string name="sort_by_play_time">Waktu bermain</string>
     <string name="sort_by_custom">Pesanan khusus</string>
+    <string name="sort_by_time_entered">Waktu masuk</string>
+    <string name="sort_by_album">Album</string>
+    <string name="sort_by_size">Ukuran</string>
+    <!-- Dialog -->
     <string name="mime_type">Jenis pantomim</string>
     <string name="codecs">Codec</string>
     <string name="loudness">Kekerasan</string>
@@ -129,20 +148,69 @@
     <string name="add_anyway">Tambahkan</string>
     <string name="duplicates_description_single">Lagu ini sudah ada di daftar putar Anda</string>
     <string name="duplicates_description_multiple">%d lagu sudah ada di daftar putar Anda</string>
+    <!-- Noun -->
+    <plurals name="n_song">
+        <item quantity="other">%d lagu</item>
+    </plurals>
+    <plurals name="n_episode">
+        <item quantity="other">%d episode</item>
+    </plurals>
+    <plurals name="n_artist">
+        <item quantity="other">%d artis</item>
+    </plurals>
+    <plurals name="n_album">
+        <item quantity="other">%d album</item>
+    </plurals>
+    <plurals name="n_release">
+        <item quantity="other">%d rilisan</item>
+    </plurals>
+    <plurals name="n_ep">
+        <item quantity="other">%d EP</item>
+    </plurals>
+    <plurals name="n_single">
+        <item quantity="other">%d single</item>
+    </plurals>
+    <plurals name="n_playlist">
+        <item quantity="other">%d daftar putar</item>
+    </plurals>
+    <plurals name="n_week">
+        <item quantity="other">%d minggu</item>
+    </plurals>
+    <plurals name="n_month">
+        <item quantity="other">%d bulan</item>
+    </plurals>
+    <plurals name="n_year">
+        <item quantity="other">%d tahun</item>
+    </plurals>
+    <plurals name="n_element">
+        <item quantity="other">%d elemen</item>
+    </plurals>
+    <plurals name="n_time">
+        <item quantity="other">%d kali</item>
+    </plurals>
+    <!-- Snackbar -->
     <string name="playlist_imported">Daftar putar diimpor</string>
     <string name="imported_playlist">Daftar putar impor</string>
-    <string name="removed_song_from_playlist">Dihapus \ "%s \" dari daftar putar</string>
+    <string name="removed_song_from_playlist">Dihapus \ \"%s \" dari daftar putar</string>
     <string name="playlist_synced">Daftar putar disinkronkan</string>
     <string name="undo">Membuka</string>
+    <!-- Player -->
     <string name="lyrics_not_found">Lirik tidak ditemukan</string>
     <string name="sleep_timer">Timer tidur</string>
     <string name="end_of_song">Akhir lagu</string>
+    <plurals name="hour">
+        <item quantity="other">%d jam</item>
+    </plurals>
+    <plurals name="minute">
+        <item quantity="other">%d menit</item>
+    </plurals>
     <string name="error_no_stream">Tidak ada aliran yang tersedia</string>
     <string name="error_no_internet">Tidak ada koneksi jaringan</string>
     <string name="error_timeout">Batas waktu</string>
     <string name="error_unknown">Kesalahan yang tidak diketahui</string>
     <string name="seek_backward">5 detik ke belakang</string>
     <string name="seek_forward">5 detik ke depan</string>
+    <!-- Player action -->
     <string name="action_like">Menyukai</string>
     <string name="action_remove_like">Hapus seperti</string>
     <string name="action_shuffle_on">Mengocok</string>
@@ -150,10 +218,13 @@
     <string name="repeat_mode_off">Ulangi Mode Mati</string>
     <string name="repeat_mode_one">Ulangi lagu saat ini</string>
     <string name="repeat_mode_all">Ulangi antrian</string>
+    <!-- Queue Title -->
     <string name="queue_all_songs">Semua lagu</string>
     <string name="queue_searched_songs">Lagu mencari</string>
     <string name="similar_content">Konten serupa</string>
+    <!-- Notification name -->
     <string name="music_player">Pemutar musik</string>
+    <!-- Settings -->
     <string name="settings">Pengaturan</string>
     <string name="login_settings">Pengaturan Login</string>
     <string name="use_login_for_browse">Gunakan login untuk menjelajahi konten premium</string>
@@ -304,6 +375,7 @@
     <string name="changelogs">Catatan perubahan</string>
     <string name="no_changes">tidak ada perubahan</string>
     <string name="Translate">Menerjemahkan</string>
+    <string name="convert">Konversi</string>
     <string name="Redirección">Pengalihan</string>
     <string name="poeditor_redirect">Anda akan diarahkan ke poeditor.com</string>
     <string name="barwar">Perhatian saat memulihkan cadangan, lagu -lagu yang sebelumnya diunduh tidak diunduh. Sangat disarankan untuk memutar lagu yang dipulihkan untuk menghindari kesalahan unduhan.</string>
@@ -313,9 +385,12 @@
     <string name="customize_thumbnail_corner_radius">Kustomisasi jari -jari sudut thumbnail</string>
     <string name="corner_radius_label">Radius sudut: %1$s</string>
     <string name="unmute">Imutasi</string>
+    <plurals name="seconds">
+        <item quantity="other">%d detik</item>
+    </plurals>
     <string name="mute">Bisu</string>
     <string name="explore">Mengeksplorasi</string>
-    <string name="custom_avatar">Avatar khusus (beta)</string>
+    <string name="custom_avatar">"Avatar khusus (beta)"</string>
     <string name="custom_avatar_beta">Avatar khusus (beta)</string>
     <string name="select_image">Pilih gambar</string>
     <string name="default_avatar">Avatar default</string>
@@ -405,8 +480,10 @@ Aplikasi akan dimulai ulang secara otomatis.</string>
     <string name="subscribe">Langganan</string>
     <string name="language">Bahasa aplikasi</string>
     <string name="selection_mode_active">Mode pilihan aktif</string>
+    <!-- Avatar Selection -->
     <string name="avatar_selection">Pilihan Avatar</string>
     <string name="choose_predefined_avatar">Pilih avatar yang tersedia</string>
+    <!-- Avatar Descriptions for Predefined Avatars -->
     <string name="geometric_avatar_1">Avatar Geometris 1</string>
     <string name="geometric_avatar_2">Avatar Geometris 2</string>
     <string name="geometric_avatar_3">Avatar Geometris 3</string>
@@ -533,12 +610,14 @@ Aplikasi akan dimulai ulang secara otomatis.</string>
     <string name="start_timer">Mulai</string>
     <string name="sleep_timer_active">Pengatur waktu aktif:</string>
     <string name="sleep_timer_desc">Jadwalkan penghentian otomatis</string>
+    <!-- Thumbnail Corner Radius Selector -->
     <string name="shape_and_corners">Bentuk dan sudut</string>
     <string name="album_preview">Pratinjau album</string>
     <string name="fine_tune_radius">Radius</string>
     <string name="decrease">Kurangi</string>
     <string name="increase">Tambah</string>
     <string name="quick_presets">Prasetel cepat</string>
+    <!-- Lyrics Settings -->
     <string name="enable_lyrics_plus">Aktifkan LyricsPlus</string>
     <string name="enable_better_lyrics">Aktifkan BetterLyrics</string>
     <string name="enable_paxsenix">Aktifkan Paxsenix</string>
@@ -551,12 +630,16 @@ Aplikasi akan dimulai ulang secara otomatis.</string>
     <string name="visual_effects">Efek visual</string>
     <string name="background_blur_intensity">Intensitas buram latar belakang</string>
     <string name="network">Jaringan</string>
+    <!-- Lyrics Translate -->
     <string name="translate_lyrics_prompt">Lagu ini tampaknya berisi lirik yang bukan dalam bahasa Anda, terjemahkan?</string>
     <string name="translate_zh_tw_prompt">Lagu ini tampaknya berbahasa Mandarin Tradisional, ubah ke Mandarin Sederhana?</string>
     <string name="translate_zh_cn_prompt">Lagu ini tampaknya berbahasa Mandarin Sederhana, ubah ke Mandarin Tradisional?</string>
     <string name="show_original">Tampilkan Asli</string>
     <string name="translation_failed">Terjemahan gagal</string>
     <string name="new_version_available">Versi baru tersedia</string>
+    <string name="new_stable_version_available">New stable version available!</string>
+    <string name="loading_changelog">Loading changelog…</string>
+    <string name="changelog_unavailable">No changelog details available for this version.</string>
     <string name="update_version">Perbarui ke Versi %1$s</string>
     <string name="download_update_prompt">Apakah Anda ingin mengunduh pembaruan?</string>
     <string name="downloading">Mengunduh</string>
@@ -566,6 +649,8 @@ Aplikasi akan dimulai ulang secara otomatis.</string>
     <string name="download_error">Kesalahan unduhan</string>
     <string name="disable_blur_effects">Nonaktifkan efek buram</string>
     <string name="disable_blur_effects_desc">Menonaktifkan buram latar belakang untuk meningkatkan performa</string>
+    <string name="disable_liquid_glass">Nonaktifkan Liquid Glass</string>
+    <string name="disable_liquid_glass_desc">Menonaktifkan efek kaca bias Liquid Glass pada bilah navigasi mengambang</string>
     <string name="show_nerd_stats">Tampilkan statistik detail</string>
     <string name="show_nerd_stats_desc">Tampilkan statistik pemutaran terperinci</string>
     <string name="nerd_stats">Statistik Detail</string>
@@ -587,24 +672,29 @@ Aplikasi akan dimulai ulang secara otomatis.</string>
     <string name="speed">Kecepatan</string>
     <string name="media_id">ID media</string>
     <string name="n_a">N/A</string>
+    <!-- String formats -->
     <string name="format_kbps">%1$d kbps</string>
     <string name="format_khz">%1$d kHz</string>
     <string name="format_mb">%1$s MB</string>
     <string name="format_speed">%1$sx</string>
     <string name="version_name">v%1$s</string>
+    <!-- Appearance & Theme Settings -->
     <string name="color_palette">Palet Warna</string>
     <string name="choose_custom_color_theme">Pilih tema warna khusus</string>
     <string name="custom_theme">Tema Khusus</string>
     <string name="import_theme">Impor Tema</string>
     <string name="theme_imported_successfully">Tema berhasil diimpor</string>
     <string name="theme_import_failed">Gagal mengimpor tema</string>
+    <!-- Avatar Selection -->
     <string name="avatars">Avatar</string>
     <string name="select_an_avatar">Pilih avatar</string>
     <string name="choose_a_style">Pilih gaya</string>
+    <!-- Custom Theme Color Sliders -->
     <string name="red_colon">Merah: %1$d</string>
     <string name="green_colon">Hijau: %1$d</string>
     <string name="blue_colon">Biru: %1$d</string>
     <string name="selected_theme_color">Warna Tema Dipilih</string>
+    <!-- Changelog & Release Notes -->
     <string name="loading_releases">Memuat rilis…</string>
     <string name="no_releases_available">Tidak ada rilis tersedia</string>
     <string name="loading_commits">Memuat komit…</string>
@@ -630,15 +720,18 @@ Aplikasi akan dimulai ulang secara otomatis.</string>
     <string name="note_security">Keamanan</string>
     <string name="note_deprecation">Dihentikan</string>
     <string name="note_error">Kesalahan</string>
+    <!-- Language Settings & Locale Manager -->
     <string name="system_language">Sistem (%1$s)</string>
     <string name="search_language_placeholder">Cari bahasa…</string>
     <string name="clear_search">Hapus pencarian</string>
     <string name="applying">Menerapkan…</string>
     <string name="restarting">Memulai ulang…</string>
     <string name="try_another_term">Coba kata kunci lain</string>
+    <!-- Language Status Badges -->
     <string name="status_incomplete">Belum lengkap</string>
     <string name="status_beta">Beta</string>
     <string name="status_experimental">Eks</string>
+    <!-- About Screen -->
     <string name="developers">Pengembang</string>
     <string name="supporters">Pendukung</string>
     <string name="about_app">Tentang Aplikasi</string>
@@ -656,6 +749,7 @@ Aplikasi akan dimulai ulang secara otomatis.</string>
     <string name="about_app_desc_part1">"AvidTune pada dasarnya adalah versi seluler dari "</string>
     <string name="about_app_desc_ganvo">Ganvo Music</string>
     <string name="about_app_desc_part2">", yang menawarkan pengalaman elegan, cepat, dan kaya fitur untuk menikmati lagu favorit Anda saat bepergian. Dengan mempertimbangkan performa, Anda dapat dengan mudah mengakses semua lagu YouTube Music langsung dari ujung jari Anda."</string>
+    <string name="about_app_description">AvidTune memutar streaming YouTube Music dan file audio lokal di Android. Simpan lagu untuk didengarkan secara offline, baca lirik tersinkronisasi, lewati segmen SponsorBlock, dan atur suara dengan equalizer. Daftar putar dan riwayat mendengarkan Anda tetap tersimpan di perangkat dengan sinkronisasi akun YouTube opsional.</string>
     <string name="use_system_font">Gunakan font sistem</string>
     <string name="use_system_font_desc">Gunakan font perangkat alih-alih font aplikasi</string>
     <string name="permissions_title">Izin</string>
@@ -675,6 +769,7 @@ Positif (+ms) membuat lirik muncul lebih awal.
 Negatif (-ms) membuat lirik muncul lebih lambat.</string>
     <string name="romanize">Romanisasi</string>
     <string name="hide_romanized">Sembunyikan Romanisasi</string>
+    <!-- Insight Strings -->
     <string name="avidtune_insight">AvidTune Insight</string>
     <string name="insight_discover_year">Temukan tahun musik Anda</string>
     <string name="insight_your_musical_year">Tahun musik Anda</string>
@@ -735,10 +830,14 @@ sudah siap.</string>
     <string name="insight_thank_you">Terima kasih telah mendengarkan</string>
     <string name="insight_see_you">Sampai jumpa lain kali!</string>
     <string name="insight_close">Tutup Insight</string>
+    <!-- News -->
     <string name="news">Berita</string>
     <string name="search_news_placeholder">Cari berita...</string>
     <string name="search_results">Hasil Pencarian</string>
     <string name="latest_news">Berita Terbaru</string>
+    <plurals name="n_articles">
+        <item quantity="other">%d artikel</item>
+    </plurals>
     <string name="important">PENTING</string>
     <string name="read_more">Baca selengkapnya</string>
     <string name="loading_news">Memuat berita...</string>
@@ -750,6 +849,7 @@ sudah siap.</string>
     <string name="loading">Memuat...</string>
     <string name="error">Kesalahan</string>
     <string name="could_not_load_article">Tidak dapat memuat artikel</string>
+    <!-- SponsorBlock setting -->
     <string name="enable_sponsorblock">Aktifkan SponsorBlock</string>
     <string name="enable_sponsorblock_desc">Lewati otomatis bagian non-musik, intro, dan sponsor di video musik</string>
     <string name="skipped_sponsor">Segmen dilewati (SponsorBlock)</string>
@@ -758,6 +858,7 @@ sudah siap.</string>
     <string name="error_loading_changelog">Kesalahan memuat catatan perubahan</string>
     <string name="error_loading_commits">Kesalahan memuat komit</string>
     <string name="cached">Di-cache</string>
+    <!-- Settings Search & Layout -->
     <string name="internal_settings">Pengaturan Internal</string>
     <string name="github">GitHub</string>
     <string name="new_badge">Baru</string>
@@ -807,12 +908,14 @@ sudah siap.</string>
     <string name="connecting">Menghubungkan…</string>
     <string name="participants">Peserta</string>
     <string name="got_it">Mengerti</string>
+    <!-- 1.2.0 -->
     <string name="double_tap_to_seek">Ketuk dua kali untuk mencari</string>
     <string name="turn_on_artist_canvas">Aktifkan kanvas artis</string>
     <string name="turn_on_artist_canvas_desc">Menampilkan latar belakang video animasi di profil artis.</string>
     <string name="hide_music_videos">Sembunyikan video musik</string>
     <string name="premium_audio_fading">Fade audio premium</string>
     <string name="premium_audio_fading_desc">Naikkan dan turunkan volume secara halus saat menjeda, memutar, atau melewati lagu</string>
+    <!-- 1.2.1 -->
     <string name="artist_top_songs">Lagu teratas</string>
     <string name="artist_albums">Album</string>
     <string name="artist_singles_eps">Single &amp; EP</string>
@@ -823,6 +926,7 @@ sudah siap.</string>
     <string name="artist_featured_on">Ditampilkan di</string>
     <string name="artist_fans_might_also_like">Penggemar mungkin juga suka</string>
     <string name="view_all">Lihat Semua</string>
+    <!-- Home Section Titles -->
     <string name="albums_for_you">Album untuk Anda</string>
     <string name="new_releases">Rilis baru</string>
     <string name="similar_to_caps">MIRIP DENGAN</string>
@@ -869,6 +973,7 @@ sudah siap.</string>
     <string name="trending_albums">Album Populer</string>
     <string name="loading_item">Memuat %1$s…</string>
     <string name="trending">Tren</string>
+    <!-- Changelog & Time -->
     <string name="beta_releases">Rilis Beta</string>
     <string name="no_beta_releases">Tidak ada rilis beta tersedia.</string>
     <string name="no_stable_releases">Tidak ada rilis stabil tersedia.</string>
@@ -885,9 +990,11 @@ sudah siap.</string>
     <string name="months_ago">%1$d bulan lalu</string>
     <string name="one_year_ago">1 tahun lalu</string>
     <string name="years_ago">%1$d tahun lalu</string>
+    <!-- 1.3.1 -->
     <string name="export">Ekspor</string>
     <string name="random">Acak</string>
     <string name="github_api_rate_limit_exceeded">Batas laju API GitHub terlampaui (HTTP 403). Silakan coba lagi nanti.</string>
+    <!-- Playback Clients & Nerd Stats -->
     <string name="playback_client">Klien pemutaran</string>
     <string name="playback_fallback_priority">Prioritas cadangan pemutaran</string>
     <string name="playback_fallback_priority_desc">Urutkan ulang klien streaming untuk mengoptimalkan stabilitas dan melewati blokir pemutaran YouTube.</string>
@@ -909,15 +1016,30 @@ sudah siap.</string>
     <string name="client_desc_android_vr_1_61_48">Klien Android VR v1.61; hanya dapat digunakan saat keluar, dibatasi oleh YouTube</string>
     <string name="client_desc_android_vr_no_auth">Klien Android VR tanpa autentikasi; saat ini dibatasi</string>
     <string name="client_desc_android_vr">Klien Realitas Virtual; saat ini dibatasi oleh YouTube</string>
+    <string name="client_desc_web_kids">Klien web YouTube Kids; cadangan streaming langsung yang andal tanpa login</string>
+    <string name="client_desc_android_kids">Klien Android YouTube Kids; cadangan ringan untuk pemutaran terbatas</string>
+    <string name="client_desc_ios_producer">Klien iOS YouTube Studio; endpoint cadangan streaming progresif</string>
+    <string name="client_desc_tvhtml5_samsung">Klien Samsung Smart TV; cadangan streaming HTML5 langsung</string>
+    <string name="client_name_web_remix">YouTube Music Web</string>
+    <string name="client_name_tvhtml5_simply">Smart TV (Sederhana)</string>
+    <string name="client_name_web_creator">YouTube Studio Web</string>
+    <string name="client_name_web_kids">YouTube Kids Web</string>
+    <string name="client_name_android_kids">YouTube Kids Android</string>
+    <string name="client_name_ios_producer">YouTube Studio iOS</string>
+    <string name="client_name_tvhtml5_samsung">Samsung Smart TV</string>
+    <string name="client_name_visionos">Apple VisionOS</string>
+    <!-- Storage Settings -->
     <string name="manage_storage_categories">Kelola kategori penyimpanan</string>
     <string name="total_managed_space">Total ruang yang dikelola</string>
     <string name="limit_info">%1$s dari %2$s</string>
+    <!-- Premium Collapsing Header Titles -->
     <string name="library_title">Pustaka</string>
     <string name="library_subtitle">Koleksi musik Anda, offline &amp; tersinkron</string>
     <string name="library_playlists_subtitle">Campuran &amp; daftar putar khusus Anda</string>
     <string name="library_songs_subtitle">Semua lagu tersimpan &amp; offline Anda</string>
     <string name="library_artists_subtitle">Kreator yang diikuti &amp; lokal</string>
     <string name="library_albums_subtitle">Album lengkap di koleksi Anda</string>
+    <!-- Shortcut Descriptions -->
     <string name="instant_playback">Cache offline instan</string>
     <string name="most_played_sort">Paling sering diputar</string>
     <string name="together_ongoing_sessions_title">Sesi Berlangsung</string>
@@ -937,6 +1059,7 @@ sudah siap.</string>
     <string name="episodes">Episode</string>
     <string name="podcasts">Podcast</string>
     <string name="other">Lainnya</string>
+    <!-- Export Sheet Strings -->
     <string name="export_to_device">Ekspor ke Perangkat</string>
     <string name="download_as_audio_file">Unduh sebagai file audio</string>
     <string name="format">Format</string>
@@ -957,6 +1080,10 @@ sudah siap.</string>
     <string name="enable_simpmusic">Aktifkan SimpMusic</string>
     <string name="continue_playing">Lanjutkan memutar</string>
     <string name="autoplaying_similar_content">Memutar konten serupa secara otomatis</string>
+    <plurals name="removed_songs_from_queue">
+        <item quantity="other">Menghapus %d lagu dari antrean</item>
+    </plurals>
+    <!-- ShowMediaInfo -->
     <string name="media_info_numbers">Angka</string>
     <string name="action_copy">Salin</string>
     <string name="description">Deskripsi</string>
@@ -965,11 +1092,18 @@ sudah siap.</string>
     <string name="likes">Suka</string>
     <string name="dislikes">Tidak suka</string>
     <string name="itag">Itag</string>
+    <!-- Equalizer & Profiles -->
     <string name="import_error_title">Kesalahan Impor</string>
     <string name="error_file_read">Kesalahan membaca file</string>
     <string name="error_file_open">Kesalahan membuka file: %1$s</string>
     <string name="equalizer_header">Ekualiser</string>
+    <plurals name="profiles_count">
+        <item quantity="other">%1$d profil</item>
+    </plurals>
     <string name="eq_disabled">Dinonaktifkan</string>
+    <plurals name="band_count">
+        <item quantity="other">%1$d pita</item>
+    </plurals>
     <string name="delete_profile_desc">Hapus Profil</string>
     <string name="delete_profile_confirmation">Apakah Anda yakin ingin menghapus %1$s?</string>
     <string name="no_profiles">Tidak ada profil ditemukan</string>
@@ -1014,6 +1148,7 @@ sudah siap.</string>
     <string name="eq_preset_dirac_movie">Dirac Film</string>
     <string name="eq_preset_dirac_game">Dirac Game</string>
     <string name="eq_reset">Atur ulang</string>
+    <!-- Music Together Extensions -->
     <string name="together_reactions">Reaksi</string>
     <string name="together_requests_count">Permintaan (%1$d)</string>
     <string name="together_request_track">Minta Lagu</string>
@@ -1024,7 +1159,7 @@ sudah siap.</string>
     <string name="together_search_ytm_desc">Cari di YouTube Music untuk mengantrekan lagu</string>
     <string name="together_search_placeholder">Cari nama lagu atau artis…</string>
     <string name="together_search_empty_prompt">Ketik di atas untuk mencari lagu</string>
-    <string name="together_no_songs_found">Tidak ada lagu ditemukan untuk "%1$s"</string>
+    <string name="together_no_songs_found">Tidak ada lagu ditemukan untuk \"%1$s\"</string>
     <string name="together_request_button">Minta</string>
     <string name="together_clear">Hapus</string>
     <string name="together_selected">Dipilih</string>
@@ -1051,6 +1186,7 @@ sudah siap.</string>
     <string name="enable_apple_music_artist_canvas">Aktifkan kanvas artis Apple Music</string>
     <string name="artist_canvas_provider_priority">Prioritas penyedia kanvas artis</string>
     <string name="artist_canvas_provider_priority_desc">Ubah urutan penyedia kanvas artis</string>
+    <!-- Alarms -->
     <string name="alarms">Alarm</string>
     <string name="alarm">Alarm</string>
     <string name="alarm_wake_up">Bangun!</string>
@@ -1084,6 +1220,11 @@ sudah siap.</string>
     <string name="alarm_search_placeholder">Cari lagu…</string>
     <string name="alarm_type_to_search">Ketik untuk mencari lagu</string>
     <string name="alarm_no_songs_found">Tidak ada lagu ditemukan untuk \'%1$s\'</string>
+    <string name="alarm_specific_date">Tanggal tertentu</string>
+    <string name="alarm_specific_date_desc">Berbunyi sekali pada tanggal kalender tertentu</string>
+    <string name="alarm_specific_date_active">Dijadwalkan untuk tanggal ini (pengulangan dinonaktifkan)</string>
+    <string name="alarm_set_date">Atur tanggal</string>
+    <string name="alarm_clear_date">Hapus tanggal</string>
     <string name="profiles">Profil</string>
     <string name="plays">kali diputar</string>
     <string name="cover_resolution">Resolusi sampul album</string>
@@ -1096,7 +1237,7 @@ sudah siap.</string>
     <string name="app_font">Font aplikasi</string>
     <string name="font_system">Font Sistem</string>
     <string name="font_inter">Inter</string>
-    <string name="font_google_sans">Google Sans</string>
+    <string name="font_google_sans">Google Sans Flex</string>
     <string name="font_space_grotesk">Space Grotesk</string>
     <string name="last_updated_version">Terakhir diperbarui: %1$s</string>
     <string name="update_files">Perbarui File</string>
@@ -1133,6 +1274,7 @@ sudah siap.</string>
     <string name="single_text">Single</string>
     <string name="ep_text">EP</string>
     <string name="enable_binilyrics">Aktifkan BiniLyrics</string>
+    <!-- Debug & Error Log Viewer Strings -->
     <string name="debug_and_error_logs">Log debug dan kesalahan</string>
     <string name="debug_logs_subtitle">Periksa pengecualian dan jejak error</string>
     <string name="search_logs_placeholder">Saring kesalahan, pengecualian…</string>
@@ -1155,6 +1297,7 @@ sudah siap.</string>
     <string name="export_all_logs_chooser">Ekspor semua log</string>
     <string name="share_exception">Bagikan pengecualian</string>
     <string name="exception_tag">Pengecualian</string>
+    <!-- Share Lyrics Studio -->
     <string name="lyrics_share_tab_image">Kartu gambar</string>
     <string name="lyrics_share_tab_text">Kutipan teks</string>
     <string name="lyrics_share_cat_themes">Tema</string>
@@ -1196,6 +1339,7 @@ sudah siap.</string>
     <string name="lyrics_share_logo_position">Posisi logo</string>
     <string name="lyrics_share_logo_size">Ukuran logo</string>
     <string name="lyrics_share_pattern_opacity">Opasitas pola</string>
+    <!-- Descriptions Settings -->
     <string name="descriptions_title">Aktifkan deskripsi</string>
     <string name="descriptions_desc">Tampilkan deskripsi artis dan album dari sumber online</string>
     <string name="avid_descriptions_desc">Ambil deskripsi dari AvidDescriptions</string>
@@ -1204,6 +1348,7 @@ sudah siap.</string>
     <string name="ytm_desc">Ambil bio dan deskripsi artis dari YouTube Music</string>
     <string name="description_provider_priority">Prioritas penyedia deskripsi</string>
     <string name="description_provider_priority_desc">Seret untuk menyesuaikan urutan sumber deskripsi</string>
+    <!-- Music Together Worldwide Extensions -->
     <string name="together_mode_worldwide">Seluruh Dunia (Cloud)</string>
     <string name="together_mode_lan">Lokal (Wi-Fi Sama)</string>
     <string name="together_desc_worldwide">Seluruh Dunia (Relai Internet)</string>
@@ -1219,6 +1364,7 @@ sudah siap.</string>
     <string name="together_status_lan_guest">Tamu LAN</string>
     <string name="together_share_pin_worldwide">Bagikan PIN (Terhubung dari mana saja di dunia)</string>
     <string name="together_worldwide_invite_link">Tautan Undangan Seluruh Dunia</string>
+    <!-- Lyrics Providers Descriptions -->
     <string name="enable_avid_lyrics_desc">Repositori komunitas terkurasi untuk AvidTune; mencakup lirik tersinkronisasi</string>
     <string name="enable_lyrics_plus_desc">API TTML komunitas yang mendukung sinkronisasi kata per kata dan vokal banyak penyanyi</string>
     <string name="enable_better_lyrics_desc">Katalog luas yang mendukung lirik tersinkronisasi dan kata per kata</string>
@@ -1241,21 +1387,39 @@ sudah siap.</string>
     <string name="together_transfer_host_confirm">Apakah Anda ingin memindahkan peran host ruang ke %1$s?</string>
     <string name="together_promoted_to_host">Anda sekarang menjadi host ruang!</string>
     <string name="together_playback_controlled_by_host">Pemutaran dikontrol oleh host ruang.</string>
-    <string name="together_submitted_as_request">Menambahkan "%1$s" ke permintaan ruang.</string>
+    <string name="together_submitted_as_request">Menambahkan \"%1$s\" ke permintaan ruang.</string>
     <string name="together_lucky_request">Pilihan Acak</string>
-    <string name="together_lucky_requested">Meminta "%1$s"!</string>
+    <string name="together_lucky_requested">Meminta \"%1$s\"!</string>
     <string name="together_lucky_failed">Tidak dapat menemukan lagu kejutan.</string>
     <string name="together_auto_enqueue_requests">Tambahkan permintaan otomatis ke antrean pemutaran</string>
     <string name="together_allow_reactions">Izinkan reaksi mengambang</string>
+    <!-- Player Design & Canvas Settings -->
     <string name="player_design_expressive">Ekspresif (v3)</string>
+    <string name="player_design_wave">Wave (v4)</string>
+    <string name="v4_up_next">Up next</string>
+    <string name="v4_jump_to_current">Jump to current</string>
+    <string name="v4_no_lyrics">No lyrics found</string>
+    <string name="v4_liked">Liked</string>
+    <string name="v4_instrumental">Instrumental</string>
     <string name="enable_avidcanvas_artist_canvas_desc">Tampilkan loop kanvas animasi dari AvidCanvas</string>
+    <string name="enable_apple_music_artist_canvas_desc">Tampilkan loop kanvas animasi dari Apple Music</string>
     <string name="enable_animated_artwork">Sampul animasi</string>
-    <string name="enable_animated_artwork_desc">Putar berulang sampul album animasi komunitas di pemutar</string>
+    <string name="enable_animated_artwork_desc">Stream and loop animated album covers in the player</string>
+    <string name="animated_artwork_providers">Animated artwork providers</string>
+    <string name="animated_artwork_providers_desc">Choose which sources provide animated album artwork</string>
+    <string name="animated_artwork_provider_priority">Animated artwork provider priority</string>
+    <string name="animated_artwork_provider_priority_desc">Change the order of animated artwork providers</string>
+    <string name="enable_avid_animated_artwork">AvidArtwork</string>
+    <string name="enable_avid_animated_artwork_desc">Community animated album covers from AvidTune</string>
+    <string name="enable_apple_music_motion_artwork">Apple Music</string>
+    <string name="enable_apple_music_motion_artwork_desc">Square motion artwork (1:1) from Apple Music</string>
+    <string name="enable_tidal_motion_artwork">Tidal</string>
+    <string name="enable_tidal_motion_artwork_desc">Animated square album covers from Tidal</string>
     <string name="animated_artwork_cache">Cache sampul animasi</string>
     <string name="storage_desc_animated_artwork_cache">Sampul album animasi .m3u8 dan .mp4 yang di-cache agar loop lebih mulus dan hemat baterai</string>
     <string name="clear_animated_artwork_cache">Hapus cache sampul animasi</string>
     <string name="animated_artwork_cache_cleared">Cache sampul animasi dihapus</string>
-    <string name="enable_apple_music_artist_canvas_desc">Tampilkan loop kanvas animasi dari Apple Music</string>
+    <!-- Share Format & Providers -->
     <string name="share_format_avidtune">AvidTune (avidtune.vercel.app)</string>
     <string name="share_format_youtube_music">YouTube Music (music.youtube.com)</string>
     <string name="share_format_ask">Tanya setiap kali</string>
@@ -1291,6 +1455,7 @@ sudah siap.</string>
     <string name="alarm_exact_permission">Alarm tepat waktu</string>
     <string name="alarm_fullscreen_permission">Layar kunci</string>
     <string name="off">Mati</string>
+    <!-- Music Video Playback -->
     <string name="show_music_videos">Tampilkan video musik</string>
     <string name="show_music_videos_desc">Putar video tersinkronisasi saat mendengarkan video musik</string>
     <string name="video_quality">Kualitas video</string>
@@ -1337,6 +1502,7 @@ sudah siap.</string>
     <string name="crash_dialog_subtitle">AvidTune tertutup secara tidak terduga pada sesi terakhir Anda.</string>
     <string name="crash_copied">Log crash disalin ke papan klip</string>
     <string name="crash_share_title">Bagikan log crash</string>
+    <!-- Additional UI, Errors, Shapes, Export, Palettes & Avatars -->
     <string name="dicebear_avatar">Avatar DiceBear</string>
     <string name="update_available">Pembaruan tersedia</string>
     <string name="randomize_avatars">Acak avatar</string>
@@ -1365,6 +1531,7 @@ sudah siap.</string>
     <string name="error_code_format">%1$s (kode %2$d)</string>
     <string name="error_http_format">%1$s (HTTP %2$d)</string>
     <string name="song_mix">Mix %1$s</string>
+    <!-- Mini-Player Shape Selector -->
     <string name="mini_player_shape">Bentuk Pemutar Mini</string>
     <string name="select_artwork_shape">Pilih bentuk sampul</string>
     <string name="mini_player_shape_desc">Sesuaikan bentuk sampul pemutar mini</string>
@@ -1373,6 +1540,7 @@ sudah siap.</string>
     <string name="shape_pentagon">Segi lima</string>
     <string name="shape_ghostish">Bentuk hantu</string>
     <string name="shape_cookie">Kue</string>
+    <!-- Export Audio -->
     <string name="unknown_size">Ukuran Tidak Diketahui</string>
     <string name="quality_highest">Tertinggi</string>
     <string name="quality_lowest">Terendah</string>
@@ -1385,6 +1553,7 @@ sudah siap.</string>
     <string name="export_error_mediastore">Tidak dapat membuat file di MediaStore</string>
     <string name="export_error_network">Kesalahan jaringan</string>
     <string name="export_error_extraction_failed">Ekstraksi gagal: Aliran YouTube tidak dapat diambil atau didekripsi.</string>
+    <!-- Share Lyrics Presets -->
     <string name="lyrics_share_high_res_note">Gambar akan disimpan dalam resolusi tinggi</string>
     <string name="preset_dark">Gelap</string>
     <string name="preset_light">Terang</string>
@@ -1395,16 +1564,20 @@ sudah siap.</string>
     <string name="preset_gradient_blue">Biru Gradien</string>
     <string name="preset_gradient_purple">Ungu Gradien</string>
     <string name="preset_gradient_sunset">Senja Gradien</string>
+    <!-- Discord Preview -->
     <string name="discord_listening">Mendengarkan di Discord</string>
     <string name="live_badge">LIVE</string>
     <string name="unknown_artist">Artis Tidak Diketahui</string>
+    <!-- Auto Playlists -->
     <string name="auto_playlist_desc_like">Lagu favorit Anda semua di satu tempat. Lagu yang Anda sukai di YouTube Music disinkronkan secara otomatis dan siap diputar.</string>
     <string name="auto_playlist_desc_download">Semua lagu yang Anda unduh tersedia secara offline. Dengarkan kapan saja, di mana saja tanpa koneksi internet.</string>
     <string name="auto_playlist_desc_uploaded">Koleksi musik pribadi Anda. Lagu yang Anda unggah ke YouTube Music dari pustaka Anda.</string>
     <string name="auto_playlist_desc_default">Koleksi lagu pilihan Anda yang tertata rapi demi kenyamanan mendengarkan.</string>
-    <string name="track_not_available_ytm">"%1$s" tidak tersedia di YouTube Music</string>
+    <!-- Apple Music Suggestions -->
+    <string name="track_not_available_ytm">\"%1$s\" tidak tersedia di YouTube Music</string>
     <string name="trending_music_videos">Video Musik Populer</string>
     <string name="view_more_apple_music">Lihat lainnya di Apple Music</string>
+    <!-- Theme Export & Palettes -->
     <string name="theme_exported_successfully">Tema berhasil diekspor</string>
     <string name="theme_export_failed">Ekspor tema gagal</string>
     <string name="palette_default">Default</string>
@@ -1473,6 +1646,7 @@ sudah siap.</string>
     <string name="palette_aurora">Aurora</string>
     <string name="palette_candy">Permen</string>
     <string name="palette_rainbow">Pelangi</string>
+    <!-- DiceBear Styles -->
     <string name="dicebear_style_adventurer">Adventurer</string>
     <string name="dicebear_style_adventurer_neutral">Adventurer Neutral</string>
     <string name="dicebear_style_avataaars">Avataaars</string>
@@ -1503,6 +1677,7 @@ sudah siap.</string>
     <string name="dicebear_style_rings">Rings</string>
     <string name="dicebear_style_shapes">Shapes</string>
     <string name="dicebear_style_thumbs">Thumbs</string>
+    <!-- Clipboard Labels -->
     <string name="clip_lyrics">Lirik</string>
     <string name="clip_crash_log">Log Crash AvidTune</string>
     <string name="clip_log_entry">Entri Log</string>
@@ -1511,6 +1686,7 @@ sudah siap.</string>
     <string name="clip_artist_link">Tautan Artis</string>
     <string name="clip_album_link">Tautan Album</string>
     <string name="clip_song_link">Tautan Lagu</string>
+    <!-- Audio Export Metadata & Batch Export -->
     <string name="export_metadata_options_title">Tag &amp; nama file</string>
     <string name="export_embed_metadata">Sematkan tag metadata</string>
     <string name="export_embed_metadata_desc">Tulis judul, artis, album, dan tahun ke dalam audio yang diekspor</string>
@@ -1548,6 +1724,9 @@ sudah siap.</string>
     <string name="export_notification_failed_title">Ekspor audio gagal</string>
     <string name="export_another">Ekspor lagi</string>
     <string name="export_fetching_tracks">Memuat lagu daftar putar…</string>
+    <!-- Music Together Quality-of-Life -->
+    <string name="together_room_settings">Pengaturan ruangan</string>
+    <string name="together_room_settings_desc">Ubah izin dan fitur ruangan secara langsung</string>
     <string name="together_allow_chat">Izinkan obrolan ruang</string>
     <string name="together_room_chat">Obrolan ruang</string>
     <string name="together_chat_empty">Belum ada pesan</string>
@@ -1569,6 +1748,7 @@ sudah siap.</string>
     <string name="together_skip_now">Lewati lagu</string>
     <string name="together_vote_skip_count">Vote lewati (%1$d/%2$d)</string>
     <string name="together_skip_vote_passed">Mayoritas memilih untuk melewati ke lagu berikutnya</string>
+    <!-- Multi-Device Ecosystem Support -->
     <string name="auto_quick_picks_subtitle">Kembali ke campuran yang dipersonalisasi</string>
     <string name="output_devices">Output &amp; perangkat</string>
     <string name="playback_destination_casting">Mentransmisikan ke %s</string>
@@ -1611,8 +1791,16 @@ sudah siap.</string>
     <string name="wear_os_section">Jam Tangan Pintar &amp; Wear OS</string>
     <string name="show_watch_quick_actions">Tindakan cepat jam tangan</string>
     <string name="show_watch_quick_actions_desc">Tampilkan kontrol suka, acak, dan ulangi di jam tangan Wear OS yang dipasangkan</string>
+    <!-- Comments -->
     <string name="comments">Komentar</string>
     <string name="comments_header">Komentar</string>
+    <string name="live_chat">Live chat</string>
+    <string name="live_chat_empty">No live chat messages yet</string>
+    <string name="live_chat_placeholder">Chat…</string>
+    <string name="sign_in_to_live_chat">Sign in to join live chat</string>
+    <string name="live_chat_unavailable">Live chat isn\'t available for this stream yet</string>
+    <string name="live_chat_auto_translate">Auto-translate</string>
+    <string name="live_chat_jump_to_latest">Latest</string>
     <string name="top_comments">Teratas</string>
     <string name="newest_comments">Terbaru</string>
     <string name="timed_comments">Penanda waktu</string>
@@ -1634,98 +1822,12 @@ sudah siap.</string>
     <string name="translating">Menerjemahkan…</string>
     <string name="translated">Diterjemahkan</string>
     <string name="comment_gif">GIF Komentar</string>
-    <plurals name="n_selected">
-        <item quantity="one">%d dipilih</item>
-        <item quantity="other">%d dipilih</item>
-    </plurals>
-    <plurals name="n_song">
-        <item quantity="one">%d lagu</item>
-        <item quantity="other">%d lagu</item>
-    </plurals>
-    <plurals name="n_episode">
-        <item quantity="one">%d episode</item>
-        <item quantity="other">%d episode</item>
-    </plurals>
-    <plurals name="n_artist">
-        <item quantity="one">%d artis</item>
-        <item quantity="other">%d artis</item>
-    </plurals>
-    <plurals name="n_album">
-        <item quantity="one">%d album</item>
-        <item quantity="other">%d album</item>
-    </plurals>
-    <plurals name="n_release">
-        <item quantity="one">%d rilisan</item>
-        <item quantity="other">%d rilisan</item>
-    </plurals>
-    <plurals name="n_ep">
-        <item quantity="one">%d EP</item>
-        <item quantity="other">%d EP</item>
-    </plurals>
-    <plurals name="n_single">
-        <item quantity="one">%d single</item>
-        <item quantity="other">%d single</item>
-    </plurals>
-    <plurals name="n_playlist">
-        <item quantity="one">%d daftar putar</item>
-        <item quantity="other">%d daftar putar</item>
-    </plurals>
-    <plurals name="n_week">
-        <item quantity="one">%d minggu</item>
-        <item quantity="other">%d minggu</item>
-    </plurals>
-    <plurals name="n_month">
-        <item quantity="one">%d bulan</item>
-        <item quantity="other">%d bulan</item>
-    </plurals>
-    <plurals name="n_year">
-        <item quantity="one">%d tahun</item>
-        <item quantity="other">%d tahun</item>
-    </plurals>
-    <plurals name="n_element">
-        <item quantity="one">%d elemen</item>
-        <item quantity="other">%d elemen</item>
-    </plurals>
-    <plurals name="n_time">
-        <item quantity="one">%d kali</item>
-        <item quantity="other">%d kali</item>
-    </plurals>
-    <plurals name="minute">
-        <item quantity="one">1 menit</item>
-        <item quantity="other">%d menit</item>
-    </plurals>
-    <plurals name="seconds">
-        <item quantity="one">1 detik</item>
-        <item quantity="other">%d detik</item>
-    </plurals>
-    <plurals name="n_articles">
-        <item quantity="one">%d artikel</item>
-        <item quantity="other">%d artikel</item>
-    </plurals>
-    <plurals name="removed_songs_from_queue">
-        <item quantity="one">Menghapus %d lagu dari antrean</item>
-        <item quantity="other">Menghapus %d lagu dari antrean</item>
-    </plurals>
-    <plurals name="profiles_count">
-        <item quantity="one">%1$d profil</item>
-        <item quantity="other">%1$d profil</item>
-    </plurals>
-    <plurals name="hour">
-        <item quantity="one">1 jam</item>
-        <item quantity="other">%d jam</item>
-    </plurals>
-    <plurals name="band_count">
-        <item quantity="one">%1$d pita</item>
-        <item quantity="other">%1$d pita</item>
-    </plurals>
-
-    <!-- Deskripsi Daftar Putar -->
+    <!-- Playlist Descriptions -->
     <string name="playlist_description_hm">Daftar putar pilihan ini berisi %1$s. Nikmati total %2$s dan %3$s musik. Selamat mendengarkan.</string>
     <string name="playlist_description_h">Daftar putar pilihan ini berisi %1$s. Nikmati total %2$s musik. Selamat mendengarkan.</string>
     <string name="playlist_description_m">Daftar putar pilihan ini berisi %1$s. Nikmati total %2$s musik. Selamat mendengarkan.</string>
     <string name="playlist_description_short">Daftar putar pilihan ini berisi %1$s. Selamat mendengarkan.</string>
-
-    <!-- Filter & Pengurutan Rilisan Baru -->
+    <!-- New Releases Filters & Sorting -->
     <string name="filter_eps">EP</string>
     <string name="filter_singles">Singel</string>
     <string name="sort_recommended">Rekomendasi</string>
@@ -1736,8 +1838,7 @@ sudah siap.</string>
     <string name="new_releases_empty_filter">Tidak ada rilisan yang cocok dengan filter yang dipilih</string>
     <string name="reset_filters">Atur ulang filter</string>
     <string name="load_failed_retry">Tidak dapat memuat rilisan baru</string>
-
-    <!-- Unduhan Berlangsung & Penyimpanan Ekspresif -->
+    <!-- Ongoing Downloads & Expressive Storage -->
     <string name="ongoing_downloads">Unduhan berlangsung</string>
     <string name="ongoing_downloads_subtitle">Kelola unduhan offline dan ekspor ke perangkat</string>
     <string name="ongoing_downloads_active_count">%1$d aktif, %2$d dijeda</string>
@@ -1758,68 +1859,60 @@ sudah siap.</string>
     <string name="storage_hero_subtitle">Ketuk segmen grafik mana saja untuk memeriksa penggunaan ruang</string>
     <string name="storage_limit_label">Batas cache</string>
     <string name="view_ongoing_downloads">Lihat yang berlangsung</string>
-    <string name="audio_quality_medium">Sedang (61–120 kbps)</string>
-    <string name="cancel_all_downloads_confirm_message">Yakin ingin membatalkan semua unduhan dan ekspor yang sedang berjalan? Progres yang belum selesai akan hilang.</string>
-    <string name="cancel_all_downloads_confirm_title">Batalkan semua transfer?</string>
-    <string name="cancel_download_confirm_message">Yakin ingin membatalkan \"%1$s\"? Progres yang belum selesai akan hilang.</string>
-    <string name="cancel_download_confirm_title">Batalkan transfer?</string>
-    <string name="client_desc_alternative_streams">Instance proxy alternatif yang digunakan saat klien YouTube langsung gagal</string>
-    <string name="client_desc_jiosaavn">Katalog audio eksternal yang dicocokkan otomatis (cadangan terakhir)</string>
-    <string name="client_desc_jiosaavn_pinned">Terkunci di #1 selama streaming JioSaavn diaktifkan</string>
-    <string name="client_locked_top_desc">Terkunci di atas</string>
-    <string name="client_name_alternative_streams">Piped &amp; Invidious</string>
-    <string name="client_name_jiosaavn">JioSaavn</string>
-    <string name="confirm_cancel_transfer">Ya, batalkan</string>
-    <string name="convert">Konversi</string>
-    <string name="enable_jiosaavn">Streaming JioSaavn</string>
-    <string name="enable_jiosaavn_desc">Streaming audio yang dicocokkan otomatis dari JioSaavn (hingga 320 kbps)</string>
-    <string name="export_audio_mp3_note">Audio dikodekan ke MP3 universal dengan tag ID3v2, sampul, dan lirik (serta tempo &amp; nada opsional).</string>
-    <string name="export_effects_m4a_note">Penyesuaian tempo &amp; nada dirender ke M4A (AAC) tanpa mengubah pemutaran.</string>
-    <string name="export_phase_encoding_mp3">Mengodekan ke MP3…</string>
     <string name="export_phase_processing">Menerapkan tempo &amp; nada…</string>
+    <string name="export_phase_encoding_mp3">Mengodekan ke MP3…</string>
+    <string name="audio_quality_medium">Sedang (61–120 kbps)</string>
     <string name="export_tempo_pitch_original">Asli (1.00x)</string>
     <string name="export_tempo_pitch_summary">Tempo %1$.2fx • Nada %2$.2fx</string>
-    <string name="jiosaavn_audio_quality">Kualitas audio JioSaavn</string>
-    <string name="jiosaavn_enable_confirm">Aktifkan</string>
-    <string name="jiosaavn_error_log_subtitle">JioSaavn gagal memuat trek ini. Anda dapat menyalin atau mengirim log ini untuk membantu mendiagnosis masalah.</string>
-    <string name="jiosaavn_error_log_title">Log kesalahan JioSaavn</string>
-    <string name="jiosaavn_error_snackbar">Kesalahan JioSaavn: %1$s</string>
+    <string name="export_effects_m4a_note">Penyesuaian tempo &amp; nada dirender ke M4A (AAC) tanpa mengubah pemutaran.</string>
+    <string name="export_audio_mp3_note">Audio dikodekan ke MP3 universal dengan tag ID3v2, sampul, dan lirik (serta tempo &amp; nada opsional).</string>
+    <!-- JioSaavn & Fallback Clients -->
+    <string name="enable_jiosaavn">Streaming JioSaavn</string>
+    <string name="enable_jiosaavn_desc">Streaming audio yang dicocokkan otomatis dari JioSaavn (hingga 320 kbps)</string>
+    <string name="jiosaavn_warning_title">Aktifkan streaming JioSaavn?</string>
+    <string name="jiosaavn_warning_message">Karena lagu dicocokkan secara otomatis antara YouTube Music dan JioSaavn, Anda mungkin sesekali mendengar versi, suntingan, atau rilis yang berbeda dari suatu lagu.</string>
     <string name="jiosaavn_fallback_note">Saat dinonaktifkan, JioSaavn tetap digunakan otomatis sebagai cadangan terakhir jika semua klien pemutaran lain gagal.</string>
     <string name="jiosaavn_quality_badge">Hingga 320 kbps</string>
-    <string name="jiosaavn_warning_message">Karena lagu dicocokkan secara otomatis antara YouTube Music dan JioSaavn, Anda mungkin sesekali mendengar versi, suntingan, atau rilis yang berbeda dari suatu lagu.</string>
-    <string name="jiosaavn_warning_title">Aktifkan streaming JioSaavn?</string>
+    <string name="jiosaavn_enable_confirm">Aktifkan</string>
+    <string name="jiosaavn_audio_quality">Kualitas audio JioSaavn</string>
+    <string name="saavn_quality_high">Tinggi (320 kbps)</string>
+    <string name="saavn_quality_medium">Sedang (160 kbps)</string>
+    <string name="saavn_quality_low">Rendah (96 kbps)</string>
+    <string name="client_name_alternative_streams">Piped &amp; Invidious</string>
+    <string name="client_desc_alternative_streams">Instance proxy alternatif yang digunakan saat klien YouTube langsung gagal</string>
+    <string name="client_name_jiosaavn">JioSaavn</string>
+    <string name="client_desc_jiosaavn">Katalog audio eksternal yang dicocokkan otomatis (cadangan terakhir)</string>
+    <!-- Ongoing Downloads Confirmations & Video Zoom -->
+    <string name="cancel_all_downloads_confirm_title">Batalkan semua transfer?</string>
+    <string name="cancel_all_downloads_confirm_message">Yakin ingin membatalkan semua unduhan dan ekspor yang sedang berjalan? Progres yang belum selesai akan hilang.</string>
+    <string name="cancel_download_confirm_title">Batalkan transfer?</string>
+    <string name="cancel_download_confirm_message">Yakin ingin membatalkan \"%1$s\"? Progres yang belum selesai akan hilang.</string>
     <string name="keep_downloading">Biarkan</string>
-    <string name="mini_player_capsule">Kapsul Mengambang</string>
-    <string name="mini_player_docked">Bilah Terpasang</string>
+    <string name="confirm_cancel_transfer">Ya, batalkan</string>
+    <string name="video_zoom_reset">Atur ulang</string>
+    <!-- Mini-Player Styles -->
     <string name="mini_player_expressive_card">Kartu Ekspresif</string>
     <string name="mini_player_vinyl">Piringan Hitam</string>
+    <string name="mini_player_docked">Bilah Terpasang</string>
+    <string name="mini_player_capsule">Kapsul Mengambang</string>
+    <!-- JioSaavn Diagnostics & Priority Pinning -->
+    <string name="send_error_log">Kirim log</string>
+    <string name="jiosaavn_error_snackbar">Kesalahan JioSaavn: %1$s</string>
+    <string name="jiosaavn_error_log_title">Log kesalahan JioSaavn</string>
+    <string name="jiosaavn_error_log_subtitle">JioSaavn gagal memuat trek ini. Anda dapat menyalin atau mengirim log ini untuk membantu mendiagnosis masalah.</string>
+    <string name="client_desc_jiosaavn_pinned">Terkunci di #1 selama streaming JioSaavn diaktifkan</string>
+    <string name="client_locked_top_desc">Terkunci di atas</string>
     <string name="refetch_audio_desc">Hapus cache audio dan muat ulang stream</string>
     <string name="refetching_audio">Mengambil ulang audio…</string>
-    <string name="saavn_quality_high">Tinggi (320 kbps)</string>
-    <string name="saavn_quality_low">Rendah (96 kbps)</string>
-    <string name="saavn_quality_medium">Sedang (160 kbps)</string>
-    <string name="send_error_log">Kirim log</string>
-    <string name="together_room_settings">Pengaturan ruangan</string>
-    <string name="together_room_settings_desc">Ubah izin dan fitur ruangan secara langsung</string>
-    <string name="video_zoom_reset">Atur ulang</string>
+    <!-- Lyrics Prompt Settings -->
     <string name="show_lyrics_translate_prompt">Perintah terjemahan lirik</string>
     <string name="show_lyrics_translate_prompt_desc">Sarankan untuk menerjemahkan lirik atau mengonversi aksara Mandarin secara otomatis</string>
-    <string name="alarm_specific_date">Tanggal tertentu</string>
-    <string name="alarm_specific_date_desc">Berbunyi sekali pada tanggal kalender tertentu</string>
-    <string name="alarm_specific_date_active">Dijadwalkan untuk tanggal ini (pengulangan dinonaktifkan)</string>
-    <string name="alarm_set_date">Atur tanggal</string>
-    <string name="alarm_clear_date">Hapus tanggal</string>
-
-    <!-- v1.7.0 completed translations -->
-    <string name="sort_by_time_entered">Waktu masuk</string>
-    <string name="sort_by_album">Album</string>
-    <string name="sort_by_size">Ukuran</string>
-    <string name="disable_liquid_glass">Nonaktifkan Liquid Glass</string>
-    <string name="disable_liquid_glass_desc">Menonaktifkan efek kaca bias Liquid Glass pada bilah navigasi mengambang</string>
+    <!-- Livestream Playback -->
     <string name="streaming_live">Streaming langsung</string>
     <string name="jump_to_live">Lompat ke siaran langsung</string>
     <string name="livestream_download_unsupported">Siaran langsung tidak dapat diunduh</string>
     <string name="livestream_export_unsupported">Siaran langsung tidak dapat diekspor</string>
+    <!-- Enhanced Storage & Cache Visibility -->
     <string name="music_video_cache">Cache video musik</string>
     <string name="storage_inspect">Periksa</string>
     <string name="storage_cache_behavior">Perilaku &amp; aturan cache</string>
@@ -1840,13 +1933,19 @@ sudah siap.</string>
     <string name="storage_sheet_videos_title">Video musik dalam cache</string>
     <string name="storage_sheet_images_title">Pratinjau sampul dalam cache</string>
     <string name="storage_sheet_images_subtitle">Menampilkan thumbnail yang saat ini tersimpan di cache disk</string>
+    <string name="storage_sheet_animated_artwork_title">Animated artwork preview</string>
+    <string name="storage_sheet_animated_artwork_subtitle">Tap any item to preview looping playback</string>
     <string name="storage_sheet_updates_title">File pemasang pembaruan</string>
     <string name="storage_sheet_empty_downloads">Belum ada lagu yang diunduh</string>
     <string name="storage_sheet_empty_videos">Belum ada video musik di cache</string>
     <string name="storage_sheet_empty_images">Tidak ada gambar cache ditemukan di disk</string>
+    <string name="storage_sheet_empty_animated_artwork">No cached animated artworks found</string>
     <string name="storage_sheet_empty_updates">Tidak ada file pemasang APK ditemukan</string>
+    <string name="storage_preview_close">Close preview</string>
     <string name="storage_remove_item">Hapus</string>
     <string name="storage_video_resolution_tag">%1$dp • %2$s</string>
+    <string name="various_artists">Various Artists</string>
+    <!-- Local Files Playback -->
     <string name="local_files">File lokal</string>
     <string name="local_files_subtitle">Audio perangkat</string>
     <string name="local_files_filter_audio">Audio</string>
@@ -1908,17 +2007,199 @@ sudah siap.</string>
     <string name="hide_system_bars_desc">Sembunyikan bilah status atas dan bilah navigasi bawah untuk tampilan layar penuh tepi ke tepi. Usap dari tepi atas atau bawah untuk menampilkannya sementara.</string>
     <string name="artist_latest_release">Rilis Terbaru</string>
     <string name="artist_about_name">Tentang %1$s</string>
-    <string name="about_app_description">AvidTune memutar streaming YouTube Music dan file audio lokal di Android. Simpan lagu untuk didengarkan secara offline, baca lirik tersinkronisasi, lewati segmen SponsorBlock, dan atur suara dengan equalizer. Daftar putar dan riwayat mendengarkan Anda tetap tersimpan di perangkat dengan sinkronisasi akun YouTube opsional.</string>
-    <string name="client_desc_web_kids">Klien web YouTube Kids; cadangan streaming langsung yang andal tanpa login</string>
-    <string name="client_desc_android_kids">Klien Android YouTube Kids; cadangan ringan untuk pemutaran terbatas</string>
-    <string name="client_desc_ios_producer">Klien iOS YouTube Studio; endpoint cadangan streaming progresif</string>
-    <string name="client_desc_tvhtml5_samsung">Klien Samsung Smart TV; cadangan streaming HTML5 langsung</string>
-    <string name="client_name_web_remix">YouTube Music Web</string>
-    <string name="client_name_tvhtml5_simply">Smart TV (Sederhana)</string>
-    <string name="client_name_web_creator">YouTube Studio Web</string>
-    <string name="client_name_web_kids">YouTube Kids Web</string>
-    <string name="client_name_android_kids">YouTube Kids Android</string>
-    <string name="client_name_ios_producer">YouTube Studio iOS</string>
-    <string name="client_name_tvhtml5_samsung">Samsung Smart TV</string>
-    <string name="client_name_visionos">Apple VisionOS</string>
+    <string name="tag_editor_action">Edit tags</string>
+    <string name="tag_editor_title">Tag editor</string>
+    <string name="tag_editor_cover_art">Cover artwork</string>
+    <string name="tag_editor_change_cover">Change cover</string>
+    <string name="tag_editor_remove_cover">Remove</string>
+    <string name="tag_editor_cover_removed">Cover art will be removed on save</string>
+    <string name="tag_editor_field_title">Title</string>
+    <string name="tag_editor_field_artist">Artist</string>
+    <string name="tag_editor_field_album">Album</string>
+    <string name="tag_editor_field_album_artist">Album artist</string>
+    <string name="tag_editor_field_composer">Composer</string>
+    <string name="tag_editor_field_genre">Genre</string>
+    <string name="tag_editor_field_year">Year</string>
+    <string name="tag_editor_field_track">Track #</string>
+    <string name="tag_editor_field_disc">Disc #</string>
+    <string name="tag_editor_field_lyrics">Embedded lyrics</string>
+    <string name="tag_editor_save">Save tags</string>
+    <string name="tag_editor_saving">Saving…</string>
+    <string name="tag_editor_saved">Tags saved</string>
+    <string name="tag_editor_unsupported">Tag editing is not supported for %1$s files</string>
+    <string name="tag_editor_permission_denied">Storage permission is needed to edit this file</string>
+    <string name="tag_editor_error_generic">Could not save tags: %1$s</string>
+    <string name="artist_sections">Sections</string>
+    <string name="artist_empty_state">No releases or tracks found yet</string>
+    <string name="album_artists_dialog_title">Artists on this album</string>
+    <string name="album_artists_empty">No artist details available for this album.</string>
+    <!-- Repair Mode -->
+    <string name="repair_mode">Repair mode</string>
+    <string name="repair_mode_entry_subtitle">Reset stale streams, audio chunks &amp; caches</string>
+    <string name="repair_mode_duration_note">Usually takes 1–3 seconds</string>
+    <string name="repair_mode_hero_title">Fix playback &amp; caches</string>
+    <string name="repair_mode_run_again">Run again</string>
+    <string name="repair_mode_desc">Fix streaming failures, buffering, playback errors, and display glitches by resetting stale stream URLs, temporary audio chunks, format data, and image caches. Your library, playlists, offline downloads, lyrics, and account settings stay safe.</string>
+    <string name="repair_mode_run">Run repair</string>
+    <string name="repair_mode_logs">Repair logs</string>
+    <string name="repair_mode_logs_count">Repair logs (%1$d)</string>
+    <string name="repair_mode_confirm_title">Run Repair mode?</string>
+    <string name="repair_mode_confirm_body">AvidTune will refresh temporary playback and display caches in the background. Usually takes just a few seconds.</string>
+    <string name="repair_mode_will_refresh">Will be refreshed</string>
+    <string name="repair_mode_will_refresh_list">• Expired stream URLs &amp; playback client cache\n• Temporary/incomplete audio stream chunks\n• Audio format metadata\n• Image thumbnails &amp; animated artwork cache\n• Temp export &amp; update metadata caches</string>
+    <string name="repair_mode_kept_safe">Kept safe (not erased)</string>
+    <string name="repair_mode_kept_safe_list">• Music library &amp; playlists\n• Offline downloaded songs\n• Saved &amp; edited lyrics\n• Listen history &amp; account settings</string>
+    <string name="repair_mode_start">Start repair</string>
+    <string name="repair_mode_running_title">Repairing AvidTune…</string>
+    <string name="repair_mode_running_subtitle">Please keep this screen open while temporary caches are refreshed.</string>
+    <string name="repair_mode_done_title">Repair complete</string>
+    <string name="repair_mode_done_title_warnings">Repair finished with warnings</string>
+    <string name="repair_mode_done_subtitle">Fresh stream connections, audio data, and artwork will reload smoothly as you listen.</string>
+    <string name="repair_mode_step_pause">Pausing active stream</string>
+    <string name="repair_mode_step_urls">Resetting stream URLs &amp; clients</string>
+    <string name="repair_mode_step_chunks">Clearing temporary audio chunks</string>
+    <string name="repair_mode_step_formats">Refreshing audio format data</string>
+    <string name="repair_mode_step_media">Clearing image &amp; artwork caches</string>
+    <string name="repair_mode_step_log">Saving repair log &amp; restoring</string>
+    <string name="repair_mode_stat_freed">Freed</string>
+    <string name="repair_mode_stat_time">Time</string>
+    <string name="repair_mode_stat_urls">URLs reset</string>
+    <string name="repair_mode_stat_chunks">Streams</string>
+    <string name="repair_mode_saved_to">Log saved in AvidTune files: %1$s</string>
+    <string name="repair_mode_saved_fallback">Log recorded in Debug Log.</string>
+    <string name="repair_log_copy">Copy log</string>
+    <string name="repair_log_share">Share log</string>
+    <string name="repair_log_github">GitHub issue</string>
+    <string name="repair_log_clip_label">AvidTune Repair Log</string>
+    <string name="repair_log_copied">Repair log copied</string>
+    <string name="repair_log_copied_for_github">Full repair log copied — paste it into the GitHub issue</string>
+    <string name="repair_log_github_fallback">Could not open browser. Repair log copied to clipboard.</string>
+    <string name="repair_logs_sheet_title">Saved repair logs</string>
+    <string name="repair_logs_sheet_subtitle">Stored inside AvidTune\'s private app files</string>
+    <string name="repair_logs_empty">No repair logs saved yet</string>
+    <string name="repair_logs_empty_desc">Run Repair mode when you hit streaming, buffering, or display glitches to generate a troubleshooting report.</string>
+    <string name="repair_logs_clear_all">Clear all</string>
+    <string name="repair_logs_deleted">Repair log deleted</string>
+    <string name="repair_logs_delete_log">Delete log</string>
+    <string name="repair_logs_clear_confirm_title">Clear all repair logs?</string>
+    <string name="repair_logs_clear_confirm_body">This permanently removes all %1$d saved troubleshooting reports from this device.</string>
+    <string name="repair_mode_step_progress">Step %1$d of %2$d</string>
+    <string name="repair_mode_refresh_urls">Stream URLs &amp; playback clients</string>
+    <string name="repair_mode_refresh_chunks">Temporary audio stream chunks</string>
+    <string name="repair_mode_refresh_formats">Audio format metadata</string>
+    <string name="repair_mode_refresh_artwork">Image &amp; animated artwork caches</string>
+    <string name="repair_mode_refresh_temp">Temporary export &amp; update caches</string>
+    <string name="repair_mode_safe_library">Music library &amp; playlists</string>
+    <string name="repair_mode_safe_downloads">Offline downloaded songs</string>
+    <string name="repair_mode_safe_lyrics">Saved &amp; edited lyrics</string>
+    <string name="repair_mode_safe_account">Listen history &amp; account settings</string>
+    <string name="repair_mode_status_pending">Waiting</string>
+    <string name="repair_mode_status_running">In progress</string>
+    <string name="repair_mode_status_done">Done</string>
+    <string name="repair_mode_status_skipped">Skipped</string>
+    <string name="repair_mode_status_warning">Warning</string>
+    <string name="repair_mode_github_short">GitHub</string>
+    <string name="repair_mode_state_expanded">Expanded</string>
+    <string name="repair_mode_state_collapsed">Collapsed</string>
+    <string name="repair_mode_show_log">Show log details</string>
+    <string name="repair_mode_hide_log">Hide log details</string>
+    <string name="repair_mode_select_all">Select all</string>
+    <string name="repair_mode_select_one_hint">Select at least one option to run repair.</string>
+    <string name="repair_mode_selected_count">%1$d of %2$d selected</string>
+    <string name="repair_mode_refresh_urls_desc">Fixes expired links and playback errors</string>
+    <string name="repair_mode_refresh_chunks_desc">Temporary streaming cache (downloads stay safe)</string>
+    <string name="repair_mode_refresh_formats_desc">Re-fetches codec &amp; bitrate info on play</string>
+    <string name="repair_mode_refresh_artwork_desc">Thumbnails, animated covers &amp; artist canvas</string>
+    <string name="repair_mode_refresh_temp_desc">Video cache, export temp &amp; update metadata</string>
+    <string name="repair_mode_audio_mode_broken">Broken only</string>
+    <string name="repair_mode_audio_mode_all">All streams</string>
+    <string name="repair_mode_audio_mode_broken_hint">Removes empty or partial streams; keeps intact cached audio.</string>
+    <string name="repair_mode_audio_mode_all_hint">Clears every temporary stream to also fix corrupted complete audio.</string>
+    <string name="repair_mode_stat_kept">Kept intact</string>
+    <string name="enable_instrumental_indicator">Enable instrumental indicator</string>
+    <string name="enable_instrumental_indicator_desc">Show a progress indicator during long music breaks between lyrics</string>
+    <string name="instrumental_indicator_delay">Instrumental indicator delay</string>
+    <string name="instrumental_indicator_delay_desc">Show after %1$d seconds without lyrics</string>
+    <string name="instrumental_indicator_delay_value">%1$d s</string>
+    <string name="lyrics_providers">Lyrics providers</string>
+    <string name="lyrics_providers_desc">Choose which sources AvidTune checks for lyrics</string>
+    <string name="artist_canvas_providers">Artist Canvas providers</string>
+    <string name="artist_canvas_providers_desc">Choose which sources provide Artist Canvas videos</string>
+    <string name="providers_enabled_count">%1$d/%2$d enabled</string>
+    <string name="description_providers">Description providers</string>
+    <string name="description_providers_desc">Choose which sources provide artist and album descriptions</string>
+    <string name="lyrics_settings_subtitle">Providers, display, breaks &amp; romanization</string>
+    <string name="lyrics_category_providers">Providers</string>
+    <string name="lyrics_category_display">Display &amp; playback</string>
+    <string name="lyrics_category_translation_romanization">Translation &amp; romanization</string>
+    <string name="crossfade">Crossfade</string>
+    <string name="crossfade_desc">Smoothly blend songs together into the next track</string>
+    <string name="crossfade_duration">Crossfade duration</string>
+    <string name="crossfade_duration_desc">Length of overlap between tracks</string>
+    <string name="crossfade_gapless">Skip on albums</string>
+    <string name="crossfade_gapless_desc">Keep consecutive songs from the same album playing seamlessly without crossfading</string>
+    <string name="news_show_original">Show original</string>
+    <string name="crossfade_manual_skip">Crossfade on manual skip</string>
+    <string name="crossfade_manual_skip_desc">Also crossfade when you tap next, previous, or pick a song from the queue</string>
+    <string name="crossfade_curve">Crossfade curve</string>
+    <string name="crossfade_curve_entry_equal_power">Equal power</string>
+    <string name="crossfade_curve_entry_ease_out_quad">Ease-out quad</string>
+    <string name="crossfade_curve_entry_ease_out_cubic">Ease-out cubic</string>
+    <string name="crossfade_curve_entry_smoothstep">Smoothstep</string>
+    <string name="crossfade_curve_preview_outgoing">Outgoing</string>
+    <string name="crossfade_curve_preview_incoming">Incoming</string>
+    <string name="crossfade_together_note">In Music Together rooms, the host controls crossfade</string>
+    <string name="crossfade_curve_entry_custom">Custom</string>
+    <string name="crossfade_curve_customize">Customize</string>
+    <string name="crossfade_curve_mirror">Mirror</string>
+    <string name="crossfade_curve_drag_hint">Drag points 1 and 2 to shape the curve</string>
+    <string name="together_host_crossfade">Host crossfade</string>
+    <string name="together_host_crossfade_active">Host crossfade enabled</string>
+    <string name="together_qr_invite_pass">Invite QR pass</string>
+    <string name="together_qr_tap_to_enlarge">Tap to enlarge or share branded card</string>
+    <string name="together_share_invite_card">Share card</string>
+    <string name="together_invite_card_hint">Scan with any camera or enter PIN in AvidTune</string>
+    <string name="together_share_invite_message">Join my AvidTune Music Together session! PIN: %1$s\n%2$s</string>
+    <string name="app_updates">App updates</string>
+    <string name="app_updates_subtitle">Startup prompt, notifications, and channel</string>
+    <string name="update_bottom_sheet_title">Update available sheet</string>
+    <string name="update_bottom_sheet_desc">Show a bottom sheet when opening the app if an update is available</string>
+    <string name="update_notifications_title">Update notifications</string>
+    <string name="update_notifications_desc">Notify in the background as soon as a new release is out</string>
+    <string name="update_channel_title">Update channel</string>
+    <string name="update_channel_stable">Stable</string>
+    <string name="update_channel_beta">Beta</string>
+    <string name="update_channel_both">Both</string>
+    <string name="update_skip_version">Skip this version</string>
+    <string name="update_check_now">Check now</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_up_to_date">You\'re on the latest version</string>
+    <string name="update_notification_channel_name">App updates</string>
+    <string name="update_notification_channel_desc">Alerts when a new stable or beta version of AvidTune is available</string>
+    <string name="update_notification_permission_denied">Notification permission is required for update alerts</string>
+    <string name="developer_settings">Developer settings</string>
+    <string name="developer_settings_subtitle">Internal tools for testing updates, notifications, and audio</string>
+    <string name="dev_section_updates">Update testing</string>
+    <string name="dev_test_version_label">Mock target version</string>
+    <string name="dev_test_stable_sheet">Open stable update sheet</string>
+    <string name="dev_test_beta_sheet">Open beta update sheet</string>
+    <string name="dev_test_stable_notification">Send stable update notification</string>
+    <string name="dev_test_beta_notification">Send beta update notification</string>
+    <string name="dev_reset_update_state">Reset notified and skipped versions</string>
+    <string name="dev_notification_sent">Test update notification posted</string>
+    <string name="dev_update_state_reset">Cleared notified and skipped update versions</string>
+    <string name="dev_section_waveform">Live audio waveform</string>
+    <string name="dev_waveform_rms">RMS</string>
+    <string name="dev_waveform_peak">Peak</string>
+    <string name="dev_waveform_zcr">ZCR</string>
+    <string name="dev_waveform_buckets">Buckets</string>
+    <string name="dev_section_diagnostics">Diagnostics and logs</string>
+    <string name="dev_inject_info_log">Add test info log</string>
+    <string name="dev_inject_error_log">Add test error log</string>
+    <string name="dev_log_added">Log entry added to Debug &amp; Error Logs</string>
+    <string name="dev_section_build">Build info</string>
+    <string name="dev_build_package">Package</string>
+    <string name="dev_build_version">Version</string>
+    <string name="dev_build_debuggable">isDebuggable</string>
+    <string name="dev_build_sdk">Android SDK</string>
 </resources>
