@@ -649,6 +649,9 @@
     <string name="show_original">Original anzeigen</string>
     <string name="translation_failed">Übersetzung fehlgeschlagen</string>
     <string name="new_version_available">Neue Version verfügbar!</string>
+    <string name="new_stable_version_available">New stable version available!</string>
+    <string name="loading_changelog">Loading changelog…</string>
+    <string name="changelog_unavailable">No changelog details available for this version.</string>
     <string name="update_version">Version %1$s aktualisieren</string>
     <string name="download_update_prompt">Möchtest du das Update herunterladen?</string>
     <string name="downloading">Wird heruntergeladen…</string>
@@ -1794,6 +1797,11 @@
     <!-- Comments -->
     <string name="comments">Kommentare</string>
     <string name="comments_header">Kommentare</string>
+    <string name="live_chat">Live chat</string>
+    <string name="live_chat_empty">No live chat messages yet</string>
+    <string name="live_chat_placeholder">Chat…</string>
+    <string name="sign_in_to_live_chat">Sign in to join live chat</string>
+    <string name="live_chat_unavailable">Live chat isn\'t available for this stream yet</string>
     <string name="top_comments">Top</string>
     <string name="newest_comments">Neueste</string>
     <string name="timed_comments">Zeitstempel</string>
