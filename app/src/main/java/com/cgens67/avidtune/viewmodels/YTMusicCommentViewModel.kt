@@ -747,8 +747,75 @@ class YTMusicCommentViewModel @Inject constructor() : ViewModel() {
     private val _isSendingLiveChat = MutableStateFlow(false)
     val isSendingLiveChat: StateFlow<Boolean> = _isSendingLiveChat.asStateFlow()
 
+    private val _autoTranslateLiveChat = MutableStateFlow(false)
+    val autoTranslateLiveChat: StateFlow<Boolean> = _autoTranslateLiveChat.asStateFlow()
+
     private var liveChatVideoId: String? = null
     private var liveChatPollJob: Job? = null
+
+    fun toggleAutoTranslateLiveChat() {
+        val next = !_autoTranslateLiveChat.value
+        _autoTranslateLiveChat.value = next
+        if (next) {
+            val pending = _liveChatMessages.value.filter { msg ->
+                val textOnly = msg.translatableText()
+                textOnly.isNotBlank() &&
+                    !_translatedComments.value.containsKey(msg.id) &&
+                    msg.id !in _translatingCommentIds.value
+            }
+            if (pending.isNotEmpty()) {
+                viewModelScope.launch {
+                    pending.takeLast(35).forEach { msg ->
+                        translateLiveChatMessageInternal(msg)
+                    }
+                }
+            }
+            // Also restore translated view if user previously toggled some back to original
+            val allLiveIds = _liveChatMessages.value.asSequence().map { it.id }.toSet()
+            _showingOriginalIds.value = _showingOriginalIds.value - allLiveIds
+        }
+    }
+
+    private fun LiveChatMessage.translatableText(): String {
+        val textPart = if (messageParts.isNotEmpty()) {
+            messageParts.filterIsInstance<com.cgens67.innertube.models.comment.LiveChatPart.Text>()
+                .joinToString(" ") { it.text }
+                .trim()
+        } else {
+            messageText.trim()
+        }
+        return textPart.takeIf { s -> s.any { it.isLetterOrDigit() } }.orEmpty()
+    }
+
+    private fun translateLiveChatMessageInternal(msg: LiveChatMessage) {
+        val textToTranslate = msg.translatableText()
+        if (textToTranslate.isBlank()) return
+        if (msg.id in _translatingCommentIds.value || _translatedComments.value.containsKey(msg.id)) return
+        _translatingCommentIds.value = _translatingCommentIds.value + msg.id
+        viewModelScope.launch {
+            val translated = withContext(Dispatchers.IO) {
+                TranslationHelper.translate(textToTranslate)
+            }
+            _translatingCommentIds.value = _translatingCommentIds.value - msg.id
+            if (!translated.isNullOrBlank()) {
+                _translatedComments.value = _translatedComments.value + (msg.id to translated)
+                _showingOriginalIds.value = _showingOriginalIds.value - msg.id
+            }
+        }
+    }
+
+    fun toggleTranslateLiveChatMessage(
+        message: LiveChatMessage,
+        onFailure: () -> Unit = {},
+    ) {
+        val text = message.translatableText()
+        if (text.isBlank()) return
+        toggleTranslateComment(
+            commentId = message.id,
+            originalText = text,
+            onFailure = onFailure,
+        )
+    }
 
     private fun mergeLiveChatMessages(incoming: List<LiveChatMessage>) {
         if (incoming.isEmpty()) return
@@ -761,6 +828,9 @@ class YTMusicCommentViewModel @Inject constructor() : ViewModel() {
             merged.takeLast(MAX_LIVE_CHAT_MESSAGES)
         } else {
             merged
+        }
+        if (_autoTranslateLiveChat.value) {
+            uniqueNew.forEach { msg -> translateLiveChatMessageInternal(msg) }
         }
     }
 

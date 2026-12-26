@@ -45,6 +45,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -74,6 +76,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -99,6 +102,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
@@ -135,6 +140,7 @@ import com.cgens67.innertube.YouTube
 import com.cgens67.innertube.models.comment.CommentRenderer
 import com.cgens67.innertube.models.comment.CommentThreadRenderer
 import com.cgens67.innertube.models.comment.LiveChatMessage
+import com.cgens67.innertube.models.comment.LiveChatPart
 import com.cgens67.innertube.utils.parseCookieString
 import kotlinx.coroutines.launch
 
@@ -218,6 +224,7 @@ fun CommentSheet(
     val isLiveChatUnavailable by commentViewModel.isLiveChatUnavailable.collectAsState()
     val canSendLiveChat by commentViewModel.canSendLiveChat.collectAsState()
     val isSendingLiveChat by commentViewModel.isSendingLiveChat.collectAsState()
+    val autoTranslateLiveChat by commentViewModel.autoTranslateLiveChat.collectAsState()
     val liveChatListState = rememberLazyListState()
     val context = LocalContext.current
     val guestLikePrompt = stringResource(R.string.sign_in_to_like)
@@ -297,12 +304,40 @@ fun CommentSheet(
         }
     }
 
-    LaunchedEffect(isLive, liveChatMessages.size) {
-        if (isLive && liveChatMessages.isNotEmpty()) {
-            val lastVisible = liveChatListState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            val total = liveChatMessages.size
-            if (total - lastVisible <= 5) {
-                liveChatListState.animateScrollToItem(total - 1)
+    var liveChatAutoScroll by remember(videoId) { mutableStateOf(true) }
+    var didInitialLiveScroll by remember(videoId) { mutableStateOf(false) }
+
+    val liveChatPauseOnScrollUp = remember(videoId) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput && available.y > 0f && liveChatListState.canScrollForward) {
+                    liveChatAutoScroll = false
+                }
+                return Offset.Zero
+            }
+        }
+    }
+
+    LaunchedEffect(isLive, liveChatListState) {
+        if (!isLive) return@LaunchedEffect
+        snapshotFlow {
+            liveChatListState.canScrollForward to liveChatListState.layoutInfo.totalItemsCount
+        }.collect { (canScrollForward, totalCount) ->
+            if (!canScrollForward && totalCount > 0) {
+                liveChatAutoScroll = true
+            }
+        }
+    }
+
+    val latestLiveChatId = liveChatMessages.lastOrNull()?.id
+    LaunchedEffect(isLive, latestLiveChatId, liveChatMessages.size, liveChatAutoScroll) {
+        if (isLive && liveChatMessages.isNotEmpty() && liveChatAutoScroll) {
+            val lastIndex = liveChatMessages.lastIndex
+            if (!didInitialLiveScroll) {
+                liveChatListState.scrollToItem(lastIndex)
+                didInitialLiveScroll = true
+            } else {
+                liveChatListState.animateScrollToItem(lastIndex)
             }
         }
     }
@@ -321,6 +356,7 @@ fun CommentSheet(
                     authorAvatarUrl = currentUserAvatar,
                     onSuccess = {
                         textInput = ""
+                        liveChatAutoScroll = true
                         focusManager.clearFocus()
                         keyboardController?.hide()
                     },
@@ -522,25 +558,67 @@ fun CommentSheet(
                     }
                 }
 
-                Surface(
-                    onClick = {
-                        scope.launch { sheetState.hide() }.invokeOnCompletion {
-                            if (!sheetState.isVisible) onDismiss()
-                        }
-                    },
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .size(38.dp)
-                        .testTag("comments_close_button")
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            painter = painterResource(R.drawable.close),
-                            contentDescription = stringResource(R.string.close),
-                            modifier = Modifier.size(20.dp)
-                        )
+                    if (isLive && !isDetail) {
+                        Surface(
+                            onClick = { commentViewModel.toggleAutoTranslateLiveChat() },
+                            shape = CircleShape,
+                            color = if (autoTranslateLiveChat) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                            },
+                            contentColor = if (autoTranslateLiveChat) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("live_chat_auto_translate_button")
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.translate),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.live_chat_auto_translate),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (autoTranslateLiveChat) FontWeight.Bold else FontWeight.Medium
+                                )
+                            }
+                        }
+                    }
+
+                    Surface(
+                        onClick = {
+                            scope.launch { sheetState.hide() }.invokeOnCompletion {
+                                if (!sheetState.isVisible) onDismiss()
+                            }
+                        },
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .size(38.dp)
+                            .testTag("comments_close_button")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                painter = painterResource(R.drawable.close),
+                                contentDescription = stringResource(R.string.close),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -745,19 +823,88 @@ fun CommentSheet(
                                 }
                             }
                             else -> {
-                                LazyColumn(
-                                    state = liveChatListState,
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .testTag("live_chat_list"),
-                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    items(
-                                        items = liveChatMessages,
-                                        key = { it.id },
-                                    ) { chatMessage ->
-                                        LiveChatMessageRow(message = chatMessage)
+                                Box(modifier = Modifier.fillMaxSize()) {
+                                    LazyColumn(
+                                        state = liveChatListState,
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .nestedScroll(liveChatPauseOnScrollUp)
+                                            .testTag("live_chat_list"),
+                                        contentPadding = PaddingValues(
+                                            start = 16.dp,
+                                            end = 16.dp,
+                                            top = 8.dp,
+                                            bottom = 14.dp,
+                                        ),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        items(
+                                            items = liveChatMessages,
+                                            key = { it.id },
+                                        ) { chatMessage ->
+                                            LiveChatMessageRow(
+                                                message = chatMessage,
+                                                translatedText = translatedComments[chatMessage.id],
+                                                isShowingOriginal = chatMessage.id in showingOriginalIds,
+                                                isTranslating = chatMessage.id in translatingCommentIds,
+                                                onToggleTranslate = {
+                                                    commentViewModel.toggleTranslateLiveChatMessage(
+                                                        message = chatMessage,
+                                                        onFailure = {
+                                                            Toast.makeText(
+                                                                context,
+                                                                translationFailedLabel,
+                                                                Toast.LENGTH_SHORT
+                                                            ).show()
+                                                        }
+                                                    )
+                                                }
+                                            )
+                                        }
+                                    }
+
+                                    androidx.compose.animation.AnimatedVisibility(
+                                        visible = !liveChatAutoScroll && liveChatListState.canScrollForward,
+                                        enter = fadeIn(),
+                                        exit = fadeOut(),
+                                        modifier = Modifier
+                                            .align(Alignment.BottomCenter)
+                                            .padding(bottom = 12.dp)
+                                    ) {
+                                        Surface(
+                                            onClick = {
+                                                liveChatAutoScroll = true
+                                                if (liveChatMessages.isNotEmpty()) {
+                                                    scope.launch {
+                                                        liveChatListState.animateScrollToItem(liveChatMessages.lastIndex)
+                                                    }
+                                                }
+                                            },
+                                            shape = CircleShape,
+                                            color = MaterialTheme.colorScheme.primaryContainer,
+                                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            shadowElevation = 4.dp,
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .testTag("live_chat_jump_latest")
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                                            ) {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.arrow_downward),
+                                                    contentDescription = stringResource(R.string.live_chat_jump_to_latest),
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                                Text(
+                                                    text = stringResource(R.string.live_chat_jump_to_latest),
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -2204,6 +2351,10 @@ private fun CommentCard(
 @Composable
 private fun LiveChatMessageRow(
     message: LiveChatMessage,
+    translatedText: String? = null,
+    isShowingOriginal: Boolean = false,
+    isTranslating: Boolean = false,
+    onToggleTranslate: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val containerColor = if (message.isSuperChat) {
@@ -2216,6 +2367,64 @@ private fun LiveChatMessageRow(
         message.isModerator -> MaterialTheme.colorScheme.secondary
         message.isMember -> MaterialTheme.colorScheme.tertiary
         else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val isShowingTranslated = !translatedText.isNullOrBlank() && !isShowingOriginal
+    val hasTranslatableText = remember(message.messageParts, message.messageText) {
+        val textOnly = if (message.messageParts.isNotEmpty()) {
+            message.messageParts.filterIsInstance<LiveChatPart.Text>().joinToString(" ") { it.text }
+        } else {
+            message.messageText
+        }
+        textOnly.any { it.isLetterOrDigit() }
+    }
+
+    val emojiParts = remember(message.messageParts) {
+        message.messageParts.filterIsInstance<LiveChatPart.Emoji>()
+    }
+    val inlineEmojiContent = remember(emojiParts) {
+        emojiParts.mapIndexed { index, part ->
+            "lc_emoji_$index" to InlineTextContent(
+                placeholder = Placeholder(
+                    width = 18.sp,
+                    height = 18.sp,
+                    placeholderVerticalAlign = PlaceholderVerticalAlign.Center,
+                )
+            ) {
+                AsyncImage(
+                    model = part.imageUrl,
+                    contentDescription = part.fallback.ifBlank { null },
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }.toMap()
+    }
+
+    val displayMessage = remember(message.messageParts, message.messageText, translatedText, isShowingTranslated) {
+        buildAnnotatedString {
+            if (isShowingTranslated) {
+                append(translatedText.orEmpty())
+                if (emojiParts.isNotEmpty()) {
+                    append(" ")
+                    emojiParts.forEachIndexed { index, part ->
+                        appendInlineContent("lc_emoji_$index", part.fallback.ifBlank { " " })
+                    }
+                }
+            } else if (message.messageParts.isNotEmpty()) {
+                var emojiIdx = 0
+                message.messageParts.forEach { part ->
+                    when (part) {
+                        is LiveChatPart.Text -> append(part.text)
+                        is LiveChatPart.Emoji -> {
+                            appendInlineContent("lc_emoji_${emojiIdx++}", part.fallback.ifBlank { " " })
+                        }
+                    }
+                }
+            } else {
+                append(message.messageText)
+            }
+        }
     }
 
     Surface(
@@ -2263,6 +2472,7 @@ private fun LiveChatMessageRow(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
                         text = message.authorName,
@@ -2296,10 +2506,33 @@ private fun LiveChatMessageRow(
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                         )
                     }
+
+                    Spacer(modifier = Modifier.weight(1f))
+
+                    if (hasTranslatableText && onToggleTranslate != null && translatedText.isNullOrBlank() && !isTranslating) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .clickable(onClick = onToggleTranslate)
+                                .testTag("live_chat_translate_button")
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.translate),
+                                contentDescription = stringResource(R.string.Translate),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    }
                 }
-                if (message.messageText.isNotBlank()) {
+
+                if (displayMessage.text.isNotBlank() || inlineEmojiContent.isNotEmpty()) {
                     Text(
-                        text = message.messageText,
+                        text = displayMessage,
+                        inlineContent = inlineEmojiContent,
                         style = MaterialTheme.typography.bodyMedium,
                         color = if (message.isSuperChat) {
                             MaterialTheme.colorScheme.onTertiaryContainer
@@ -2307,6 +2540,53 @@ private fun LiveChatMessageRow(
                             MaterialTheme.colorScheme.onSurface
                         },
                     )
+                }
+
+                if (isTranslating) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.padding(top = 2.dp)
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(12.dp),
+                            strokeWidth = 1.5.dp,
+                            color = primaryColor,
+                        )
+                        Text(
+                            text = stringResource(R.string.translating),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else if (!translatedText.isNullOrBlank() && onToggleTranslate != null) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClick = onToggleTranslate)
+                            .padding(vertical = 2.dp, horizontal = 2.dp)
+                            .testTag("live_chat_translation_toggle")
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.translate),
+                            contentDescription = null,
+                            tint = primaryColor,
+                            modifier = Modifier.size(13.dp),
+                        )
+                        Text(
+                            text = if (isShowingTranslated) {
+                                "${stringResource(R.string.translated)} · ${stringResource(R.string.show_original_comment)}"
+                            } else {
+                                stringResource(R.string.Translate)
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = primaryColor,
+                        )
+                    }
                 }
             }
         }

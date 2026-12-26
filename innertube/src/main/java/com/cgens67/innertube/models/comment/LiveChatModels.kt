@@ -3,11 +3,21 @@ package com.cgens67.innertube.models.comment
 import kotlinx.serialization.Serializable
 
 @Serializable
+sealed class LiveChatPart {
+    @Serializable
+    data class Text(val text: String) : LiveChatPart()
+
+    @Serializable
+    data class Emoji(val imageUrl: String, val fallback: String) : LiveChatPart()
+}
+
+@Serializable
 data class LiveChatMessage(
     val id: String,
     val authorName: String,
     val authorAvatarUrl: String? = null,
     val messageText: String,
+    val messageParts: List<LiveChatPart> = emptyList(),
     val timestampText: String? = null,
     val isAuthor: Boolean = false,
     val isModerator: Boolean = false,

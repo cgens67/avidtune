@@ -1237,12 +1237,12 @@ internal fun WaveScrubber(
         }
     }
 
-    // Smooth M3 Expressive wave baseline multiplier: expressive when playing, calm when paused/scrubbing
+    // Smoothly calm down on drag or pause while preserving the real recorded wave shape
     val amplitudeFactor by animateFloatAsState(
         targetValue = when {
-            isDragging -> 0.30f
+            isDragging -> 0.42f
             isPlaying -> 1f
-            else -> 0.16f
+            else -> 0.56f
         },
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "waveAmplitude",
@@ -1253,22 +1253,40 @@ internal fun WaveScrubber(
         label = "waveThumbScale",
     )
 
-    // Real PCM audio energy, zero-crossing density, loudness-driven speed phase & live oscilloscope trace
+    // Real decoded PCM telemetry smoothed just enough to prevent jitter while preserving true dynamics
     var liveRms by remember { mutableFloatStateOf(0f) }
     var livePeak by remember { mutableFloatStateOf(0f) }
+    var liveBass by remember { mutableFloatStateOf(0f) }
     var liveZcr by remember { mutableFloatStateOf(0f) }
-    var energyPhase by remember { mutableFloatStateOf(0f) }
-    val liveTrace = remember { FloatArray(LiveWaveformState.LIVE_WAVE_SAMPLES) }
+    var wavePhase by remember { mutableFloatStateOf(0f) }
+
     val bucketPeak = remember { FloatArray(LiveWaveformState.TRACK_BUCKETS) }
     val bucketRms = remember { FloatArray(LiveWaveformState.TRACK_BUCKETS) }
+    val bucketBass = remember { FloatArray(LiveWaveformState.TRACK_BUCKETS) }
     val bucketZcr = remember { FloatArray(LiveWaveformState.TRACK_BUCKETS) }
     val bucketFilled = remember { BooleanArray(LiveWaveformState.TRACK_BUCKETS) }
+
+    val recentRms = remember { FloatArray(LiveWaveformState.HISTORY_SIZE) }
+    val recentPeak = remember { FloatArray(LiveWaveformState.HISTORY_SIZE) }
+    val recentBass = remember { FloatArray(LiveWaveformState.HISTORY_SIZE) }
+    val yScratch = remember { FloatArray(512) }
     var frameTick by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(isPlaying, isDragging, mediaId) {
-        LiveWaveformState.snapshotTrackBuckets(mediaId, bucketPeak, bucketRms, bucketZcr, bucketFilled)
-        LiveWaveformState.copyLiveWaveTrace(liveTrace)
-        if (!isPlaying && !isDragging) return@LaunchedEffect
+        LiveWaveformState.snapshotTrackBuckets(
+            mediaId = mediaId,
+            outPeak = bucketPeak,
+            outRms = bucketRms,
+            outZcr = bucketZcr,
+            outFilled = bucketFilled,
+            outBass = bucketBass,
+        )
+        LiveWaveformState.copyRecentEnvelopes(recentRms, recentPeak, recentBass)
+        frameTick = (frameTick + 1) and 0x7FFF
+
+        if (!isPlaying && !isDragging && liveRms < 0.004f && livePeak < 0.004f && liveBass < 0.004f) {
+            return@LaunchedEffect
+        }
 
         var lastFrameNanos = 0L
         while (isActive) {
@@ -1281,17 +1299,23 @@ internal fun WaveScrubber(
 
             val targetRms = if (hasFreshPcm) LiveWaveformState.currentAmplitude else 0f
             val targetPeak = if (hasFreshPcm) LiveWaveformState.peakAmplitude else 0f
-            val targetZcr = if (hasFreshPcm) LiveWaveformState.zeroCrossingRate else 0f
+            val targetBass = if (hasFreshPcm) LiveWaveformState.currentBass else 0f
+            val targetZcr = if (hasFreshPcm) LiveWaveformState.zeroCrossingRate else liveZcr * 0.92f
 
-            // Very snappy attack for unmistakable beat/kick response, clean release
-            liveRms += (targetRms - liveRms) * (if (targetRms > liveRms) 0.72f else 0.25f)
-            livePeak += (targetPeak - livePeak) * (if (targetPeak > livePeak) 0.80f else 0.20f)
-            liveZcr += (targetZcr - liveZcr) * 0.30f
+            val rmsRate = if (targetRms > liveRms) 0.22f else 0.09f
+            val peakRate = if (targetPeak > livePeak) 0.28f else 0.10f
+            val bassRate = if (targetBass > liveBass) 0.22f else 0.09f
+            liveRms += (targetRms - liveRms) * rmsRate
+            livePeak += (targetPeak - livePeak) * peakRate
+            liveBass += (targetBass - liveBass) * bassRate
+            liveZcr += (targetZcr - liveZcr) * 0.16f
 
             if (isPlaying && !isDragging) {
-                // Loud passages noticeably accelerate the live wave phase; quiet moments drift calmly
-                val loudnessSpeed = 1.6f + liveRms.pow(1.1f) * 14.0f + livePeak * 6.5f
-                energyPhase = (energyPhase + dtSec * loudnessSpeed) % (2f * PI.toFloat() * 64f)
+                val loudness = maxOf(liveRms, livePeak * 0.85f).coerceIn(0f, 1f)
+                if (loudness > 0.015f) {
+                    val speedRadPerSec = 0.7f + loudness.pow(1.1f) * 8.2f
+                    wavePhase = (wavePhase + dtSec * speedRadPerSec) % (2f * PI.toFloat() * 128f)
+                }
             }
 
             if (isPlaying && hasFreshPcm && !isDragging) {
@@ -1301,11 +1325,26 @@ internal fun WaveScrubber(
                     rms = targetRms,
                     peak = targetPeak,
                     zcr = targetZcr,
+                    bass = targetBass,
                 )
             }
-            LiveWaveformState.copyLiveWaveTrace(liveTrace)
-            LiveWaveformState.snapshotTrackBuckets(currentMediaId, bucketPeak, bucketRms, bucketZcr, bucketFilled)
+            LiveWaveformState.snapshotTrackBuckets(
+                mediaId = currentMediaId,
+                outPeak = bucketPeak,
+                outRms = bucketRms,
+                outZcr = bucketZcr,
+                outFilled = bucketFilled,
+                outBass = bucketBass,
+            )
+            LiveWaveformState.copyRecentEnvelopes(recentRms, recentPeak, recentBass)
             frameTick = (frameTick + 1) and 0x7FFF
+
+            if (!isPlaying && !isDragging && liveRms < 0.004f && livePeak < 0.004f && liveBass < 0.004f) {
+                liveRms = 0f
+                livePeak = 0f
+                liveBass = 0f
+                break
+            }
         }
     }
 
@@ -1363,7 +1402,6 @@ internal fun WaveScrubber(
         contentAlignment = Alignment.Center,
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            // Read frameTick so Canvas invalidates cleanly with live PCM frames
             val unusedTick = frameTick
             @Suppress("UNUSED_EXPRESSION")
             unusedTick
@@ -1372,15 +1410,13 @@ internal fun WaveScrubber(
             val padX = 8.dp.toPx()
             val usableW = (size.width - padX * 2f).coerceAtLeast(1f)
             val thumbX = padX + usableW * displayProgress
-            val maxAmp = (size.height * 0.46f) * amplitudeFactor
-            val strokePx = 2.6.dp.toPx()
+            val maxAmp = (size.height * 0.34f) * amplitudeFactor
+            val strokePx = 3.2.dp.toPx()
             val trackStrokePx = 3.dp.toPx()
             val bucketCount = LiveWaveformState.TRACK_BUCKETS
-            val traceLen = LiveWaveformState.LIVE_WAVE_SAMPLES
-            val freshnessMs = (System.nanoTime() - LiveWaveformState.lastUpdateNanos) / 1_000_000L
-            val hasFreshPcm = isPlaying && freshnessMs in 0..450L
+            val twoPi = (2.0 * PI).toFloat()
 
-            // Inactive flat line on the right of the thumb
+            // Inactive flat line ahead of the thumb
             if (thumbX < size.width - padX) {
                 drawLine(
                     color = trackColor,
@@ -1391,25 +1427,28 @@ internal fun WaveScrubber(
                 )
             }
 
-            // Active sculpted waveform driven strictly by real decoded PCM audio
+            // Real decoded PCM waveform behind the thumb
             if (thumbX > padX + 1f) {
                 wavePath.reset()
                 val playedW = (thumbX - padX).coerceAtLeast(1f)
-                val stepPx = 2.8.dp.toPx()
-                val samples = (playedW / stepPx).toInt().coerceAtLeast(4)
+                val targetStepPx = 2.8.dp.toPx()
+                val samples = (playedW / targetStepPx).toInt().coerceIn(6, yScratch.size - 1)
+                val stepPx = playedW / samples.toFloat()
+                val liveTailPx = minOf(playedW, 60.dp.toPx())
+                val historyWindowFrames = 40
+                val historyLen = recentRms.size
 
-                // Live oscilloscope window length right behind the thumb (shows real-time PCM motion)
-                val liveWindowFrac = (64.dp.toPx() / playedW).coerceIn(0.18f, 0.72f)
-                val liveStartT = 1f - liveWindowFrac
+                val minWaveLenPx = 20.dp.toPx()
+                val maxWaveLenPx = 46.dp.toPx()
 
-                var prevX = padX
-                var prevY = centerY
-                for (i in 0..samples) {
+                // Integrate spectral phase backwards from thumbX so local wave density responds cleanly to real audio ZCR
+                var accumPhase = -wavePhase
+                for (i in samples downTo 0) {
                     val t = i.toFloat() / samples.toFloat()
                     val x = padX + playedW * t
+                    val distFromThumbPx = thumbX - x
                     val songFrac = (t * displayProgress).coerceIn(0f, 0.9999f)
 
-                    // 1. Frozen song-position real audio envelope (beats STAY anchored where they played!)
                     val fIdx = songFrac * (bucketCount - 1)
                     val b0 = fIdx.toInt().coerceIn(0, bucketCount - 1)
                     val b1 = (b0 + 1).coerceAtMost(bucketCount - 1)
@@ -1417,78 +1456,114 @@ internal fun WaveScrubber(
                     val has0 = bucketFilled[b0]
                     val has1 = bucketFilled[b1]
 
-                    val yHistoryOffset: Float = if (has0 || has1) {
-                        val peakVal = when {
-                            has0 && has1 -> bucketPeak[b0] + (bucketPeak[b1] - bucketPeak[b0]) * bFrac
-                            has0 -> bucketPeak[b0]
-                            else -> bucketPeak[b1]
-                        }
-                        val rmsVal = when {
-                            has0 && has1 -> bucketRms[b0] + (bucketRms[b1] - bucketRms[b0]) * bFrac
-                            has0 -> bucketRms[b0]
-                            else -> bucketRms[b1]
-                        }
-                        val zcrVal = when {
-                            has0 && has1 -> bucketZcr[b0] + (bucketZcr[b1] - bucketZcr[b0]) * bFrac
-                            has0 -> bucketZcr[b0]
-                            else -> bucketZcr[b1]
-                        }
-                        // Blend RMS body + real peak transients for authentic dynamic peaks
-                        val amp = (rmsVal * 0.48f + peakVal * 0.62f).coerceIn(0f, 1.05f)
-                        // Position-anchored alternating wave carrier modulated by actual frequency density (ZCR)
-                        // (Does NOT slide like a fake treadmill sine wave!)
-                        val carrier = sin(songFrac * (58f + zcrVal * 34f) * PI.toFloat())
-                        val harmonic = 0.32f * cos(songFrac * (112f + zcrVal * 48f) * PI.toFloat())
-                        (carrier + harmonic) * 0.78f * amp * maxAmp
+                    val recordedRms = when {
+                        has0 && has1 -> bucketRms[b0] + (bucketRms[b1] - bucketRms[b0]) * bFrac
+                        has0 -> bucketRms[b0]
+                        has1 -> bucketRms[b1]
+                        else -> 0f
+                    }
+                    val recordedPeak = when {
+                        has0 && has1 -> bucketPeak[b0] + (bucketPeak[b1] - bucketPeak[b0]) * bFrac
+                        has0 -> bucketPeak[b0]
+                        has1 -> bucketPeak[b1]
+                        else -> 0f
+                    }
+                    val recordedBass = when {
+                        has0 && has1 -> bucketBass[b0] + (bucketBass[b1] - bucketBass[b0]) * bFrac
+                        has0 -> bucketBass[b0]
+                        has1 -> bucketBass[b1]
+                        else -> 0f
+                    }
+                    val recordedZcr = when {
+                        has0 && has1 -> bucketZcr[b0] + (bucketZcr[b1] - bucketZcr[b0]) * bFrac
+                        has0 -> bucketZcr[b0]
+                        has1 -> bucketZcr[b1]
+                        else -> liveZcr
+                    }
+
+                    val hasRecorded = has0 || has1
+                    val rawRecorded = if (hasRecorded) {
+                        (recordedRms * 0.56f + recordedPeak * 0.28f + recordedBass * 0.16f).coerceIn(0f, 1f)
                     } else {
-                        // Unrecorded skipped-ahead segment stays honestly flat
+                        0f
+                    }
+                    // True dynamic scaling with zero artificial baseline: silence stays flat, drops hit 100%
+                    val recordedEnergy = if (rawRecorded < 0.015f) 0f else rawRecorded.pow(0.84f)
+
+                    // Near the playhead, blend in the real rolling recent PCM ring buffer so live beats ripple out cleanly
+                    val liveBlend = if (distFromThumbPx < liveTailPx && liveTailPx > 1f) {
+                        val u = (1f - distFromThumbPx / liveTailPx).coerceIn(0f, 1f)
+                        u * u * (3f - 2f * u)
+                    } else {
                         0f
                     }
 
-                    // 2. Real-time decoded signed PCM oscilloscope trace right behind the thumb,
-                    //    with loudness-driven horizontal wave speed so drops visibly surge faster
-                    val yOffset = if (hasFreshPcm && !isDragging && t >= liveStartT) {
-                        val u = ((t - liveStartT) / liveWindowFrac).coerceIn(0f, 1f)
-                        val tracePos = u * (traceLen - 1)
-                        val t0 = tracePos.toInt().coerceIn(0, traceLen - 1)
-                        val t1 = (t0 + 1).coerceAtMost(traceLen - 1)
-                        val rawSample = liveTrace[t0] + (liveTrace[t1] - liveTrace[t0]) * (tracePos - t0)
-                        // Scale live trace with actual transient energy & blend loudness-accelerated ripple
-                        val liveEnergy = maxOf(liveRms, livePeak)
-                        val liveScale = (0.42f + 0.65f * liveEnergy).coerceIn(0.15f, 1.15f)
-                        val speedRipple = sin(u * (10f + liveZcr * 10f) - energyPhase) * liveEnergy * 0.38f
-                        val yLive = (rawSample * liveScale + speedRipple) * maxAmp
-                        // Smooth crossfade from anchored history into live oscilloscope trace, tapering into thumb
-                        val blendIn = sin(u * (PI / 2.0)).toFloat()
-                        val taperThumb = sin((1f - u) * (PI / 2.0)).toFloat().pow(0.42f)
-                        val mixed = yHistoryOffset * (1f - blendIn * 0.85f) + yLive * (blendIn * 0.85f)
-                        mixed * (0.28f + 0.72f * taperThumb)
+                    val finalEnergy: Float
+                    val localBass: Float
+                    val localZcr: Float
+                    if (liveBlend > 0f && historyLen >= historyWindowFrames) {
+                        val distFrac = (distFromThumbPx / liveTailPx).coerceIn(0f, 1f)
+                        val histPos = ((historyLen - 1) - distFrac * (historyWindowFrames - 1))
+                            .coerceIn(0f, (historyLen - 1).toFloat())
+                        val h0 = histPos.toInt()
+                        val h1 = (h0 + 1).coerceAtMost(historyLen - 1)
+                        val hFrac = histPos - h0
+                        val hRms = recentRms[h0] + (recentRms[h1] - recentRms[h0]) * hFrac
+                        val hPeak = recentPeak[h0] + (recentPeak[h1] - recentPeak[h0]) * hFrac
+                        val hBass = recentBass[h0] + (recentBass[h1] - recentBass[h0]) * hFrac
+                        val rawLive = (hRms * 0.55f + hPeak * 0.28f + hBass * 0.17f).coerceIn(0f, 1f)
+                        val liveScaled = if (rawLive < 0.015f) 0f else rawLive.pow(0.84f)
+
+                        finalEnergy = recordedEnergy * (1f - liveBlend) + liveScaled * liveBlend
+                        localBass = recordedBass * (1f - liveBlend) + hBass * liveBlend
+                        localZcr = recordedZcr * (1f - liveBlend) + liveZcr * liveBlend
                     } else {
-                        yHistoryOffset
+                        finalEnergy = recordedEnergy
+                        localBass = recordedBass
+                        localZcr = recordedZcr
                     }
 
-                    // Subtle start/end taper so line merges organically into start cap and thumb
-                    val endTaper = if (t < 0.04f) t / 0.04f else 1f
-                    val y = (centerY + yOffset * endTaper).coerceIn(strokePx, size.height - strokePx)
-
-                    if (i == 0) {
-                        wavePath.moveTo(x, y)
-                    } else {
-                        val midX = (prevX + x) * 0.5f
-                        val midY = (prevY + y) * 0.5f
-                        wavePath.quadraticTo(prevX, prevY, midX, midY)
+                    val localWaveLenPx = (maxWaveLenPx - localZcr * (maxWaveLenPx - minWaveLenPx))
+                        .coerceIn(minWaveLenPx, maxWaveLenPx)
+                    if (i < samples) {
+                        accumPhase += (stepPx / localWaveLenPx) * twoPi
                     }
+
+                    val primary = sin(accumPhase)
+                    val bassSwell = 0.24f * localBass * sin(accumPhase * 0.5f + 0.4f)
+                    val waveValue = (primary + bassSwell) / (1f + 0.24f * localBass)
+
+                    val startTaper = (t / 0.05f).coerceIn(0f, 1f)
+                    val endTaper = ((1f - t) / 0.05f).coerceIn(0f, 1f)
+                    val smoothCap = sin(minOf(startTaper, endTaper) * (PI / 2.0)).toFloat()
+
+                    val yOffset = waveValue * maxAmp * finalEnergy * smoothCap
+                    yScratch[i] = (centerY + yOffset).coerceIn(strokePx, size.height - strokePx)
+                }
+
+                var prevX = padX
+                var prevY = yScratch[0]
+                wavePath.moveTo(prevX, prevY)
+                for (i in 1..samples) {
+                    val t = i.toFloat() / samples.toFloat()
+                    val x = padX + playedW * t
+                    val y = yScratch[i]
+                    val midX = (prevX + x) * 0.5f
+                    val midY = (prevY + y) * 0.5f
+                    wavePath.quadraticTo(prevX, prevY, midX, midY)
                     prevX = x
                     prevY = y
                 }
                 wavePath.lineTo(thumbX, centerY)
 
-                // Soft dynamic glow reacting directly to live PCM loudness
-                drawPath(
-                    path = wavePath,
-                    color = activeColor.copy(alpha = (0.08f + 0.24f * livePeak).coerceIn(0f, 0.34f)),
-                    style = Stroke(width = strokePx * 2.5f, cap = StrokeCap.Round, join = StrokeJoin.Round),
-                )
+                // Soft ambient glow lifting strictly with real live loudness
+                if (liveRms > 0.02f) {
+                    drawPath(
+                        path = wavePath,
+                        color = activeColor.copy(alpha = (0.22f * liveRms).coerceIn(0f, 0.24f)),
+                        style = Stroke(width = strokePx * 2.4f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                    )
+                }
                 drawPath(
                     path = wavePath,
                     color = activeColor,
@@ -1496,14 +1571,16 @@ internal fun WaveScrubber(
                 )
             }
 
-            // Thumb dot pulsing crisply with real audio transients
-            val liveThumbPulse = if (hasFreshPcm && !isDragging) 1f + livePeak * 0.24f else 1f
+            // Thumb dot with gentle real beat pulse
+            val liveThumbPulse = if (isPlaying && !isDragging) 1f + liveRms * 0.08f else 1f
             val thumbRadius = 6.5.dp.toPx() * thumbScale * liveThumbPulse
-            drawCircle(
-                color = thumbColor.copy(alpha = (0.14f + 0.28f * livePeak).coerceIn(0.14f, 0.42f)),
-                radius = thumbRadius * 1.65f,
-                center = Offset(thumbX, centerY),
-            )
+            if (livePeak > 0.02f) {
+                drawCircle(
+                    color = thumbColor.copy(alpha = (0.28f * livePeak).coerceIn(0f, 0.30f)),
+                    radius = thumbRadius * 1.6f,
+                    center = Offset(thumbX, centerY),
+                )
+            }
             drawCircle(
                 color = thumbColor,
                 radius = thumbRadius,

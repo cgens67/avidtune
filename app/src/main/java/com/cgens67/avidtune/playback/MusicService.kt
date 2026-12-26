@@ -2433,6 +2433,25 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             MusicWidget.updateAllWidgets(this)
         }
 
+        if (events.containsAny(
+                Player.EVENT_PLAYBACK_STATE_CHANGED,
+                Player.EVENT_MEDIA_ITEM_TRANSITION,
+                Player.EVENT_IS_PLAYING_CHANGED,
+                Player.EVENT_POSITION_DISCONTINUITY,
+                Player.EVENT_PLAYBACK_PARAMETERS_CHANGED,
+                Player.EVENT_TIMELINE_CHANGED,
+            ) && this.player === player
+        ) {
+            val durMs = player.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: 0L
+            LiveWaveformState.updatePlaybackClock(
+                mediaId = player.currentMediaItem?.mediaId,
+                positionMs = player.currentPosition,
+                durationMs = durMs,
+                speed = player.playbackParameters.speed,
+                isPlaying = player.isPlaying,
+            )
+        }
+
         if (events.containsAny(Player.EVENT_IS_PLAYING_CHANGED)) {
             isPlayerPlayingFlow.value = player.isPlaying
             updateWakeModeForCurrentTrack()

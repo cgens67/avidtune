@@ -74,6 +74,7 @@ import com.cgens67.innertube.models.comment.CommentRenderer
 import com.cgens67.innertube.models.comment.CommentResponse
 import com.cgens67.innertube.models.comment.CommentThreadRenderer
 import com.cgens67.innertube.models.comment.LiveChatMessage
+import com.cgens67.innertube.models.comment.LiveChatPart
 import com.cgens67.innertube.models.comment.LiveChatResult
 import com.cgens67.innertube.pages.SearchSuggestionPage
 import com.cgens67.innertube.pages.SearchSummary
@@ -2169,25 +2170,32 @@ object YouTube {
 
         val id = renderer["id"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: return null
         val authorName = extractLiveChatText(renderer["authorName"]).ifBlank { "User" }
-        val authorAvatarUrl = ((renderer["authorPhoto"] as? JsonObject)?.get("thumbnails") as? JsonArray)
+        val rawAvatarUrl = ((renderer["authorPhoto"] as? JsonObject)?.get("thumbnails") as? JsonArray)
             ?.lastOrNull()
             ?.let { it as? JsonObject }
             ?.get("url")?.jsonPrimitive?.contentOrNull
+        val authorAvatarUrl = normalizeYouTubeAssetUrl(rawAvatarUrl)
 
-        val messageText = when {
-            paidRenderer != null -> extractLiveChatText(paidRenderer["message"])
+        val (messageText, messageParts) = when {
+            paidRenderer != null -> parseLiveChatMessageParts(paidRenderer["message"])
             memberRenderer != null -> {
-                val subtext = extractLiveChatText(memberRenderer["headerSubtext"])
-                val body = extractLiveChatText(memberRenderer["message"])
-                listOf(subtext, body).filter { it.isNotBlank() }.joinToString(" · ")
+                val (subText, subParts) = parseLiveChatMessageParts(memberRenderer["headerSubtext"])
+                val (bodyText, bodyParts) = parseLiveChatMessageParts(memberRenderer["message"])
+                val combinedText = listOf(subText, bodyText).filter { it.isNotBlank() }.joinToString(" · ")
+                val combinedParts = buildList {
+                    if (subParts.isNotEmpty()) addAll(subParts)
+                    if (subParts.isNotEmpty() && bodyParts.isNotEmpty()) add(LiveChatPart.Text(" · "))
+                    if (bodyParts.isNotEmpty()) addAll(bodyParts)
+                }
+                combinedText to combinedParts
             }
-            else -> extractLiveChatText(renderer["message"])
+            else -> parseLiveChatMessageParts(renderer["message"])
         }
         val superChatAmount = paidRenderer?.get("purchaseAmountText")
             ?.let { extractLiveChatText(it) }
             ?.takeIf { it.isNotBlank() }
 
-        if (messageText.isBlank() && superChatAmount.isNullOrBlank()) return null
+        if (messageText.isBlank() && messageParts.isEmpty() && superChatAmount.isNullOrBlank()) return null
 
         val timestampText = extractLiveChatText(renderer["timestampText"]).takeIf { it.isNotBlank() }
 
@@ -2210,6 +2218,7 @@ object YouTube {
             authorName = authorName,
             authorAvatarUrl = authorAvatarUrl,
             messageText = messageText,
+            messageParts = messageParts,
             timestampText = timestampText,
             isAuthor = isAuthor,
             isModerator = isModerator,
@@ -2219,25 +2228,76 @@ object YouTube {
         )
     }
 
-    private fun extractLiveChatText(element: JsonElement?): String {
-        val obj = element as? JsonObject ?: return ""
-        obj["simpleText"]?.jsonPrimitive?.contentOrNull?.let { return it }
-        val runs = obj["runs"] as? JsonArray ?: return ""
-        return buildString {
-            for (runEl in runs) {
-                val runObj = runEl as? JsonObject ?: continue
-                val text = runObj["text"]?.jsonPrimitive?.contentOrNull
-                if (!text.isNullOrEmpty()) {
-                    append(text)
-                } else {
-                    val emojiObj = runObj["emoji"] as? JsonObject
-                    val shortcut = (emojiObj?.get("shortcuts") as? JsonArray)
-                        ?.firstOrNull()?.jsonPrimitive?.contentOrNull
-                        ?: emojiObj?.get("emojiId")?.jsonPrimitive?.contentOrNull
-                    if (!shortcut.isNullOrEmpty()) append(shortcut)
+    private fun normalizeYouTubeAssetUrl(raw: String?): String? {
+        val trimmed = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        return if (trimmed.startsWith("//")) "https:$trimmed" else trimmed
+    }
+
+    private val ASCII_EMOJI_ID_REGEX = Regex("""^[A-Za-z0-9_:\-/]+$""")
+
+    private fun parseLiveChatMessageParts(element: JsonElement?): Pair<String, List<LiveChatPart>> {
+        val obj = element as? JsonObject ?: return "" to emptyList()
+        obj["simpleText"]?.jsonPrimitive?.contentOrNull?.let { simple ->
+            return simple to if (simple.isNotEmpty()) listOf(LiveChatPart.Text(simple)) else emptyList()
+        }
+        val runs = obj["runs"] as? JsonArray ?: return "" to emptyList()
+        val parts = mutableListOf<LiveChatPart>()
+        val textBuilder = StringBuilder()
+        val pendingText = StringBuilder()
+
+        fun flushText() {
+            if (pendingText.isNotEmpty()) {
+                parts.add(LiveChatPart.Text(pendingText.toString()))
+                pendingText.clear()
+            }
+        }
+
+        for (runEl in runs) {
+            val runObj = runEl as? JsonObject ?: continue
+            val text = runObj["text"]?.jsonPrimitive?.contentOrNull
+            if (!text.isNullOrEmpty()) {
+                pendingText.append(text)
+                textBuilder.append(text)
+            } else {
+                val emojiObj = runObj["emoji"] as? JsonObject ?: continue
+                val isCustom = emojiObj["isCustomEmoji"]?.jsonPrimitive?.contentOrNull == "true"
+                val emojiId = emojiObj["emojiId"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                val shortcut = (emojiObj["shortcuts"] as? JsonArray)
+                    ?.firstOrNull()?.jsonPrimitive?.contentOrNull
+                    .orEmpty()
+                val imageUrl = normalizeYouTubeAssetUrl(
+                    ((emojiObj["image"] as? JsonObject)?.get("thumbnails") as? JsonArray)
+                        ?.lastOrNull()
+                        ?.let { it as? JsonObject }
+                        ?.get("url")?.jsonPrimitive?.contentOrNull
+                )
+
+                val isUnicodeEmoji = !isCustom && emojiId.isNotBlank() && !ASCII_EMOJI_ID_REGEX.matches(emojiId)
+                when {
+                    isUnicodeEmoji -> {
+                        pendingText.append(emojiId)
+                        textBuilder.append(emojiId)
+                    }
+                    imageUrl != null -> {
+                        flushText()
+                        parts.add(LiveChatPart.Emoji(imageUrl = imageUrl, fallback = shortcut.ifBlank { emojiId }))
+                        if (shortcut.isNotBlank()) {
+                            textBuilder.append(shortcut)
+                        }
+                    }
+                    shortcut.isNotBlank() -> {
+                        pendingText.append(shortcut)
+                        textBuilder.append(shortcut)
+                    }
                 }
             }
-        }.trim()
+        }
+        flushText()
+        return textBuilder.toString().trim() to parts
+    }
+
+    private fun extractLiveChatText(element: JsonElement?): String {
+        return parseLiveChatMessageParts(element).first
     }
 }
 
