@@ -2505,8 +2505,8 @@ fun UpdateDownloadDialog(
     var downloadProgress by remember { mutableStateOf(0f) }
     var downloadStatus by remember { mutableStateOf(DownloadStatus.NOT_STARTED) }
     var downloadedApkUri by remember { mutableStateOf<Uri?>(null) }
-    var previewMediaUrl by remember(latestVersion) { mutableStateOf<String?>(null) }
-    var previewDescription by remember(latestVersion) { mutableStateOf<String?>(null) }
+    var changelogData by remember(latestVersion) { mutableStateOf<CachedChangelogData?>(null) }
+    var isLoadingChangelog by remember(latestVersion) { mutableStateOf(true) }
     val downloadScope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(
         skipPartiallyExpanded = true,
@@ -2514,9 +2514,9 @@ fun UpdateDownloadDialog(
     )
 
     LaunchedEffect(latestVersion) {
-        val (mediaUrl, description) = fetchReleasePreviewMedia(context, latestVersion)
-        previewMediaUrl = mediaUrl
-        previewDescription = description
+        isLoadingChangelog = true
+        changelogData = fetchReleaseChangelog(context, latestVersion)
+        isLoadingChangelog = false
     }
 
     val installPermissionLauncher = rememberLauncherForActivityResult(
@@ -2610,14 +2610,31 @@ fun UpdateDownloadDialog(
             Spacer(modifier = Modifier.height(20.dp))
 
             Text(
-                text = if (isBeta) stringResource(R.string.update_beta_version, latestVersion) else stringResource(R.string.update_version, latestVersion),
+                text = stringResource(
+                    if (isBeta) R.string.new_beta_version_available else R.string.new_stable_version_available
+                ),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Surface(
+                shape = CircleShape,
+                color = iconBg,
+            ) {
+                Text(
+                    text = latestVersion,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = iconOnBg,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
+                )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
 
             AnimatedContent(
                 targetState = downloadStatus,
@@ -2629,41 +2646,129 @@ fun UpdateDownloadDialog(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     when (status) {
                         DownloadStatus.NOT_STARTED -> {
-                            Text(
-                                text = if (isBeta) stringResource(R.string.download_beta_update_prompt) else stringResource(R.string.download_update_prompt),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(horizontal = 16.dp)
-                            )
-                            val media = previewMediaUrl
-                            val desc = previewDescription
-                            if (!media.isNullOrBlank() || !desc.isNullOrBlank()) {
-                                Spacer(modifier = Modifier.height(16.dp))
-                                Surface(
-                                    shape = RoundedCornerShape(22.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainer,
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Column(modifier = Modifier.fillMaxWidth()) {
-                                        if (!media.isNullOrBlank()) {
-                                            ChangelogMediaPreview(
-                                                mediaUrl = media,
-                                                modifier = Modifier.fillMaxWidth(),
-                                                maxHeight = 220.dp,
-                                            )
-                                        }
-                                        if (!desc.isNullOrBlank()) {
-                                            Text(
-                                                text = desc,
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 4,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.padding(14.dp),
-                                            )
+                            val data = changelogData
+                            val media = data?.image
+                            val desc = data?.description
+                            val warning = data?.warning
+                            val sections = data?.sections.orEmpty()
+                            val hasChangelog = !media.isNullOrBlank() ||
+                                !desc.isNullOrBlank() ||
+                                !warning.isNullOrBlank() ||
+                                sections.isNotEmpty()
+
+                            when {
+                                isLoadingChangelog -> {
+                                    Row(
+                                        modifier = Modifier.padding(vertical = 18.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    ) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(20.dp),
+                                            strokeWidth = 2.5.dp,
+                                            color = iconTint,
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.loading_changelog),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+
+                                hasChangelog -> {
+                                    Surface(
+                                        shape = RoundedCornerShape(22.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainer,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                                        ) {
+                                            if (!media.isNullOrBlank()) {
+                                                ChangelogMediaPreview(
+                                                    mediaUrl = media,
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    maxHeight = 220.dp,
+                                                )
+                                            }
+                                            Column(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(
+                                                        start = 16.dp,
+                                                        end = 16.dp,
+                                                        top = if (!media.isNullOrBlank()) 2.dp else 16.dp,
+                                                        bottom = 16.dp,
+                                                    ),
+                                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                                            ) {
+                                                if (!desc.isNullOrBlank()) {
+                                                    Text(
+                                                        text = desc,
+                                                        style = MaterialTheme.typography.bodyMedium,
+                                                        color = MaterialTheme.colorScheme.onSurface,
+                                                    )
+                                                }
+                                                if (!warning.isNullOrBlank()) {
+                                                    Surface(
+                                                        shape = RoundedCornerShape(14.dp),
+                                                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                    ) {
+                                                        Text(
+                                                            text = warning,
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = MaterialTheme.colorScheme.onErrorContainer,
+                                                            modifier = Modifier.padding(12.dp),
+                                                        )
+                                                    }
+                                                }
+                                                sections.forEach { section ->
+                                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                        if (section.title.isNotBlank()) {
+                                                            Text(
+                                                                text = section.title,
+                                                                style = MaterialTheme.typography.titleSmall,
+                                                                fontWeight = FontWeight.Bold,
+                                                                color = MaterialTheme.colorScheme.onSurface,
+                                                            )
+                                                        }
+                                                        section.items.forEach { item ->
+                                                            Row(
+                                                                verticalAlignment = Alignment.Top,
+                                                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                                            ) {
+                                                                Box(
+                                                                    modifier = Modifier
+                                                                        .padding(top = 7.dp)
+                                                                        .size(6.dp)
+                                                                        .background(iconTint, CircleShape)
+                                                                )
+                                                                Text(
+                                                                    text = item.trim(),
+                                                                    style = MaterialTheme.typography.bodyMedium,
+                                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                    modifier = Modifier.weight(1f),
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
+                                }
+
+                                else -> {
+                                    Text(
+                                        text = if (isBeta) stringResource(R.string.download_beta_update_prompt) else stringResource(R.string.download_update_prompt),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.padding(horizontal = 16.dp)
+                                    )
                                 }
                             }
                             Spacer(modifier = Modifier.height(24.dp))

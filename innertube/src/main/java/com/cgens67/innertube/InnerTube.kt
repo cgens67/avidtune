@@ -1,11 +1,15 @@
 package com.cgens67.innertube
 
 import com.cgens67.innertube.models.MediaInfo
+import com.cgens67.innertube.models.ORIGIN_YOUTUBE
+import com.cgens67.innertube.models.REFERER_YOUTUBE
 import com.cgens67.innertube.models.ReturnYouTubeDislikeResponse
 import com.cgens67.innertube.models.YouTubeLocale
 import com.cgens67.innertube.models.body.CreateCommentBody
 import com.cgens67.innertube.models.body.CreateCommentReplyBody
+import com.cgens67.innertube.models.body.GetLiveChatBody
 import com.cgens67.innertube.models.body.PerformCommentActionBody
+import com.cgens67.innertube.models.body.SendLiveChatMessageBody
 import com.cgens67.innertube.models.body.toCommentContext
 import com.cgens67.innertube.models.response.NextResponse
 import com.cgens67.innertube.utils.parseCookieString
@@ -513,6 +517,73 @@ class InnerTube(
                 PerformCommentActionBody(
                     context = client.toCommentContext(locale, visitorData, dataSyncId),
                     actions = listOf(action),
+                )
+            )
+        }
+    }
+
+    private fun HttpRequestBuilder.ytWebLiveChatHeaders(
+        setLogin: Boolean = false,
+    ) {
+        val client = YouTubeClient.WEB
+        contentType(ContentType.Application.Json)
+        headers {
+            append("X-Goog-Api-Format-Version", "1")
+            append("X-YouTube-Client-Name", client.clientId)
+            append("X-YouTube-Client-Version", client.clientVersion)
+            append("X-Origin", YouTubeClient.ORIGIN_YOUTUBE)
+            append("Origin", YouTubeClient.ORIGIN_YOUTUBE)
+            append("Referer", YouTubeClient.REFERER_YOUTUBE)
+            visitorData?.let { append("X-Goog-Visitor-Id", it) }
+            val activeCookie = cookie
+            if (setLogin && client.loginSupported && !activeCookie.isNullOrBlank()) {
+                append("cookie", activeCookie)
+                if (authUser.isNotBlank()) {
+                    append("X-Goog-AuthUser", authUser)
+                }
+                val cookieMap = parseCookieString(activeCookie)
+                val sapisid = cookieMap["SAPISID"] ?: cookieMap["__Secure-3PAPISID"] ?: cookieMap["__Secure-1PAPISID"]
+                if (sapisid != null) {
+                    val currentTime = System.currentTimeMillis() / 1000
+                    val sapisidHash = sha1("$currentTime $sapisid ${YouTubeClient.ORIGIN_YOUTUBE}")
+                    append("Authorization", "SAPISIDHASH ${currentTime}_$sapisidHash")
+                }
+            }
+        }
+        userAgent(client.userAgent)
+        parameter("prettyPrint", false)
+    }
+
+    suspend fun getLiveChat(
+        continuation: String,
+        setLogin: Boolean = !cookie.isNullOrBlank(),
+    ) = withRetry {
+        httpClient.post("https://www.youtube.com/youtubei/v1/live_chat/get_live_chat") {
+            ytWebLiveChatHeaders(setLogin = setLogin)
+            setBody(
+                GetLiveChatBody(
+                    context = YouTubeClient.WEB.toCommentContext(locale, visitorData, dataSyncId),
+                    continuation = continuation,
+                )
+            )
+        }
+    }
+
+    suspend fun sendLiveChatMessage(
+        params: String,
+        message: String,
+        clientMessageId: String,
+    ) = withRetry {
+        httpClient.post("https://www.youtube.com/youtubei/v1/live_chat/send_message") {
+            ytWebLiveChatHeaders(setLogin = true)
+            setBody(
+                SendLiveChatMessageBody(
+                    context = YouTubeClient.WEB.toCommentContext(locale, visitorData, dataSyncId),
+                    params = params,
+                    clientMessageId = clientMessageId,
+                    richMessage = SendLiveChatMessageBody.RichMessage(
+                        textSegments = listOf(SendLiveChatMessageBody.TextSegment(text = message))
+                    ),
                 )
             )
         }

@@ -314,6 +314,7 @@ fun ColumnScope.PlayerMenu(
     if (showCommentsSheet) {
         CommentSheet(
             videoId = mediaMetadata.id,
+            isLive = isLiveStream,
             onDismiss = { showCommentsSheet = false },
             onNavigateToLogin = {
                 playerBottomSheetState.collapseSoft()
@@ -1081,7 +1082,7 @@ fun ColumnScope.PlayerMenu(
                     if (!com.cgens67.avidtune.local.isLocalMediaId(mediaMetadata.id)) {
                         add(
                             MenuItemData(
-                                title = { Text(text = stringResource(R.string.comments)) },
+                                title = { Text(text = stringResource(if (isLiveStream) R.string.live_chat else R.string.comments)) },
                                 icon = {
                                     Icon(
                                         painter = painterResource(R.drawable.chat_msg),

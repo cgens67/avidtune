@@ -63,3 +63,28 @@ data class PerformCommentActionBody(
     val context: CommentContext,
     val actions: List<String>,
 )
+
+@Serializable
+data class GetLiveChatBody(
+    val context: CommentContext,
+    val continuation: String,
+)
+
+@Serializable
+data class SendLiveChatMessageBody(
+    val context: CommentContext,
+    val params: String,
+    val clientMessageId: String,
+    val richMessage: RichMessage,
+) {
+    @Serializable
+    data class RichMessage(
+        val textSegments: List<TextSegment>,
+    )
+
+    @Serializable
+    data class TextSegment(
+        val text: String,
+    )
+}
+

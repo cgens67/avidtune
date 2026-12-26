@@ -73,6 +73,8 @@ import com.cgens67.innertube.models.Thumbnails
 import com.cgens67.innertube.models.comment.CommentRenderer
 import com.cgens67.innertube.models.comment.CommentResponse
 import com.cgens67.innertube.models.comment.CommentThreadRenderer
+import com.cgens67.innertube.models.comment.LiveChatMessage
+import com.cgens67.innertube.models.comment.LiveChatResult
 import com.cgens67.innertube.pages.SearchSuggestionPage
 import com.cgens67.innertube.pages.SearchSummary
 import com.cgens67.innertube.pages.SearchSummaryPage
@@ -2024,6 +2026,219 @@ object YouTube {
         """(songs?|tracks?|episodes?|首|曲|集|곡)""",
         RegexOption.IGNORE_CASE
     )
+
+    suspend fun liveChat(videoId: String): Result<LiveChatResult> = runCatching {
+        val nextResponse = innerTube.next(WEB, videoId, null, null, null, null, null)
+        val rawText = nextResponse.bodyAsText()
+        val root = commentJson.parseToJsonElement(rawText) as? JsonObject
+            ?: throw Exception("Invalid watch-next response for live chat")
+
+        val liveChatRenderer = root["contents"]
+            ?.let { it as? JsonObject }?.get("twoColumnWatchNextResults")
+            ?.let { it as? JsonObject }?.get("conversationBar")
+            ?.let { it as? JsonObject }?.get("liveChatRenderer")
+            ?.let { it as? JsonObject }
+
+        val initialToken = liveChatRenderer?.get("continuations")
+            ?.let { it as? JsonArray }
+            ?.firstNotNullOfOrNull { item ->
+                val obj = item as? JsonObject ?: return@firstNotNullOfOrNull null
+                (obj["reloadContinuationData"] as? JsonObject)?.get("continuation")?.jsonPrimitive?.contentOrNull
+                    ?: (obj["invalidationContinuationData"] as? JsonObject)?.get("continuation")?.jsonPrimitive?.contentOrNull
+                    ?: (obj["timedContinuationData"] as? JsonObject)?.get("continuation")?.jsonPrimitive?.contentOrNull
+            }
+            ?: findLiveChatContinuationRecursive(root)
+            ?: throw Exception("No live chat continuation token found for videoId=$videoId")
+
+        liveChatContinuation(initialToken).getOrThrow()
+    }
+
+    suspend fun liveChatContinuation(continuationToken: String): Result<LiveChatResult> = runCatching {
+        val httpResponse = innerTube.getLiveChat(continuationToken)
+        if (!httpResponse.status.isSuccess()) {
+            throw Exception("Live chat request failed (${httpResponse.status.value})")
+        }
+        val rawText = httpResponse.bodyAsText()
+        val root = commentJson.parseToJsonElement(rawText) as? JsonObject
+            ?: return@runCatching LiveChatResult()
+
+        val liveChatCont = root["continuationContents"]
+            ?.let { it as? JsonObject }?.get("liveChatContinuation")
+            ?.let { it as? JsonObject }
+            ?: return@runCatching LiveChatResult(isChatEnded = true)
+
+        val messages = (liveChatCont["actions"] as? JsonArray)
+            .orEmpty()
+            .mapNotNull { action -> parseLiveChatAction(action as? JsonObject) }
+
+        val contData = extractNextLiveChatContinuation(liveChatCont["continuations"] as? JsonArray)
+        val sendParams = extractLiveChatSendParams(liveChatCont["actionPanel"] as? JsonObject)
+
+        LiveChatResult(
+            messages = messages,
+            continuationToken = contData.first,
+            pollTimeoutMs = contData.second,
+            sendMessageParams = sendParams,
+            isChatEnded = contData.first.isNullOrBlank(),
+        )
+    }
+
+    suspend fun sendLiveChatMessage(
+        params: String,
+        message: String,
+    ): Result<LiveChatMessage?> = runCatching {
+        val clientMessageId = "lc_${System.currentTimeMillis()}_${(1000..9999).random()}"
+        val httpResponse = innerTube.sendLiveChatMessage(
+            params = params,
+            message = message,
+            clientMessageId = clientMessageId,
+        )
+        if (!httpResponse.status.isSuccess()) {
+            throw Exception("Failed to send live chat message (${httpResponse.status.value})")
+        }
+        val rawText = httpResponse.bodyAsText()
+        val root = commentJson.parseToJsonElement(rawText) as? JsonObject ?: return@runCatching null
+        (root["actions"] as? JsonArray)
+            .orEmpty()
+            .firstNotNullOfOrNull { action -> parseLiveChatAction(action as? JsonObject) }
+    }
+
+    private fun findLiveChatContinuationRecursive(element: JsonElement?): String? {
+        when (element) {
+            is JsonObject -> {
+                (element["liveChatRenderer"] as? JsonObject)?.let { renderer ->
+                    val token = (renderer["continuations"] as? JsonArray)
+                        ?.firstNotNullOfOrNull { item ->
+                            val obj = item as? JsonObject ?: return@firstNotNullOfOrNull null
+                            (obj["reloadContinuationData"] as? JsonObject)?.get("continuation")?.jsonPrimitive?.contentOrNull
+                                ?: (obj["timedContinuationData"] as? JsonObject)?.get("continuation")?.jsonPrimitive?.contentOrNull
+                        }
+                    if (!token.isNullOrBlank()) return token
+                }
+                for ((_, value) in element) {
+                    val found = findLiveChatContinuationRecursive(value)
+                    if (!found.isNullOrBlank()) return found
+                }
+            }
+            is JsonArray -> {
+                for (item in element) {
+                    val found = findLiveChatContinuationRecursive(item)
+                    if (!found.isNullOrBlank()) return found
+                }
+            }
+            else -> Unit
+        }
+        return null
+    }
+
+    private fun extractNextLiveChatContinuation(continuations: JsonArray?): Pair<String?, Long> {
+        val entries = continuations.orEmpty()
+        for (entry in entries) {
+            val obj = entry as? JsonObject ?: continue
+            val data = (obj["invalidationContinuationData"] as? JsonObject)
+                ?: (obj["timedContinuationData"] as? JsonObject)
+                ?: (obj["reloadContinuationData"] as? JsonObject)
+                ?: (obj["liveChatReplayContinuationData"] as? JsonObject)
+                ?: continue
+            val token = data["continuation"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+            val timeoutMs = data["timeoutMs"]?.jsonPrimitive?.intOrNull?.toLong() ?: 3_000L
+            if (token != null) {
+                return token to timeoutMs.coerceIn(1_500L, 15_000L)
+            }
+        }
+        return null to 3_000L
+    }
+
+    private fun extractLiveChatSendParams(actionPanel: JsonObject?): String? {
+        val sendButton = (actionPanel?.get("liveChatMessageInputRenderer") as? JsonObject)
+            ?.get("sendButton") as? JsonObject
+        val serviceEndpoint = (sendButton?.get("buttonRenderer") as? JsonObject)
+            ?.get("serviceEndpoint") as? JsonObject
+        return (serviceEndpoint?.get("sendLiveChatMessageEndpoint") as? JsonObject)
+            ?.get("params")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+    }
+
+    private fun parseLiveChatAction(action: JsonObject?): LiveChatMessage? {
+        val item = ((action?.get("addChatItemAction") as? JsonObject)?.get("item") as? JsonObject)
+            ?: return null
+
+        val textRenderer = item["liveChatTextMessageRenderer"] as? JsonObject
+        val paidRenderer = item["liveChatPaidMessageRenderer"] as? JsonObject
+        val memberRenderer = item["liveChatMembershipItemRenderer"] as? JsonObject
+        val renderer = textRenderer ?: paidRenderer ?: memberRenderer ?: return null
+
+        val id = renderer["id"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: return null
+        val authorName = extractLiveChatText(renderer["authorName"]).ifBlank { "User" }
+        val authorAvatarUrl = ((renderer["authorPhoto"] as? JsonObject)?.get("thumbnails") as? JsonArray)
+            ?.lastOrNull()
+            ?.let { it as? JsonObject }
+            ?.get("url")?.jsonPrimitive?.contentOrNull
+
+        val messageText = when {
+            paidRenderer != null -> extractLiveChatText(paidRenderer["message"])
+            memberRenderer != null -> {
+                val subtext = extractLiveChatText(memberRenderer["headerSubtext"])
+                val body = extractLiveChatText(memberRenderer["message"])
+                listOf(subtext, body).filter { it.isNotBlank() }.joinToString(" · ")
+            }
+            else -> extractLiveChatText(renderer["message"])
+        }
+        val superChatAmount = paidRenderer?.get("purchaseAmountText")
+            ?.let { extractLiveChatText(it) }
+            ?.takeIf { it.isNotBlank() }
+
+        if (messageText.isBlank() && superChatAmount.isNullOrBlank()) return null
+
+        val timestampText = extractLiveChatText(renderer["timestampText"]).takeIf { it.isNotBlank() }
+
+        var isAuthor = false
+        var isModerator = false
+        var isMember = false
+        (renderer["authorBadges"] as? JsonArray).orEmpty().forEach { badge ->
+            val badgeRenderer = (badge as? JsonObject)?.get("liveChatAuthorBadgeRenderer") as? JsonObject
+            val iconType = (badgeRenderer?.get("icon") as? JsonObject)?.get("iconType")?.jsonPrimitive?.contentOrNull
+            val tooltip = badgeRenderer?.get("tooltip")?.jsonPrimitive?.contentOrNull.orEmpty()
+            when {
+                iconType == "OWNER" || tooltip.contains("owner", ignoreCase = true) -> isAuthor = true
+                iconType == "MODERATOR" || tooltip.contains("moderator", ignoreCase = true) -> isModerator = true
+                badgeRenderer?.containsKey("customThumbnail") == true || tooltip.contains("member", ignoreCase = true) -> isMember = true
+            }
+        }
+
+        return LiveChatMessage(
+            id = id,
+            authorName = authorName,
+            authorAvatarUrl = authorAvatarUrl,
+            messageText = messageText,
+            timestampText = timestampText,
+            isAuthor = isAuthor,
+            isModerator = isModerator,
+            isMember = isMember,
+            isSuperChat = paidRenderer != null,
+            superChatAmount = superChatAmount,
+        )
+    }
+
+    private fun extractLiveChatText(element: JsonElement?): String {
+        val obj = element as? JsonObject ?: return ""
+        obj["simpleText"]?.jsonPrimitive?.contentOrNull?.let { return it }
+        val runs = obj["runs"] as? JsonArray ?: return ""
+        return buildString {
+            for (runEl in runs) {
+                val runObj = runEl as? JsonObject ?: continue
+                val text = runObj["text"]?.jsonPrimitive?.contentOrNull
+                if (!text.isNullOrEmpty()) {
+                    append(text)
+                } else {
+                    val emojiObj = runObj["emoji"] as? JsonObject
+                    val shortcut = (emojiObj?.get("shortcuts") as? JsonArray)
+                        ?.firstOrNull()?.jsonPrimitive?.contentOrNull
+                        ?: emojiObj?.get("emojiId")?.jsonPrimitive?.contentOrNull
+                    if (!shortcut.isNullOrEmpty()) append(shortcut)
+                }
+            }
+        }.trim()
+    }
 }
 
 internal class UploadProgressInputStream(

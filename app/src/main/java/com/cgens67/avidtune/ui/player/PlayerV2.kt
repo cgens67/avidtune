@@ -508,6 +508,7 @@ private fun PlayerV2BottomActionRow(
     useChrome: Boolean,
     immersiveArtwork: Boolean,
     commentsTestTag: String,
+    isLive: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val showComments = !mediaMetadata?.id.isNullOrBlank() &&
@@ -558,7 +559,7 @@ private fun PlayerV2BottomActionRow(
                 ) {
                     PlayerV2PillSegment(
                         painter = painterResource(R.drawable.chat_msg),
-                        contentDescription = stringResource(R.string.comments),
+                        contentDescription = stringResource(if (isLive) R.string.live_chat else R.string.comments),
                         highlighted = showCommentsSheet,
                         onClick = onOpenComments,
                         lightInk = lightInk,
@@ -1322,6 +1323,7 @@ fun PlayerV2(
     if (showCommentsSheet && !currentMediaId.isNullOrBlank()) {
         CommentSheet(
             videoId = currentMediaId,
+            isLive = isLivePlayback,
             onDismiss = { showCommentsSheet = false },
             onNavigateToLogin = {
                 state.collapseSoft()
@@ -2592,6 +2594,7 @@ private fun PlayerV2Landscape(
                         useChrome = useChrome,
                         immersiveArtwork = immersiveArtwork,
                         commentsTestTag = "player_v2_comments_button_landscape",
+                        isLive = isLive,
                         modifier = Modifier.padding(vertical = if (minimalPlayerDesign) 2.dp else 4.dp),
                     )
                 }
@@ -3983,6 +3986,7 @@ private fun PlayerV2Portrait(
                         useChrome = useChrome,
                         immersiveArtwork = immersiveArtwork,
                         commentsTestTag = "player_v2_comments_button",
+                        isLive = isLive,
                         modifier = Modifier.padding(vertical = if (minimalPlayerDesign) 12.dp else 16.dp),
                     )
                 }

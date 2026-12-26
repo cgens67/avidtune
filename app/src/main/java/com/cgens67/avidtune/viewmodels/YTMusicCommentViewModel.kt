@@ -13,6 +13,7 @@ import com.cgens67.innertube.models.Thumbnail
 import com.cgens67.innertube.models.Thumbnails
 import com.cgens67.innertube.models.comment.CommentRenderer
 import com.cgens67.innertube.models.comment.CommentThreadRenderer
+import com.cgens67.innertube.models.comment.LiveChatMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -730,8 +731,142 @@ class YTMusicCommentViewModel @Inject constructor() : ViewModel() {
         liveSyncJob = null
     }
 
+    private val _liveChatMessages = MutableStateFlow<List<LiveChatMessage>>(emptyList())
+    val liveChatMessages: StateFlow<List<LiveChatMessage>> = _liveChatMessages.asStateFlow()
+
+    private val _isLiveChatLoading = MutableStateFlow(false)
+    val isLiveChatLoading: StateFlow<Boolean> = _isLiveChatLoading.asStateFlow()
+
+    private val _isLiveChatUnavailable = MutableStateFlow(false)
+    val isLiveChatUnavailable: StateFlow<Boolean> = _isLiveChatUnavailable.asStateFlow()
+
+    private val _liveChatSendParams = MutableStateFlow<String?>(null)
+    private val _canSendLiveChat = MutableStateFlow(false)
+    val canSendLiveChat: StateFlow<Boolean> = _canSendLiveChat.asStateFlow()
+
+    private val _isSendingLiveChat = MutableStateFlow(false)
+    val isSendingLiveChat: StateFlow<Boolean> = _isSendingLiveChat.asStateFlow()
+
+    private var liveChatVideoId: String? = null
+    private var liveChatPollJob: Job? = null
+
+    private fun mergeLiveChatMessages(incoming: List<LiveChatMessage>) {
+        if (incoming.isEmpty()) return
+        val current = _liveChatMessages.value
+        val existingIds = current.asSequence().map { it.id }.toHashSet()
+        val uniqueNew = incoming.filter { it.id !in existingIds }
+        if (uniqueNew.isEmpty()) return
+        val merged = (current + uniqueNew)
+        _liveChatMessages.value = if (merged.size > MAX_LIVE_CHAT_MESSAGES) {
+            merged.takeLast(MAX_LIVE_CHAT_MESSAGES)
+        } else {
+            merged
+        }
+    }
+
+    fun startLiveChat(videoId: String) {
+        if (videoId.isBlank()) return
+        if (liveChatVideoId != videoId) {
+            _liveChatMessages.value = emptyList()
+            _liveChatSendParams.value = null
+            _canSendLiveChat.value = false
+            _isLiveChatUnavailable.value = false
+            liveChatVideoId = videoId
+        }
+        liveChatPollJob?.cancel()
+        liveChatPollJob = viewModelScope.launch {
+            _isLiveChatLoading.value = _liveChatMessages.value.isEmpty()
+            _isLiveChatUnavailable.value = false
+
+            val initialResult = YouTube.liveChat(videoId)
+            _isLiveChatLoading.value = false
+
+            var result = initialResult.getOrNull()
+            if (result == null) {
+                Timber.w(initialResult.exceptionOrNull(), "Live chat unavailable for $videoId")
+                _isLiveChatUnavailable.value = _liveChatMessages.value.isEmpty()
+                return@launch
+            }
+
+            mergeLiveChatMessages(result.messages)
+            result.sendMessageParams?.let { params ->
+                _liveChatSendParams.value = params
+                _canSendLiveChat.value = true
+            }
+
+            var nextToken = result.continuationToken
+            var delayMs = result.pollTimeoutMs.coerceIn(1_500L, 15_000L)
+            var consecutiveFailures = 0
+
+            while (isActive && !nextToken.isNullOrBlank()) {
+                delay(delayMs)
+                val poll = YouTube.liveChatContinuation(nextToken)
+                val page = poll.getOrNull()
+                if (page == null) {
+                    consecutiveFailures++
+                    if (consecutiveFailures >= 4) {
+                        Timber.w(poll.exceptionOrNull(), "Stopping live chat poll for $videoId after repeated errors")
+                        break
+                    }
+                    delayMs = (delayMs * 2L).coerceAtMost(15_000L)
+                    continue
+                }
+                consecutiveFailures = 0
+                mergeLiveChatMessages(page.messages)
+                page.sendMessageParams?.let { params ->
+                    _liveChatSendParams.value = params
+                    _canSendLiveChat.value = true
+                }
+                if (page.isChatEnded) break
+                nextToken = page.continuationToken
+                delayMs = page.pollTimeoutMs.coerceIn(1_500L, 15_000L)
+            }
+        }
+    }
+
+    fun sendLiveChatMessage(
+        text: String,
+        authorName: String,
+        authorAvatarUrl: String?,
+        onSuccess: () -> Unit = {},
+        onError: () -> Unit = {},
+    ) {
+        val trimmed = text.trim()
+        val params = _liveChatSendParams.value
+        if (trimmed.isEmpty() || params.isNullOrBlank() || _isSendingLiveChat.value) return
+
+        _isSendingLiveChat.value = true
+        viewModelScope.launch {
+            val result = YouTube.sendLiveChatMessage(params = params, message = trimmed)
+            _isSendingLiveChat.value = false
+            result.onSuccess { confirmed ->
+                val msg = confirmed ?: LiveChatMessage(
+                    id = "local_lc_${System.currentTimeMillis()}",
+                    authorName = authorName.ifBlank { "You" },
+                    authorAvatarUrl = authorAvatarUrl,
+                    messageText = trimmed,
+                )
+                mergeLiveChatMessages(listOf(msg))
+                onSuccess()
+            }.onFailure { err ->
+                Timber.w(err, "Failed to send live chat message")
+                onError()
+            }
+        }
+    }
+
+    fun stopLiveChat() {
+        liveChatPollJob?.cancel()
+        liveChatPollJob = null
+    }
+
     override fun onCleared() {
         super.onCleared()
         stopLiveSync()
+        stopLiveChat()
+    }
+
+    companion object {
+        private const val MAX_LIVE_CHAT_MESSAGES = 250
     }
 }

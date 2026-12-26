@@ -675,7 +675,7 @@ fun PlayerV4(
                         )
                     }
 
-                    Spacer(Modifier.height(22.dp))
+                    Spacer(Modifier.height(14.dp))
 
                     WaveMetadataRow(
                         title = currentMetadata?.title.orEmpty(),
@@ -687,7 +687,7 @@ fun PlayerV4(
                         onMenuClick = openMenu,
                     )
 
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(10.dp))
 
                     WaveScrubberWithTimes(
                         mediaId = currentMetadata?.id,
@@ -1039,66 +1039,15 @@ internal fun WaveMarqueeText(
     modifier: Modifier = Modifier,
     fadeWidth: Dp = 18.dp,
 ) {
-    val textMeasurer = rememberTextMeasurer()
-    val density = LocalDensity.current
-    val fadeWidthPx = with(density) { fadeWidth.toPx() }
-
-    BoxWithConstraints(modifier = modifier) {
-        val maxWidthPx = constraints.maxWidth
-        val overflows = remember(text, style, maxWidthPx) {
-            if (text.isEmpty() || maxWidthPx <= 0 || maxWidthPx == Int.MAX_VALUE) {
-                false
-            } else {
-                val measured = textMeasurer.measure(
-                    text = text,
-                    style = style,
-                    maxLines = 1,
-                    softWrap = false,
-                )
-                measured.size.width > maxWidthPx
-            }
-        }
-
-        Text(
-            text = text,
-            style = style,
-            color = color,
-            maxLines = 1,
-            overflow = TextOverflow.Clip,
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(
-                    if (overflows) {
-                        Modifier
-                            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-                            .drawWithContent {
-                                drawContent()
-                                val w = size.width
-                                if (w > 1f) {
-                                    val edgeStop = (fadeWidthPx / w).coerceIn(0.02f, 0.22f)
-                                    drawRect(
-                                        brush = Brush.horizontalGradient(
-                                            0f to Color.Transparent,
-                                            edgeStop to Color.Black,
-                                            (1f - edgeStop) to Color.Black,
-                                            1f to Color.Transparent,
-                                        ),
-                                        blendMode = BlendMode.DstIn,
-                                    )
-                                }
-                            }
-                            .basicMarquee(
-                                iterations = Int.MAX_VALUE,
-                                initialDelayMillis = 1200,
-                                repeatDelayMillis = 1200,
-                                spacing = androidx.compose.foundation.MarqueeSpacing(28.dp),
-                            )
-                    } else {
-                        Modifier
-                    }
-                ),
-        )
-    }
+    FadingMarqueeText(
+        text = text,
+        style = style,
+        color = color,
+        modifier = modifier,
+        initialDelayMillis = 1200L,
+        gapWidth = 28.dp,
+        fadeWidth = fadeWidth,
+    )
 }
 
 @Composable
@@ -1142,9 +1091,10 @@ private fun WaveMetadataRow(
             ) {
                 WaveMarqueeText(
                     text = trackTitle,
-                    style = MaterialTheme.typography.headlineMedium.copy(
+                    style = MaterialTheme.typography.titleLarge.copy(
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.4).sp,
+                        fontSize = 21.sp,
+                        lineHeight = 26.sp,
                     ),
                     color = waveColors.primaryText,
                     fadeWidth = 20.dp,
@@ -1153,7 +1103,9 @@ private fun WaveMetadataRow(
                     WaveMarqueeText(
                         text = trackArtist,
                         style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Normal,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 16.sp,
+                            lineHeight = 20.sp,
                         ),
                         color = waveColors.secondaryText,
                         fadeWidth = 14.dp,
@@ -1301,10 +1253,11 @@ internal fun WaveScrubber(
         label = "waveThumbScale",
     )
 
-    // Real PCM audio energy, zero-crossing density & live oscilloscope trace
+    // Real PCM audio energy, zero-crossing density, loudness-driven speed phase & live oscilloscope trace
     var liveRms by remember { mutableFloatStateOf(0f) }
     var livePeak by remember { mutableFloatStateOf(0f) }
     var liveZcr by remember { mutableFloatStateOf(0f) }
+    var energyPhase by remember { mutableFloatStateOf(0f) }
     val liveTrace = remember { FloatArray(LiveWaveformState.LIVE_WAVE_SAMPLES) }
     val bucketPeak = remember { FloatArray(LiveWaveformState.TRACK_BUCKETS) }
     val bucketRms = remember { FloatArray(LiveWaveformState.TRACK_BUCKETS) }
@@ -1317,8 +1270,12 @@ internal fun WaveScrubber(
         LiveWaveformState.copyLiveWaveTrace(liveTrace)
         if (!isPlaying && !isDragging) return@LaunchedEffect
 
+        var lastFrameNanos = 0L
         while (isActive) {
             val now = withFrameNanos { it }
+            val dtSec = if (lastFrameNanos == 0L) 0f else ((now - lastFrameNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
+            lastFrameNanos = now
+
             val freshnessMs = (now - LiveWaveformState.lastUpdateNanos) / 1_000_000L
             val hasFreshPcm = isPlaying && freshnessMs in 0..450L
 
@@ -1330,6 +1287,12 @@ internal fun WaveScrubber(
             liveRms += (targetRms - liveRms) * (if (targetRms > liveRms) 0.72f else 0.25f)
             livePeak += (targetPeak - livePeak) * (if (targetPeak > livePeak) 0.80f else 0.20f)
             liveZcr += (targetZcr - liveZcr) * 0.30f
+
+            if (isPlaying && !isDragging) {
+                // Loud passages noticeably accelerate the live wave phase; quiet moments drift calmly
+                val loudnessSpeed = 1.6f + liveRms.pow(1.1f) * 14.0f + livePeak * 6.5f
+                energyPhase = (energyPhase + dtSec * loudnessSpeed) % (2f * PI.toFloat() * 64f)
+            }
 
             if (isPlaying && hasFreshPcm && !isDragging) {
                 LiveWaveformState.recordBucket(
@@ -1482,16 +1445,19 @@ internal fun WaveScrubber(
                         0f
                     }
 
-                    // 2. Real-time decoded signed PCM oscilloscope trace right behind the thumb
+                    // 2. Real-time decoded signed PCM oscilloscope trace right behind the thumb,
+                    //    with loudness-driven horizontal wave speed so drops visibly surge faster
                     val yOffset = if (hasFreshPcm && !isDragging && t >= liveStartT) {
                         val u = ((t - liveStartT) / liveWindowFrac).coerceIn(0f, 1f)
                         val tracePos = u * (traceLen - 1)
                         val t0 = tracePos.toInt().coerceIn(0, traceLen - 1)
                         val t1 = (t0 + 1).coerceAtMost(traceLen - 1)
                         val rawSample = liveTrace[t0] + (liveTrace[t1] - liveTrace[t0]) * (tracePos - t0)
-                        // Scale live trace with actual transient energy & keep smooth edge blend
-                        val liveScale = (0.45f + 0.65f * maxOf(liveRms, livePeak)).coerceIn(0.15f, 1.15f)
-                        val yLive = rawSample * maxAmp * liveScale
+                        // Scale live trace with actual transient energy & blend loudness-accelerated ripple
+                        val liveEnergy = maxOf(liveRms, livePeak)
+                        val liveScale = (0.42f + 0.65f * liveEnergy).coerceIn(0.15f, 1.15f)
+                        val speedRipple = sin(u * (10f + liveZcr * 10f) - energyPhase) * liveEnergy * 0.38f
+                        val yLive = (rawSample * liveScale + speedRipple) * maxAmp
                         // Smooth crossfade from anchored history into live oscilloscope trace, tapering into thumb
                         val blendIn = sin(u * (PI / 2.0)).toFloat()
                         val taperThumb = sin((1f - u) * (PI / 2.0)).toFloat().pow(0.42f)

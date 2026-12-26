@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -102,6 +103,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
@@ -132,6 +134,7 @@ import com.cgens67.avidtune.viewmodels.YTMusicCommentViewModel
 import com.cgens67.innertube.YouTube
 import com.cgens67.innertube.models.comment.CommentRenderer
 import com.cgens67.innertube.models.comment.CommentThreadRenderer
+import com.cgens67.innertube.models.comment.LiveChatMessage
 import com.cgens67.innertube.utils.parseCookieString
 import kotlinx.coroutines.launch
 
@@ -167,6 +170,7 @@ fun CommentSheet(
     videoId: String,
     onDismiss: () -> Unit,
     onNavigateToLogin: (() -> Unit)? = null,
+    isLive: Boolean = false,
     homeViewModel: HomeViewModel = hiltViewModel(),
     commentViewModel: YTMusicCommentViewModel = hiltViewModel()
 ) {
@@ -209,6 +213,12 @@ fun CommentSheet(
     val translatedComments by commentViewModel.translatedComments.collectAsState()
     val showingOriginalIds by commentViewModel.showingOriginalIds.collectAsState()
     val translatingCommentIds by commentViewModel.translatingCommentIds.collectAsState()
+    val liveChatMessages by commentViewModel.liveChatMessages.collectAsState()
+    val isLiveChatLoading by commentViewModel.isLiveChatLoading.collectAsState()
+    val isLiveChatUnavailable by commentViewModel.isLiveChatUnavailable.collectAsState()
+    val canSendLiveChat by commentViewModel.canSendLiveChat.collectAsState()
+    val isSendingLiveChat by commentViewModel.isSendingLiveChat.collectAsState()
+    val liveChatListState = rememberLazyListState()
     val context = LocalContext.current
     val guestLikePrompt = stringResource(R.string.sign_in_to_like)
     val fallbackAuthorLabel = stringResource(R.string.you)
@@ -269,14 +279,31 @@ fun CommentSheet(
         }
     }
 
-    LaunchedEffect(videoId, innerTubeCookie) {
-        commentViewModel.loadComments(videoId, forceRefresh = false)
+    LaunchedEffect(videoId, innerTubeCookie, isLive) {
+        if (!isLive) {
+            commentViewModel.loadComments(videoId, forceRefresh = false)
+        }
     }
 
-    DisposableEffect(videoId) {
-        commentViewModel.startLiveSync(videoId)
+    DisposableEffect(videoId, isLive) {
+        if (isLive) {
+            commentViewModel.startLiveChat(videoId)
+        } else {
+            commentViewModel.startLiveSync(videoId)
+        }
         onDispose {
             commentViewModel.stopLiveSync()
+            commentViewModel.stopLiveChat()
+        }
+    }
+
+    LaunchedEffect(isLive, liveChatMessages.size) {
+        if (isLive && liveChatMessages.isNotEmpty()) {
+            val lastVisible = liveChatListState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            val total = liveChatMessages.size
+            if (total - lastVisible <= 5) {
+                liveChatListState.animateScrollToItem(total - 1)
+            }
         }
     }
 
@@ -285,6 +312,24 @@ fun CommentSheet(
     }
 
     val onSend: () -> Unit = {
+        if (isLive) {
+            if (textInput.isNotBlank() && !isSendingLiveChat) {
+                val msg = textInput
+                commentViewModel.sendLiveChatMessage(
+                    text = msg,
+                    authorName = currentUserName.ifBlank { fallbackAuthorLabel },
+                    authorAvatarUrl = currentUserAvatar,
+                    onSuccess = {
+                        textInput = ""
+                        focusManager.clearFocus()
+                        keyboardController?.hide()
+                    },
+                    onError = {
+                        Toast.makeText(context, context.getString(R.string.live_chat_unavailable), Toast.LENGTH_SHORT).show()
+                    },
+                )
+            }
+        } else {
         val currentThread = selectedThread
         if (currentThread == null) {
             if (textInput.isNotBlank() && !isSubmitting) {
@@ -331,6 +376,7 @@ fun CommentSheet(
                     }
                 )
             }
+        }
         }
     }
 
@@ -441,27 +487,37 @@ fun CommentSheet(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        if (isLive) {
+                            Box(
+                                modifier = Modifier
+                                    .size(9.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.error)
+                            )
+                        }
                         Text(
-                            text = stringResource(R.string.comments_header),
+                            text = stringResource(if (isLive) R.string.live_chat else R.string.comments_header),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold
                         )
-                        val countDisplay = if (!totalComments.isNullOrBlank()) {
-                            totalComments!!.replace("Comments", "", ignoreCase = true)
-                                .replace("Comment", "", ignoreCase = true)
-                                .trim()
-                        } else if (comments.isNotEmpty()) {
-                            "${comments.size}"
-                        } else {
-                            null
-                        }
+                        if (!isLive) {
+                            val countDisplay = if (!totalComments.isNullOrBlank()) {
+                                totalComments!!.replace("Comments", "", ignoreCase = true)
+                                    .replace("Comment", "", ignoreCase = true)
+                                    .trim()
+                            } else if (comments.isNotEmpty()) {
+                                "${comments.size}"
+                            } else {
+                                null
+                            }
 
-                        if (countDisplay != null) {
-                            Text(
-                                text = countDisplay,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            if (countDisplay != null) {
+                                Text(
+                                    text = countDisplay,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }
@@ -489,7 +545,7 @@ fun CommentSheet(
                 }
             }
 
-            if (!isDetail) {
+            if (!isDetail && !isLive) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Row(
                     modifier = Modifier
@@ -614,7 +670,99 @@ fun CommentSheet(
                     },
                     label = "CommentViewTransition"
                 ) { thread ->
-                    if (thread == null) {
+                    if (isLive) {
+                        when {
+                            isLiveChatLoading && liveChatMessages.isEmpty() -> {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    LoadingIndicator(
+                                        modifier = Modifier.size(36.dp),
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            }
+                            isLiveChatUnavailable && liveChatMessages.isEmpty() -> {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(24.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                                    ) {
+                                        Surface(
+                                            shape = cookie12,
+                                            color = MaterialTheme.colorScheme.surfaceVariant,
+                                            modifier = Modifier.size(76.dp),
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.chat_msg),
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(34.dp),
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            text = stringResource(R.string.live_chat_unavailable),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            textAlign = TextAlign.Center,
+                                        )
+                                    }
+                                }
+                            }
+                            liveChatMessages.isEmpty() -> {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(24.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.chat_msg),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(36.dp),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.live_chat_empty),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            textAlign = TextAlign.Center,
+                                        )
+                                    }
+                                }
+                            }
+                            else -> {
+                                LazyColumn(
+                                    state = liveChatListState,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .testTag("live_chat_list"),
+                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    items(
+                                        items = liveChatMessages,
+                                        key = { it.id },
+                                    ) { chatMessage ->
+                                        LiveChatMessageRow(message = chatMessage)
+                                    }
+                                }
+                            }
+                        }
+                    } else if (thread == null) {
                         when {
                             (isLoading || (selectedSort == CommentSort.TIMED && isLoadingMore)) && comments.isEmpty() -> {
                                 Box(
@@ -1010,17 +1158,23 @@ fun CommentSheet(
                 }
             }
 
-            if (isLoggedIn) {
-                val placeholder = if (isDetail) {
-                    val target = replyingToAuthor
-                        ?: selectedThread?.comment?.commentRenderer?.authorText?.runs?.firstOrNull()?.text
-                    if (!target.isNullOrBlank()) {
-                        stringResource(R.string.reply_to_comment, target)
-                    } else {
-                        stringResource(R.string.add_a_comment)
+            if (isLive && isLiveChatUnavailable && liveChatMessages.isEmpty()) {
+                // Nothing to compose when live chat is disabled for this stream
+            } else if (isLive && isLoggedIn && !canSendLiveChat) {
+                // Read-only stream chat (e.g., members-only or slow/disabled composer)
+            } else if (isLoggedIn) {
+                val placeholder = when {
+                    isLive -> stringResource(R.string.live_chat_placeholder)
+                    isDetail -> {
+                        val target = replyingToAuthor
+                            ?: selectedThread?.comment?.commentRenderer?.authorText?.runs?.firstOrNull()?.text
+                        if (!target.isNullOrBlank()) {
+                            stringResource(R.string.reply_to_comment, target)
+                        } else {
+                            stringResource(R.string.add_a_comment)
+                        }
                     }
-                } else {
-                    stringResource(R.string.add_a_comment)
+                    else -> stringResource(R.string.add_a_comment)
                 }
 
                 Surface(
@@ -1107,7 +1261,7 @@ fun CommentSheet(
 
                         Spacer(modifier = Modifier.width(6.dp))
 
-                        if (isSubmitting) {
+                        if (if (isLive) isSendingLiveChat else isSubmitting) {
                             Box(
                                 modifier = Modifier.size(36.dp),
                                 contentAlignment = Alignment.Center
@@ -1175,7 +1329,7 @@ fun CommentSheet(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = stringResource(R.string.sign_in_to_comment),
+                                text = stringResource(if (isLive) R.string.sign_in_to_live_chat else R.string.sign_in_to_comment),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -2046,3 +2200,116 @@ private fun CommentCard(
         }
     }
 }
+
+@Composable
+private fun LiveChatMessageRow(
+    message: LiveChatMessage,
+    modifier: Modifier = Modifier,
+) {
+    val containerColor = if (message.isSuperChat) {
+        MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f)
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f)
+    }
+    val authorColor = when {
+        message.isAuthor -> MaterialTheme.colorScheme.primary
+        message.isModerator -> MaterialTheme.colorScheme.secondary
+        message.isMember -> MaterialTheme.colorScheme.tertiary
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = containerColor,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (!message.authorAvatarUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = message.authorAvatarUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape),
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.person),
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = message.authorName,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (message.isAuthor || message.isModerator) FontWeight.Bold else FontWeight.SemiBold,
+                        color = authorColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    val superChatAmount = message.superChatAmount
+                    if (!superChatAmount.isNullOrBlank()) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.tertiary,
+                        ) {
+                            Text(
+                                text = superChatAmount,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onTertiary,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
+                    val timestampText = message.timestampText
+                    if (!timestampText.isNullOrBlank()) {
+                        Text(
+                            text = timestampText,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        )
+                    }
+                }
+                if (message.messageText.isNotBlank()) {
+                    Text(
+                        text = message.messageText,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (message.isSuperChat) {
+                            MaterialTheme.colorScheme.onTertiaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+

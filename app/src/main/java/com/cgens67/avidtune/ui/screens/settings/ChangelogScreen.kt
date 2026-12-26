@@ -2027,12 +2027,12 @@ internal fun isChangelogVideoUrl(url: String): Boolean {
         cleanPath.endsWith(".mkv")
 }
 
-internal suspend fun fetchReleasePreviewMedia(
+internal suspend fun fetchReleaseChangelog(
     context: Context,
     versionTag: String,
-): Pair<String?, String?> = withContext(Dispatchers.IO) {
+): CachedChangelogData? = withContext(Dispatchers.IO) {
     val cleanTag = versionTag.trim()
-    if (cleanTag.isBlank()) return@withContext null to null
+    if (cleanTag.isBlank()) return@withContext null
 
     val targetLang = getEffectiveLanguage(context)
     val normalizedLang = TranslationHelper.normalizeTargetLanguage(targetLang)
@@ -2050,8 +2050,8 @@ internal suspend fun fetchReleasePreviewMedia(
 
     for (tag in tagCandidates) {
         val cached = loadChangelogFromCache(context, tag, langCacheKey)
-        if (cached != null && (!cached.image.isNullOrBlank() || !cached.description.isNullOrBlank())) {
-            return@withContext cached.image to cached.description
+        if (cached != null && (cached.sections.isNotEmpty() || !cached.image.isNullOrBlank() || !cached.description.isNullOrBlank() || !cached.warning.isNullOrBlank())) {
+            return@withContext cached
         }
     }
 
@@ -2081,7 +2081,7 @@ internal suspend fun fetchReleasePreviewMedia(
                     if (!response.isSuccessful) return@use null
                     val body = response.body?.string()?.takeIf { it.isNotBlank() } ?: return@use null
                     val (sections, meta) = parseChangelogJson(body)
-                    if (sections.isNotEmpty() || !meta.first.isNullOrBlank() || !meta.second.isNullOrBlank()) {
+                    if (sections.isNotEmpty() || !meta.first.isNullOrBlank() || !meta.second.isNullOrBlank() || !meta.third.isNullOrBlank()) {
                         val isNative = fileName != "changelog.json" && !isEnglish
                         val parsed = CachedChangelogData(
                             sections = sections,
@@ -2095,19 +2095,27 @@ internal suspend fun fetchReleasePreviewMedia(
                             originalWarning = meta.third,
                         )
                         saveChangelogToCache(context, tag, langCacheKey, parsed)
-                        meta.first to meta.second
+                        parsed
                     } else {
                         null
                     }
                 }
             }.getOrNull()
-            if (result != null && (!result.first.isNullOrBlank() || !result.second.isNullOrBlank())) {
+            if (result != null) {
                 return@withContext result
             }
         }
     }
 
-    null to null
+    null
+}
+
+internal suspend fun fetchReleasePreviewMedia(
+    context: Context,
+    versionTag: String,
+): Pair<String?, String?> {
+    val data = fetchReleaseChangelog(context, versionTag) ?: return null to null
+    return data.image to data.description
 }
 
 @Composable
