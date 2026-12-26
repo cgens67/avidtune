@@ -632,6 +632,9 @@
     <string name="show_original">Tunjukkan Asal</string>
     <string name="translation_failed">Terjemahan Gagal</string>
     <string name="new_version_available">Versi baharu tersedia!</string>
+    <string name="new_stable_version_available">New stable version available!</string>
+    <string name="loading_changelog">Loading changelog…</string>
+    <string name="changelog_unavailable">No changelog details available for this version.</string>
     <string name="update_version">Kemas Kini Versi %1$s</string>
     <string name="download_update_prompt">Adakah anda mahu memuat turun kemas kini?</string>
     <string name="downloading">Memuat turun…</string>
@@ -1773,6 +1776,11 @@
     <!-- Comments -->
     <string name="comments">Komen</string>
     <string name="comments_header">Komen</string>
+    <string name="live_chat">Live chat</string>
+    <string name="live_chat_empty">No live chat messages yet</string>
+    <string name="live_chat_placeholder">Chat…</string>
+    <string name="sign_in_to_live_chat">Sign in to join live chat</string>
+    <string name="live_chat_unavailable">Live chat isn\'t available for this stream yet</string>
     <string name="top_comments">Teratas</string>
     <string name="newest_comments">Terbaharu</string>
     <string name="timed_comments">Penanda masa</string>
