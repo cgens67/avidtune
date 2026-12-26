@@ -1799,6 +1799,8 @@
     <string name="live_chat_placeholder">Chat…</string>
     <string name="sign_in_to_live_chat">Sign in to join live chat</string>
     <string name="live_chat_unavailable">Live chat isn\'t available for this stream yet</string>
+    <string name="live_chat_auto_translate">Auto-translate</string>
+    <string name="live_chat_jump_to_latest">Latest</string>
     <string name="top_comments">인기순</string>
     <string name="newest_comments">최신순</string>
     <string name="timed_comments">타임스탬프</string>
