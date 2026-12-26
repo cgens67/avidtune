@@ -637,6 +637,9 @@ Aplikasi akan dimulai ulang secara otomatis.</string>
     <string name="show_original">Tampilkan Asli</string>
     <string name="translation_failed">Terjemahan gagal</string>
     <string name="new_version_available">Versi baru tersedia</string>
+    <string name="new_stable_version_available">New stable version available!</string>
+    <string name="loading_changelog">Loading changelog…</string>
+    <string name="changelog_unavailable">No changelog details available for this version.</string>
     <string name="update_version">Perbarui ke Versi %1$s</string>
     <string name="download_update_prompt">Apakah Anda ingin mengunduh pembaruan?</string>
     <string name="downloading">Mengunduh</string>
@@ -1791,6 +1794,11 @@ sudah siap.</string>
     <!-- Comments -->
     <string name="comments">Komentar</string>
     <string name="comments_header">Komentar</string>
+    <string name="live_chat">Live chat</string>
+    <string name="live_chat_empty">No live chat messages yet</string>
+    <string name="live_chat_placeholder">Chat…</string>
+    <string name="sign_in_to_live_chat">Sign in to join live chat</string>
+    <string name="live_chat_unavailable">Live chat isn\'t available for this stream yet</string>
     <string name="top_comments">Teratas</string>
     <string name="newest_comments">Terbaru</string>
     <string name="timed_comments">Penanda waktu</string>
