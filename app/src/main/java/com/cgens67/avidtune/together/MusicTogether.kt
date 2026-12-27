@@ -102,7 +102,7 @@ import com.cgens67.avidtune.utils.rememberPreference
 import com.cgens67.innertube.YouTube
 import com.cgens67.innertube.models.SongItem
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO as ClientCIO
+import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.client.plugins.websocket.WebSockets
@@ -117,14 +117,20 @@ import io.ktor.server.engine.EmbeddedServer
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.routing.routing
 import io.ktor.server.websocket.webSocket
+import io.ktor.websocket.CloseReason
 import io.ktor.websocket.Frame
 import io.ktor.websocket.close
+import io.ktor.websocket.readReason
 import io.ktor.websocket.readText
 import io.ktor.websocket.send
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.*
 import kotlinx.serialization.json.Json
+import okhttp3.OkHttpClient
+import java.util.concurrent.TimeUnit
 import org.json.JSONObject
 import java.net.DatagramPacket
 import java.net.DatagramSocket
@@ -161,6 +167,21 @@ val TogetherCrossfadeCurveKey = stringPreferencesKey("TogetherCrossfadeCurve")
 val TogetherCrossfadeCustomCurveKey = stringPreferencesKey("TogetherCrossfadeCustomCurve")
 
 const val DEFAULT_RELAY_SERVER = "https://avidtune-relay.onrender.com"
+private const val MAX_RELAY_PAYLOAD_BYTES = 900_000
+private const val MAX_SYNCED_QUEUE_ITEMS = 200
+
+private fun normalizeRelayWsBase(rawUrl: String): String {
+    val clean = rawUrl.trim().trimEnd('/').ifBlank { DEFAULT_RELAY_SERVER }
+    return when {
+        clean.startsWith("https://", ignoreCase = true) -> "wss://" + clean.substring(8)
+        clean.startsWith("http://", ignoreCase = true) -> "ws://" + clean.substring(7)
+        clean.startsWith("wss://", ignoreCase = true) || clean.startsWith("ws://", ignoreCase = true) -> clean
+        else -> "wss://$clean"
+    }
+}
+
+private fun encodeQueryValue(value: String): String =
+    URLEncoder.encode(value, "UTF-8").replace("+", "%20")
 
 val TOGETHER_EMOJIS = listOf("😭", "🥀", "💅", "💩", "🙂‍↔️", "🙏", "🐐", "🙄", "🫪", "😴", "🤡")
 
@@ -289,14 +310,8 @@ data class TogetherJoinInfo(
 ) {
     fun toWebSocketUrl(): String {
         return if (isOnline && !serverUrl.isNullOrBlank()) {
-            val base = serverUrl.trimEnd('/')
-            val wsBase = when {
-                base.startsWith("https://") -> "wss://" + base.removePrefix("https://")
-                base.startsWith("http://") -> "ws://" + base.removePrefix("http://")
-                base.startsWith("wss://") || base.startsWith("ws://") -> base
-                else -> "wss://$base"
-            }
-            "$wsBase/together/relay?sessionId=$sessionId&role=guest"
+            val wsBase = normalizeRelayWsBase(serverUrl)
+            "$wsBase/together/relay?sessionId=${encodeQueryValue(sessionId)}&role=guest"
         } else {
             "ws://$host:$port/together"
         }
@@ -418,16 +433,28 @@ class TogetherManager(
     val chatMessages = MutableStateFlow<List<TogetherChatMessage>>(emptyList())
 
     private var serverEngine: EmbeddedServer<CIOApplicationEngine, CIOApplicationEngine.Configuration>? = null
-    private var clientSession: DefaultClientWebSocketSession? = null
-    private var hostRelaySession: DefaultClientWebSocketSession? = null
+    @Volatile private var clientSession: DefaultClientWebSocketSession? = null
+    @Volatile private var hostRelaySession: DefaultClientWebSocketSession? = null
+    private val hostSendMutex = Mutex()
 
-    private val httpClient = HttpClient(ClientCIO) {
+    private val okHttpClient = OkHttpClient.Builder()
+        .connectTimeout(45, TimeUnit.SECONDS)
+        .readTimeout(0, TimeUnit.MILLISECONDS)
+        .writeTimeout(30, TimeUnit.SECONDS)
+        .pingInterval(15, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(true)
+        .build()
+
+    private val httpClient = HttpClient(OkHttp) {
+        engine {
+            preconfigured = okHttpClient
+        }
         install(HttpTimeout) {
-            connectTimeoutMillis = 12_000L
+            connectTimeoutMillis = 45_000L
+            requestTimeoutMillis = Long.MAX_VALUE
+            socketTimeoutMillis = Long.MAX_VALUE
         }
-        install(WebSockets) {
-            pingIntervalMillis = 15_000L
-        }
+        install(WebSockets)
     }
     private var roomSettings = TogetherRoomSettings()
 
@@ -700,9 +727,77 @@ class TogetherManager(
         }
     }
 
+    private suspend fun sendHostRelayWrap(wrap: String) {
+        val ws = hostRelaySession ?: return
+        val payloadBytes = wrap.toByteArray(Charsets.UTF_8).size
+        if (payloadBytes > MAX_RELAY_PAYLOAD_BYTES) {
+            Timber.tag("TogetherManager").w("Dropping oversized host relay payload: $payloadBytes bytes")
+            return
+        }
+        hostSendMutex.withLock {
+            val activeWs = hostRelaySession
+            if (activeWs === null || activeWs !== ws) return
+            try {
+                activeWs.send(wrap)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                Timber.tag("TogetherManager").w(e, "Failed sending host relay frame ($payloadBytes bytes)")
+            }
+        }
+    }
+
+    private suspend fun sendHostRelayBroadcast(rawMessage: String) {
+        if (!isHostOnline || hostRelaySession == null) return
+        val wrap = JSONObject().apply {
+            put("type", "broadcast")
+            put("message", rawMessage)
+        }.toString()
+        sendHostRelayWrap(wrap)
+    }
+
+    private fun encodeBoundedRoomStateWrap(roomState: TogetherRoomState): String {
+        var candidate = roomState
+        fun wrapOf(rs: TogetherRoomState): String {
+            val raw = TogetherJson.json.encodeToString(TogetherMessage.serializer(), RoomStateMessage(rs))
+            return JSONObject().apply {
+                put("type", "broadcast")
+                put("message", raw)
+            }.toString()
+        }
+
+        var wrap = wrapOf(candidate)
+        if (wrap.toByteArray(Charsets.UTF_8).size <= MAX_RELAY_PAYLOAD_BYTES) return wrap
+
+        // Progressively trim older chat messages and distant queue entries to stay under relay 1 MB limit.
+        candidate = candidate.copy(chatHistory = candidate.chatHistory.takeLast(25))
+        wrap = wrapOf(candidate)
+        if (wrap.toByteArray(Charsets.UTF_8).size <= MAX_RELAY_PAYLOAD_BYTES) return wrap
+
+        val activeTrack = candidate.queue.getOrNull(candidate.currentIndex)
+        candidate = candidate.copy(
+            queue = listOfNotNull(activeTrack),
+            currentIndex = 0,
+            chatHistory = emptyList()
+        )
+        wrap = wrapOf(candidate)
+        if (wrap.toByteArray(Charsets.UTF_8).size <= MAX_RELAY_PAYLOAD_BYTES) return wrap
+
+        return wrapOf(candidate.copy(requestedQueue = candidate.requestedQueue.take(10)))
+    }
+
     private fun getCurrentRoomState(sId: String): TogetherRoomState {
+        val totalItems = player.mediaItemCount
+        val rawCurrentIndex = player.currentMediaItemIndex.coerceIn(0, (totalItems - 1).coerceAtLeast(0))
+        val windowStart = if (totalItems > MAX_SYNCED_QUEUE_ITEMS) {
+            (rawCurrentIndex - MAX_SYNCED_QUEUE_ITEMS / 2)
+                .coerceIn(0, totalItems - MAX_SYNCED_QUEUE_ITEMS)
+        } else {
+            0
+        }
+        val windowEnd = (windowStart + MAX_SYNCED_QUEUE_ITEMS).coerceAtMost(totalItems)
         val queueTracks = mutableListOf<TogetherTrack>()
-        for (i in 0 until player.mediaItemCount) {
+        for (i in windowStart until windowEnd) {
             val item = player.getMediaItemAt(i)
             val customMeta = item.localConfiguration?.tag as? com.cgens67.avidtune.models.MediaMetadata
             queueTracks.add(
@@ -715,6 +810,7 @@ class TogetherManager(
                 )
             )
         }
+        val adjustedCurrentIndex = if (queueTracks.isEmpty()) 0 else (rawCurrentIndex - windowStart).coerceIn(0, queueTracks.lastIndex)
 
         val reqList = hostRequestedQueue.values.sortedByDescending { it.upvotes.size }.toList()
 
@@ -726,7 +822,7 @@ class TogetherManager(
             queue = queueTracks,
             requestedQueue = reqList,
             queueHash = "",
-            currentIndex = player.currentMediaItemIndex.coerceAtLeast(0),
+            currentIndex = adjustedCurrentIndex,
             isPlaying = player.isPlaying,
             positionMs = player.currentPosition,
             repeatMode = player.repeatMode,
@@ -747,22 +843,21 @@ class TogetherManager(
                     val roomState = getCurrentRoomState(currentState.sessionId)
                     sessionState.value = currentState.copy(settings = roomSettings, roomState = roomState)
 
-                    val rawStateMsg = TogetherJson.json.encodeToString(TogetherMessage.serializer(), RoomStateMessage(roomState))
                     withContext(Dispatchers.IO) {
                         if (isHostOnline && hostRelaySession != null) {
-                            val wrap = JSONObject().apply {
-                                put("type", "broadcast")
-                                put("message", rawStateMsg)
-                            }.toString()
-                            try { hostRelaySession?.send(wrap) } catch (e: Exception) {}
+                            val wrap = encodeBoundedRoomStateWrap(roomState)
+                            sendHostRelayWrap(wrap)
                         } else {
+                            val rawStateMsg = TogetherJson.json.encodeToString(TogetherMessage.serializer(), RoomStateMessage(roomState))
                             hostChannels.values.forEach { channel ->
                                 try { channel.send(rawStateMsg) } catch (e: Exception) {}
                             }
                         }
                     }
+                } catch (ce: CancellationException) {
+                    throw ce
                 } catch (e: Exception) {
-                    e.printStackTrace()
+                    Timber.tag("TogetherManager").w(e, "Failed to broadcast room state")
                 }
             }
         }
@@ -951,11 +1046,7 @@ class TogetherManager(
                     val resendMsg = TogetherJson.json.encodeToString(TogetherMessage.serializer(), msg)
                     scope.launch(Dispatchers.IO) {
                         if (isHostOnline && hostRelaySession != null) {
-                            val wrap = JSONObject().apply {
-                                put("type", "broadcast")
-                                put("message", resendMsg)
-                            }.toString()
-                            try { hostRelaySession?.send(wrap) } catch (e: Exception) {}
+                            sendHostRelayBroadcast(resendMsg)
                         } else {
                             hostChannels.values.forEach { channel ->
                                 try { channel.send(resendMsg) } catch (e: Exception) {}
@@ -1048,11 +1139,7 @@ class TogetherManager(
         )
         scope.launch(Dispatchers.IO) {
             if (isHostOnline && hostRelaySession != null) {
-                val wrap = JSONObject().apply {
-                    put("type", "broadcast")
-                    put("message", packetStr)
-                }.toString()
-                try { hostRelaySession?.send(wrap) } catch (_: Exception) {}
+                sendHostRelayBroadcast(packetStr)
             } else {
                 hostChannels.values.forEach { channel ->
                     try { channel.send(packetStr) } catch (_: Exception) {}
@@ -1113,7 +1200,10 @@ class TogetherManager(
     ) {
         val backoffMs = longArrayOf(1500L, 3000L, 5000L, 8000L, 12000L)
         var attempt = 0
+        var fatalErrorDetail: String? = null
         while (!intentionalLeave && isHost && attempt <= initialMaxAttempts) {
+            var lastCloseReason: CloseReason? = null
+            var activeWs: DefaultClientWebSocketSession? = null
             try {
                 if (attempt > 0) {
                     withContext(Dispatchers.Main) {
@@ -1132,77 +1222,125 @@ class TogetherManager(
                 }
 
                 httpClient.webSocket(hostWsUrl) {
+                    activeWs = this
                     hostRelaySession = this
                     attempt = 0
-                    withContext(Dispatchers.Main) {
+                    val initialRoomState = withContext(Dispatchers.Main) {
                         val rs = getCurrentRoomState(sId)
                         sessionState.value = TogetherSessionState.Hosting(sId, link, currentPin, null, 0, roomSettings, rs, isOnline = true)
+                        rs
                     }
-                    broadcastRoomState()
+                    sendHostRelayWrap(encodeBoundedRoomStateWrap(initialRoomState))
                     startPeriodicBroadcast()
 
                     for (frame in incoming) {
-                        if (frame !is Frame.Text) continue
-                        val frameText = frame.readText()
-                        val root = runCatching { JSONObject(frameText) }.getOrNull() ?: continue
-                        val type = root.optString("type")
-                        val participantId = root.optString("participantId")
+                        when (frame) {
+                            is Frame.Close -> {
+                                lastCloseReason = frame.readReason()
+                                Timber.tag("TogetherManager").w(
+                                    "Host relay received close frame: code=${lastCloseReason?.code}, reason=${lastCloseReason?.message}"
+                                )
+                            }
+                            is Frame.Text -> {
+                                try {
+                                    val frameText = frame.readText()
+                                    val root = runCatching { JSONObject(frameText) }.getOrNull() ?: continue
+                                    val type = root.optString("type")
+                                    val participantId = root.optString("participantId")
 
-                        when (type) {
-                            "guest_connected" -> {
-                                hostDisconnectGraceJobs.remove(participantId)?.cancel()
-                                hostParticipants[participantId]?.let { existing ->
-                                    hostParticipants[participantId] = existing.copy(isConnected = true)
-                                }
-                                hostChannels[participantId] = object : TogetherClientChannel {
-                                    override suspend fun send(message: String) {
-                                        val wrap = JSONObject().apply {
-                                            put("type", "to_guest")
-                                            put("participantId", participantId)
-                                            put("message", message)
-                                        }.toString()
-                                        try { hostRelaySession?.send(wrap) } catch (e: Exception) {
-                                            Timber.tag("TogetherManager").w(e, "Failed to send direct host message")
+                                    when (type) {
+                                        "guest_connected" -> {
+                                            hostDisconnectGraceJobs.remove(participantId)?.cancel()
+                                            hostParticipants[participantId]?.let { existing ->
+                                                hostParticipants[participantId] = existing.copy(isConnected = true)
+                                            }
+                                            hostChannels[participantId] = object : TogetherClientChannel {
+                                                override suspend fun send(message: String) {
+                                                    val wrap = JSONObject().apply {
+                                                        put("type", "to_guest")
+                                                        put("participantId", participantId)
+                                                        put("message", message)
+                                                    }.toString()
+                                                    sendHostRelayWrap(wrap)
+                                                }
+                                                override suspend fun close() {
+                                                    val kickWrap = JSONObject().apply {
+                                                        put("type", "to_guest")
+                                                        put("participantId", participantId)
+                                                        put("message", TogetherJson.json.encodeToString(TogetherMessage.serializer(), HostCommand("KICK")))
+                                                    }.toString()
+                                                    sendHostRelayWrap(kickWrap)
+                                                }
+                                            }
+                                        }
+                                        "from_guest" -> {
+                                            val innerMessage = root.optString("message")
+                                            handleIncomingMessageAsHost(participantId, innerMessage, sId)
+                                        }
+                                        "guest_disconnected" -> {
+                                            scheduleParticipantDisconnectGrace(participantId)
                                         }
                                     }
-                                    override suspend fun close() {
-                                        val kickWrap = JSONObject().apply {
-                                            put("type", "to_guest")
-                                            put("participantId", participantId)
-                                            put("message", TogetherJson.json.encodeToString(TogetherMessage.serializer(), HostCommand("KICK")))
-                                        }.toString()
-                                        try { hostRelaySession?.send(kickWrap) } catch (_: Exception) {}
-                                    }
+                                } catch (ce: CancellationException) {
+                                    throw ce
+                                } catch (e: Exception) {
+                                    Timber.tag("TogetherManager").w(e, "Error handling host relay frame")
                                 }
                             }
-                            "from_guest" -> {
-                                val innerMessage = root.optString("message")
-                                handleIncomingMessageAsHost(participantId, innerMessage, sId)
-                            }
-                            "guest_disconnected" -> {
-                                scheduleParticipantDisconnectGrace(participantId)
-                            }
+                            else -> Unit
                         }
                     }
+
+                    if (lastCloseReason == null) {
+                        lastCloseReason = runCatching { closeReason.await() }.getOrNull()
+                    }
+                    Timber.tag("TogetherManager").w(
+                        "Host relay socket closed: code=${lastCloseReason?.code}, reason=${lastCloseReason?.message}"
+                    )
                 }
             } catch (ce: CancellationException) {
                 throw ce
             } catch (e: Exception) {
+                fatalErrorDetail = e.message?.takeIf { it.isNotBlank() } ?: e::class.simpleName
                 Timber.tag("TogetherManager").w(e, "Host relay socket error on attempt $attempt")
             } finally {
-                hostRelaySession = null
+                broadcastJob?.cancel()
+                if (activeWs != null && hostRelaySession === activeWs) {
+                    hostRelaySession = null
+                }
             }
 
             if (intentionalLeave || !isHost) break
+            val closeCode = lastCloseReason?.code
+            if (closeCode == 4000.toShort() || closeCode == 4003.toShort() || closeCode == 4001.toShort()) {
+                fatalErrorDetail = listOfNotNull(
+                    closeCode.toString(),
+                    lastCloseReason?.message?.takeIf { it.isNotBlank() }
+                ).joinToString(": ")
+                break
+            }
+            if (closeCode != null) {
+                fatalErrorDetail = listOfNotNull(
+                    closeCode.toString(),
+                    lastCloseReason?.message?.takeIf { it.isNotBlank() }
+                ).joinToString(": ")
+            }
             attempt++
             if (attempt <= initialMaxAttempts) {
                 delay(backoffMs[(attempt - 1).coerceIn(0, backoffMs.lastIndex)])
             }
         }
 
-        if (!intentionalLeave && isHost && attempt > initialMaxAttempts) {
+        if (!intentionalLeave && isHost && (attempt > initialMaxAttempts || fatalErrorDetail != null)) {
+            val detail = fatalErrorDetail
             withContext(Dispatchers.Main) {
-                sessionState.value = TogetherSessionState.Error(context.getString(R.string.together_error_connection_closed))
+                sessionState.value = TogetherSessionState.Error(
+                    if (!detail.isNullOrBlank()) {
+                        context.getString(R.string.together_error_failed_connect, detail)
+                    } else {
+                        context.getString(R.string.together_error_connection_closed)
+                    }
+                )
             }
         }
     }
@@ -1277,13 +1415,8 @@ class TogetherManager(
 
                 if (isOnline) {
                     currentJoinInfo = previewJoinInfo
-                    val wsBase = when {
-                        effectiveRelay.startsWith("https://") -> "wss://" + effectiveRelay.removePrefix("https://")
-                        effectiveRelay.startsWith("http://") -> "ws://" + effectiveRelay.removePrefix("http://")
-                        effectiveRelay.startsWith("wss://") || effectiveRelay.startsWith("ws://") -> effectiveRelay
-                        else -> "wss://$effectiveRelay"
-                    }
-                    val hostWsUrl = "$wsBase/together/relay?sessionId=$sId&sessionKey=$sKey&role=host&pin=$pin&name=${URLEncoder.encode(displayName, "UTF-8")}"
+                    val wsBase = normalizeRelayWsBase(effectiveRelay)
+                    val hostWsUrl = "$wsBase/together/relay?sessionId=${encodeQueryValue(sId)}&sessionKey=${encodeQueryValue(sKey)}&role=host&pin=${encodeQueryValue(pin)}&name=${encodeQueryValue(displayName)}"
 
                     runOnlineHostRelayLoop(sId, previewLink, hostWsUrl, initialMaxAttempts = 5)
                 } else {
@@ -1392,6 +1525,7 @@ class TogetherManager(
             var promotedToHost = false
 
             while (!intentionalLeave && !kickedOrDenied && !promotedToHost && attempt <= maxAttempts) {
+                var activeClientWs: DefaultClientWebSocketSession? = null
                 try {
                     if (attempt > 0) {
                         withContext(Dispatchers.Main) {
@@ -1405,6 +1539,7 @@ class TogetherManager(
                     }
 
                     httpClient.webSocket(info.toWebSocketUrl()) {
+                        activeClientWs = this
                         clientSession = this
                         val helloPacket = TogetherJson.json.encodeToString(
                             TogetherMessage.serializer(),
@@ -1547,7 +1682,7 @@ class TogetherManager(
                         Timber.tag("TogetherManager").w(e, "Initial connect attempt failed")
                     }
                 } finally {
-                    if (!promotedToHost) {
+                    if (!promotedToHost && activeClientWs != null && clientSession === activeClientWs) {
                         clientSession = null
                     }
                 }
@@ -1636,11 +1771,7 @@ class TogetherManager(
             val jsonStr = TogetherJson.json.encodeToString(TogetherMessage.serializer(), msg)
             if (isHost) {
                 if (isHostOnline && hostRelaySession != null) {
-                    val wrap = JSONObject().apply {
-                        put("type", "broadcast")
-                        put("message", jsonStr)
-                    }.toString()
-                    try { hostRelaySession?.send(wrap) } catch (e: Exception) {}
+                    sendHostRelayBroadcast(jsonStr)
                 } else {
                     hostChannels.values.forEach { channel ->
                         try { channel.send(jsonStr) } catch (e: Exception) {}
@@ -1868,11 +1999,7 @@ class TogetherManager(
 
         scope.launch(Dispatchers.IO) {
             if (isHostOnline && hostRelaySession != null) {
-                val wrap = JSONObject().apply {
-                    put("type", "broadcast")
-                    put("message", jsonMsg)
-                }.toString()
-                try { hostRelaySession?.send(wrap) } catch (e: Exception) {}
+                sendHostRelayBroadcast(jsonMsg)
             } else {
                 hostChannels.values.forEach { channel ->
                     try { channel.send(jsonMsg) } catch (e: Exception) {}
@@ -1946,18 +2073,12 @@ class TogetherManager(
         )
 
         if (isOnline && info != null && !info.serverUrl.isNullOrBlank()) {
-            val cleanServerUrl = info.serverUrl.trimEnd('/')
-            val wsBase = when {
-                cleanServerUrl.startsWith("https://") -> "wss://" + cleanServerUrl.removePrefix("https://")
-                cleanServerUrl.startsWith("http://") -> "ws://" + cleanServerUrl.removePrefix("http://")
-                cleanServerUrl.startsWith("wss://") || cleanServerUrl.startsWith("ws://") -> cleanServerUrl
-                else -> "wss://$cleanServerUrl"
-            }
+            val wsBase = normalizeRelayWsBase(info.serverUrl)
             val hostName = updatedParticipants.firstOrNull { it.isHost }?.name ?: "Host"
             if (currentPin.isBlank()) {
                 currentPin = (100000..999999).random().toString()
             }
-            val hostWsUrl = "$wsBase/together/relay?sessionId=$sessionId&sessionKey=${info.sessionKey}&role=host&pin=$currentPin&name=${URLEncoder.encode(hostName, "UTF-8")}"
+            val hostWsUrl = "$wsBase/together/relay?sessionId=${encodeQueryValue(sessionId)}&sessionKey=${encodeQueryValue(info.sessionKey)}&role=host&pin=${encodeQueryValue(currentPin)}&name=${encodeQueryValue(hostName)}"
             sessionJob = scope.launch(Dispatchers.IO) {
                 runOnlineHostRelayLoop(sessionId, joinLink, hostWsUrl, initialMaxAttempts = 5)
             }
