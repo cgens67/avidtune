@@ -2202,4 +2202,28 @@ sudah siap.</string>
     <string name="dev_build_version">Version</string>
     <string name="dev_build_debuggable">isDebuggable</string>
     <string name="dev_build_sdk">Android SDK</string>
+    <!-- A-B Loop -->
+    <string name="ab_loop">A-B Loop</string>
+    <string name="ab_loop_desc">Repeat a selected section of the current track</string>
+    <string name="ab_loop_setting_title">A-B loop</string>
+    <string name="ab_loop_setting_desc">Hold on the seek bar or use the player menu to loop between A and B points</string>
+    <string name="ab_loop_set_a">Set A</string>
+    <string name="ab_loop_set_b">Set B</string>
+    <string name="ab_loop_set_a_at">Set A at %1$s</string>
+    <string name="ab_loop_set_b_at">Set B at %1$s</string>
+    <string name="ab_loop_point_a">Point A</string>
+    <string name="ab_loop_point_b">Point B</string>
+    <string name="ab_loop_clear">Clear loop</string>
+    <string name="ab_loop_off">Off</string>
+    <string name="ab_loop_active_range">%1$s – %2$s</string>
+    <string name="ab_loop_only_a">A: %1$s (set B)</string>
+    <string name="ab_loop_only_b">B: %1$s (set A)</string>
+    <string name="ab_loop_prompt_title">Set A-B loop point</string>
+    <string name="ab_loop_prompt_desc">Selected position: %1$s</string>
+    <string name="ab_loop_not_set">Not set</string>
+    <string name="ab_loop_too_close">Keep A and B at least 0.5s apart</string>
+    <string name="ab_loop_a_set_toast">Loop point A set at %1$s</string>
+    <string name="ab_loop_b_set_toast">Loop point B set at %1$s</string>
+    <string name="ab_loop_cleared_toast">A-B loop cleared</string>
+    <string name="ab_loop_hint_hold">Tip: Press and hold anywhere on the seek bar to place A or B.</string>
 </resources>
