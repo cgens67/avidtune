@@ -112,3 +112,11 @@
 -keep class com.cgens67.avidtune.ui.player.PlayerV2LyricsState { *; }
 -keep class com.cgens67.avidtune.ui.player.PlayerV2VideoActions { *; }
 -keep class com.cgens67.avidtune.ui.player.PlayerV2PlaybackState { *; }
+-keepclassmembers class com.cgens67.avidtune.ui.player.PlayerV2Kt {
+    *** PlayerV2Portrait(...);
+    *** PlayerV2Landscape(...);
+    *** PlayerV2Portrait$default(...);
+    *** PlayerV2Landscape$default(...);
+    *** PlayerV2Portrait$lambda*(...);
+    *** PlayerV2Landscape$lambda*(...);
+}

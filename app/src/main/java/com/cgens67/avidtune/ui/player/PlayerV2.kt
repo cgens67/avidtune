@@ -1895,60 +1895,12 @@ private fun PlayerV2Landscape(
     videoActions: PlayerV2VideoActions,
     modifier: Modifier = Modifier
 ) {
-    val isPlaying = playback.isPlaying
-    val position = playback.position
-    val duration = playback.duration
-    val sliderPosition = playback.sliderPosition
-    val onSliderPositionChange = playback.onSliderPositionChange
-    val onSeekTo = playback.onSeekTo
-    val playerState = playback.playerState
-    val onPlayerStateChange = playback.onPlayerStateChange
-    val onShowArtistChooser = playback.onShowArtistChooser
-    val canSkipPrevious = playback.canSkipPrevious
-    val canSkipNext = playback.canSkipNext
-    val isListenTogetherGuest = playback.isListenTogetherGuest
-    val isMuted = playback.isMuted
-    val playerVolume = playback.playerVolume
-    val originLabel = playback.originLabel
-    val queueTitle = playback.queueTitle
-    val currentSkipSegments = playback.currentSkipSegments
-    val sliderStyle = preferences.sliderStyle
-    val playerBackground = preferences.playerBackground
-    val isDarkTheme = preferences.isDarkTheme
-    val thumbnailCornerRadius = preferences.thumbnailCornerRadius
-    val coverResolution = preferences.coverResolution
-    val showPlayerThumbnailShadow = preferences.showPlayerThumbnailShadow
-    val playerThumbnailShadowElevation = preferences.playerThumbnailShadowElevation
-    val hidePlayerThumbnail = preferences.hidePlayerThumbnail
-    val minimalPlayerDesign = preferences.minimalPlayerDesign
-    val swipeThumbnail = preferences.swipeThumbnail
-    val playerTextAlignment = preferences.playerTextAlignment
-    val sponsorBlockEnabled = preferences.sponsorBlockEnabled
-
-    val adaptivePrimary = colors.adaptivePrimary
-    val adaptiveSecondary = colors.adaptiveSecondary
-    val adaptiveSurface = colors.adaptiveSurface
-    val playerButtonsStyle = colors.playerButtonsStyle
-    val buttonAccentColor = colors.buttonAccentColor
-    val buttonContainerColor = colors.buttonContainerColor
-    val buttonContentColor = colors.buttonContentColor
-    val secondaryButtonColor = colors.secondaryButtonColor
-    val tonalPillBgColor = colors.tonalPillBgColor
-    val tonalPillContentColor = colors.tonalPillContentColor
-
-    val currentLyrics = lyricsState.currentLyrics
-    val showRomanized = lyricsState.showRomanized
-    val translateTrigger = lyricsState.translateTrigger
-    val onTranslatedStateChange = lyricsState.onTranslatedStateChange
-
-    val isLive = videoActions.isLive
-    val isLiveDvrSeekable = videoActions.isLiveDvrSeekable
-    val onSeekToLiveEdge = videoActions.onSeekToLiveEdge
-    val onOpenFullscreenVideo = videoActions.onOpenFullscreenVideo
-    val onOpenVideoQuality = videoActions.onOpenVideoQuality
-    val showCommentsSheet = videoActions.showCommentsSheet
-    val onOpenComments = videoActions.onOpenComments
     val playerConnection = LocalPlayerConnection.current ?: return
+    with(playback) {
+    with(preferences) {
+    with(colors) {
+    with(lyricsState) {
+    with(videoActions) {
     val menuState = LocalMenuState.current
     val bottomSheetPageState = LocalBottomSheetPageState.current
     val coverRadius = thumbnailCornerRadius.dp
@@ -2291,9 +2243,9 @@ private fun PlayerV2Landscape(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = if (isTextCentered) Alignment.CenterHorizontally else Alignment.Start
                     ) {
-                        if (!originLabel.isNullOrBlank()) {
+                        playback.originLabel?.takeIf { it.isNotBlank() }?.let { caption ->
                             PlayingFromOriginCaption(
-                                originLabel = originLabel,
+                                originLabel = caption,
                                 playerBackground = playerBackground,
                                 isDarkTheme = isDarkTheme,
                                 textAlign = if (isTextCentered) TextAlign.Center else TextAlign.Start,
@@ -2872,6 +2824,11 @@ private fun PlayerV2Landscape(
             }
         }
     }
+    }
+    }
+    }
+    }
+    }
 }
 
 @Composable
@@ -2887,65 +2844,12 @@ private fun PlayerV2Portrait(
     videoActions: PlayerV2VideoActions,
     modifier: Modifier = Modifier
 ) {
-    val isPlaying = playback.isPlaying
-    val position = playback.position
-    val duration = playback.duration
-    val sliderPosition = playback.sliderPosition
-    val onSliderPositionChange = playback.onSliderPositionChange
-    val onSeekTo = playback.onSeekTo
-    val playerState = playback.playerState
-    val onPlayerStateChange = playback.onPlayerStateChange
-    val controlsVisible = playback.controlsVisible
-    val onToggleControlsVisible = playback.onToggleControlsVisible
-    val onShowArtistChooser = playback.onShowArtistChooser
-    val canSkipPrevious = playback.canSkipPrevious
-    val canSkipNext = playback.canSkipNext
-    val isListenTogetherGuest = playback.isListenTogetherGuest
-    val isMuted = playback.isMuted
-    val playerVolume = playback.playerVolume
-    val originLabel = playback.originLabel
-    val queueTitle = playback.queueTitle
-    val currentSkipSegments = playback.currentSkipSegments
-    val sliderStyle = preferences.sliderStyle
-    val playerBackground = preferences.playerBackground
-    val isDarkTheme = preferences.isDarkTheme
-    val thumbnailCornerRadius = preferences.thumbnailCornerRadius
-    val coverResolution = preferences.coverResolution
-    val showPlayerThumbnailShadow = preferences.showPlayerThumbnailShadow
-    val playerThumbnailShadowElevation = preferences.playerThumbnailShadowElevation
-    val hidePlayerThumbnail = preferences.hidePlayerThumbnail
-    val minimalPlayerDesign = preferences.minimalPlayerDesign
-    val swipeThumbnail = preferences.swipeThumbnail
-    val playerTextAlignment = preferences.playerTextAlignment
-    val sponsorBlockEnabled = preferences.sponsorBlockEnabled
-
-    val adaptivePrimary = colors.adaptivePrimary
-    val adaptiveSecondary = colors.adaptiveSecondary
-    val adaptiveSurface = colors.adaptiveSurface
-    val playerButtonsStyle = colors.playerButtonsStyle
-    val buttonAccentColor = colors.buttonAccentColor
-    val buttonContainerColor = colors.buttonContainerColor
-    val buttonContentColor = colors.buttonContentColor
-    val secondaryButtonColor = colors.secondaryButtonColor
-    val tonalPillBgColor = colors.tonalPillBgColor
-    val tonalPillContentColor = colors.tonalPillContentColor
-
-    val currentLyrics = lyricsState.currentLyrics
-    val showRomanized = lyricsState.showRomanized
-    val onToggleRomanized = lyricsState.onToggleRomanized
-    val isLyricsTranslated = lyricsState.isLyricsTranslated
-    val translateTrigger = lyricsState.translateTrigger
-    val onTranslateClick = lyricsState.onTranslateClick
-    val onTranslatedStateChange = lyricsState.onTranslatedStateChange
-
-    val isLive = videoActions.isLive
-    val isLiveDvrSeekable = videoActions.isLiveDvrSeekable
-    val onSeekToLiveEdge = videoActions.onSeekToLiveEdge
-    val onOpenFullscreenVideo = videoActions.onOpenFullscreenVideo
-    val onOpenVideoQuality = videoActions.onOpenVideoQuality
-    val showCommentsSheet = videoActions.showCommentsSheet
-    val onOpenComments = videoActions.onOpenComments
     val playerConnection = LocalPlayerConnection.current ?: return
+    with(playback) {
+    with(preferences) {
+    with(colors) {
+    with(lyricsState) {
+    with(videoActions) {
     val menuState = LocalMenuState.current
     val bottomSheetPageState = LocalBottomSheetPageState.current
     val currentPos = sliderPosition ?: position
@@ -3041,10 +2945,10 @@ private fun PlayerV2Portrait(
                         )
                         .clickable { state.collapseSoft() }
                 )
-                if (!originLabel.isNullOrBlank()) {
+                playback.originLabel?.takeIf { it.isNotBlank() }?.let { caption ->
                     Spacer(modifier = Modifier.height(6.dp))
                     PlayingFromOriginCaption(
-                        originLabel = originLabel,
+                        originLabel = caption,
                         playerBackground = playerBackground,
                         isDarkTheme = isDarkTheme,
                         textAlign = TextAlign.Center,
@@ -4002,5 +3906,10 @@ private fun PlayerV2Portrait(
                 }
             }
         }
+    }
+    }
+    }
+    }
+    }
     }
 }
