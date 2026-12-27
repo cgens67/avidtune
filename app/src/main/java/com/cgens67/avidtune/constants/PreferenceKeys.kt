@@ -143,6 +143,7 @@ enum class SaavnAudioQuality(
 val PersistentQueueKey = booleanPreferencesKey("persistentQueue")
 val SkipSilenceKey = booleanPreferencesKey("skipSilence")
 val SponsorBlockEnabledKey = booleanPreferencesKey("sponsorBlockEnabled")
+val AbLoopEnabledKey = booleanPreferencesKey("abLoopEnabled")
 val AudioNormalizationKey = booleanPreferencesKey("audioNormalization")
 val AudioFadingKey = booleanPreferencesKey("audioFading")
 val CrossfadeEnabledKey = booleanPreferencesKey("crossfadeEnabled")

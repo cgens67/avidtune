@@ -114,6 +114,7 @@ import com.cgens67.avidtune.constants.SeekIncrementKey
 import com.cgens67.avidtune.constants.ShowLyricsKey
 import com.cgens67.avidtune.constants.ShowWatchQuickActionsKey
 import com.cgens67.avidtune.constants.SimilarContent
+import com.cgens67.avidtune.constants.AbLoopEnabledKey
 import com.cgens67.avidtune.constants.SkipSilenceKey
 import com.cgens67.avidtune.constants.SponsorBlockEnabledKey
 import com.cgens67.avidtune.constants.StopMusicOnTaskClearKey
@@ -205,6 +206,15 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
+
+data class AbLoopState(
+    val mediaId: String? = null,
+    val startMs: Long? = null,
+    val endMs: Long? = null,
+) {
+    val isActive: Boolean get() = startMs != null && endMs != null && endMs > startMs
+    val hasAnyPoint: Boolean get() = startMs != null || endMs != null
+}
 
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 @AndroidEntryPoint
@@ -304,6 +314,8 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     val isMuted = MutableStateFlow(false)
     val sponsorBlockEnabled = MutableStateFlow(true)
     val currentSkipSegments = MutableStateFlow<List<Pair<Long, Long>>>(emptyList())
+    val abLoopEnabled = MutableStateFlow(true)
+    val abLoopState = MutableStateFlow(AbLoopState())
     lateinit var sleepTimer: SleepTimer
 
     @Inject
@@ -855,6 +867,51 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                     else -> 500L
                 }
                 delay(waitMs)
+            }
+        }
+
+        dataStore.data
+            .map { it[AbLoopEnabledKey] ?: true }
+            .distinctUntilChanged()
+            .collectLatest(scope) { enabled ->
+                abLoopEnabled.value = enabled
+                if (!enabled) {
+                    clearAbLoop()
+                }
+            }
+
+        combine(
+            abLoopEnabled,
+            isPlayerPlayingFlow,
+            abLoopState,
+            activePlayerFlow,
+        ) { enabled, playing, loop, activePlayer ->
+            listOf(enabled, playing, loop, activePlayer)
+        }.collectLatest(scope) { tuple ->
+            val enabled = tuple[0] as Boolean
+            val playing = tuple[1] as Boolean
+            val loop = tuple[2] as AbLoopState
+            val activePlayer = tuple[3] as Player
+            if (!enabled || !playing || !loop.isActive) return@collectLatest
+            val startMs = loop.startMs ?: return@collectLatest
+            val endMs = loop.endMs ?: return@collectLatest
+            while (currentCoroutineContext().isActive) {
+                val activeId = activePlayer.currentMediaItem?.mediaId
+                if (loop.mediaId != null && activeId != null && activeId != loop.mediaId) {
+                    clearAbLoop()
+                    return@collectLatest
+                }
+                val dur = activePlayer.duration
+                val effectiveEnd = if (dur != C.TIME_UNSET && dur > 0L) endMs.coerceAtMost(dur) else endMs
+                val effectiveStart = startMs.coerceIn(0L, (effectiveEnd - 1L).coerceAtLeast(0L))
+                val currentPos = activePlayer.currentPosition
+                if (currentPos >= effectiveEnd) {
+                    activePlayer.seekTo(effectiveStart)
+                    delay(120L)
+                } else {
+                    val remaining = (effectiveEnd - currentPos).coerceAtLeast(16L)
+                    delay(remaining.coerceIn(16L, 120L))
+                }
             }
         }
 
@@ -2229,9 +2286,56 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         )
     }
 
+    fun setAbLoopStart(positionMs: Long? = null) {
+        if (!abLoopEnabled.value) return
+        val activePlayer = activePlayerFlow.value
+        val mediaId = activePlayer.currentMediaItem?.mediaId ?: currentPlayerMediaId ?: return
+        val dur = activePlayer.duration
+        val rawPos = (positionMs ?: activePlayer.currentPosition).coerceAtLeast(0L)
+        val clamped = if (dur != C.TIME_UNSET && dur > 0L) rawPos.coerceIn(0L, dur) else rawPos
+        val existing = abLoopState.value.takeIf { it.mediaId == mediaId } ?: AbLoopState(mediaId = mediaId)
+        val existingEnd = existing.endMs
+        val nextState = when {
+            existingEnd == null -> AbLoopState(mediaId = mediaId, startMs = clamped, endMs = null)
+            clamped > existingEnd -> AbLoopState(mediaId = mediaId, startMs = existingEnd, endMs = clamped)
+            kotlin.math.abs(existingEnd - clamped) < 500L -> AbLoopState(mediaId = mediaId, startMs = clamped, endMs = null)
+            else -> AbLoopState(mediaId = mediaId, startMs = clamped, endMs = existingEnd)
+        }
+        abLoopState.value = nextState
+    }
+
+    fun setAbLoopEnd(positionMs: Long? = null) {
+        if (!abLoopEnabled.value) return
+        val activePlayer = activePlayerFlow.value
+        val mediaId = activePlayer.currentMediaItem?.mediaId ?: currentPlayerMediaId ?: return
+        val dur = activePlayer.duration
+        val rawPos = (positionMs ?: activePlayer.currentPosition).coerceAtLeast(0L)
+        val clamped = if (dur != C.TIME_UNSET && dur > 0L) rawPos.coerceIn(0L, dur) else rawPos
+        val existing = abLoopState.value.takeIf { it.mediaId == mediaId } ?: AbLoopState(mediaId = mediaId)
+        val existingStart = existing.startMs
+        val nextState = when {
+            existingStart == null -> AbLoopState(mediaId = mediaId, startMs = null, endMs = clamped)
+            clamped < existingStart -> AbLoopState(mediaId = mediaId, startMs = clamped, endMs = existingStart)
+            kotlin.math.abs(clamped - existingStart) < 500L -> AbLoopState(mediaId = mediaId, startMs = existingStart, endMs = null)
+            else -> AbLoopState(mediaId = mediaId, startMs = existingStart, endMs = clamped)
+        }
+        abLoopState.value = nextState
+        if (nextState.isActive && activePlayer.currentPosition >= nextState.endMs!!) {
+            activePlayer.seekTo(nextState.startMs!!)
+        }
+    }
+
+    fun clearAbLoop() {
+        abLoopState.value = AbLoopState()
+    }
+
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
         val nextMediaId = mediaItem?.mediaId
         currentPlayerMediaId = nextMediaId
+        val loopMediaId = abLoopState.value.mediaId
+        if (loopMediaId != null && loopMediaId != nextMediaId) {
+            clearAbLoop()
+        }
         if (activeCachingMediaId != null && activeCachingMediaId != nextMediaId) {
             activeTrackCacheJob?.cancel()
             activeCachingMediaId = null
@@ -2279,6 +2383,14 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             scheduleCrossfade()
         }
         if (playbackState == Player.STATE_ENDED && !isCrossfading) {
+            val activeLoop = abLoopState.value
+            if (abLoopEnabled.value && activeLoop.isActive && activeLoop.startMs != null &&
+                (activeLoop.mediaId == null || activeLoop.mediaId == currentPlayerMediaId)
+            ) {
+                activePlayerFlow.value.seekTo(activeLoop.startMs)
+                activePlayerFlow.value.play()
+                return
+            }
             scope.launch {
                 delay(1000)
                 if (!player.isPlaying && player.mediaItemCount == 0 && !isCrossfading) {

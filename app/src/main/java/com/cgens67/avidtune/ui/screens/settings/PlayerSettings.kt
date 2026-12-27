@@ -112,6 +112,7 @@ import com.cgens67.avidtune.constants.SaavnAudioQualityKey
 import com.cgens67.avidtune.constants.SeekIncrementKey
 import com.cgens67.avidtune.constants.ShowMusicVideosKey
 import com.cgens67.avidtune.constants.SkipSilenceKey
+import com.cgens67.avidtune.constants.AbLoopEnabledKey
 import com.cgens67.avidtune.constants.SponsorBlockEnabledKey
 import com.cgens67.avidtune.constants.StopMusicOnTaskClearKey
 import com.cgens67.avidtune.local.LocalAudioTagReader
@@ -181,6 +182,10 @@ fun PlayerSettings(
     )
     val (sponsorBlockEnabled, onSponsorBlockEnabledChange) = rememberPreference(
         SponsorBlockEnabledKey,
+        defaultValue = true
+    )
+    val (abLoopEnabled, onAbLoopEnabledChange) = rememberPreference(
+        AbLoopEnabledKey,
         defaultValue = true
     )
     val (audioFading, onAudioFadingChange) = rememberPreference(
@@ -534,6 +539,18 @@ fun PlayerSettings(
                         icon = { Icon(painterResource(R.drawable.block), null) },
                         checked = sponsorBlockEnabled,
                         onCheckedChange = onSponsorBlockEnabledChange
+                    )
+                },
+                {
+                    SwitchPreference(
+                        modifier = Modifier
+                            .highlightSetting("ab_loop")
+                            .testTag("settings_ab_loop_switch"),
+                        title = { Text(stringResource(R.string.ab_loop_setting_title)) },
+                        description = stringResource(R.string.ab_loop_setting_desc),
+                        icon = { Icon(painterResource(R.drawable.repeat), null) },
+                        checked = abLoopEnabled,
+                        onCheckedChange = onAbLoopEnabledChange
                     )
                 },
                 {

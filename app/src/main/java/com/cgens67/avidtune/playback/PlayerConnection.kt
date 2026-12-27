@@ -93,7 +93,13 @@ class PlayerConnection(
 
     val sponsorBlockEnabled: StateFlow<Boolean> = service.sponsorBlockEnabled.asStateFlow()
     val currentSkipSegments: StateFlow<List<Pair<Long, Long>>> = service.currentSkipSegments.asStateFlow()
+    val abLoopEnabled: StateFlow<Boolean> = service.abLoopEnabled.asStateFlow()
+    val abLoopState: StateFlow<AbLoopState> = service.abLoopState.asStateFlow()
     val currentPlaybackClient: StateFlow<String?> = service.currentPlaybackClient.asStateFlow()
+
+    fun setAbLoopStart(positionMs: Long? = null) = service.setAbLoopStart(positionMs)
+    fun setAbLoopEnd(positionMs: Long? = null) = service.setAbLoopEnd(positionMs)
+    fun clearAbLoop() = service.clearAbLoop()
 
     private val _isLivePlayback = MutableStateFlow(false)
     val isLivePlayback: StateFlow<Boolean> = _isLivePlayback.asStateFlow()

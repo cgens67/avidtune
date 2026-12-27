@@ -185,6 +185,7 @@ import com.cgens67.avidtune.ui.component.LiveStatusBadge
 import com.cgens67.avidtune.ui.component.LocalMenuState
 import com.cgens67.avidtune.ui.component.PlayerSliderTrack
 import com.cgens67.avidtune.ui.component.SlimPlayerSlider
+import com.cgens67.avidtune.ui.component.AbLoopSliderContainer
 import com.cgens67.avidtune.ui.component.SponsorBlockOverlay
 import com.cgens67.avidtune.ui.component.WavyPlayerSlider
 import com.cgens67.avidtune.ui.component.rememberAnimatedArtworkUrl
@@ -2078,99 +2079,108 @@ fun PlayerSliderV4(
         disabledThumbColor = textBackgroundColor,
     )
 
-    when (sliderStyle) {
-        SliderStyle.EXPANDING -> {
-            val trackInteractionSource = remember { MutableInteractionSource() }
-            val isTrackDragged by trackInteractionSource.collectIsDraggedAsState()
-            val isTrackPressed by trackInteractionSource.collectIsPressedAsState()
-            val isTrackActive = sliderEnabled && (isTrackDragged || isTrackPressed)
+    AbLoopSliderContainer(
+        durationMs = duration,
+        isLive = isLive,
+        enabled = sliderEnabled,
+        horizontalPadding = horizontalPadding,
+        trackInset = if (sliderStyle == SliderStyle.EXPANDING) 4.dp else 10.dp,
+        accentColor = textBackgroundColor,
+    ) { _ ->
+        when (sliderStyle) {
+            SliderStyle.EXPANDING -> {
+                val trackInteractionSource = remember { MutableInteractionSource() }
+                val isTrackDragged by trackInteractionSource.collectIsDraggedAsState()
+                val isTrackPressed by trackInteractionSource.collectIsPressedAsState()
+                val isTrackActive = sliderEnabled && (isTrackDragged || isTrackPressed)
 
-            val trackHeight by animateDpAsState(
-                targetValue = if (isTrackActive) 12.dp else 6.dp,
-                animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
-                label = "trackScale"
-            )
+                val trackHeight by animateDpAsState(
+                    targetValue = if (isTrackActive) 12.dp else 6.dp,
+                    animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+                    label = "trackScale"
+                )
 
-            val playerSliderState = com.cgens67.avidtune.ui.component.rememberSyncedSliderState(
-                value = effectiveValue,
-                valueRange = effectiveRange,
-            )
-            Slider(
-                state = playerSliderState,
-                enabled = sliderEnabled,
-                onValueChange = { newValue ->
-                    if (sliderEnabled) {
-                        playerSliderState.value = newValue
-                        onValueChange(newValue.toLong())
-                    }
-                },
-                onValueChangeFinished = { if (sliderEnabled) onValueChangeFinished() },
-                interactionSource = trackInteractionSource,
-                colors = sliderColors,
-                thumb = { Spacer(modifier = Modifier.size(0.dp)) },
-                track = { sliderState ->
-                    PlayerSliderTrack(
-                        sliderState = sliderState,
-                        trackHeight = trackHeight,
-                        colors = sliderColors,
-                        sponsorSegments = sponsorFractions
-                    )
-                },
-                modifier = Modifier.padding(horizontal = horizontalPadding),
-            )
-        }
-        SliderStyle.DEFAULT -> {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = horizontalPadding)
-            ) {
+                val playerSliderState = com.cgens67.avidtune.ui.component.rememberSyncedSliderState(
+                    value = effectiveValue,
+                    valueRange = effectiveRange,
+                )
                 Slider(
+                    state = playerSliderState,
+                    enabled = sliderEnabled,
+                    onValueChange = { newValue ->
+                        if (sliderEnabled) {
+                            playerSliderState.value = newValue
+                            onValueChange(newValue.toLong())
+                        }
+                    },
+                    onValueChangeFinished = { if (sliderEnabled) onValueChangeFinished() },
+                    interactionSource = trackInteractionSource,
+                    colors = sliderColors,
+                    thumb = { Spacer(modifier = Modifier.size(0.dp)) },
+                    track = { sliderState ->
+                        PlayerSliderTrack(
+                            sliderState = sliderState,
+                            trackHeight = trackHeight,
+                            colors = sliderColors,
+                            sponsorSegments = sponsorFractions
+                        )
+                    },
+                    modifier = Modifier.padding(horizontal = horizontalPadding),
+                )
+            }
+            SliderStyle.DEFAULT -> {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = horizontalPadding)
+                ) {
+                    Slider(
+                        value = effectiveValue,
+                        valueRange = effectiveRange,
+                        enabled = sliderEnabled,
+                        onValueChange = { if (sliderEnabled) onValueChange(it.toLong()) },
+                        onValueChangeFinished = { if (sliderEnabled) onValueChangeFinished() },
+                        colors = sliderColors,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    SponsorBlockOverlay(
+                        sponsorSegments = sponsorFractions,
+                        activeProgress = currentProgressFrac,
+                        trackHeight = 4.dp,
+                        thumbOffset = 10.dp
+                    )
+                }
+            }
+            SliderStyle.SQUIGGLY -> {
+                WavyPlayerSlider(
+                    value = effectiveValue,
+                    valueRange = effectiveRange,
+                    enabled = sliderEnabled,
+                    onValueChange = { if (sliderEnabled) onValueChange(it.toLong()) },
+                    onValueChangeFinished = { if (sliderEnabled) onValueChangeFinished() },
+                    isPlaying = isPlaying && !LocalIsFullscreenVideoActive.current,
+                    colors = sliderColors,
+                    sponsorSegments = sponsorFractions,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = horizontalPadding)
+                )
+            }
+            SliderStyle.SLIM -> {
+                SlimPlayerSlider(
                     value = effectiveValue,
                     valueRange = effectiveRange,
                     enabled = sliderEnabled,
                     onValueChange = { if (sliderEnabled) onValueChange(it.toLong()) },
                     onValueChangeFinished = { if (sliderEnabled) onValueChangeFinished() },
                     colors = sliderColors,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                SponsorBlockOverlay(
                     sponsorSegments = sponsorFractions,
-                    activeProgress = currentProgressFrac,
-                    trackHeight = 4.dp,
-                    thumbOffset = 10.dp
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = horizontalPadding)
                 )
             }
-        }
-        SliderStyle.SQUIGGLY -> {
-            WavyPlayerSlider(
-                value = effectiveValue,
-                valueRange = effectiveRange,
-                enabled = sliderEnabled,
-                onValueChange = { if (sliderEnabled) onValueChange(it.toLong()) },
-                onValueChangeFinished = { if (sliderEnabled) onValueChangeFinished() },
-                isPlaying = isPlaying && !LocalIsFullscreenVideoActive.current,
-                colors = sliderColors,
-                sponsorSegments = sponsorFractions,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = horizontalPadding)
-            )
-        }
-        SliderStyle.SLIM -> {
-            SlimPlayerSlider(
-                value = effectiveValue,
-                valueRange = effectiveRange,
-                enabled = sliderEnabled,
-                onValueChange = { if (sliderEnabled) onValueChange(it.toLong()) },
-                onValueChangeFinished = { if (sliderEnabled) onValueChangeFinished() },
-                colors = sliderColors,
-                sponsorSegments = sponsorFractions,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = horizontalPadding)
-            )
         }
     }
 }

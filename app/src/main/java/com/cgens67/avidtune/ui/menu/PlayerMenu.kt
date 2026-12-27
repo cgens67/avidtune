@@ -122,6 +122,7 @@ import com.cgens67.avidtune.db.entities.Song
 import com.cgens67.avidtune.models.MediaMetadata
 import com.cgens67.avidtune.playback.ExoDownloadService
 import com.cgens67.avidtune.playback.queues.YouTubeQueue
+import com.cgens67.avidtune.ui.component.AbLoopBottomSheet
 import com.cgens67.avidtune.ui.component.BottomSheetState
 import com.cgens67.avidtune.ui.component.DeviceOutputBottomSheet
 import com.cgens67.avidtune.ui.component.ListDialog
@@ -130,6 +131,7 @@ import com.cgens67.avidtune.ui.component.MenuItemData
 import com.cgens67.avidtune.ui.component.MenuGroup
 import com.cgens67.avidtune.ui.component.NewAction
 import com.cgens67.avidtune.ui.component.NewActionGrid
+import com.cgens67.avidtune.ui.component.formatAbLoopSummary
 import com.cgens67.avidtune.ui.player.MusicVideoEngine
 import com.cgens67.avidtune.ui.player.VideoQualitySheet
 import com.cgens67.avidtune.ui.screens.CommentSheet
@@ -170,6 +172,12 @@ fun ColumnScope.PlayerMenu(
     val currentLiveMetadata by playerConnection.mediaMetadata.collectAsState()
     val isLiveStream = playerConnection.service.isMediaLive(mediaMetadata.id) ||
         (isLivePlayback && currentLiveMetadata?.id == mediaMetadata.id)
+    val abLoopEnabled by playerConnection.abLoopEnabled.collectAsState()
+    val rawAbLoopState by playerConnection.abLoopState.collectAsState()
+    val activeAbLoop = remember(rawAbLoopState, currentLiveMetadata?.id) {
+        if (rawAbLoopState.mediaId == null || rawAbLoopState.mediaId == currentLiveMetadata?.id) rawAbLoopState
+        else com.cgens67.avidtune.playback.AbLoopState()
+    }
 
     var refetchIconDegree by remember { mutableFloatStateOf(0f) }
     val refetchRotation by animateFloatAsState(
@@ -462,6 +470,16 @@ fun ColumnScope.PlayerMenu(
     if (showPitchTempoSheet) {
         TempoPitchBottomSheet(
             onDismiss = { showPitchTempoSheet = false },
+        )
+    }
+
+    var showAbLoopSheet by rememberSaveable {
+        mutableStateOf(false)
+    }
+
+    if (showAbLoopSheet && abLoopEnabled) {
+        AbLoopBottomSheet(
+            onDismiss = { showAbLoopSheet = false },
         )
     }
 
@@ -1192,6 +1210,38 @@ fun ColumnScope.PlayerMenu(
                                 }
                             )
                         )
+                        if (abLoopEnabled && !isLiveStream) {
+                            add(
+                                MenuItemData(
+                                    title = { Text(text = stringResource(R.string.ab_loop)) },
+                                    description = {
+                                        Text(
+                                            text = if (activeAbLoop.hasAnyPoint) {
+                                                formatAbLoopSummary(activeAbLoop)
+                                            } else {
+                                                stringResource(R.string.ab_loop_desc)
+                                            }
+                                        )
+                                    },
+                                    icon = {
+                                        Icon(
+                                            painter = painterResource(
+                                                if (activeAbLoop.isActive) R.drawable.repeat_on else R.drawable.repeat
+                                            ),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(24.dp),
+                                            tint = if (activeAbLoop.hasAnyPoint) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface
+                                            }
+                                        )
+                                    },
+                                    modifier = Modifier.testTag("player_menu_ab_loop"),
+                                    onClick = { showAbLoopSheet = true }
+                                )
+                            )
+                        }
                         add(
                             MenuItemData(
                                 title = { Text(text = stringResource(R.string.output_devices)) },

@@ -927,75 +927,141 @@ fun PlayerV2Slider(
         disabledThumbColor = adaptivePrimary,
     )
 
-    when (sliderStyle) {
-        SliderStyle.EXPANDING -> {
-            val trackInteractionSource = remember { MutableInteractionSource() }
-            val isTrackDragged by trackInteractionSource.collectIsDraggedAsState()
-            val isTrackPressed by trackInteractionSource.collectIsPressedAsState()
-            val isTrackActive = canDrag && (isTrackDragged || isTrackPressed)
+    com.cgens67.avidtune.ui.component.AbLoopSliderContainer(
+        durationMs = duration,
+        isLive = isLive,
+        enabled = canDrag,
+        horizontalPadding = 0.dp,
+        trackInset = if (sliderStyle == SliderStyle.EXPANDING) 4.dp else 10.dp,
+        accentColor = adaptivePrimary,
+        modifier = modifier.fillMaxWidth(),
+    ) { _ ->
+        when (sliderStyle) {
+            SliderStyle.EXPANDING -> {
+                val trackInteractionSource = remember { MutableInteractionSource() }
+                val isTrackDragged by trackInteractionSource.collectIsDraggedAsState()
+                val isTrackPressed by trackInteractionSource.collectIsPressedAsState()
+                val isTrackActive = canDrag && (isTrackDragged || isTrackPressed)
 
-            val trackHeight by animateDpAsState(
-                targetValue = if (isTrackActive) 12.dp else 6.dp,
-                animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
-                label = "trackScale"
-            )
-            val expandingBaseColors = PlayerSliderColors.getSliderColors(
-                activeColor = adaptivePrimary.copy(alpha = 0.8f),
-                playerBackground = playerBackground,
-                useDarkTheme = useDarkTheme
-            )
-            val expandingColors = SliderDefaults.colors(
-                activeTrackColor = expandingBaseColors.activeTrackColor,
-                inactiveTrackColor = expandingBaseColors.inactiveTrackColor,
-                thumbColor = expandingBaseColors.thumbColor,
-                disabledActiveTrackColor = expandingBaseColors.activeTrackColor,
-                disabledInactiveTrackColor = expandingBaseColors.inactiveTrackColor,
-                disabledThumbColor = expandingBaseColors.thumbColor,
-            )
+                val trackHeight by animateDpAsState(
+                    targetValue = if (isTrackActive) 12.dp else 6.dp,
+                    animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+                    label = "trackScale"
+                )
+                val expandingBaseColors = PlayerSliderColors.getSliderColors(
+                    activeColor = adaptivePrimary.copy(alpha = 0.8f),
+                    playerBackground = playerBackground,
+                    useDarkTheme = useDarkTheme
+                )
+                val expandingColors = SliderDefaults.colors(
+                    activeTrackColor = expandingBaseColors.activeTrackColor,
+                    inactiveTrackColor = expandingBaseColors.inactiveTrackColor,
+                    thumbColor = expandingBaseColors.thumbColor,
+                    disabledActiveTrackColor = expandingBaseColors.activeTrackColor,
+                    disabledInactiveTrackColor = expandingBaseColors.inactiveTrackColor,
+                    disabledThumbColor = expandingBaseColors.thumbColor,
+                )
 
-            val expandingSliderState = com.cgens67.avidtune.ui.component.rememberSyncedSliderState(
-                value = displayValue,
-                valueRange = 0f..maxRange,
-            )
-            Slider(
-                state = expandingSliderState,
-                onValueChange = { value ->
-                    if (canDrag) {
-                        expandingSliderState.value = value
-                        scrubbedValue = value
-                        onValueChange(value.toLong())
-                    }
-                },
-                onValueChangeFinished = {
-                    if (canDrag) {
-                        val targetPos = scrubbedValue?.toLong()
-                        if (targetPos != null) {
-                            onSeekTo(targetPos)
-                        }
-                        scrubbedValue = null
-                    }
-                },
-                enabled = canDrag,
-                interactionSource = trackInteractionSource,
-                colors = expandingColors,
-                thumb = { Spacer(modifier = Modifier.size(0.dp)) },
-                track = { sliderState ->
-                    PlayerSliderTrack(
-                        sliderState = sliderState,
-                        trackHeight = trackHeight,
-                        colors = expandingColors,
-                        sponsorSegments = sponsorFractions
-                    )
-                },
-                modifier = modifier.fillMaxWidth()
-            )
-        }
-        SliderStyle.DEFAULT -> {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = modifier.fillMaxWidth()
-            ) {
+                val expandingSliderState = com.cgens67.avidtune.ui.component.rememberSyncedSliderState(
+                    value = displayValue,
+                    valueRange = 0f..maxRange,
+                )
                 Slider(
+                    state = expandingSliderState,
+                    onValueChange = { value ->
+                        if (canDrag) {
+                            expandingSliderState.value = value
+                            scrubbedValue = value
+                            onValueChange(value.toLong())
+                        }
+                    },
+                    onValueChangeFinished = {
+                        if (canDrag) {
+                            val targetPos = scrubbedValue?.toLong()
+                            if (targetPos != null) {
+                                onSeekTo(targetPos)
+                            }
+                            scrubbedValue = null
+                        }
+                    },
+                    enabled = canDrag,
+                    interactionSource = trackInteractionSource,
+                    colors = expandingColors,
+                    thumb = { Spacer(modifier = Modifier.size(0.dp)) },
+                    track = { sliderState ->
+                        PlayerSliderTrack(
+                            sliderState = sliderState,
+                            trackHeight = trackHeight,
+                            colors = expandingColors,
+                            sponsorSegments = sponsorFractions
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            SliderStyle.DEFAULT -> {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Slider(
+                        value = displayValue,
+                        valueRange = 0f..maxRange,
+                        onValueChange = { value ->
+                            if (canDrag) {
+                                scrubbedValue = value
+                                onValueChange(value.toLong())
+                            }
+                        },
+                        onValueChangeFinished = {
+                            if (canDrag) {
+                                val targetPos = scrubbedValue?.toLong()
+                                if (targetPos != null) {
+                                    onSeekTo(targetPos)
+                                }
+                                scrubbedValue = null
+                            }
+                        },
+                        enabled = canDrag,
+                        colors = primarySliderColors,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    SponsorBlockOverlay(
+                        sponsorSegments = sponsorFractions,
+                        activeProgress = currentProgressFrac,
+                        trackHeight = 4.dp,
+                        thumbOffset = 10.dp
+                    )
+                }
+            }
+            SliderStyle.SQUIGGLY -> {
+                WavyPlayerSlider(
+                    value = displayValue,
+                    valueRange = 0f..maxRange,
+                    onValueChange = { value ->
+                        if (canDrag) {
+                            scrubbedValue = value
+                            onValueChange(value.toLong())
+                        }
+                    },
+                    onValueChangeFinished = {
+                        if (canDrag) {
+                            val targetPos = scrubbedValue?.toLong()
+                            if (targetPos != null) {
+                                onSeekTo(targetPos)
+                            }
+                            scrubbedValue = null
+                        }
+                    },
+                    enabled = canDrag,
+                    isPlaying = isPlaying && !LocalIsFullscreenVideoActive.current,
+                    colors = primarySliderColors,
+                    sponsorSegments = sponsorFractions,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            SliderStyle.SLIM -> {
+                SlimPlayerSlider(
                     value = displayValue,
                     valueRange = 0f..maxRange,
                     onValueChange = { value ->
@@ -1015,66 +1081,10 @@ fun PlayerV2Slider(
                     },
                     enabled = canDrag,
                     colors = primarySliderColors,
+                    sponsorSegments = sponsorFractions,
                     modifier = Modifier.fillMaxWidth()
                 )
-                SponsorBlockOverlay(
-                    sponsorSegments = sponsorFractions,
-                    activeProgress = currentProgressFrac,
-                    trackHeight = 4.dp,
-                    thumbOffset = 10.dp
-                )
             }
-        }
-        SliderStyle.SQUIGGLY -> {
-            WavyPlayerSlider(
-                value = displayValue,
-                valueRange = 0f..maxRange,
-                onValueChange = { value ->
-                    if (canDrag) {
-                        scrubbedValue = value
-                        onValueChange(value.toLong())
-                    }
-                },
-                onValueChangeFinished = {
-                    if (canDrag) {
-                        val targetPos = scrubbedValue?.toLong()
-                        if (targetPos != null) {
-                            onSeekTo(targetPos)
-                        }
-                        scrubbedValue = null
-                    }
-                },
-                enabled = canDrag,
-                isPlaying = isPlaying && !LocalIsFullscreenVideoActive.current,
-                colors = primarySliderColors,
-                sponsorSegments = sponsorFractions,
-                modifier = modifier.fillMaxWidth()
-            )
-        }
-        SliderStyle.SLIM -> {
-            SlimPlayerSlider(
-                value = displayValue,
-                valueRange = 0f..maxRange,
-                onValueChange = { value ->
-                    if (canDrag) {
-                        scrubbedValue = value
-                        onValueChange(value.toLong())
-                    }
-                },
-                onValueChangeFinished = {
-                    if (canDrag) {
-                        val targetPos = scrubbedValue?.toLong()
-                        if (targetPos != null) {
-                            onSeekTo(targetPos)
-                        }
-                        scrubbedValue = null
-                    }
-                },
-                enabled = canDrag,
-                colors = primarySliderColors,
-                sponsorSegments = sponsorFractions,
-                modifier = modifier.fillMaxWidth()
-            )
         }
     }
 }

@@ -98,6 +98,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -1175,21 +1176,32 @@ internal fun WaveScrubberWithTimes(
     val remainingMs = (durationMs - positionMs).coerceAtLeast(0L)
 
     Column(modifier = modifier.fillMaxWidth()) {
-        WaveScrubber(
-            mediaId = mediaId,
-            progress = fraction,
-            isPlaying = isPlaying,
+        com.cgens67.avidtune.ui.component.AbLoopSliderContainer(
+            durationMs = durationMs,
+            isLive = isLive,
             enabled = enabled,
-            activeColor = waveColors.waveActive,
-            trackColor = waveColors.waveTrack,
-            thumbColor = waveColors.waveThumb,
-            onProgressChange = { newFrac ->
-                onScrubChange((newFrac * safeDuration).toLong().coerceIn(0L, safeDuration))
-            },
-            onProgressChangeFinished = { finalFrac ->
-                onScrubFinished((finalFrac * safeDuration).toLong().coerceIn(0L, safeDuration))
-            },
-        )
+            horizontalPadding = 0.dp,
+            trackInset = 8.dp,
+            accentColor = waveColors.waveActive,
+            useInitialPassLongPress = false,
+        ) { onLongPressFraction ->
+            WaveScrubber(
+                mediaId = mediaId,
+                progress = fraction,
+                isPlaying = isPlaying,
+                enabled = enabled,
+                activeColor = waveColors.waveActive,
+                trackColor = waveColors.waveTrack,
+                thumbColor = waveColors.waveThumb,
+                onProgressChange = { newFrac ->
+                    onScrubChange((newFrac * safeDuration).toLong().coerceIn(0L, safeDuration))
+                },
+                onProgressChangeFinished = { finalFrac ->
+                    onScrubFinished((finalFrac * safeDuration).toLong().coerceIn(0L, safeDuration))
+                },
+                onLongPressFraction = onLongPressFraction,
+            )
+        }
         Spacer(Modifier.height(2.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1221,6 +1233,7 @@ internal fun WaveScrubber(
     onProgressChangeFinished: (Float) -> Unit,
     modifier: Modifier = Modifier,
     mediaId: String? = null,
+    onLongPressFraction: ((Float) -> Unit)? = null,
 ) {
     val haptic = LocalHapticFeedback.current
     var isDragging by remember { mutableStateOf(false) }
@@ -1350,6 +1363,7 @@ internal fun WaveScrubber(
 
     val currentOnProgressChange by rememberUpdatedState(onProgressChange)
     val currentOnProgressChangeFinished by rememberUpdatedState(onProgressChangeFinished)
+    val currentOnLongPressFraction by rememberUpdatedState(onLongPressFraction)
     val wavePath = remember { Path() }
 
     Box(
@@ -1362,14 +1376,62 @@ internal fun WaveScrubber(
             .pointerInput(enabled) {
                 if (!enabled) return@pointerInput
                 val padX = 8.dp.toPx()
+                val touchSlop = viewConfiguration.touchSlop
+                val longPressTimeout = viewConfiguration.longPressTimeoutMillis
                 fun xToFraction(x: Float): Float {
                     val usableW = (size.width - padX * 2f).coerceAtLeast(1f)
                     return ((x - padX) / usableW).coerceIn(0f, 1f)
                 }
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
-                    val startFrac = xToFraction(down.position.x)
-                    var dragged = false
+                    val downPos = down.position
+                    val startFrac = xToFraction(downPos.x)
+
+                    val longPressCb = currentOnLongPressFraction
+                    var longPressTriggered = false
+                    var startedDragging = false
+                    var releasedEarly = false
+
+                    if (longPressCb != null) {
+                        val outcome = withTimeoutOrNull(longPressTimeout) {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: return@withTimeoutOrNull "released"
+                                if (!change.pressed) return@withTimeoutOrNull "released"
+                                if ((change.position - downPos).getDistance() > touchSlop) {
+                                    return@withTimeoutOrNull "drag"
+                                }
+                            }
+                            @Suppress("UNREACHABLE_CODE")
+                            "released"
+                        }
+                        when (outcome) {
+                            null -> {
+                                longPressTriggered = true
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                longPressCb(startFrac)
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    event.changes.forEach { it.consume() }
+                                    if (event.changes.none { it.pressed }) break
+                                }
+                            }
+                            "drag" -> startedDragging = true
+                            "released" -> releasedEarly = true
+                        }
+                    }
+
+                    if (longPressTriggered) {
+                        return@awaitEachGesture
+                    }
+
+                    if (releasedEarly) {
+                        haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                        currentOnProgressChangeFinished(startFrac)
+                        return@awaitEachGesture
+                    }
+
+                    var dragged = startedDragging
                     dragFraction = startFrac
                     isDragging = true
                     lastHapticTick = -1
