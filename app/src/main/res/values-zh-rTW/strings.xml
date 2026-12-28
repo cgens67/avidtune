@@ -1412,8 +1412,8 @@
     <string name="ytm_desc">從 YouTube Music 擷取演出者介紹與簡介</string>
     <string name="description_provider_priority">簡介提供者優先順序</string>
     <string name="description_provider_priority_desc">拖曳以調整簡介來源的順序</string>
-    <string name="together_mode_worldwide">全球 (雲端)</string>
-    <string name="together_mode_lan">本機 (同一 Wi-Fi)</string>
+    <string name="together_mode_worldwide">全球</string>
+    <string name="together_mode_lan">本機</string>
     <string name="together_desc_worldwide">全球 (網路中繼)</string>
     <string name="together_badge_worldwide">全球</string>
     <string name="together_badge_lan">區域網路</string>
@@ -2326,4 +2326,28 @@
     <string name="ab_loop_b_set_toast">已在 %1$s 設定循環 B 點</string>
     <string name="ab_loop_cleared_toast">已清除 A-B 循環</string>
     <string name="ab_loop_hint_hold">提示：長按進度條任意位置即可設定 A 點或 B 點。</string>
+
+    <!-- Sleep Timer Overhaul -->
+    <string name="sleep_timer_subtitle">自動暫停播放</string>
+    <string name="sleep_timer_presets">快速預設</string>
+    <string name="sleep_timer_custom">自訂時長</string>
+    <string name="sleep_timer_stops_at">將於 %1$s 停止</string>
+    <string name="sleep_timer_stop_after_songs">依歌曲數量停止</string>
+    <string name="sleep_timer_fade_out">輕柔淡出</string>
+    <string name="sleep_timer_fade_out_desc">最後 10 秒平滑降低音量</string>
+    <string name="sleep_timer_fading_out">正在淡出…</string>
+    <string name="sleep_timer_add_5_min">+5 分鐘</string>
+    <string name="sleep_timer_add_15_min">+15 分鐘</string>
+    <string name="sleep_timer_add_song">+1 首</string>
+    <string name="sleep_timer_done">完成</string>
+    <string name="sleep_timer_decrease_5_min">減少 5 分鐘</string>
+    <string name="sleep_timer_increase_5_min">增加 5 分鐘</string>
+    <string name="sleep_timer_duration_hm">%1$d 小時 %2$d 分鐘</string>
+    <string name="sleep_timer_duration_h">%1$d 小時</string>
+    <string name="sleep_timer_preset_min">%1$d 分鐘</string>
+    <string name="sleep_timer_preset_hr">%1$d 小時</string>
+    <string name="sleep_timer_preset_hr_min">%1$d時%2$d分</string>
+    <plurals name="sleep_timer_songs_remaining">
+        <item quantity="other">還剩 %d 首</item>
+    </plurals>
 </resources>

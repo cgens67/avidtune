@@ -35,6 +35,7 @@ import androidx.compose.ui.text.font.*
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.zIndex
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
@@ -77,6 +78,7 @@ fun Queue(
 
     val isPlaying by playerConnection.isPlaying.collectAsState()
     val repeatMode by playerConnection.repeatMode.collectAsState()
+    val shuffleModeEnabled by playerConnection.shuffleModeEnabled.collectAsState()
     val currentWindowIndex by playerConnection.currentWindowIndex.collectAsState()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
     val currentFormat by playerConnection.currentFormat.collectAsState(initial = null)
@@ -197,7 +199,9 @@ fun Queue(
                 if (res == SnackbarResult.ActionPerformed) {
                     sorted.forEach { w ->
                         playerConnection.player.addMediaItem(w.mediaItem)
-                        playerConnection.player.moveMediaItem(playerConnection.player.mediaItemCount - 1, w.firstPeriodIndex)
+                        val lastIdx = (playerConnection.player.mediaItemCount - 1).coerceAtLeast(0)
+                        val targetIdx = w.firstPeriodIndex.coerceIn(0, lastIdx)
+                        playerConnection.player.moveMediaItem(lastIdx, targetIdx)
                     }
                 }
             }
@@ -256,14 +260,17 @@ fun Queue(
         val queueLength = remember(queueWindows) { queueWindows.sumOf { it.mediaItem.metadata?.duration ?: 0 } }
         val lazyListState = rememberLazyListState()
         var dragInfo by remember { mutableStateOf<Pair<Int, Int>?>(null) }
-        val headerItems = 1
+        val headerItems = 0
         val appSystemBarsInsets = rememberAppSystemBarsInsets()
+        val currentPlayingUid = remember(currentWindowIndex, queueWindows) {
+            queueWindows.getOrNull(currentWindowIndex)?.uid
+        }
 
         val reorderableState = rememberReorderableLazyListState(
-            lazyListState,
-            scrollThresholdPadding = appSystemBarsInsets.add(WindowInsets(top = ListItemHeight, bottom = ListItemHeight)).asPaddingValues()
+            lazyListState = lazyListState,
+            scrollThresholdPadding = PaddingValues(top = 24.dp, bottom = 24.dp)
         ) { from, to ->
-            if (from.index >= headerItems && to.index >= headerItems) {
+            if (from.index >= headerItems && to.index >= headerItems && mutableQueueWindows.isNotEmpty()) {
                 dragInfo = (dragInfo?.first ?: from.index) to to.index
                 val safeFrom = (from.index - headerItems).coerceIn(0, mutableQueueWindows.lastIndex)
                 val safeTo = (to.index - headerItems).coerceIn(0, mutableQueueWindows.lastIndex)
@@ -273,18 +280,20 @@ fun Queue(
 
         LaunchedEffect(reorderableState.isAnyItemDragging) {
             if (!reorderableState.isAnyItemDragging) dragInfo?.let { (from, to) ->
-                val safeFrom = (from - headerItems).coerceIn(0, queueWindows.lastIndex)
-                val safeTo = (to - headerItems).coerceIn(0, queueWindows.lastIndex)
-                if (safeFrom != safeTo) {
-                    if (!playerConnection.player.shuffleModeEnabled) {
-                        playerConnection.player.moveMediaItem(safeFrom, safeTo)
-                    } else {
-                        playerConnection.player.setShuffleOrder(
-                            DefaultShuffleOrder(
-                                queueWindows.map { it.firstPeriodIndex }.toMutableList().move(safeFrom, safeTo).toIntArray(),
-                                System.currentTimeMillis()
+                if (queueWindows.isNotEmpty()) {
+                    val safeFrom = (from - headerItems).coerceIn(0, queueWindows.lastIndex)
+                    val safeTo = (to - headerItems).coerceIn(0, queueWindows.lastIndex)
+                    if (safeFrom != safeTo) {
+                        if (!playerConnection.player.shuffleModeEnabled) {
+                            playerConnection.player.moveMediaItem(safeFrom, safeTo)
+                        } else {
+                            playerConnection.player.setShuffleOrder(
+                                DefaultShuffleOrder(
+                                    queueWindows.map { it.firstPeriodIndex }.toMutableList().move(safeFrom, safeTo).toIntArray(),
+                                    System.currentTimeMillis()
+                                )
                             )
-                        )
+                        }
                     }
                 }
                 dragInfo = null
@@ -292,13 +301,13 @@ fun Queue(
         }
 
         LaunchedEffect(queueWindows) {
-            if (!reorderableState.isAnyItemDragging) {
+            if (!reorderableState.isAnyItemDragging && dragInfo == null) {
                 mutableQueueWindows.apply { clear(); addAll(queueWindows) }
             }
         }
 
-        LaunchedEffect(state.isCollapsed, currentWindowIndex) {
-            if (!state.isCollapsed && currentWindowIndex != -1) {
+        LaunchedEffect(state.isCollapsed) {
+            if (!state.isCollapsed && currentWindowIndex in queueWindows.indices) {
                 lazyListState.scrollToItem(currentWindowIndex + headerItems)
             }
         }
@@ -341,6 +350,49 @@ fun Queue(
         }
         val onLockAction: () -> Unit = { locked = !locked }
 
+        val sheetNestedScroll = remember(state, reorderableState) {
+            object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+                override fun onPreScroll(
+                    available: Offset,
+                    source: androidx.compose.ui.input.nestedscroll.NestedScrollSource
+                ): Offset {
+                    return if (reorderableState.isAnyItemDragging) {
+                        Offset.Zero
+                    } else {
+                        state.preUpPostDownNestedScrollConnection.onPreScroll(available, source)
+                    }
+                }
+
+                override fun onPostScroll(
+                    consumed: Offset,
+                    available: Offset,
+                    source: androidx.compose.ui.input.nestedscroll.NestedScrollSource
+                ): Offset {
+                    return if (reorderableState.isAnyItemDragging) {
+                        Offset.Zero
+                    } else {
+                        state.preUpPostDownNestedScrollConnection.onPostScroll(consumed, available, source)
+                    }
+                }
+
+                override suspend fun onPreFling(available: Velocity): Velocity {
+                    return if (reorderableState.isAnyItemDragging) {
+                        Velocity.Zero
+                    } else {
+                        state.preUpPostDownNestedScrollConnection.onPreFling(available)
+                    }
+                }
+
+                override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                    return if (reorderableState.isAnyItemDragging) {
+                        Velocity.Zero
+                    } else {
+                        state.preUpPostDownNestedScrollConnection.onPostFling(consumed, available)
+                    }
+                }
+            }
+        }
+
         @Composable
         fun QueueItemsList(
             contentPadding: PaddingValues,
@@ -350,15 +402,18 @@ fun Queue(
                 LazyColumn(
                     state = lazyListState,
                     contentPadding = contentPadding,
-                    modifier = modifier.nestedScroll(state.preUpPostDownNestedScrollConnection)
+                    modifier = modifier
+                        .clipToBounds()
+                        .nestedScroll(sheetNestedScroll)
                 ) {
-                    item { Spacer(modifier = Modifier.animateContentSize().height(if (selection) 48.dp else 0.dp)) }
-
-                    itemsIndexed(items = mutableQueueWindows, key = { _, item -> itemKey(item) }) { index, window ->
-                        ReorderableItem(state = reorderableState, key = itemKey(window)) {
+                    itemsIndexed(items = mutableQueueWindows, key = { _, item -> itemKey(item) }) { _, window ->
+                        val metadata = window.mediaItem.metadata ?: return@itemsIndexed
+                        ReorderableItem(state = reorderableState, key = itemKey(window)) { isDragging ->
                             val currentItem by rememberUpdatedState(window)
-                            val isActive = index == currentWindowIndex
-                            val dismissBoxState = rememberSafeSwipeToDismissBoxState(positionalThreshold = { it })
+                            val isActive = window.uid == currentPlayingUid
+                            val dismissBoxState = rememberSafeSwipeToDismissBoxState(
+                                positionalThreshold = { totalDistance -> totalDistance * 0.5f }
+                            )
                             var processedDismiss by remember { mutableStateOf(false) }
 
                             LaunchedEffect(dismissBoxState.currentValue) {
@@ -370,14 +425,48 @@ fun Queue(
                                 if (dv == SwipeToDismissBoxValue.Settled) processedDismiss = false
                             }
 
+                            val dragScale by animateFloatAsState(
+                                targetValue = if (isDragging) 1.02f else 1f,
+                                animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+                                label = "queueV1DragScale"
+                            )
+                            val dragElevation by animateDpAsState(
+                                targetValue = if (isDragging) 8.dp else 0.dp,
+                                animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                                label = "queueV1DragElevation"
+                            )
+                            val dragShape = RoundedCornerShape(if (isDragging) 16.dp else 0.dp)
+                            val dragBgColor by animateColorAsState(
+                                targetValue = if (isDragging) {
+                                    if (isCustomBackground) Color.Black.copy(alpha = 0.65f)
+                                    else MaterialTheme.colorScheme.surfaceContainerHigh
+                                } else {
+                                    Color.Transparent
+                                },
+                                animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                                label = "queueV1DragBg"
+                            )
+
                             val content: @Composable () -> Unit = {
-                                Row(
-                                    horizontalArrangement = Arrangement.Center,
-                                    modifier = Modifier.graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .zIndex(if (isDragging) 1f else 0f)
+                                        .graphicsLayer {
+                                            scaleX = dragScale
+                                            scaleY = dragScale
+                                        }
+                                        .shadow(
+                                            elevation = dragElevation,
+                                            shape = dragShape,
+                                            clip = false
+                                        )
+                                        .clip(dragShape)
+                                        .background(dragBgColor)
                                 ) {
                                     MediaMetadataListItem(
-                                        mediaMetadata = window.mediaItem.metadata!!,
-                                        isSelected = selection && window.mediaItem.metadata!! in selectedSongs,
+                                        mediaMetadata = metadata,
+                                        isSelected = selection && metadata in selectedSongs,
                                         isActive = isActive,
                                         isPlaying = isPlaying && isActive,
                                         trailingContent = {
@@ -385,7 +474,7 @@ fun Queue(
                                                 val targetSongs = if (selection && selectedSongs.isNotEmpty()) {
                                                     selectedSongs.toList()
                                                 } else {
-                                                    listOf(window.mediaItem.metadata!!)
+                                                    listOf(metadata)
                                                 }
                                                 val targetItems = if (selection && selectedItems.isNotEmpty()) {
                                                     selectedItems.toList()
@@ -404,30 +493,35 @@ fun Queue(
                                                 Icon(painterResource(R.drawable.more_vert), stringResource(R.string.more_options))
                                             }
                                             if (!locked) {
-                                                IconButton(
-                                                    onClick = {},
-                                                    modifier = Modifier.draggableHandle().graphicsLayer { alpha = 0.99f }
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(48.dp)
+                                                        .draggableHandle(),
+                                                    contentAlignment = Alignment.Center
                                                 ) {
-                                                    Icon(painterResource(R.drawable.drag_handle), stringResource(R.string.drag_to_reorder))
+                                                    Icon(
+                                                        painterResource(R.drawable.drag_handle),
+                                                        stringResource(R.string.drag_to_reorder),
+                                                        tint = if (isDragging) effectiveOnBgColor else effectiveOnBgColor.copy(alpha = 0.72f)
+                                                    )
                                                 }
                                             }
                                         },
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .background(sheetBgColor)
                                             .combinedClickable(
                                                 onClick = {
                                                     if (selection) {
-                                                        if (window.mediaItem.metadata!! in selectedSongs) {
-                                                            selectedSongs.remove(window.mediaItem.metadata!!)
+                                                        if (metadata in selectedSongs) {
+                                                            selectedSongs.remove(metadata)
                                                             selectedItems.remove(currentItem)
                                                             if (selectedSongs.isEmpty()) selection = false
                                                         } else {
-                                                            selectedSongs.add(window.mediaItem.metadata!!)
+                                                            selectedSongs.add(metadata)
                                                             selectedItems.add(currentItem)
                                                         }
                                                     } else {
-                                                        if (index == currentWindowIndex) {
+                                                        if (isActive) {
                                                             playerConnection.player.togglePlayPause()
                                                         } else {
                                                             playerConnection.seekToQueueItem(window.firstPeriodIndex)
@@ -439,7 +533,7 @@ fun Queue(
                                                     selection = true
                                                     selectedSongs.clear()
                                                     selectedItems.clear()
-                                                    selectedSongs.add(window.mediaItem.metadata!!)
+                                                    selectedSongs.add(metadata)
                                                     selectedItems.add(currentItem)
                                                 }
                                             )
@@ -447,12 +541,58 @@ fun Queue(
                                 }
                             }
 
-                            if (locked) content() else SafeSwipeToDismissBox(state = dismissBoxState, backgroundContent = {}) { content() }
+                            if (locked || selection || isDragging) {
+                                content()
+                            } else {
+                                SafeSwipeToDismissBox(
+                                    state = dismissBoxState,
+                                    backgroundContent = {
+                                        val bgColor by animateColorAsState(
+                                            targetValue = if (dismissBoxState.targetValue == SwipeToDismissBoxValue.Settled) {
+                                                Color.Transparent
+                                            } else {
+                                                MaterialTheme.colorScheme.error
+                                            },
+                                            animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                                            label = "queueV1DismissBg"
+                                        )
+                                        val iconAlpha by animateFloatAsState(
+                                            targetValue = if (dismissBoxState.targetValue != SwipeToDismissBoxValue.Settled) 1f else 0f,
+                                            animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                                            label = "queueV1DismissIconAlpha"
+                                        )
+                                        val alignment = when (dismissBoxState.dismissDirection) {
+                                            SwipeToDismissBoxValue.StartToEnd -> Alignment.CenterStart
+                                            else -> Alignment.CenterEnd
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                                                .clip(RoundedCornerShape(14.dp))
+                                                .background(bgColor),
+                                            contentAlignment = alignment
+                                        ) {
+                                            Icon(
+                                                painter = painterResource(R.drawable.delete),
+                                                contentDescription = stringResource(R.string.delete),
+                                                tint = MaterialTheme.colorScheme.onError,
+                                                modifier = Modifier
+                                                    .padding(horizontal = 20.dp)
+                                                    .alpha(iconAlpha)
+                                                    .size(22.dp)
+                                            )
+                                        }
+                                    }
+                                ) {
+                                    content()
+                                }
+                            }
                         }
                     }
 
                     if (automix.isNotEmpty()) {
-                        item {
+                        item(key = "automix_header") {
                             HorizontalDivider(
                                 modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
                                 color = effectiveOnBgColor.copy(alpha = 0.12f)
@@ -460,10 +600,11 @@ fun Queue(
                             ItemWithGlowingIcon()
                         }
 
-                        itemsIndexed(items = automix, key = { _, it -> it.mediaId }) { index, item ->
+                        itemsIndexed(items = automix, key = { index, it -> "automix_${index}_${it.mediaId}" }) { index, item ->
+                            val automixMeta = item.metadata ?: return@itemsIndexed
                             Row(horizontalArrangement = Arrangement.Center) {
                                 MediaMetadataListItem(
-                                    mediaMetadata = item.metadata!!,
+                                    mediaMetadata = automixMeta,
                                     trailingContent = {
                                         IconButton(onClick = { playerConnection.service.playNextAutomix(item, index) }) {
                                             Icon(painterResource(R.drawable.playlist_play), null, tint = effectiveOnBgColor)
@@ -479,7 +620,7 @@ fun Queue(
                                             onLongClick = {
                                                 menuState.show {
                                                     PlayerMenu(
-                                                        mediaMetadata = item.metadata!!,
+                                                        mediaMetadata = automixMeta,
                                                         navController = navController,
                                                         playerBottomSheetState = playerBottomSheetState,
                                                         isQueueTrigger = true,
@@ -526,8 +667,10 @@ fun Queue(
                             selectedSongs.clear()
                             selectedItems.clear()
                             mutableQueueWindows.forEach { w ->
-                                selectedSongs.add(w.mediaItem.metadata!!)
-                                selectedItems.add(w)
+                                w.mediaItem.metadata?.let { meta ->
+                                    selectedSongs.add(meta)
+                                    selectedItems.add(w)
+                                }
                             }
                         }
                     },
@@ -559,7 +702,7 @@ fun Queue(
                         mediaMetadata = resolvedQueueHeaderMetadata,
                         liked = currentSong?.song?.liked == true,
                         repeatMode = repeatMode,
-                        shuffleModeEnabled = playerConnection.player.shuffleModeEnabled,
+                        shuffleModeEnabled = shuffleModeEnabled,
                         locked = locked,
                         songCount = queueWindows.size,
                         queueDuration = queueLength,
@@ -610,7 +753,7 @@ fun Queue(
                         mediaMetadata = resolvedQueueHeaderMetadata,
                         liked = currentSong?.song?.liked == true,
                         repeatMode = repeatMode,
-                        shuffleModeEnabled = playerConnection.player.shuffleModeEnabled,
+                        shuffleModeEnabled = shuffleModeEnabled,
                         locked = locked,
                         songCount = queueWindows.size,
                         queueDuration = queueLength,
@@ -780,12 +923,12 @@ fun CurrentSongHeader(
             }
             IconButton(
                 onClick = onToggleLike,
-                modifier = Modifier.size(44.dp),
+                modifier = Modifier.size(48.dp),
                 colors = IconButtonDefaults.iconButtonColors(contentColor = if (liked) MaterialTheme.colorScheme.primary else onBackgroundColor)
             ) {
                 Icon(
                     painterResource(if (liked) R.drawable.favorite else R.drawable.favorite_border),
-                    null,
+                    contentDescription = stringResource(R.string.like),
                     modifier = Modifier.size(26.dp)
                 )
             }
@@ -846,16 +989,16 @@ fun CurrentSongHeader(
             ToggleButton(
                 checked = shuffleModeEnabled,
                 onCheckedChange = { onShuffleClick() },
-                modifier = Modifier.weight(1f).size(48.dp),
+                modifier = Modifier.weight(1f).height(48.dp),
                 shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
                 colors = if (shuffleModeEnabled) cc else uc
             ) {
-                Icon(painterResource(R.drawable.shuffle), null, modifier = Modifier.size(22.dp))
+                Icon(painterResource(R.drawable.shuffle), contentDescription = stringResource(R.string.shuffle), modifier = Modifier.size(22.dp))
             }
             ToggleButton(
                 checked = repeatMode != Player.REPEAT_MODE_OFF,
                 onCheckedChange = { onRepeatClick() },
-                modifier = Modifier.weight(1f).size(48.dp),
+                modifier = Modifier.weight(1f).height(48.dp),
                 shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
                 colors = if (repeatMode != Player.REPEAT_MODE_OFF) cc else uc
             ) {

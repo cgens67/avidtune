@@ -1437,8 +1437,8 @@
     <string name="description_provider_priority_desc">拖动以调整简介来源的偏好顺序</string>
     
         <!-- Music Together Worldwide Extensions -->
-    <string name="together_mode_worldwide">全球 (云端)</string>
-    <string name="together_mode_lan">本地 (同一Wi-Fi)</string>
+    <string name="together_mode_worldwide">全球</string>
+    <string name="together_mode_lan">本地</string>
     <string name="together_desc_worldwide">全球 (网络中继)</string>
     <string name="together_badge_worldwide">全球</string>
     <string name="together_badge_lan">局域网</string>
@@ -2396,4 +2396,28 @@
     <string name="ab_loop_b_set_toast">已在 %1$s 设置循环 B 点</string>
     <string name="ab_loop_cleared_toast">已清除 A-B 循环</string>
     <string name="ab_loop_hint_hold">提示：长按进度条任意位置即可设置 A 点或 B 点。</string>
+
+    <!-- Sleep Timer Overhaul -->
+    <string name="sleep_timer_subtitle">自动暂停播放</string>
+    <string name="sleep_timer_presets">快捷预设</string>
+    <string name="sleep_timer_custom">自定义时长</string>
+    <string name="sleep_timer_stops_at">将在 %1$s 停止</string>
+    <string name="sleep_timer_stop_after_songs">按歌曲数量停止</string>
+    <string name="sleep_timer_fade_out">轻柔淡出</string>
+    <string name="sleep_timer_fade_out_desc">最后 10 秒平滑降低音量</string>
+    <string name="sleep_timer_fading_out">正在淡出…</string>
+    <string name="sleep_timer_add_5_min">+5 分钟</string>
+    <string name="sleep_timer_add_15_min">+15 分钟</string>
+    <string name="sleep_timer_add_song">+1 首</string>
+    <string name="sleep_timer_done">完成</string>
+    <string name="sleep_timer_decrease_5_min">减少 5 分钟</string>
+    <string name="sleep_timer_increase_5_min">增加 5 分钟</string>
+    <string name="sleep_timer_duration_hm">%1$d 小时 %2$d 分钟</string>
+    <string name="sleep_timer_duration_h">%1$d 小时</string>
+    <string name="sleep_timer_preset_min">%1$d 分钟</string>
+    <string name="sleep_timer_preset_hr">%1$d 小时</string>
+    <string name="sleep_timer_preset_hr_min">%1$d时%2$d分</string>
+    <plurals name="sleep_timer_songs_remaining">
+        <item quantity="other">还剩 %d 首</item>
+    </plurals>
 </resources>

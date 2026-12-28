@@ -2412,44 +2412,49 @@ suspend fun downloadApk(
         var response = client.newCall(request).execute()
 
         if (!response.isSuccessful) {
+            response.close()
             val altUrl = "https://github.com/cgens67/AvidTune/releases/download/$version/app-release.apk"
             request = Request.Builder().url(altUrl).build()
             response = client.newCall(request).execute()
-            
+
             if (!response.isSuccessful) {
+                response.close()
                 val altUrl2 = "https://github.com/cgens67/AvidTune/releases/download/$version/AvidTune-$version.apk"
                 request = Request.Builder().url(altUrl2).build()
                 response = client.newCall(request).execute()
-                
+
                 if (!response.isSuccessful) {
+                    response.close()
                     return@withContext null
                 }
             }
         }
 
-        val body = response.body ?: return@withContext null
-        val contentLength = body.contentLength()
-        val inputStream = body.byteStream()
-        val outputStream = FileOutputStream(apkFile)
-        val buffer = ByteArray(8 * 1024)
-        var totalBytesRead = 0L
-        var bytesRead: Int
+        response.use { okResponse ->
+            val body = okResponse.body ?: return@withContext null
+            val contentLength = body.contentLength()
+            body.byteStream().use { inputStream ->
+                FileOutputStream(apkFile).use { outputStream ->
+                    val buffer = ByteArray(8 * 1024)
+                    var totalBytesRead = 0L
+                    var bytesRead: Int
 
-        while (inputStream.read(buffer).also { bytesRead = it } != -1) {
-            outputStream.write(buffer, 0, bytesRead)
-            totalBytesRead += bytesRead
+                    while (inputStream.read(buffer).also { bytesRead = it } != -1) {
+                        outputStream.write(buffer, 0, bytesRead)
+                        totalBytesRead += bytesRead
 
-            if (contentLength > 0) {
-                val progress = totalBytesRead.toFloat() / contentLength.toFloat()
-                withContext(Dispatchers.Main) {
-                    onProgressUpdate(progress)
+                        if (contentLength > 0) {
+                            val progress = totalBytesRead.toFloat() / contentLength.toFloat()
+                            withContext(Dispatchers.Main) {
+                                onProgressUpdate(progress)
+                            }
+                        }
+                    }
+                    outputStream.flush()
                 }
             }
         }
-        outputStream.flush()
-        outputStream.close()
-        inputStream.close()
-        
+
         withContext(Dispatchers.Main) {
             onProgressUpdate(1f)
         }

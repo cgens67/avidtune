@@ -7,6 +7,7 @@
 package com.cgens67.avidtune.ui.player
 
 import android.content.res.Configuration
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -146,6 +147,7 @@ import com.cgens67.avidtune.ui.component.AnimatedArtworkVideo
 import com.cgens67.avidtune.ui.component.BottomSheetState
 import com.cgens67.avidtune.ui.component.LocalBottomSheetPageState
 import com.cgens67.avidtune.ui.component.LocalMenuState
+import com.cgens67.avidtune.ui.component.LyricsV2
 import com.cgens67.avidtune.ui.component.rememberAnimatedArtworkUrl
 import com.cgens67.avidtune.ui.menu.PlayerMenu
 import com.cgens67.avidtune.ui.menu.ShowMediaInfo
@@ -438,7 +440,11 @@ fun PlayerV4(
         val overlayEffectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
         val fastSpatialFloat = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
         val slowSpatialFloat = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
-        val isOverlayOpen = activeOverlay != WaveOverlay.NONE
+        BackHandler(enabled = activeOverlay == WaveOverlay.LYRICS) {
+            activeOverlay = WaveOverlay.NONE
+        }
+
+        val isOverlayOpen = activeOverlay == WaveOverlay.QUEUE
         val playerDepthScale by animateFloatAsState(
             targetValue = if (isOverlayOpen) 0.94f else 1f,
             animationSpec = slowSpatialFloat,
@@ -475,46 +481,100 @@ fun PlayerV4(
                             .fillMaxHeight(),
                         contentAlignment = Alignment.Center,
                     ) {
-                        WaveArtworkCard(
-                            mediaMetadata = currentMetadata,
-                            coverResolution = coverResolution,
-                            waveColors = waveColors,
-                            isPlaying = isPlaying,
-                            isImmersiveBackground = isImmersiveBackground,
-                            isArtworkActive = !state.isCollapsed && activeOverlay == WaveOverlay.NONE,
-                            swipeEnabled = isSwipeToSkipEnabled,
-                            showSeekFeedback = showSeekFeedback,
-                            seekDirectionText = seekDirectionText,
-                            onTap = { activeOverlay = WaveOverlay.LYRICS },
-                            onLongPress = openMenu,
-                            onSwipePrevious = { if (canSkipPrevious) playerConnection.seekToPrevious() },
-                            onSwipeNext = { if (canSkipNext) playerConnection.seekToNext() },
-                            onDoubleTapRewind = {
-                                if (!isUnboundedLive) {
-                                    playerConnection.rewind()
-                                    val newPos = playerConnection.player.currentPosition.coerceAtLeast(0L)
-                                    position = newPos
-                                    seekLockUntilMs = System.currentTimeMillis() + 500L
-                                    seekDirectionText = "-${playerConnection.seekIncrementMs / 1000}s"
-                                    showSeekFeedback = true
-                                }
+                        AnimatedContent(
+                            targetState = activeOverlay == WaveOverlay.LYRICS,
+                            transitionSpec = {
+                                (fadeIn(overlayEffectsSpec) + scaleIn(initialScale = 0.96f, animationSpec = fastSpatialFloat)) togetherWith
+                                    (fadeOut(overlayEffectsSpec) + scaleOut(targetScale = 0.96f, animationSpec = fastSpatialFloat))
                             },
-                            onDoubleTapForward = {
-                                if (!isUnboundedLive) {
-                                    playerConnection.fastForward()
-                                    val newPos = playerConnection.player.currentPosition.coerceAtLeast(0L)
-                                    position = newPos
-                                    seekLockUntilMs = System.currentTimeMillis() + 500L
-                                    seekDirectionText = "+${playerConnection.seekIncrementMs / 1000}s"
-                                    showSeekFeedback = true
+                            label = "v4LandscapeCoverOrLyrics",
+                            modifier = Modifier.fillMaxSize(),
+                        ) { showInlineLyrics ->
+                            if (showInlineLyrics) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(RoundedCornerShape(28.dp))
+                                        .background(waveColors.pillInactive.copy(alpha = 0.45f)),
+                                ) {
+                                    LyricsV2(
+                                        mediaMetadata = currentMetadata,
+                                        showLyrics = true,
+                                        positionProvider = { currentDisplayPos },
+                                        textColor = waveColors.primaryText,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                    IconButton(
+                                        onClick = { activeOverlay = WaveOverlay.NONE },
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(6.dp)
+                                            .testTag("player_v4_close_inline_lyrics"),
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(34.dp)
+                                                .clip(CircleShape)
+                                                .background(waveColors.backdropBottom.copy(alpha = 0.55f)),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Icon(
+                                                painter = painterResource(R.drawable.close),
+                                                contentDescription = stringResource(R.string.close),
+                                                tint = waveColors.primaryText,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                        }
+                                    }
                                 }
-                            },
-                            onOpenFullscreenVideo = onOpenFullscreenVideo,
-                            onOpenVideoQuality = onOpenVideoQuality,
-                            modifier = Modifier
-                                .fillMaxHeight(0.86f)
-                                .aspectRatio(animatedCardAspect),
-                        )
+                            } else {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    WaveArtworkCard(
+                                        mediaMetadata = currentMetadata,
+                                        coverResolution = coverResolution,
+                                        waveColors = waveColors,
+                                        isPlaying = isPlaying,
+                                        isImmersiveBackground = isImmersiveBackground,
+                                        isArtworkActive = !state.isCollapsed && activeOverlay == WaveOverlay.NONE,
+                                        swipeEnabled = isSwipeToSkipEnabled,
+                                        showSeekFeedback = showSeekFeedback,
+                                        seekDirectionText = seekDirectionText,
+                                        onTap = { activeOverlay = WaveOverlay.LYRICS },
+                                        onLongPress = openMenu,
+                                        onSwipePrevious = { if (canSkipPrevious) playerConnection.seekToPrevious() },
+                                        onSwipeNext = { if (canSkipNext) playerConnection.seekToNext() },
+                                        onDoubleTapRewind = {
+                                            if (!isUnboundedLive) {
+                                                playerConnection.rewind()
+                                                val newPos = playerConnection.player.currentPosition.coerceAtLeast(0L)
+                                                position = newPos
+                                                seekLockUntilMs = System.currentTimeMillis() + 500L
+                                                seekDirectionText = "-${playerConnection.seekIncrementMs / 1000}s"
+                                                showSeekFeedback = true
+                                            }
+                                        },
+                                        onDoubleTapForward = {
+                                            if (!isUnboundedLive) {
+                                                playerConnection.fastForward()
+                                                val newPos = playerConnection.player.currentPosition.coerceAtLeast(0L)
+                                                position = newPos
+                                                seekLockUntilMs = System.currentTimeMillis() + 500L
+                                                seekDirectionText = "+${playerConnection.seekIncrementMs / 1000}s"
+                                                showSeekFeedback = true
+                                            }
+                                        },
+                                        onOpenFullscreenVideo = onOpenFullscreenVideo,
+                                        onOpenVideoQuality = onOpenVideoQuality,
+                                        modifier = Modifier
+                                            .fillMaxHeight(0.86f)
+                                            .aspectRatio(animatedCardAspect),
+                                    )
+                                }
+                            }
+                        }
                     }
 
                     Column(
@@ -592,7 +652,13 @@ fun PlayerV4(
                                 playerConnection.player.shuffleModeEnabled = !shuffleModeEnabled
                             },
                             onToggleRepeat = { playerConnection.player.toggleRepeatMode() },
-                            onOpenLyrics = { activeOverlay = WaveOverlay.LYRICS },
+                            onOpenLyrics = {
+                                activeOverlay = if (activeOverlay == WaveOverlay.LYRICS) {
+                                    WaveOverlay.NONE
+                                } else {
+                                    WaveOverlay.LYRICS
+                                }
+                            },
                             onOpenQueue = { activeOverlay = WaveOverlay.QUEUE },
                         )
                     }
@@ -636,44 +702,98 @@ fun PlayerV4(
                         } else {
                             (availH * animatedCardAspect) to availH
                         }
-                        WaveArtworkCard(
-                            mediaMetadata = currentMetadata,
-                            coverResolution = coverResolution,
-                            waveColors = waveColors,
-                            isPlaying = isPlaying,
-                            isImmersiveBackground = isImmersiveBackground,
-                            isArtworkActive = !state.isCollapsed && activeOverlay == WaveOverlay.NONE,
-                            swipeEnabled = isSwipeToSkipEnabled,
-                            showSeekFeedback = showSeekFeedback,
-                            seekDirectionText = seekDirectionText,
-                            onTap = { activeOverlay = WaveOverlay.LYRICS },
-                            onLongPress = openMenu,
-                            onSwipePrevious = { if (canSkipPrevious) playerConnection.seekToPrevious() },
-                            onSwipeNext = { if (canSkipNext) playerConnection.seekToNext() },
-                            onDoubleTapRewind = {
-                                if (!isUnboundedLive) {
-                                    playerConnection.rewind()
-                                    val newPos = playerConnection.player.currentPosition.coerceAtLeast(0L)
-                                    position = newPos
-                                    seekLockUntilMs = System.currentTimeMillis() + 500L
-                                    seekDirectionText = "-${playerConnection.seekIncrementMs / 1000}s"
-                                    showSeekFeedback = true
-                                }
+                        AnimatedContent(
+                            targetState = activeOverlay == WaveOverlay.LYRICS,
+                            transitionSpec = {
+                                (fadeIn(overlayEffectsSpec) + scaleIn(initialScale = 0.96f, animationSpec = fastSpatialFloat)) togetherWith
+                                    (fadeOut(overlayEffectsSpec) + scaleOut(targetScale = 0.96f, animationSpec = fastSpatialFloat))
                             },
-                            onDoubleTapForward = {
-                                if (!isUnboundedLive) {
-                                    playerConnection.fastForward()
-                                    val newPos = playerConnection.player.currentPosition.coerceAtLeast(0L)
-                                    position = newPos
-                                    seekLockUntilMs = System.currentTimeMillis() + 500L
-                                    seekDirectionText = "+${playerConnection.seekIncrementMs / 1000}s"
-                                    showSeekFeedback = true
+                            label = "v4PortraitCoverOrLyrics",
+                            modifier = Modifier.fillMaxSize(),
+                        ) { showInlineLyrics ->
+                            if (showInlineLyrics) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(RoundedCornerShape(28.dp))
+                                        .background(waveColors.pillInactive.copy(alpha = 0.45f)),
+                                ) {
+                                    LyricsV2(
+                                        mediaMetadata = currentMetadata,
+                                        showLyrics = true,
+                                        positionProvider = { currentDisplayPos },
+                                        textColor = waveColors.primaryText,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                    IconButton(
+                                        onClick = { activeOverlay = WaveOverlay.NONE },
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(6.dp)
+                                            .testTag("player_v4_close_inline_lyrics"),
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(34.dp)
+                                                .clip(CircleShape)
+                                                .background(waveColors.backdropBottom.copy(alpha = 0.55f)),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Icon(
+                                                painter = painterResource(R.drawable.close),
+                                                contentDescription = stringResource(R.string.close),
+                                                tint = waveColors.primaryText,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                        }
+                                    }
                                 }
-                            },
-                            onOpenFullscreenVideo = onOpenFullscreenVideo,
-                            onOpenVideoQuality = onOpenVideoQuality,
-                            modifier = Modifier.size(width = cardW, height = cardH),
-                        )
+                            } else {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    WaveArtworkCard(
+                                        mediaMetadata = currentMetadata,
+                                        coverResolution = coverResolution,
+                                        waveColors = waveColors,
+                                        isPlaying = isPlaying,
+                                        isImmersiveBackground = isImmersiveBackground,
+                                        isArtworkActive = !state.isCollapsed && activeOverlay == WaveOverlay.NONE,
+                                        swipeEnabled = isSwipeToSkipEnabled,
+                                        showSeekFeedback = showSeekFeedback,
+                                        seekDirectionText = seekDirectionText,
+                                        onTap = { activeOverlay = WaveOverlay.LYRICS },
+                                        onLongPress = openMenu,
+                                        onSwipePrevious = { if (canSkipPrevious) playerConnection.seekToPrevious() },
+                                        onSwipeNext = { if (canSkipNext) playerConnection.seekToNext() },
+                                        onDoubleTapRewind = {
+                                            if (!isUnboundedLive) {
+                                                playerConnection.rewind()
+                                                val newPos = playerConnection.player.currentPosition.coerceAtLeast(0L)
+                                                position = newPos
+                                                seekLockUntilMs = System.currentTimeMillis() + 500L
+                                                seekDirectionText = "-${playerConnection.seekIncrementMs / 1000}s"
+                                                showSeekFeedback = true
+                                            }
+                                        },
+                                        onDoubleTapForward = {
+                                            if (!isUnboundedLive) {
+                                                playerConnection.fastForward()
+                                                val newPos = playerConnection.player.currentPosition.coerceAtLeast(0L)
+                                                position = newPos
+                                                seekLockUntilMs = System.currentTimeMillis() + 500L
+                                                seekDirectionText = "+${playerConnection.seekIncrementMs / 1000}s"
+                                                showSeekFeedback = true
+                                            }
+                                        },
+                                        onOpenFullscreenVideo = onOpenFullscreenVideo,
+                                        onOpenVideoQuality = onOpenVideoQuality,
+                                        modifier = Modifier.size(width = cardW, height = cardH),
+                                    )
+                                }
+                            }
+                        }
                     }
 
                     Spacer(Modifier.height(14.dp))
@@ -733,49 +853,19 @@ fun PlayerV4(
                             playerConnection.player.shuffleModeEnabled = !shuffleModeEnabled
                         },
                         onToggleRepeat = { playerConnection.player.toggleRepeatMode() },
-                        onOpenLyrics = { activeOverlay = WaveOverlay.LYRICS },
+                        onOpenLyrics = {
+                            activeOverlay = if (activeOverlay == WaveOverlay.LYRICS) {
+                                WaveOverlay.NONE
+                            } else {
+                                WaveOverlay.LYRICS
+                            }
+                        },
                         onOpenQueue = { activeOverlay = WaveOverlay.QUEUE },
                     )
 
                     Spacer(Modifier.height(10.dp))
                 }
             }
-        }
-
-        // Dedicated Wave (v4) Lyrics overlay
-        AnimatedVisibility(
-            visible = activeOverlay == WaveOverlay.LYRICS,
-            enter = slideInVertically(
-                initialOffsetY = { it / 3 },
-                animationSpec = overlaySpatialSpec,
-            ) + scaleIn(
-                initialScale = 0.96f,
-                animationSpec = fastSpatialFloat,
-            ) + fadeIn(overlayEffectsSpec),
-            exit = slideOutVertically(
-                targetOffsetY = { it / 3 },
-                animationSpec = overlaySpatialSpec,
-            ) + scaleOut(
-                targetScale = 0.96f,
-                animationSpec = fastSpatialFloat,
-            ) + fadeOut(overlayEffectsSpec),
-        ) {
-            LyricsV4(
-                mediaMetadata = currentMetadata,
-                waveColors = waveColors,
-                positionMs = currentDisplayPos,
-                durationMs = duration,
-                isPlaying = isPlaying,
-                isLive = isUnboundedLive,
-                controlsEnabled = !isUnboundedLive && !playerConnection.isGuestPlaybackRestricted,
-                onSeekTo = { pos ->
-                    playerConnection.player.seekTo(pos)
-                    position = pos
-                },
-                onTogglePlayPause = { playerConnection.togglePlayPause() },
-                onClose = { activeOverlay = WaveOverlay.NONE },
-                modifier = Modifier.fillMaxSize(),
-            )
         }
 
         // Dedicated Wave (v4) Queue overlay

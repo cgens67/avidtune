@@ -450,12 +450,16 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            LaunchedEffect(checkedStartupUpdate, updateChannel) {
+            LaunchedEffect(checkedStartupUpdate) {
                 if (!checkedStartupUpdate) {
                     checkedStartupUpdate = true
+                    val prefs = withContext(Dispatchers.IO) { this@MainActivity.dataStore.data.first() }
+                    val storedChannel = com.cgens67.avidtune.utils.UpdateNotificationManager.parseChannel(
+                        prefs[com.cgens67.avidtune.constants.UpdateChannelKey]
+                    )
                     val found = withContext(Dispatchers.IO) {
                         com.cgens67.avidtune.utils.UpdateNotificationManager.checkForAvailableUpdate(
-                            channel = updateChannel,
+                            channel = storedChannel,
                             currentVersion = BuildConfig.VERSION_NAME,
                         )
                     }
@@ -467,7 +471,6 @@ class MainActivity : ComponentActivity() {
                             this@MainActivity,
                             found,
                         )
-                        val prefs = withContext(Dispatchers.IO) { this@MainActivity.dataStore.data.first() }
                         val sheetEnabled = prefs[com.cgens67.avidtune.constants.EnableUpdateBottomSheetKey] ?: true
                         val dismissedVersion = prefs[com.cgens67.avidtune.constants.DismissedUpdateVersionKey].orEmpty()
                         if (sheetEnabled && found.version != dismissedVersion && pendingUpdateFromNotification == null) {

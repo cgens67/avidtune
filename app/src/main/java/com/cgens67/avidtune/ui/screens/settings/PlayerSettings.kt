@@ -2,16 +2,25 @@
 
 package com.cgens67.avidtune.ui.screens.settings
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -21,11 +30,13 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -44,6 +55,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -76,6 +88,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -86,6 +99,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -97,6 +111,7 @@ import androidx.media3.common.Player
 import androidx.navigation.NavController
 import com.cgens67.avidtune.LocalPlayerConnection
 import com.cgens67.avidtune.R
+import com.cgens67.avidtune.rememberAppSystemBarsInsets
 import com.cgens67.avidtune.constants.AudioFadingKey
 import com.cgens67.avidtune.constants.AudioNormalizationKey
 import com.cgens67.avidtune.constants.AudioQuality
@@ -1619,122 +1634,349 @@ private fun SponsorBlockCategoriesSheet(
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    var isDismissing by remember { mutableStateOf(false) }
+
+    val dismissAnimated: () -> Unit = {
+        if (!isDismissing) {
+            isDismissing = true
+            scope.launch {
+                sheetState.hide()
+            }.invokeOnCompletion {
+                if (!sheetState.isVisible) {
+                    onDismiss()
+                } else {
+                    isDismissing = false
+                }
+            }
+        }
+    }
+
+    val categories = SponsorBlockCategory.entries
+    val selectedCount = selectedCategories.size
+    val totalCount = categories.size
+    val actionButtonShapes = ButtonDefaults.shapes(
+        shape = CircleShape,
+        pressedShape = RoundedCornerShape(12.dp),
+    )
+    val primaryButtonShapes = ButtonDefaults.shapes(
+        shape = CircleShape,
+        pressedShape = RoundedCornerShape(14.dp),
+    )
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         dragHandle = { BottomSheetDefaults.DragHandle() },
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .padding(bottom = 24.dp)
+                .windowInsetsPadding(
+                    rememberAppSystemBarsInsets().only(
+                        WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal
+                    )
+                ),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(
-                text = stringResource(R.string.sponsorblock_categories),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-
-            Text(
-                text = stringResource(R.string.sponsorblock_categories_sheet_desc),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            Row(
+            // Expressive header with icon badge, title, subtitle, and live count pill
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                TextButton(
-                    onClick = { onSelectionChange(SponsorBlock.ALL_CATEGORY_KEYS) },
-                    enabled = selectedCategories.size < SponsorBlockCategory.entries.size,
-                    modifier = Modifier.testTag("sb_select_all_button"),
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    Text(stringResource(R.string.sponsorblock_select_all))
-                }
-                TextButton(
-                    onClick = { onSelectionChange(emptySet()) },
-                    enabled = selectedCategories.isNotEmpty(),
-                    modifier = Modifier.testTag("sb_clear_all_button"),
-                ) {
-                    Text(stringResource(R.string.sponsorblock_clear_all))
-                }
-            }
-
-            SponsorBlockCategory.entries.forEach { category ->
-                val isChecked = category.apiKey in selectedCategories
-                val toggle: () -> Unit = {
-                    val updated = selectedCategories.toMutableSet()
-                    if (isChecked) {
-                        updated.remove(category.apiKey)
-                    } else {
-                        updated.add(category.apiKey)
-                    }
-                    onSelectionChange(updated)
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = if (isChecked) {
-                        MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f)
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable(onClick = toggle)
-                        .testTag("sb_cat_${category.apiKey}"),
-                ) {
-                    Row(
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 56.dp)
-                            .padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primaryContainer),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            Text(
-                                text = stringResource(category.labelRes),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Text(
-                                text = stringResource(category.descRes),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Checkbox(
-                            checked = isChecked,
-                            onCheckedChange = { toggle() },
+                        Icon(
+                            painter = painterResource(R.drawable.fast_forward),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(24.dp),
                         )
                     }
+                    Text(
+                        text = stringResource(R.string.sponsorblock_categories),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                    ) {
+                        AnimatedContent(
+                            targetState = "$selectedCount/$totalCount",
+                            transitionSpec = {
+                                (fadeIn(tween(150)) + scaleIn(initialScale = 0.85f)) togetherWith
+                                    (fadeOut(tween(120)) + scaleOut(targetScale = 0.85f))
+                            },
+                            label = "sbCount",
+                        ) { countText ->
+                            Text(
+                                text = countText,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                            )
+                        }
+                    }
+                }
+
+                Text(
+                    text = stringResource(R.string.sponsorblock_categories_sheet_desc),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 2.dp),
+                )
+            }
+
+            // Balanced quick-action pill buttons
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                FilledTonalButton(
+                    onClick = { onSelectionChange(SponsorBlock.ALL_CATEGORY_KEYS) },
+                    enabled = selectedCount < totalCount,
+                    shapes = actionButtonShapes,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("sb_select_all_button"),
+                ) {
+                    Text(
+                        text = stringResource(R.string.sponsorblock_select_all),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                OutlinedButton(
+                    onClick = { onSelectionChange(emptySet()) },
+                    enabled = selectedCount > 0,
+                    shapes = actionButtonShapes,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("sb_clear_all_button"),
+                ) {
+                    Text(
+                        text = stringResource(R.string.sponsorblock_clear_all),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
+            // M3 Expressive connected segmented category group with morphing corners
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                categories.forEachIndexed { index, category ->
+                    val isChecked = category.apiKey in selectedCategories
+                    val isFirst = index == 0
+                    val isLast = index == categories.lastIndex
+
+                    val innerRadius by animateDpAsState(
+                        targetValue = if (isChecked) 16.dp else 6.dp,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMedium,
+                        ),
+                        label = "sbItemInnerRadius",
+                    )
+                    val topCorner = if (isFirst) 24.dp else innerRadius
+                    val bottomCorner = if (isLast) 24.dp else innerRadius
+                    val itemShape = RoundedCornerShape(
+                        topStart = topCorner,
+                        topEnd = topCorner,
+                        bottomStart = bottomCorner,
+                        bottomEnd = bottomCorner,
+                    )
+
+                    val containerColor by animateColorAsState(
+                        targetValue = if (isChecked) {
+                            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainer
+                        },
+                        animationSpec = tween(durationMillis = 180),
+                        label = "sbItemContainer",
+                    )
+                    val iconContainerColor by animateColorAsState(
+                        targetValue = if (isChecked) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                        animationSpec = tween(durationMillis = 180),
+                        label = "sbIconContainer",
+                    )
+                    val iconTint by animateColorAsState(
+                        targetValue = if (isChecked) {
+                            MaterialTheme.colorScheme.onPrimary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        animationSpec = tween(durationMillis = 180),
+                        label = "sbIconTint",
+                    )
+                    val checkScale by animateFloatAsState(
+                        targetValue = if (isChecked) 1f else 0.7f,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMedium,
+                        ),
+                        label = "sbCheckScale",
+                    )
+
+                    val iconRes = when (category) {
+                        SponsorBlockCategory.SPONSOR -> R.drawable.attach_money
+                        SponsorBlockCategory.MUSIC_OFFTOPIC -> R.drawable.slow_motion_video
+                        SponsorBlockCategory.SELFPROMO -> R.drawable.auto_awesome
+                        SponsorBlockCategory.INTRO -> R.drawable.fast_forward
+                        SponsorBlockCategory.OUTRO -> R.drawable.logout
+                        SponsorBlockCategory.INTERACTION -> R.drawable.thumb_up
+                    }
+
+                    val toggle: () -> Unit = {
+                        val updated = selectedCategories.toMutableSet()
+                        if (isChecked) {
+                            updated.remove(category.apiKey)
+                        } else {
+                            updated.add(category.apiKey)
+                        }
+                        onSelectionChange(updated)
+                    }
+
+                    Surface(
+                        shape = itemShape,
+                        color = containerColor,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(itemShape)
+                            .toggleable(
+                                value = isChecked,
+                                role = Role.Checkbox,
+                                onValueChange = { toggle() },
+                            )
+                            .testTag("sb_cat_${category.apiKey}"),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 64.dp)
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(iconContainerColor),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    painter = painterResource(iconRes),
+                                    contentDescription = null,
+                                    tint = iconTint,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(category.labelRes),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = stringResource(category.descRes),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+
+                            Surface(
+                                shape = CircleShape,
+                                color = if (isChecked) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    Color.Transparent
+                                },
+                                border = if (isChecked) {
+                                    null
+                                } else {
+                                    BorderStroke(1.8.dp, MaterialTheme.colorScheme.outline)
+                                },
+                                modifier = Modifier.size(24.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    androidx.compose.animation.AnimatedVisibility(
+                                        visible = isChecked,
+                                        enter = fadeIn(tween(120)) + scaleIn(
+                                            initialScale = 0.5f,
+                                            animationSpec = spring(
+                                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                                stiffness = Spring.StiffnessMedium,
+                                            ),
+                                        ),
+                                        exit = fadeOut(tween(90)) + scaleOut(targetScale = 0.5f),
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.check),
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onPrimary,
+                                            modifier = Modifier
+                                                .size(16.dp)
+                                                .scale(checkScale),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(2.dp))
 
             Button(
-                onClick = onDismiss,
+                onClick = dismissAnimated,
+                shapes = primaryButtonShapes,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 48.dp)
+                    .heightIn(min = 52.dp)
                     .testTag("sb_categories_done_button"),
             ) {
-                Text(stringResource(android.R.string.ok))
+                Text(
+                    text = stringResource(android.R.string.ok),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                )
             }
         }
     }

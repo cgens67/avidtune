@@ -128,6 +128,7 @@ import com.cgens67.avidtune.ui.component.DeviceOutputBottomSheet
 import com.cgens67.avidtune.ui.component.ListDialog
 import com.cgens67.avidtune.ui.component.ListItem
 import com.cgens67.avidtune.ui.component.MenuItemData
+import com.cgens67.avidtune.ui.component.SleepTimerSheet
 import com.cgens67.avidtune.ui.component.MenuGroup
 import com.cgens67.avidtune.ui.component.NewAction
 import com.cgens67.avidtune.ui.component.NewActionGrid
@@ -262,26 +263,28 @@ fun ColumnScope.PlayerMenu(
             cleanedDisplayArtists.ifEmpty { resolvedPodcastArtists }
         }
 
+    val sleepTimer = playerConnection.service.sleepTimer
     val sleepTimerEnabled =
         remember(
-            playerConnection.service.sleepTimer.triggerTime,
-            playerConnection.service.sleepTimer.pauseWhenSongEnd
+            sleepTimer.triggerTime,
+            sleepTimer.pauseWhenSongEnd,
+            sleepTimer.songsRemaining,
         ) {
-            playerConnection.service.sleepTimer.isActive
+            sleepTimer.isActive
         }
 
     var sleepTimerTimeLeft by remember {
         mutableLongStateOf(0L)
     }
 
-    LaunchedEffect(sleepTimerEnabled) {
+    LaunchedEffect(sleepTimerEnabled, sleepTimer.triggerTime, sleepTimer.songsRemaining) {
         if (sleepTimerEnabled) {
             while (isActive) {
                 sleepTimerTimeLeft =
-                    if (playerConnection.service.sleepTimer.pauseWhenSongEnd) {
-                        playerConnection.player.duration - playerConnection.player.currentPosition
+                    if (sleepTimer.songsRemaining > 0 || sleepTimer.pauseWhenSongEnd) {
+                        (playerConnection.player.duration - playerConnection.player.currentPosition).coerceAtLeast(0L)
                     } else {
-                        playerConnection.service.sleepTimer.triggerTime - System.currentTimeMillis()
+                        (sleepTimer.triggerTime - System.currentTimeMillis()).coerceAtLeast(0L)
                     }
                 delay(1000L)
             }
@@ -290,10 +293,6 @@ fun ColumnScope.PlayerMenu(
 
     var showSleepTimerDialog by remember {
         mutableStateOf(false)
-    }
-
-    var sleepTimerValue by remember {
-        mutableFloatStateOf(30f)
     }
 
     var showChoosePlaylistDialog by rememberSaveable {
@@ -484,119 +483,11 @@ fun ColumnScope.PlayerMenu(
     }
 
     if (showSleepTimerDialog) {
-        AlertDialog(
-            properties = DialogProperties(usePlatformDefaultWidth = false),
-            onDismissRequest = { showSleepTimerDialog = false },
-            icon = {
-                Icon(
-                    painter = painterResource(R.drawable.bedtime),
-                    contentDescription = null
-                )
-            },
-            title = { Text(stringResource(R.string.sleep_timer)) },
-            confirmButton = {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    val pillButtonShapes = ButtonDefaults.shapes(
-                        shape = CircleShape,
-                        pressedShape = RoundedCornerShape(14.dp),
-                    )
-                    if (sleepTimerEnabled) {
-                        TextButton(
-                            onClick = {
-                                showSleepTimerDialog = false
-                                playerConnection.service.sleepTimer.clear()
-                            },
-                            shapes = pillButtonShapes,
-                        ) {
-                            Text(stringResource(R.string.cancel_timer))
-                        }
-                    }
-
-                    TextButton(
-                        onClick = {
-                            showSleepTimerDialog = false
-                            if (!sleepTimerEnabled) {
-                                playerConnection.service.sleepTimer.start(sleepTimerValue.roundToInt())
-                            }
-                        },
-                        shapes = pillButtonShapes,
-                    ) {
-                        Text(
-                            text = if (sleepTimerEnabled)
-                                stringResource(android.R.string.ok)
-                            else
-                                stringResource(R.string.start_timer)
-                        )
-                    }
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { showSleepTimerDialog = false },
-                    shapes = ButtonDefaults.shapes(
-                        shape = CircleShape,
-                        pressedShape = RoundedCornerShape(14.dp),
-                    ),
-                ) {
-                    Text(stringResource(android.R.string.cancel))
-                }
-            },
-            text = {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (sleepTimerEnabled) {
-                        Text(
-                            text = stringResource(R.string.sleep_timer_active),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(bottom = 8.dp)
-                        )
-
-                        Text(
-                            text = if (playerConnection.service.sleepTimer.pauseWhenSongEnd) {
-                                stringResource(R.string.end_of_song)
-                            } else {
-                                makeTimeString(sleepTimerTimeLeft)
-                            },
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(bottom = 16.dp)
-                        )
-                    }
-
-                    if (!sleepTimerEnabled) {
-                        Text(
-                            text = pluralStringResource(
-                                R.plurals.minute,
-                                sleepTimerValue.roundToInt(),
-                                sleepTimerValue.roundToInt()
-                            ),
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
-
-                        Slider(
-                            value = sleepTimerValue,
-                            onValueChange = { sleepTimerValue = it },
-                            valueRange = 5f..120f,
-                            steps = (120 - 5) / 5 - 1,
-                        )
-
-                        OutlinedButton(
-                            onClick = {
-                                showSleepTimerDialog = false
-                                playerConnection.service.sleepTimer.start(-1)
-                            },
-                            shapes = ButtonDefaults.shapes(
-                                shape = CircleShape,
-                                pressedShape = RoundedCornerShape(14.dp),
-                            ),
-                        ) {
-                            Text(stringResource(R.string.end_of_song))
-                        }
-                    }
-                }
+        SleepTimerSheet(
+            sleepTimer = sleepTimer,
+            onDismiss = { showSleepTimerDialog = false },
+            currentSongRemainingMsProvider = {
+                (playerConnection.player.duration - playerConnection.player.currentPosition).coerceAtLeast(0L)
             },
         )
     }
@@ -653,10 +544,14 @@ fun ColumnScope.PlayerMenu(
                     )
 
                     Text(
-                        text = if (playerConnection.service.sleepTimer.pauseWhenSongEnd) {
-                            stringResource(R.string.end_of_song)
-                        } else {
-                            makeTimeString(sleepTimerTimeLeft)
+                        text = when {
+                            sleepTimer.songsRemaining > 1 -> pluralStringResource(
+                                R.plurals.sleep_timer_songs_remaining,
+                                sleepTimer.songsRemaining,
+                                sleepTimer.songsRemaining,
+                            )
+                            sleepTimer.pauseWhenSongEnd || sleepTimer.songsRemaining == 1 -> stringResource(R.string.end_of_song)
+                            else -> makeTimeString(sleepTimerTimeLeft)
                         },
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.primary,
@@ -1183,10 +1078,14 @@ fun ColumnScope.PlayerMenu(
                                 description = {
                                     Text(
                                         text = if (sleepTimerEnabled) {
-                                            if (playerConnection.service.sleepTimer.pauseWhenSongEnd) {
-                                                stringResource(R.string.end_of_song)
-                                            } else {
-                                                makeTimeString(sleepTimerTimeLeft)
+                                            when {
+                                                sleepTimer.songsRemaining > 1 -> pluralStringResource(
+                                                    R.plurals.sleep_timer_songs_remaining,
+                                                    sleepTimer.songsRemaining,
+                                                    sleepTimer.songsRemaining,
+                                                )
+                                                sleepTimer.pauseWhenSongEnd || sleepTimer.songsRemaining == 1 -> stringResource(R.string.end_of_song)
+                                                else -> makeTimeString(sleepTimerTimeLeft)
                                             }
                                         } else {
                                             stringResource(R.string.sleep_timer_desc)

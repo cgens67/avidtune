@@ -80,6 +80,7 @@ import com.cgens67.avidtune.ui.component.BottomSheetState
 import com.cgens67.avidtune.ui.component.LocalBottomSheetPageState
 import com.cgens67.avidtune.ui.component.LocalMenuState
 import com.cgens67.avidtune.ui.component.MediaMetadataListItem
+import com.cgens67.avidtune.ui.component.SleepTimerSheet
 import com.cgens67.avidtune.ui.menu.PlayerMenu
 import com.cgens67.avidtune.ui.menu.ShowMediaInfo
 import com.cgens67.avidtune.utils.makeTimeString
@@ -118,23 +119,24 @@ fun QueueV2(
     var locked by rememberPreference(QueueEditLockKey, true)
     val isQueueEffectivelyLocked = locked || isGuest
 
+    val sleepTimer = playerConnection.service.sleepTimer
     var showSleepTimerDialog by remember { mutableStateOf(false) }
-    var sleepTimerValue by remember { mutableFloatStateOf(30f) }
     val sleepTimerEnabled = remember(
-        playerConnection.service.sleepTimer.triggerTime,
-        playerConnection.service.sleepTimer.pauseWhenSongEnd
+        sleepTimer.triggerTime,
+        sleepTimer.pauseWhenSongEnd,
+        sleepTimer.songsRemaining,
     ) {
-        playerConnection.service.sleepTimer.isActive
+        sleepTimer.isActive
     }
     var sleepTimerTimeLeft by remember { mutableLongStateOf(0L) }
 
-    LaunchedEffect(sleepTimerEnabled) {
+    LaunchedEffect(sleepTimerEnabled, sleepTimer.triggerTime, sleepTimer.songsRemaining) {
         if (sleepTimerEnabled) {
             while (isActive) {
-                sleepTimerTimeLeft = if (playerConnection.service.sleepTimer.pauseWhenSongEnd) {
-                    playerConnection.player.duration - playerConnection.player.currentPosition
+                sleepTimerTimeLeft = if (sleepTimer.songsRemaining > 0 || sleepTimer.pauseWhenSongEnd) {
+                    (playerConnection.player.duration - playerConnection.player.currentPosition).coerceAtLeast(0L)
                 } else {
-                    playerConnection.service.sleepTimer.triggerTime - System.currentTimeMillis()
+                    (sleepTimer.triggerTime - System.currentTimeMillis()).coerceAtLeast(0L)
                 }
                 delay(1000L)
             }
@@ -317,15 +319,11 @@ fun QueueV2(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(44.dp)
+                        .height(48.dp)
                         .clip(pillShape)
                         .background(if (sleepTimerEnabled) activeColor else inactiveColor, pillShape)
                         .clickable(enabled = !isGuest) {
-                            if (sleepTimerEnabled) {
-                                playerConnection.service.sleepTimer.clear()
-                            } else {
-                                showSleepTimerDialog = true
-                            }
+                            showSleepTimerDialog = true
                         },
                     contentAlignment = Alignment.Center
                 ) {
@@ -339,9 +337,15 @@ fun QueueV2(
                         if (sleepTimerEnabled) {
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = makeTimeString(sleepTimerTimeLeft.coerceAtLeast(0L)),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = activeContentColor
+                                text = when {
+                                    sleepTimer.songsRemaining > 1 -> "${sleepTimer.songsRemaining}"
+                                    sleepTimer.pauseWhenSongEnd || sleepTimer.songsRemaining == 1 -> stringResource(R.string.end_of_song)
+                                    else -> makeTimeString(sleepTimerTimeLeft.coerceAtLeast(0L))
+                                },
+                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                color = activeContentColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
@@ -530,56 +534,12 @@ fun QueueV2(
     }
 
     if (showSleepTimerDialog) {
-        ActionPromptDialog(
-            titleBar = {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Text(
-                        text = stringResource(R.string.sleep_timer),
-                        overflow = TextOverflow.Ellipsis,
-                        maxLines = 1,
-                        style = MaterialTheme.typography.headlineSmall,
-                    )
-                }
-            },
+        SleepTimerSheet(
+            sleepTimer = sleepTimer,
             onDismiss = { showSleepTimerDialog = false },
-            onConfirm = {
-                showSleepTimerDialog = false
-                playerConnection.service.sleepTimer.start(sleepTimerValue.roundToInt())
+            currentSongRemainingMsProvider = {
+                (playerConnection.player.duration - playerConnection.player.currentPosition).coerceAtLeast(0L)
             },
-            onCancel = { showSleepTimerDialog = false },
-            onReset = { sleepTimerValue = 30f },
-            content = {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = pluralStringResource(
-                            R.plurals.minute,
-                            sleepTimerValue.roundToInt(),
-                            sleepTimerValue.roundToInt()
-                        ),
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Slider(
-                        value = sleepTimerValue,
-                        onValueChange = { sleepTimerValue = it },
-                        valueRange = 5f..120f,
-                        steps = (120 - 5) / 5 - 1,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedButton(
-                        onClick = {
-                            showSleepTimerDialog = false
-                            playerConnection.service.sleepTimer.start(-1)
-                        }
-                    ) {
-                        Text(stringResource(R.string.end_of_song))
-                    }
-                }
-            }
         )
     }
 }
