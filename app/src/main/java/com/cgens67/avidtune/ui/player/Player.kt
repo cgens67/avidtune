@@ -1437,12 +1437,12 @@ fun PlayerBackground(
                                     .fillMaxSize()
                                     .background(
                                         Brush.verticalGradient(
-                                            listOf(
-                                                Color.Transparent,
-                                                Color.Black.copy(alpha = 0.3f),
-                                                Color.Black.copy(alpha = 0.7f)
-                                            ),
-                                            startY = 0.4f
+                                            colorStops = arrayOf(
+                                                0.0f to Color.Black.copy(alpha = if (isLandscape) 0.22f else 0.08f),
+                                                0.4f to Color.Black.copy(alpha = if (isLandscape) 0.34f else 0.20f),
+                                                0.72f to Color.Black.copy(alpha = 0.50f),
+                                                1.0f to Color.Black.copy(alpha = 0.74f),
+                                            )
                                         )
                                     )
                             )

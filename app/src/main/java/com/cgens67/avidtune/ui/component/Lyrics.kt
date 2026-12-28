@@ -1602,84 +1602,135 @@ fun GapIndicator(
     currentSkipSegments: List<Pair<Long, Long>> = emptyList(),
     sponsorBlockEnabled: Boolean = false
 ) {
-    var smoothPosition by remember { mutableLongStateOf(gapStart) }
+    val gapDuration = (gapEnd - gapStart).coerceAtLeast(0L)
+    if (gapDuration <= 1000L) return
 
-    LaunchedEffect(isPlaying, currentSkipSegments, sponsorBlockEnabled, gapStart, gapEnd, lyricsOffset) {
-        fun computeSmoothPos(currentVideoPos: Long): Long {
-            var sponsorBlockOffset = 0L
-            if (sponsorBlockEnabled) {
-                for (segment in currentSkipSegments) {
-                    if (currentVideoPos >= segment.second) {
-                        sponsorBlockOffset += (segment.second - segment.first)
-                    } else if (currentVideoPos > segment.first) {
-                        sponsorBlockOffset += (currentVideoPos - segment.first)
-                    }
+    fun computeSmoothPos(currentVideoPos: Long): Long {
+        var sponsorBlockOffset = 0L
+        if (sponsorBlockEnabled) {
+            for (segment in currentSkipSegments) {
+                if (currentVideoPos >= segment.second) {
+                    sponsorBlockOffset += (segment.second - segment.first)
+                } else if (currentVideoPos > segment.first) {
+                    sponsorBlockOffset += (currentVideoPos - segment.first)
                 }
             }
-            return currentVideoPos - sponsorBlockOffset + lyricsOffset
         }
+        return currentVideoPos - sponsorBlockOffset + lyricsOffset
+    }
 
+    var smoothPosition by remember(playerConnection, gapStart, gapEnd, lyricsOffset, sponsorBlockEnabled, currentSkipSegments) {
+        mutableLongStateOf(computeSmoothPos(playerConnection.player.currentPosition))
+    }
+
+    DisposableEffect(playerConnection, gapStart, gapEnd, lyricsOffset, sponsorBlockEnabled, currentSkipSegments) {
+        fun syncPosition() {
+            smoothPosition = computeSmoothPos(playerConnection.player.currentPosition)
+        }
+        syncPosition()
+        val listener = object : Player.Listener {
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo,
+                newPosition: Player.PositionInfo,
+                reason: Int
+            ) {
+                syncPosition()
+            }
+
+            override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
+                syncPosition()
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                syncPosition()
+            }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                syncPosition()
+            }
+        }
+        playerConnection.player.addListener(listener)
+        onDispose {
+            playerConnection.player.removeListener(listener)
+        }
+    }
+
+    LaunchedEffect(playerConnection, isPlaying, currentSkipSegments, sponsorBlockEnabled, gapStart, gapEnd, lyricsOffset) {
         val initialPos = computeSmoothPos(playerConnection.player.currentPosition)
         smoothPosition = initialPos
 
-        if (isPlaying) {
-            var lastPlayerPos = playerConnection.player.currentPosition
-            var lastUpdateTime = System.currentTimeMillis()
-            val windowStart = gapStart - 1500L
-            val windowEnd = gapEnd + 1500L
-            var wasInWindow = initialPos in windowStart..windowEnd
+        val windowStart = gapStart - 1500L
+        val windowEnd = gapEnd + 1500L
+        var lastPlayerPos = playerConnection.player.currentPosition
+        var lastUpdateTime = System.currentTimeMillis()
 
+        if (isPlaying) {
             while (isActive) {
                 val now = System.currentTimeMillis()
                 val playerPos = playerConnection.player.currentPosition
-                if (playerPos != lastPlayerPos) {
+                val actuallyPlaying = playerConnection.player.isPlaying
+                if (playerPos != lastPlayerPos || !actuallyPlaying) {
                     lastPlayerPos = playerPos
                     lastUpdateTime = now
                 }
-                val elapsed = now - lastUpdateTime
-                val predictedPos = computeSmoothPos(lastPlayerPos + (if (playerConnection.player.isPlaying) elapsed else 0L))
-                if (predictedPos in windowStart..windowEnd) {
-                    wasInWindow = true
+                val elapsed = if (actuallyPlaying) (now - lastUpdateTime).coerceAtLeast(0L) else 0L
+                val predictedPos = computeSmoothPos(lastPlayerPos + elapsed)
+
+                if (actuallyPlaying && predictedPos in windowStart..windowEnd) {
                     withFrameMillis {
                         val fNow = System.currentTimeMillis()
                         val fPlayerPos = playerConnection.player.currentPosition
-                        if (fPlayerPos != lastPlayerPos) {
+                        val fPlaying = playerConnection.player.isPlaying
+                        if (fPlayerPos != lastPlayerPos || !fPlaying) {
                             lastPlayerPos = fPlayerPos
                             lastUpdateTime = fNow
                         }
-                        val fElapsed = fNow - lastUpdateTime
-                        val currentVideoPos = lastPlayerPos + (if (playerConnection.player.isPlaying) fElapsed else 0L)
-                        smoothPosition = computeSmoothPos(currentVideoPos)
+                        val fElapsed = if (fPlaying) (fNow - lastUpdateTime).coerceAtLeast(0L) else 0L
+                        smoothPosition = computeSmoothPos(lastPlayerPos + fElapsed)
                     }
                 } else {
-                    if (wasInWindow) {
-                        smoothPosition = predictedPos
-                        wasInWindow = false
-                    }
-                    delay(200L)
+                    smoothPosition = predictedPos
+                    delay(150L)
                 }
+            }
+        } else {
+            // Even when paused, keep indicator synced in case position changes without discontinuity callbacks.
+            while (isActive) {
+                val currentPos = computeSmoothPos(playerConnection.player.currentPosition)
+                if (currentPos != smoothPosition) {
+                    smoothPosition = currentPos
+                }
+                delay(250L)
             }
         }
     }
 
-    val progress by remember { derivedStateOf { ((smoothPosition - gapStart).toFloat() / (gapEnd - gapStart)).coerceIn(0f, 1f) } }
-    val isVisible by remember { derivedStateOf { smoothPosition in gapStart..(gapEnd - 1000L) } }
+    val progress by remember(gapStart, gapEnd, gapDuration) {
+        derivedStateOf {
+            ((smoothPosition - gapStart).toFloat() / gapDuration.toFloat()).coerceIn(0f, 1f)
+        }
+    }
+    val isVisible by remember(gapStart, gapEnd) {
+        derivedStateOf {
+            smoothPosition in gapStart..(gapEnd - 1000L)
+        }
+    }
 
     AnimatedVisibility(
         visible = isVisible,
-        enter = fadeIn(tween(1000)) + expandVertically(tween(1000)),
-        exit = fadeOut(tween(1000)) + shrinkVertically(tween(1000))
+        enter = fadeIn(tween(600)) + expandVertically(tween(500)),
+        exit = fadeOut(tween(400)) + shrinkVertically(tween(400))
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 32.dp),
+                .padding(vertical = 28.dp),
             contentAlignment = Alignment.Center
         ) {
             androidx.compose.material3.CircularWavyProgressIndicator(
                 progress = { progress },
                 color = color,
-                trackColor = color.copy(alpha = 0.2f),
+                trackColor = color.copy(alpha = 0.22f),
                 modifier = Modifier.size(40.dp)
             )
         }

@@ -761,48 +761,47 @@ internal fun QueueV4(
                         }
                     }
 
-                    if (isQueueEffectivelyLocked || isDragging) {
-                        rowCard()
-                    } else {
-                        SafeSwipeToDismissBox(
-                            state = dismissBoxState,
-                            enableDismissFromStartToEnd = false,
-                            backgroundContent = {
-                                val bg by animateColorAsState(
-                                    targetValue = if (dismissBoxState.targetValue == SwipeToDismissBoxValue.Settled) {
-                                        Color.Transparent
-                                    } else {
-                                        MaterialTheme.colorScheme.error
-                                    },
-                                    animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-                                    label = "v4DismissBg",
-                                )
-                                val iconAlpha by animateFloatAsState(
-                                    targetValue = if (dismissBoxState.targetValue != SwipeToDismissBoxValue.Settled) 1f else 0f,
-                                    animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-                                    label = "v4DismissIconAlpha",
-                                )
-                                Box(
+                    // Keep SafeSwipeToDismissBox permanently mounted and toggle gesturesEnabled
+                    // so starting a drag never unmounts draggableHandle() mid-gesture.
+                    SafeSwipeToDismissBox(
+                        state = dismissBoxState,
+                        enableDismissFromStartToEnd = false,
+                        gesturesEnabled = !isQueueEffectivelyLocked && !isDragging,
+                        backgroundContent = {
+                            val bg by animateColorAsState(
+                                targetValue = if (dismissBoxState.targetValue == SwipeToDismissBoxValue.Settled) {
+                                    Color.Transparent
+                                } else {
+                                    MaterialTheme.colorScheme.error
+                                },
+                                animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                                label = "v4DismissBg",
+                            )
+                            val iconAlpha by animateFloatAsState(
+                                targetValue = if (dismissBoxState.targetValue != SwipeToDismissBoxValue.Settled) 1f else 0f,
+                                animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                                label = "v4DismissIconAlpha",
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(bg),
+                                contentAlignment = Alignment.CenterEnd,
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.delete),
+                                    contentDescription = stringResource(R.string.delete),
+                                    tint = MaterialTheme.colorScheme.onError,
                                     modifier = Modifier
-                                        .fillMaxSize()
-                                        .clip(RoundedCornerShape(18.dp))
-                                        .background(bg),
-                                    contentAlignment = Alignment.CenterEnd,
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.delete),
-                                        contentDescription = stringResource(R.string.delete),
-                                        tint = MaterialTheme.colorScheme.onError,
-                                        modifier = Modifier
-                                            .padding(end = 20.dp)
-                                            .alpha(iconAlpha)
-                                            .size(22.dp),
-                                    )
-                                }
-                            },
-                            content = { rowCard() },
-                        )
-                    }
+                                        .padding(end = 20.dp)
+                                        .alpha(iconAlpha)
+                                        .size(22.dp),
+                                )
+                            }
+                        },
+                        content = { rowCard() },
+                    )
                 }
             }
         }

@@ -132,6 +132,7 @@ fun LyricsV2(
     showRomanized: Boolean? = null,
     translateTrigger: Int = 0,
     onTranslatedStateChange: (Boolean) -> Unit = {},
+    isCompactLandscape: Boolean = false,
 ) {
     val context = LocalContext.current
     val database = LocalDatabase.current
@@ -732,8 +733,11 @@ fun LyricsV2(
                 )
             }
         } else {
+            val baseTopPadding = if (isCompactLandscape) 56.dp else 100.dp
+            val promptTopPadding = if (isCompactLandscape) 104.dp else 144.dp
+            val bottomPadding = if (isCompactLandscape) 56.dp else 120.dp
             val animatedTopPadding by animateDpAsState(
-                targetValue = if (showTranslatePrompt && !isTranslating && !showTranslated) 144.dp else 100.dp,
+                targetValue = if (showTranslatePrompt && !isTranslating && !showTranslated) promptTopPadding else baseTopPadding,
                 animationSpec = tween(250),
                 label = "lyricsTopPadding"
             )
@@ -752,17 +756,17 @@ fun LyricsV2(
                 state = lazyListState,
                 contentPadding = PaddingValues(
                     top = animatedTopPadding,
-                    bottom = 120.dp,
-                    start = 8.dp,
-                    end = 8.dp
+                    bottom = bottomPadding,
+                    start = if (isCompactLandscape) 4.dp else 8.dp,
+                    end = if (isCompactLandscape) 4.dp else 8.dp
                 ),
                 modifier = Modifier
                     .fillMaxSize()
                     .alpha(lyricsContentAlpha)
-                    .fadingEdge(vertical = 48.dp)
+                    .fadingEdge(vertical = if (isCompactLandscape) 36.dp else 48.dp)
                     .nestedScroll(nestedScrollConnection)
             ) {
-                itemsIndexed(displayedLines, key = { idx, item -> "$idx-${item.time}" }) { index, item ->
+                itemsIndexed(displayedLines, key = { idx, item -> "${songId.orEmpty()}-$idx-${item.time}" }) { index, item ->
                     val isSelected = selectedIndices.contains(index)
                     val isAssociatedBg = item.isBackground &&
                             currentMainLineIndex >= 0 &&
@@ -779,8 +783,8 @@ fun LyricsV2(
                         distanceFromCurrent = distance,
                         lyricsTextPosition = lyricsTextPosition,
                         textColor = textColor,
-                        textSize = 28f,
-                        lineSpacing = 6f,
+                        textSize = if (isCompactLandscape) 25f else 28f,
+                        lineSpacing = if (isCompactLandscape) 5f else 6f,
                         onClick = {
                             if (isSelectionModeActive) {
                                 if (isSelected) {

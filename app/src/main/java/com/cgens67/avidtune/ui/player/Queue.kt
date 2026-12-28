@@ -35,7 +35,6 @@ import androidx.compose.ui.text.font.*
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.zIndex
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
@@ -280,12 +279,15 @@ fun Queue(
 
         LaunchedEffect(reorderableState.isAnyItemDragging) {
             if (!reorderableState.isAnyItemDragging) dragInfo?.let { (from, to) ->
-                if (queueWindows.isNotEmpty()) {
+                val count = playerConnection.player.mediaItemCount
+                if (queueWindows.isNotEmpty() && count > 0) {
                     val safeFrom = (from - headerItems).coerceIn(0, queueWindows.lastIndex)
                     val safeTo = (to - headerItems).coerceIn(0, queueWindows.lastIndex)
                     if (safeFrom != safeTo) {
                         if (!playerConnection.player.shuffleModeEnabled) {
-                            playerConnection.player.moveMediaItem(safeFrom, safeTo)
+                            if (safeFrom in 0 until count && safeTo in 0 until count) {
+                                playerConnection.player.moveMediaItem(safeFrom, safeTo)
+                            }
                         } else {
                             playerConnection.player.setShuffleOrder(
                                 DefaultShuffleOrder(
@@ -351,6 +353,7 @@ fun Queue(
         val onLockAction: () -> Unit = { locked = !locked }
 
         val sheetNestedScroll = remember(state, reorderableState) {
+            val baseConnection = state.preUpPostDownNestedScrollConnection
             object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
                 override fun onPreScroll(
                     available: Offset,
@@ -359,7 +362,7 @@ fun Queue(
                     return if (reorderableState.isAnyItemDragging) {
                         Offset.Zero
                     } else {
-                        state.preUpPostDownNestedScrollConnection.onPreScroll(available, source)
+                        baseConnection.onPreScroll(available, source)
                     }
                 }
 
@@ -371,7 +374,7 @@ fun Queue(
                     return if (reorderableState.isAnyItemDragging) {
                         Offset.Zero
                     } else {
-                        state.preUpPostDownNestedScrollConnection.onPostScroll(consumed, available, source)
+                        baseConnection.onPostScroll(consumed, available, source)
                     }
                 }
 
@@ -379,7 +382,7 @@ fun Queue(
                     return if (reorderableState.isAnyItemDragging) {
                         Velocity.Zero
                     } else {
-                        state.preUpPostDownNestedScrollConnection.onPreFling(available)
+                        baseConnection.onPreFling(available)
                     }
                 }
 
@@ -387,7 +390,7 @@ fun Queue(
                     return if (reorderableState.isAnyItemDragging) {
                         Velocity.Zero
                     } else {
-                        state.preUpPostDownNestedScrollConnection.onPostFling(consumed, available)
+                        baseConnection.onPostFling(consumed, available)
                     }
                 }
             }
@@ -435,7 +438,7 @@ fun Queue(
                                 animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
                                 label = "queueV1DragElevation"
                             )
-                            val dragShape = RoundedCornerShape(if (isDragging) 16.dp else 0.dp)
+                            val dragShape = remember { RoundedCornerShape(16.dp) }
                             val dragBgColor by animateColorAsState(
                                 targetValue = if (isDragging) {
                                     if (isCustomBackground) Color.Black.copy(alpha = 0.65f)
@@ -451,18 +454,14 @@ fun Queue(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .zIndex(if (isDragging) 1f else 0f)
                                         .graphicsLayer {
                                             scaleX = dragScale
                                             scaleY = dragScale
+                                            shadowElevation = dragElevation.toPx()
+                                            shape = dragShape
+                                            clip = isDragging
                                         }
-                                        .shadow(
-                                            elevation = dragElevation,
-                                            shape = dragShape,
-                                            clip = false
-                                        )
-                                        .clip(dragShape)
-                                        .background(dragBgColor)
+                                        .background(dragBgColor, dragShape)
                                 ) {
                                     MediaMetadataListItem(
                                         mediaMetadata = metadata,
@@ -496,7 +495,18 @@ fun Queue(
                                                 Box(
                                                     modifier = Modifier
                                                         .size(48.dp)
-                                                        .draggableHandle(),
+                                                        .draggableHandle(
+                                                            onDragStarted = {
+                                                                if (enableHapticFeedback) {
+                                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                                }
+                                                            },
+                                                            onDragStopped = {
+                                                                if (enableHapticFeedback) {
+                                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                                }
+                                                            }
+                                                        ),
                                                     contentAlignment = Alignment.Center
                                                 ) {
                                                     Icon(
@@ -541,52 +551,51 @@ fun Queue(
                                 }
                             }
 
-                            if (locked || selection || isDragging) {
-                                content()
-                            } else {
-                                SafeSwipeToDismissBox(
-                                    state = dismissBoxState,
-                                    backgroundContent = {
-                                        val bgColor by animateColorAsState(
-                                            targetValue = if (dismissBoxState.targetValue == SwipeToDismissBoxValue.Settled) {
-                                                Color.Transparent
-                                            } else {
-                                                MaterialTheme.colorScheme.error
-                                            },
-                                            animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-                                            label = "queueV1DismissBg"
-                                        )
-                                        val iconAlpha by animateFloatAsState(
-                                            targetValue = if (dismissBoxState.targetValue != SwipeToDismissBoxValue.Settled) 1f else 0f,
-                                            animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-                                            label = "queueV1DismissIconAlpha"
-                                        )
-                                        val alignment = when (dismissBoxState.dismissDirection) {
-                                            SwipeToDismissBoxValue.StartToEnd -> Alignment.CenterStart
-                                            else -> Alignment.CenterEnd
-                                        }
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxSize()
-                                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                                                .clip(RoundedCornerShape(14.dp))
-                                                .background(bgColor),
-                                            contentAlignment = alignment
-                                        ) {
-                                            Icon(
-                                                painter = painterResource(R.drawable.delete),
-                                                contentDescription = stringResource(R.string.delete),
-                                                tint = MaterialTheme.colorScheme.onError,
-                                                modifier = Modifier
-                                                    .padding(horizontal = 20.dp)
-                                                    .alpha(iconAlpha)
-                                                    .size(22.dp)
-                                            )
-                                        }
+                            // Keep SafeSwipeToDismissBox permanently in the tree and toggle gesturesEnabled
+                            // so switching branches when isDragging flips never unmounts draggableHandle().
+                            SafeSwipeToDismissBox(
+                                state = dismissBoxState,
+                                gesturesEnabled = !locked && !selection && !isDragging,
+                                backgroundContent = {
+                                    val bgColor by animateColorAsState(
+                                        targetValue = if (dismissBoxState.targetValue == SwipeToDismissBoxValue.Settled) {
+                                            Color.Transparent
+                                        } else {
+                                            MaterialTheme.colorScheme.error
+                                        },
+                                        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                                        label = "queueV1DismissBg"
+                                    )
+                                    val iconAlpha by animateFloatAsState(
+                                        targetValue = if (dismissBoxState.targetValue != SwipeToDismissBoxValue.Settled) 1f else 0f,
+                                        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                                        label = "queueV1DismissIconAlpha"
+                                    )
+                                    val alignment = when (dismissBoxState.dismissDirection) {
+                                        SwipeToDismissBoxValue.StartToEnd -> Alignment.CenterStart
+                                        else -> Alignment.CenterEnd
                                     }
-                                ) {
-                                    content()
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(bgColor),
+                                        contentAlignment = alignment
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.delete),
+                                            contentDescription = stringResource(R.string.delete),
+                                            tint = MaterialTheme.colorScheme.onError,
+                                            modifier = Modifier
+                                                .padding(horizontal = 20.dp)
+                                                .alpha(iconAlpha)
+                                                .size(22.dp)
+                                        )
+                                    }
                                 }
+                            ) {
+                                content()
                             }
                         }
                     }
