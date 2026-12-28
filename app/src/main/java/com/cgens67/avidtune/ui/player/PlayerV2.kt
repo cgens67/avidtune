@@ -2122,54 +2122,14 @@ private fun PlayerV2Landscape(
     modifier: Modifier = Modifier
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
-    with(playback) {
-    with(preferences) {
-    with(colors) {
-    with(lyricsState) {
-    with(videoActions) {
     val menuState = LocalMenuState.current
     val bottomSheetPageState = LocalBottomSheetPageState.current
-    val coverRadius = thumbnailCornerRadius.dp
-    val lightInk = playerBackground != PlayerBackgroundStyle.DEFAULT || isDarkTheme
-    val useChrome = playerBackground != PlayerBackgroundStyle.DEFAULT && playerBackground != PlayerBackgroundStyle.IMMERSIVE_ARTWORK
-    val immersiveArtwork = playerBackground == PlayerBackgroundStyle.IMMERSIVE_ARTWORK
-    val isAppleMusicBg = playerBackground == PlayerBackgroundStyle.APPLE_MUSIC || playerBackground == PlayerBackgroundStyle.IMMERSIVE_ARTWORK
-    val showsVideo = rememberShowsMusicVideo(mediaMetadata)
-    val enableAnimatedArtwork by rememberPreference(EnableAnimatedArtworkKey, true)
-    val animatedArtworkUrl = rememberAnimatedArtworkUrl(
-        mediaMetadata = mediaMetadata,
-        enabled = enableAnimatedArtwork && !isAppleMusicBg && !hidePlayerThumbnail && !showsVideo
-    )
-    val isFullscreenVideoActive = LocalIsFullscreenVideoActive.current
-    var videoRendered by remember(mediaMetadata?.id) { mutableStateOf(false) }
-
+    val playerBackground = preferences.playerBackground
+    val isAppleMusicBg = playerBackground == PlayerBackgroundStyle.APPLE_MUSIC ||
+        playerBackground == PlayerBackgroundStyle.IMMERSIVE_ARTWORK
     val isLiked = currentSong?.song?.liked == true
-    val currentPos = sliderPosition ?: position
-
     val shuffleModeEnabled by playerConnection.shuffleModeEnabled.collectAsState()
     val repeatMode by playerConnection.repeatMode.collectAsState()
-    val error by playerConnection.error.collectAsState()
-    var showSeekFeedback by remember { mutableStateOf(false) }
-    var seekDirectionText by remember { mutableStateOf("") }
-    var seekFeedbackNonce by remember { mutableIntStateOf(0) }
-
-    val expressivePlayContainer = if (isAppleMusicBg && playerButtonsStyle == PlayerButtonsStyle.DEFAULT) {
-        Color.White.copy(alpha = 0.95f)
-    } else {
-        buttonContainerColor
-    }
-    val expressivePlayContent = if (isAppleMusicBg && playerButtonsStyle == PlayerButtonsStyle.DEFAULT) {
-        Color(0xFF141218)
-    } else {
-        buttonContentColor
-    }
-
-    LaunchedEffect(showSeekFeedback, seekFeedbackNonce) {
-        if (showSeekFeedback) {
-            delay(800)
-            showSeekFeedback = false
-        }
-    }
 
     val openPlayerMenu: () -> Unit = {
         menuState.show {
@@ -2191,7 +2151,7 @@ private fun PlayerV2Landscape(
         }
     }
 
-    val isOverlayPanelOpen = playerState != PlayerInternalState.COVER
+    val isOverlayPanelOpen = playback.playerState != PlayerInternalState.COVER
     val leftScrimAlpha by animateFloatAsState(
         targetValue = when {
             !isAppleMusicBg -> 0f
@@ -2213,51 +2173,41 @@ private fun PlayerV2Landscape(
 
     Box(modifier = modifier.fillMaxSize()) {
         if (isAppleMusicBg) {
-            // Directional protective scrim ensures high contrast over bright album covers in both COVER and LYRICS/QUEUE modes.
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.horizontalGradient(
-                            0.0f to Color.Black.copy(alpha = leftScrimAlpha),
-                            0.48f to Color.Black.copy(alpha = (leftScrimAlpha + rightScrimAlpha) * 0.5f),
-                            1.0f to Color.Black.copy(alpha = rightScrimAlpha),
-                        )
-                    )
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            0.0f to Color.Black.copy(alpha = if (isOverlayPanelOpen) 0.28f else 0.16f),
-                            0.5f to Color.Transparent,
-                            1.0f to Color.Black.copy(alpha = if (isOverlayPanelOpen) 0.38f else 0.26f),
-                        )
-                    )
+            PlayerV2LandscapeScrim(
+                leftAlpha = leftScrimAlpha,
+                rightAlpha = rightScrimAlpha,
+                isOverlayPanelOpen = isOverlayPanelOpen,
             )
         }
 
         AnimatedContent(
-            targetState = playerState,
+            targetState = playback.playerState,
             transitionSpec = {
                 when {
-                    initialState == PlayerInternalState.COVER && (targetState == PlayerInternalState.LYRICS || targetState == PlayerInternalState.QUEUE) -> {
-                        (fadeIn(tween(380, easing = FastOutSlowInEasing)) + slideInHorizontally(tween(380, easing = FastOutSlowInEasing)) { it / 6 })
+                    initialState == PlayerInternalState.COVER &&
+                        (targetState == PlayerInternalState.LYRICS || targetState == PlayerInternalState.QUEUE) -> {
+                        (fadeIn(tween(380, easing = FastOutSlowInEasing)) +
+                            slideInHorizontally(tween(380, easing = FastOutSlowInEasing)) { it / 6 })
                             .togetherWith(
-                                fadeOut(tween(240, easing = FastOutSlowInEasing)) + slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { -it / 6 }
+                                fadeOut(tween(240, easing = FastOutSlowInEasing)) +
+                                    slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { -it / 6 }
                             )
                     }
-                    (initialState == PlayerInternalState.LYRICS || initialState == PlayerInternalState.QUEUE) && targetState == PlayerInternalState.COVER -> {
-                        (fadeIn(tween(380, easing = FastOutSlowInEasing)) + slideInHorizontally(tween(380, easing = FastOutSlowInEasing)) { -it / 6 })
+                    (initialState == PlayerInternalState.LYRICS || initialState == PlayerInternalState.QUEUE) &&
+                        targetState == PlayerInternalState.COVER -> {
+                        (fadeIn(tween(380, easing = FastOutSlowInEasing)) +
+                            slideInHorizontally(tween(380, easing = FastOutSlowInEasing)) { -it / 6 })
                             .togetherWith(
-                                fadeOut(tween(240, easing = FastOutSlowInEasing)) + slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { it / 6 }
+                                fadeOut(tween(240, easing = FastOutSlowInEasing)) +
+                                    slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { it / 6 }
                             )
                     }
                     else -> {
-                        (fadeIn(tween(320, easing = FastOutSlowInEasing)) + scaleIn(initialScale = 0.96f, animationSpec = tween(320, easing = FastOutSlowInEasing)))
+                        (fadeIn(tween(320, easing = FastOutSlowInEasing)) +
+                            scaleIn(initialScale = 0.96f, animationSpec = tween(320, easing = FastOutSlowInEasing)))
                             .togetherWith(
-                                fadeOut(tween(180, easing = FastOutSlowInEasing)) + scaleOut(targetScale = 0.96f, animationSpec = tween(180, easing = FastOutSlowInEasing))
+                                fadeOut(tween(180, easing = FastOutSlowInEasing)) +
+                                    scaleOut(targetScale = 0.96f, animationSpec = tween(180, easing = FastOutSlowInEasing))
                             )
                     }
                 }
@@ -2269,1304 +2219,1589 @@ private fun PlayerV2Landscape(
                 modifier = Modifier
                     .fillMaxSize()
                     .windowInsetsPadding(rememberAppSystemBarsInsets())
-                    .padding(
-                        horizontal = if (isAppleMusicBg) 20.dp else 20.dp,
-                        vertical = if (isAppleMusicBg) 10.dp else 8.dp
-                    ),
-                horizontalArrangement = Arrangement.spacedBy(if (isAppleMusicBg) 20.dp else 20.dp),
+                    .padding(horizontal = 20.dp, vertical = if (isAppleMusicBg) 10.dp else 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (currentUiState == PlayerInternalState.COVER) {
-                    BoxWithConstraints(
+                    PlayerV2LandscapeCoverArtwork(
+                        playerConnection = playerConnection,
+                        state = state,
+                        mediaMetadata = mediaMetadata,
+                        playback = playback,
+                        preferences = preferences,
+                        colors = colors,
+                        videoActions = videoActions,
                         modifier = Modifier
                             .weight(0.95f)
                             .fillMaxHeight(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        val videoAspect by MusicVideoEngine.aspect.collectAsState()
-                        val animatedAspect by animateFloatAsState(
-                            targetValue = if (showsVideo) videoAspect.coerceAtLeast(0.5f) else 1f,
-                            animationSpec = tween(durationMillis = 300),
-                            label = "v2LandscapeAspect"
-                        )
-                        val maxBoxHeight = maxHeight * (if (minimalPlayerDesign) 0.92f else 0.88f)
-                        val (boxW, boxH) = if (showsVideo) {
-                            if (maxWidth / animatedAspect <= maxBoxHeight) {
-                                maxWidth to (maxWidth / animatedAspect)
-                            } else {
-                                (maxBoxHeight * animatedAspect) to maxBoxHeight
-                            }
-                        } else {
-                            val square = minOf(maxWidth, maxBoxHeight)
-                            square to square
-                        }
-
-                        androidx.compose.animation.AnimatedVisibility(
-                            visible = error == null,
-                            enter = fadeIn(),
-                            exit = fadeOut(),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(width = boxW, height = boxH)
-                                    .customSoftShadow(
-                                        elevation = playerThumbnailShadowElevation.dp,
-                                        cornerRadius = coverRadius,
-                                        enabled = showPlayerThumbnailShadow && !isAppleMusicBg
-                                    )
-                                    .background(
-                                        if (showsVideo) Color.Black
-                                        else if (isAppleMusicBg) Color.Transparent
-                                        else adaptiveSurface,
-                                        RoundedCornerShape(coverRadius)
-                                    )
-                                    .clip(RoundedCornerShape(coverRadius))
-                                    .pointerInput(isAppleMusicBg, showsVideo, isListenTogetherGuest) {
-                                        detectTapGestures(
-                                            onTap = if (isAppleMusicBg && !showsVideo) {
-                                                { onPlayerStateChange(PlayerInternalState.LYRICS) }
-                                            } else null,
-                                            onDoubleTap = if (!isListenTogetherGuest && (!isLive || isLiveDvrSeekable)) {
-                                                { offset ->
-                                                    if (offset.x < size.width / 2f) {
-                                                        playerConnection.rewind()
-                                                        seekDirectionText = "-${playerConnection.seekIncrementMs / 1000}s"
-                                                    } else {
-                                                        playerConnection.fastForward()
-                                                        seekDirectionText = "+${playerConnection.seekIncrementMs / 1000}s"
-                                                    }
-                                                    showSeekFeedback = true
-                                                    seekFeedbackNonce++
-                                                }
-                                            } else null
-                                        )
-                                    }
-                                    .SwipeGesture(
-                                        enabled = swipeThumbnail && !state.isCollapsed && !isListenTogetherGuest,
-                                        onSwipeLeft = { if (canSkipNext) playerConnection.seekToNext() },
-                                        onSwipeRight = { if (canSkipPrevious) playerConnection.seekToPrevious() }
-                                    )
-                            ) {
-                                if (isAppleMusicBg && showsVideo && !videoRendered) {
-                                    VideoLoadingBackdrop(
-                                        modifier = Modifier.fillMaxSize(),
-                                        videoId = mediaMetadata?.id,
-                                    )
-                                } else if (isAppleMusicBg) {
-                                } else if (hidePlayerThumbnail) {
-                                    Box(
-                                        modifier = Modifier.fillMaxSize(),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.avidtune_monochrome),
-                                            contentDescription = null,
-                                            modifier = Modifier.size(72.dp),
-                                            tint = adaptivePrimary.copy(alpha = 0.5f)
-                                        )
-                                    }
-                                } else {
-                                    AsyncImage(
-                                        model = ImageRequest.Builder(LocalContext.current)
-                                            .data(mediaMetadata?.thumbnailUrl?.resize(coverResolution.size, coverResolution.size))
-                                            .memoryCachePolicy(CachePolicy.ENABLED)
-                                            .diskCachePolicy(CachePolicy.ENABLED)
-                                            .networkCachePolicy(CachePolicy.ENABLED)
-                                            .crossfade(true)
-                                            .build(),
-                                        contentDescription = stringResource(R.string.cover_art),
-                                        modifier = Modifier.fillMaxSize(),
-                                        contentScale = ContentScale.Crop
-                                    )
-                                    if (animatedArtworkUrl != null && !showsVideo) {
-                                        AnimatedArtworkVideo(
-                                            videoUrl = animatedArtworkUrl,
-                                            isActive = !state.isCollapsed && playerState == PlayerInternalState.COVER && !isFullscreenVideoActive,
-                                            modifier = Modifier.fillMaxSize()
-                                        )
-                                    }
-                                }
-
-                                if (showsVideo && mediaMetadata != null) {
-                                    AndroidMusicVideo(
-                                        videoId = mediaMetadata.id,
-                                        fit = true,
-                                        onRenderedChanged = { videoRendered = it },
-                                        modifier = Modifier.fillMaxSize(),
-                                        priority = 1,
-                                        showLoadingOverlay = !isAppleMusicBg,
-                                    )
-                                    VideoCornerControls(
-                                        fullscreen = false,
-                                        onToggleFullscreen = onOpenFullscreenVideo,
-                                        onOpenQuality = onOpenVideoQuality,
-                                        modifier = Modifier
-                                            .align(Alignment.TopEnd)
-                                            .padding(12.dp),
-                                    )
-                                }
-
-                                androidx.compose.animation.AnimatedVisibility(
-                                    visible = showSeekFeedback,
-                                    enter = fadeIn(tween(150)) + scaleIn(animationSpec = tween(150)),
-                                    exit = fadeOut(tween(250)) + scaleOut(animationSpec = tween(250)),
-                                    modifier = Modifier.align(Alignment.Center)
-                                ) {
-                                    Surface(
-                                        shape = RoundedCornerShape(16.dp),
-                                        color = Color.Black.copy(alpha = 0.75f),
-                                        shadowElevation = 8.dp
-                                    ) {
-                                        Text(
-                                            text = seekDirectionText,
-                                            color = Color.White,
-                                            fontSize = 18.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        androidx.compose.animation.AnimatedVisibility(
-                            visible = error != null,
-                            enter = fadeIn(),
-                            exit = fadeOut(),
-                        ) {
-                            error?.let { err ->
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .verticalScroll(rememberScrollState()),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    PlaybackError(
-                                        error = err,
-                                        mediaId = mediaMetadata?.id,
-                                        retry = {
-                                            playerConnection.player.prepare()
-                                            playerConnection.player.play()
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    Column(
+                    )
+                    PlayerV2LandscapeCoverControls(
+                        playerConnection = playerConnection,
+                        state = state,
+                        navController = navController,
+                        mediaMetadata = mediaMetadata,
+                        isLiked = isLiked,
+                        shuffleModeEnabled = shuffleModeEnabled,
+                        repeatMode = repeatMode,
+                        onOpenMenu = openPlayerMenu,
+                        playback = playback,
+                        preferences = preferences,
+                        colors = colors,
+                        videoActions = videoActions,
                         modifier = Modifier
                             .weight(1.05f)
-                            .fillMaxHeight()
-                            .padding(vertical = if (minimalPlayerDesign) 2.dp else 4.dp)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.SpaceBetween,
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (isAppleMusicBg) {
-                                PlayerV2ExpressiveTonalButton(
-                                    painter = painterResource(R.drawable.expand_more),
-                                    contentDescription = stringResource(R.string.back),
-                                    onClick = { state.collapseSoft() },
-                                    visualWidth = 40.dp,
-                                    visualHeight = 40.dp,
-                                    iconSize = 22.dp,
-                                    testTag = "player_v2_collapse_button",
-                                )
-                            } else {
-                                IconButton(
-                                    onClick = { state.collapseSoft() },
-                                    modifier = Modifier.testTag("player_v2_collapse_button")
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.expand_more),
-                                        contentDescription = stringResource(R.string.back),
-                                        tint = buttonAccentColor
-                                    )
-                                }
-                            }
-
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(if (isAppleMusicBg) 6.dp else 2.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                if (isAppleMusicBg) {
-                                    PlayerV2ExpressiveTonalButton(
-                                        painter = painterResource(if (isLiked) R.drawable.favorite else R.drawable.favorite_border),
-                                        contentDescription = if (isLiked) stringResource(R.string.remove_from_library) else stringResource(R.string.add_to_library),
-                                        onClick = playerConnection::toggleLike,
-                                        active = false,
-                                        visualWidth = 40.dp,
-                                        visualHeight = 40.dp,
-                                        iconSize = 20.dp,
-                                        tintOverride = if (isLiked) adaptiveLikedHeartColor(true) else Color.White.copy(alpha = 0.94f),
-                                        testTag = "player_v2_like_button",
-                                    )
-                                    PlayerV2ExpressiveTonalButton(
-                                        painter = painterResource(R.drawable.more_horiz),
-                                        contentDescription = stringResource(R.string.more_options),
-                                        onClick = openPlayerMenu,
-                                        visualWidth = 40.dp,
-                                        visualHeight = 40.dp,
-                                        iconSize = 20.dp,
-                                        testTag = "player_v2_more_button",
-                                    )
-                                } else {
-                                    PlayerV2CircleGlyph(
-                                        painter = painterResource(if (isLiked) R.drawable.favorite else R.drawable.favorite_border),
-                                        contentDescription = if (isLiked) stringResource(R.string.remove_from_library) else stringResource(R.string.add_to_library),
-                                        onClick = playerConnection::toggleLike,
-                                        lightInk = lightInk,
-                                        useChrome = useChrome,
-                                        immersiveArtwork = immersiveArtwork,
-                                        visualSize = if (minimalPlayerDesign) 32.dp else 36.dp,
-                                        iconSize = if (minimalPlayerDesign) 18.dp else 20.dp,
-                                        tintOverride = if (isLiked) adaptiveLikedHeartColor(lightInk) else null,
-                                    )
-
-                                    PlayerV2CircleGlyph(
-                                        painter = painterResource(R.drawable.more_horiz),
-                                        contentDescription = stringResource(R.string.more_options),
-                                        onClick = openPlayerMenu,
-                                        lightInk = lightInk,
-                                        useChrome = useChrome,
-                                        immersiveArtwork = immersiveArtwork,
-                                        visualSize = if (minimalPlayerDesign) 32.dp else 36.dp,
-                                        iconSize = if (minimalPlayerDesign) 18.dp else 20.dp,
-                                    )
-                                }
-                            }
-                        }
-
-                        val titleShadow = if (isAppleMusicBg) {
-                            Shadow(
-                                color = Color.Black.copy(alpha = 0.52f),
-                                offset = Offset(0f, 1.5f),
-                                blurRadius = 8f,
-                            )
-                        } else {
-                            Shadow.None
-                        }
-                        val artistShadow = if (isAppleMusicBg) {
-                            Shadow(
-                                color = Color.Black.copy(alpha = 0.45f),
-                                offset = Offset(0f, 1f),
-                                blurRadius = 6f,
-                            )
-                        } else {
-                            Shadow.None
-                        }
-
-                        val isTextCentered = playerTextAlignment == PlayerTextAlignment.CENTER
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = if (isTextCentered) Alignment.CenterHorizontally else Alignment.Start
-                        ) {
-                            playback.originLabel?.takeIf { it.isNotBlank() }?.let { caption ->
-                                PlayingFromOriginCaption(
-                                    originLabel = caption,
-                                    playerBackground = playerBackground,
-                                    isDarkTheme = isDarkTheme,
-                                    textAlign = if (isTextCentered) TextAlign.Center else TextAlign.Start,
-                                    onClick = {
-                                        navigateFromOriginCaption(
-                                            metadata = mediaMetadata,
-                                            queueTitle = queueTitle,
-                                            state = state,
-                                            navController = navController,
-                                            onOpenQueue = {
-                                                onPlayerStateChange(
-                                                    if (playerState == PlayerInternalState.QUEUE) PlayerInternalState.COVER
-                                                    else PlayerInternalState.QUEUE
-                                                )
-                                            }
-                                        )
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    contentPadding = PaddingValues(vertical = 2.dp),
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                            }
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .v2AdditiveChrome(enabled = useChrome && lightInk && !immersiveArtwork && !isAppleMusicBg),
-                                horizontalAlignment = if (isTextCentered) Alignment.CenterHorizontally else Alignment.Start
-                            ) {
-                                FadingMarqueeText(
-                                    text = mediaMetadata?.title ?: stringResource(R.string.unknown),
-                                    style = MaterialTheme.typography.titleLarge.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = if (isAppleMusicBg) 22.sp else 21.sp,
-                                        lineHeight = if (isAppleMusicBg) 28.sp else 26.sp,
-                                        letterSpacing = (-0.25).sp,
-                                        shadow = titleShadow,
-                                    ),
-                                    color = if (lightInk) Color.White else MaterialTheme.colorScheme.onSurface,
-                                    centered = isTextCentered,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .clickable {
-                                            if (com.cgens67.avidtune.local.isLocalMediaId(mediaMetadata?.id)) {
-                                                val localAlbumTitle = mediaMetadata?.album?.title?.takeIf { it.isNotBlank() }
-                                                if (localAlbumTitle != null) {
-                                                    state.collapseSoft()
-                                                    navController.navigate(com.cgens67.avidtune.local.localAlbumRoute(localAlbumTitle))
-                                                }
-                                            } else {
-                                                mediaMetadata?.album?.id?.takeIf { it.isNotBlank() }?.let { albumId ->
-                                                    state.collapseSoft()
-                                                    val dest = if (albumId.startsWith("MPSP")) {
-                                                        "online_playlist/$albumId"
-                                                    } else {
-                                                        "album/$albumId"
-                                                    }
-                                                    navController.navigate(dest)
-                                                }
-                                            }
-                                        }
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                PlayerV2ArtistDisplay(
-                                    artists = mediaMetadata?.artists.orEmpty(),
-                                    isExplicit = mediaMetadata?.explicit == true,
-                                    textStyle = MaterialTheme.typography.titleMedium.copy(
-                                        fontWeight = FontWeight.Medium,
-                                        fontSize = 16.sp,
-                                        lineHeight = 20.sp,
-                                        shadow = artistShadow,
-                                    ),
-                                    color = if (isAppleMusicBg) Color.White.copy(alpha = 0.86f) else if (lightInk) Color.White.copy(alpha = 0.68f) else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    state = state,
-                                    navController = navController,
-                                    onShowArtistChooser = onShowArtistChooser,
-                                    mediaId = mediaMetadata?.id,
-                                    iconSize = 15.dp,
-                                    centered = isTextCentered,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
-                        }
-
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            PlayerV2Slider(
-                                sliderStyle = sliderStyle,
-                                currentPos = currentPos,
-                                duration = duration,
-                                isPlaying = isPlaying,
-                                isListenTogetherGuest = isListenTogetherGuest,
-                                adaptivePrimary = if (isAppleMusicBg) Color.White else adaptivePrimary,
-                                playerBackground = playerBackground,
-                                useDarkTheme = isSystemInDarkTheme(),
-                                onValueChange = onSliderPositionChange,
-                                onSeekTo = onSeekTo,
-                                currentSkipSegments = currentSkipSegments,
-                                sponsorBlockEnabled = sponsorBlockEnabled,
-                                isLive = isLive,
-                                isSeekable = !isLive || isLiveDvrSeekable,
-                            )
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 4.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = if (isLive) {
-                                        stringResource(R.string.streaming_live)
-                                    } else {
-                                        makeTimeString(currentPos)
-                                    },
-                                    color = if (isAppleMusicBg) Color.White.copy(alpha = 0.86f) else adaptiveSecondary,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                    fontWeight = FontWeight.Bold
-                                )
-                                if (isLive) {
-                                    LiveStatusBadge(
-                                        isPlaying = isPlaying,
-                                        contentColor = adaptivePrimary,
-                                        onClick = onSeekToLiveEdge,
-                                    )
-                                } else {
-                                    Text(
-                                        text = "-" + makeTimeString(maxOf(0L, duration - currentPos)),
-                                        color = if (isAppleMusicBg) Color.White.copy(alpha = 0.86f) else adaptiveSecondary,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            }
-                        }
-
-                        if (isAppleMusicBg) {
-                            Surface(
-                                shape = RoundedCornerShape(30.dp),
-                                color = Color(0xFF101014).copy(alpha = 0.42f),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(30.dp)),
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                                    horizontalArrangement = Arrangement.SpaceEvenly,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    IconButton(
-                                        onClick = { playerConnection.player.shuffleModeEnabled = !shuffleModeEnabled },
-                                        enabled = !isListenTogetherGuest,
-                                        modifier = Modifier.testTag("player_v2_shuffle_button"),
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.shuffle),
-                                            contentDescription = stringResource(R.string.shuffle),
-                                            tint = if (shuffleModeEnabled) Color.White else Color.White.copy(alpha = 0.6f),
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                    PlayerV2ExpressiveTonalButton(
-                                        painter = painterResource(R.drawable.skip_previous),
-                                        contentDescription = stringResource(R.string.previous_action),
-                                        onClick = {
-                                            if (!isListenTogetherGuest && canSkipPrevious) {
-                                                playerConnection.seekToPrevious()
-                                            }
-                                        },
-                                        enabled = !isListenTogetherGuest && canSkipPrevious,
-                                        visualWidth = 44.dp,
-                                        visualHeight = 44.dp,
-                                        iconSize = 24.dp,
-                                        inactiveContainerColor = Color.White.copy(alpha = 0.12f),
-                                        testTag = "player_v2_prev_button",
-                                    )
-                                    PlayerV2ExpressiveMorphPlayButton(
-                                        isPlaying = isPlaying,
-                                        isListenTogetherGuest = isListenTogetherGuest,
-                                        isMuted = isMuted,
-                                        onClick = {
-                                            if (isListenTogetherGuest) playerConnection.toggleMute()
-                                            else playerConnection.togglePlayPause()
-                                        },
-                                        containerColor = expressivePlayContainer,
-                                        contentColor = expressivePlayContent,
-                                        width = if (minimalPlayerDesign) 62.dp else 70.dp,
-                                        height = if (minimalPlayerDesign) 50.dp else 56.dp,
-                                        iconSize = if (minimalPlayerDesign) 26.dp else 30.dp,
-                                    )
-                                    PlayerV2ExpressiveTonalButton(
-                                        painter = painterResource(R.drawable.skip_next),
-                                        contentDescription = stringResource(R.string.next_action),
-                                        onClick = {
-                                            if (!isListenTogetherGuest && canSkipNext) {
-                                                playerConnection.seekToNext()
-                                            }
-                                        },
-                                        enabled = !isListenTogetherGuest && canSkipNext,
-                                        visualWidth = 44.dp,
-                                        visualHeight = 44.dp,
-                                        iconSize = 24.dp,
-                                        inactiveContainerColor = Color.White.copy(alpha = 0.12f),
-                                        testTag = "player_v2_next_button",
-                                    )
-                                    IconButton(
-                                        onClick = { playerConnection.player.toggleRepeatMode() },
-                                        enabled = !isListenTogetherGuest,
-                                        modifier = Modifier.testTag("player_v2_repeat_button"),
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(
-                                                when (repeatMode) {
-                                                    Player.REPEAT_MODE_ONE -> R.drawable.repeat_one
-                                                    else -> R.drawable.repeat
-                                                }
-                                            ),
-                                            contentDescription = stringResource(
-                                                when (repeatMode) {
-                                                    Player.REPEAT_MODE_ONE -> R.string.repeat_mode_one
-                                                    Player.REPEAT_MODE_ALL -> R.string.repeat_mode_all
-                                                    else -> R.string.repeat_mode_off
-                                                }
-                                            ),
-                                            tint = if (repeatMode != Player.REPEAT_MODE_OFF) Color.White else Color.White.copy(alpha = 0.6f),
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        } else {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceEvenly,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                IconButton(
-                                    onClick = { playerConnection.player.shuffleModeEnabled = !shuffleModeEnabled },
-                                    enabled = !isListenTogetherGuest,
-                                    modifier = Modifier.size(if (minimalPlayerDesign) 32.dp else 36.dp)
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.shuffle),
-                                        contentDescription = stringResource(R.string.shuffle),
-                                        tint = if (shuffleModeEnabled) buttonAccentColor else secondaryButtonColor.copy(alpha = 0.8f),
-                                        modifier = Modifier.size(if (minimalPlayerDesign) 18.dp else 20.dp)
-                                    )
-                                }
-
-                                IconButton(
-                                    onClick = {
-                                        if (!isListenTogetherGuest && canSkipPrevious) {
-                                            playerConnection.seekToPrevious()
-                                        }
-                                    },
-                                    enabled = !isListenTogetherGuest && canSkipPrevious,
-                                    modifier = Modifier.size(if (minimalPlayerDesign) 38.dp else 44.dp)
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.skip_previous),
-                                        contentDescription = null,
-                                        tint = if (canSkipPrevious) buttonAccentColor else buttonAccentColor.copy(alpha = 0.35f),
-                                        modifier = Modifier.size(if (minimalPlayerDesign) 24.dp else 28.dp)
-                                    )
-                                }
-
-                                Surface(
-                                    onClick = {
-                                        if (isListenTogetherGuest) {
-                                            playerConnection.toggleMute()
-                                        } else {
-                                            playerConnection.togglePlayPause()
-                                        }
-                                    },
-                                    shape = CircleShape,
-                                    color = buttonContainerColor,
-                                    modifier = Modifier.size(if (minimalPlayerDesign) 50.dp else 56.dp)
-                                ) {
-                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                                        if (isListenTogetherGuest) {
-                                            Icon(
-                                                painter = painterResource(if (isMuted) R.drawable.volume_off else R.drawable.volume_up),
-                                                contentDescription = stringResource(R.string.volume),
-                                                modifier = Modifier.size(if (minimalPlayerDesign) 24.dp else 28.dp),
-                                                tint = buttonContentColor
-                                            )
-                                        } else {
-                                            Icon(
-                                                painter = painterResource(if (isPlaying) R.drawable.pause else R.drawable.play),
-                                                contentDescription = stringResource(if (isPlaying) R.string.media3_controls_pause_description else R.string.play),
-                                                modifier = Modifier.size(if (minimalPlayerDesign) 28.dp else 32.dp),
-                                                tint = buttonContentColor
-                                            )
-                                        }
-                                    }
-                                }
-
-                                IconButton(
-                                    onClick = {
-                                        if (!isListenTogetherGuest && canSkipNext) {
-                                            playerConnection.seekToNext()
-                                        }
-                                    },
-                                    enabled = !isListenTogetherGuest && canSkipNext,
-                                    modifier = Modifier.size(if (minimalPlayerDesign) 38.dp else 44.dp)
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.skip_next),
-                                        contentDescription = null,
-                                        tint = if (canSkipNext) buttonAccentColor else buttonAccentColor.copy(alpha = 0.35f),
-                                        modifier = Modifier.size(if (minimalPlayerDesign) 24.dp else 28.dp)
-                                    )
-                                }
-
-                                IconButton(
-                                    onClick = { playerConnection.player.toggleRepeatMode() },
-                                    enabled = !isListenTogetherGuest,
-                                    modifier = Modifier.size(if (minimalPlayerDesign) 32.dp else 36.dp)
-                                ) {
-                                    Icon(
-                                        painter = painterResource(
-                                            when (repeatMode) {
-                                                Player.REPEAT_MODE_ONE -> R.drawable.repeat_one
-                                                else -> R.drawable.repeat
-                                            }
-                                        ),
-                                        contentDescription = null,
-                                        tint = if (repeatMode != Player.REPEAT_MODE_OFF) buttonAccentColor else secondaryButtonColor.copy(alpha = 0.8f),
-                                        modifier = Modifier.size(if (minimalPlayerDesign) 18.dp else 20.dp)
-                                    )
-                                }
-                            }
-                        }
-
-                        if (!minimalPlayerDesign) {
-                            var volumeSliderPosition by remember { mutableStateOf<Float?>(null) }
-                            val currentEffectiveVolume = volumeSliderPosition ?: (if (isMuted) 0f else playerVolume)
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    painter = painterResource(if (isMuted) R.drawable.volume_off else R.drawable.volume_mute),
-                                    contentDescription = stringResource(R.string.volume_down),
-                                    tint = if (isAppleMusicBg) Color.White.copy(alpha = 0.85f) else adaptiveSecondary,
-                                    modifier = Modifier
-                                        .size(18.dp)
-                                        .clickable {
-                                            volumeSliderPosition = null
-                                            playerConnection.toggleMute()
-                                        }
-                                )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                val compactVolSliderState = com.cgens67.avidtune.ui.component.rememberSyncedSliderState(
-                                    value = currentEffectiveVolume.coerceIn(0f, 1f),
-                                    valueRange = 0f..1f,
-                                )
-                                Slider(
-                                    state = compactVolSliderState,
-                                    onValueChange = { newValue ->
-                                        compactVolSliderState.value = newValue
-                                        volumeSliderPosition = newValue
-                                        playerConnection.setVolume(newValue)
-                                    },
-                                    onValueChangeFinished = { volumeSliderPosition = null },
-                                    thumb = { Spacer(modifier = Modifier.size(0.dp)) },
-                                    track = { sliderState ->
-                                        PlayerSliderTrack(
-                                            sliderState = sliderState,
-                                            trackHeight = 4.dp,
-                                            colors = PlayerSliderColors.getSliderColors(
-                                                activeColor = (if (isAppleMusicBg) Color.White else adaptivePrimary).copy(alpha = 0.85f),
-                                                playerBackground = playerBackground,
-                                                useDarkTheme = isSystemInDarkTheme()
-                                            )
-                                        )
-                                    },
-                                    modifier = Modifier.weight(1f).height(20.dp)
-                                )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Icon(
-                                    painter = painterResource(R.drawable.volume_up),
-                                    contentDescription = stringResource(R.string.volume_up),
-                                    tint = if (isAppleMusicBg) Color.White.copy(alpha = 0.85f) else adaptiveSecondary,
-                                    modifier = Modifier
-                                        .size(20.dp)
-                                        .clickable {
-                                            volumeSliderPosition = null
-                                            playerConnection.setVolume(1f)
-                                        }
-                                )
-                            }
-                        }
-
-                        PlayerV2BottomActionRow(
+                            .fillMaxHeight(),
+                    )
+                } else {
+                    if (isAppleMusicBg) {
+                        PlayerV2LandscapeExpressiveControls(
+                            playerConnection = playerConnection,
+                            state = state,
+                            navController = navController,
                             mediaMetadata = mediaMetadata,
-                            playerState = playerState,
-                            onPlayerStateChange = onPlayerStateChange,
-                            showCommentsSheet = showCommentsSheet,
-                            onOpenComments = onOpenComments,
+                            currentUiState = currentUiState,
+                            isLiked = isLiked,
+                            shuffleModeEnabled = shuffleModeEnabled,
                             repeatMode = repeatMode,
-                            onToggleRepeat = { playerConnection.player.toggleRepeatMode() },
-                            isListenTogetherGuest = isListenTogetherGuest,
-                            lightInk = lightInk,
-                            useChrome = useChrome,
-                            immersiveArtwork = immersiveArtwork || isAppleMusicBg,
-                            commentsTestTag = "player_v2_comments_button_landscape",
-                            isLive = isLive,
-                            modifier = Modifier.padding(vertical = if (minimalPlayerDesign) 2.dp else 4.dp),
+                            onOpenMenu = openPlayerMenu,
+                            playback = playback,
+                            preferences = preferences,
+                            colors = colors,
+                            videoActions = videoActions,
+                            modifier = Modifier
+                                .weight(if (preferences.minimalPlayerDesign) 0.84f else 0.88f)
+                                .fillMaxHeight(),
+                        )
+                    } else {
+                        PlayerV2LandscapeStandardControls(
+                            playerConnection = playerConnection,
+                            state = state,
+                            navController = navController,
+                            mediaMetadata = mediaMetadata,
+                            currentUiState = currentUiState,
+                            isLiked = isLiked,
+                            repeatMode = repeatMode,
+                            playback = playback,
+                            preferences = preferences,
+                            colors = colors,
+                            videoActions = videoActions,
+                            modifier = Modifier
+                                .weight(if (preferences.minimalPlayerDesign) 0.8f else 0.85f)
+                                .fillMaxHeight(),
                         )
                     }
-                } else if (isAppleMusicBg) {
-                    // Material Design 3 Expressive split layout for IMMERSIVE_ARTWORK / APPLE_MUSIC in landscape
-                    Column(
-                        modifier = Modifier
-                            .weight(if (minimalPlayerDesign) 0.84f else 0.88f)
-                            .fillMaxHeight()
-                            .padding(vertical = 2.dp),
-                        verticalArrangement = Arrangement.SpaceBetween,
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        // Top bar: Collapse + Connected [Lyrics | Queue] pill + Repeat
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            PlayerV2ExpressiveTonalButton(
-                                painter = painterResource(R.drawable.expand_more),
-                                contentDescription = stringResource(R.string.back),
-                                onClick = { onPlayerStateChange(PlayerInternalState.COVER) },
-                                visualWidth = 40.dp,
-                                visualHeight = 40.dp,
-                                iconSize = 22.dp,
-                                testTag = "player_v2_back_to_cover",
-                            )
 
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                PlayerV2ExpressiveModePill(
-                                    currentState = currentUiState,
-                                    onSelect = onPlayerStateChange,
-                                )
-                                PlayerV2ExpressiveTonalButton(
-                                    painter = painterResource(
-                                        when (repeatMode) {
-                                            Player.REPEAT_MODE_ONE -> R.drawable.repeat_one
-                                            else -> R.drawable.repeat
-                                        }
-                                    ),
-                                    contentDescription = stringResource(
-                                        when (repeatMode) {
-                                            Player.REPEAT_MODE_ONE -> R.string.repeat_mode_one
-                                            Player.REPEAT_MODE_ALL -> R.string.repeat_mode_all
-                                            else -> R.string.repeat_mode_off
-                                        }
-                                    ),
-                                    onClick = { playerConnection.player.toggleRepeatMode() },
-                                    enabled = !isListenTogetherGuest,
-                                    active = repeatMode != Player.REPEAT_MODE_OFF,
-                                    visualWidth = 40.dp,
-                                    visualHeight = 40.dp,
-                                    iconSize = 19.dp,
-                                    testTag = "player_v2_landscape_repeat",
-                                )
-                            }
-                        }
-
-                        // Sculpted Now Playing metadata card with compact anchored artwork
-                        Surface(
-                            shape = RoundedCornerShape(24.dp),
-                            color = Color(0xFF101014).copy(alpha = 0.46f),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(24.dp)),
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(52.dp)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(Color.White.copy(alpha = 0.12f))
-                                        .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(14.dp))
-                                        .clickable { onPlayerStateChange(PlayerInternalState.COVER) },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    AsyncImage(
-                                        model = mediaMetadata?.thumbnailUrl?.resize(coverResolution.size, coverResolution.size),
-                                        contentDescription = stringResource(R.string.cover_art),
-                                        modifier = Modifier.fillMaxSize(),
-                                        contentScale = ContentScale.Crop,
-                                    )
-                                }
-
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = mediaMetadata?.title ?: stringResource(R.string.unknown),
-                                        style = MaterialTheme.typography.titleMedium.copy(
-                                            fontWeight = FontWeight.Bold,
-                                            letterSpacing = (-0.2).sp,
-                                        ),
-                                        color = Color.White,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.basicMarquee(),
-                                    )
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    PlayerV2ArtistDisplay(
-                                        artists = mediaMetadata?.artists.orEmpty(),
-                                        isExplicit = mediaMetadata?.explicit == true,
-                                        textStyle = MaterialTheme.typography.bodySmall.copy(
-                                            fontWeight = FontWeight.Medium,
-                                        ),
-                                        color = Color.White.copy(alpha = 0.80f),
-                                        state = state,
-                                        navController = navController,
-                                        onShowArtistChooser = onShowArtistChooser,
-                                        mediaId = mediaMetadata?.id,
-                                        iconSize = 14.dp,
-                                        modifier = Modifier.fillMaxWidth(),
-                                    )
-                                }
-
-                                IconButton(
-                                    onClick = playerConnection::toggleLike,
-                                    modifier = Modifier.testTag("player_v2_landscape_like"),
-                                ) {
-                                    Icon(
-                                        painter = painterResource(if (isLiked) R.drawable.favorite else R.drawable.favorite_border),
-                                        contentDescription = if (isLiked) stringResource(R.string.remove_from_library) else stringResource(R.string.add_to_library),
-                                        tint = if (isLiked) adaptiveLikedHeartColor(true) else Color.White.copy(alpha = 0.9f),
-                                        modifier = Modifier.size(22.dp),
-                                    )
-                                }
-                            }
-                        }
-
-                        // Scrubber + crisp tabular timestamps
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 4.dp)
-                        ) {
-                            PlayerV2Slider(
-                                sliderStyle = sliderStyle,
-                                currentPos = currentPos,
-                                duration = duration,
-                                isPlaying = isPlaying,
-                                isListenTogetherGuest = isListenTogetherGuest,
-                                adaptivePrimary = Color.White,
-                                playerBackground = playerBackground,
-                                useDarkTheme = true,
-                                onValueChange = onSliderPositionChange,
-                                onSeekTo = onSeekTo,
-                                currentSkipSegments = currentSkipSegments,
-                                sponsorBlockEnabled = sponsorBlockEnabled,
-                                isLive = isLive,
-                                isSeekable = !isLive || isLiveDvrSeekable,
-                            )
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 4.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = if (isLive) {
-                                        stringResource(R.string.streaming_live)
-                                    } else {
-                                        makeTimeString(currentPos)
-                                    },
-                                    color = Color.White.copy(alpha = 0.88f),
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                                if (isLive) {
-                                    LiveStatusBadge(
-                                        isPlaying = isPlaying,
-                                        contentColor = Color.White,
-                                        onClick = onSeekToLiveEdge,
-                                    )
-                                } else {
-                                    Text(
-                                        text = "-" + makeTimeString(maxOf(0L, duration - currentPos)),
-                                        color = Color.White.copy(alpha = 0.88f),
-                                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                }
-                            }
-                        }
-
-                        // Sculpted M3 Expressive transport dock
-                        Surface(
-                            shape = RoundedCornerShape(30.dp),
-                            color = Color(0xFF101014).copy(alpha = 0.46f),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(30.dp)),
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 6.dp, vertical = 6.dp),
-                                horizontalArrangement = Arrangement.SpaceEvenly,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                IconButton(
-                                    onClick = { playerConnection.player.shuffleModeEnabled = !shuffleModeEnabled },
-                                    enabled = !isListenTogetherGuest,
-                                    modifier = Modifier.testTag("player_v2_landscape_shuffle"),
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.shuffle),
-                                        contentDescription = stringResource(R.string.shuffle),
-                                        tint = if (shuffleModeEnabled) Color.White else Color.White.copy(alpha = 0.56f),
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                }
-
-                                PlayerV2ExpressiveTonalButton(
-                                    painter = painterResource(R.drawable.skip_previous),
-                                    contentDescription = stringResource(R.string.previous_action),
-                                    onClick = {
-                                        if (!isListenTogetherGuest && canSkipPrevious) {
-                                            playerConnection.seekToPrevious()
-                                        }
-                                    },
-                                    enabled = !isListenTogetherGuest && canSkipPrevious,
-                                    visualWidth = 42.dp,
-                                    visualHeight = 42.dp,
-                                    iconSize = 23.dp,
-                                    inactiveContainerColor = Color.White.copy(alpha = 0.12f),
-                                    testTag = "player_v2_landscape_prev",
-                                )
-
-                                PlayerV2ExpressiveMorphPlayButton(
-                                    isPlaying = isPlaying,
-                                    isListenTogetherGuest = isListenTogetherGuest,
-                                    isMuted = isMuted,
-                                    onClick = {
-                                        if (isListenTogetherGuest) playerConnection.toggleMute()
-                                        else playerConnection.togglePlayPause()
-                                    },
-                                    containerColor = expressivePlayContainer,
-                                    contentColor = expressivePlayContent,
-                                    width = 64.dp,
-                                    height = 52.dp,
-                                    iconSize = 27.dp,
-                                    testTag = "player_v2_landscape_play_pause",
-                                )
-
-                                PlayerV2ExpressiveTonalButton(
-                                    painter = painterResource(R.drawable.skip_next),
-                                    contentDescription = stringResource(R.string.next_action),
-                                    onClick = {
-                                        if (!isListenTogetherGuest && canSkipNext) {
-                                            playerConnection.seekToNext()
-                                        }
-                                    },
-                                    enabled = !isListenTogetherGuest && canSkipNext,
-                                    visualWidth = 42.dp,
-                                    visualHeight = 42.dp,
-                                    iconSize = 23.dp,
-                                    inactiveContainerColor = Color.White.copy(alpha = 0.12f),
-                                    testTag = "player_v2_landscape_next",
-                                )
-
-                                IconButton(
-                                    onClick = openPlayerMenu,
-                                    modifier = Modifier.testTag("player_v2_landscape_more"),
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.more_horiz),
-                                        contentDescription = stringResource(R.string.more_options),
-                                        tint = Color.White.copy(alpha = 0.86f),
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                }
-                            }
-                        }
+                    val overlayWeight = when {
+                        isAppleMusicBg -> if (preferences.minimalPlayerDesign) 1.16f else 1.12f
+                        else -> if (preferences.minimalPlayerDesign) 1.2f else 1.15f
                     }
-
-                    // Sculpted M3 Expressive Lyrics / Queue glass container
-                    val panelShape = RoundedCornerShape(28.dp)
-                    Box(
+                    PlayerV2LandscapeOverlayPane(
+                        playerConnection = playerConnection,
+                        state = state,
+                        navController = navController,
+                        mediaMetadata = mediaMetadata,
+                        currentUiState = currentUiState,
+                        isAppleMusicBg = isAppleMusicBg,
+                        playback = playback,
+                        colors = colors,
+                        lyricsState = lyricsState,
                         modifier = Modifier
-                            .weight(if (minimalPlayerDesign) 1.16f else 1.12f)
-                            .fillMaxHeight()
-                            .clip(panelShape)
-                            .background(
-                                Brush.verticalGradient(
-                                    0.0f to Color(0xFF0E0E12).copy(alpha = 0.56f),
-                                    0.5f to Color(0xFF0E0E12).copy(alpha = 0.66f),
-                                    1.0f to Color(0xFF0E0E12).copy(alpha = 0.58f),
-                                )
-                            )
-                            .border(1.dp, Color.White.copy(alpha = 0.14f), panelShape)
-                    ) {
-                        if (currentUiState == PlayerInternalState.LYRICS) {
-                            LyricsV2(
-                                mediaMetadata = mediaMetadata,
-                                showLyrics = true,
-                                positionProvider = { sliderPosition ?: playerConnection.player.currentPosition },
-                                textColor = Color.White,
-                                showRomanized = showRomanized,
-                                translateTrigger = translateTrigger,
-                                onTranslatedStateChange = onTranslatedStateChange,
-                                isCompactLandscape = true,
-                            )
-                        } else if (currentUiState == PlayerInternalState.QUEUE) {
-                            QueueV2(
-                                navController = navController,
-                                playerBottomSheetState = state,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        }
-                    }
-                } else {
-                    Column(
-                        modifier = Modifier
-                            .weight(if (minimalPlayerDesign) 0.8f else 0.85f)
-                            .fillMaxHeight()
-                            .padding(vertical = 4.dp),
-                        verticalArrangement = Arrangement.SpaceBetween,
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            IconButton(
-                                onClick = { onPlayerStateChange(PlayerInternalState.COVER) },
-                                modifier = Modifier.size(34.dp)
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.expand_more),
-                                    contentDescription = stringResource(R.string.back),
-                                    tint = buttonAccentColor
-                                )
-                            }
-
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                IconButton(
-                                    onClick = { playerConnection.player.toggleRepeatMode() },
-                                    enabled = !isListenTogetherGuest,
-                                    modifier = Modifier.size(34.dp)
-                                ) {
-                                    Icon(
-                                        painter = painterResource(
-                                            when (repeatMode) {
-                                                Player.REPEAT_MODE_ONE -> R.drawable.repeat_one
-                                                else -> R.drawable.repeat
-                                            }
-                                        ),
-                                        contentDescription = null,
-                                        tint = if (repeatMode != Player.REPEAT_MODE_OFF) buttonAccentColor else secondaryButtonColor.copy(alpha = 0.85f)
-                                    )
-                                }
-
-                                IconButton(
-                                    onClick = {
-                                        onPlayerStateChange(
-                                            if (currentUiState == PlayerInternalState.LYRICS) PlayerInternalState.QUEUE
-                                            else PlayerInternalState.LYRICS
-                                        )
-                                    },
-                                    modifier = Modifier.size(34.dp)
-                                ) {
-                                    Icon(
-                                        painter = painterResource(
-                                            if (currentUiState == PlayerInternalState.LYRICS) R.drawable.queue_music else R.drawable.lyrics
-                                        ),
-                                        contentDescription = null,
-                                        tint = buttonAccentColor
-                                    )
-                                }
-                            }
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(if (minimalPlayerDesign) 60.dp else 70.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(adaptiveSurface)
-                                    .clickable { onPlayerStateChange(PlayerInternalState.COVER) }
-                            ) {
-                                AsyncImage(
-                                    model = mediaMetadata?.thumbnailUrl?.resize(coverResolution.size, coverResolution.size),
-                                    contentDescription = null,
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentScale = ContentScale.Crop
-                                )
-                            }
-
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = mediaMetadata?.title ?: stringResource(R.string.unknown),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = adaptivePrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.basicMarquee()
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                PlayerV2ArtistDisplay(
-                                    artists = mediaMetadata?.artists.orEmpty(),
-                                    isExplicit = mediaMetadata?.explicit == true,
-                                    textStyle = MaterialTheme.typography.bodySmall,
-                                    color = adaptiveSecondary,
-                                    state = state,
-                                    navController = navController,
-                                    onShowArtistChooser = onShowArtistChooser,
-                                    mediaId = mediaMetadata?.id,
-                                    iconSize = 14.dp,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
-
-                            IconButton(
-                                onClick = playerConnection::toggleLike,
-                                modifier = Modifier.size(32.dp)
-                            ) {
-                                Icon(
-                                    painter = painterResource(if (isLiked) R.drawable.favorite else R.drawable.favorite_border),
-                                    contentDescription = null,
-                                    tint = if (isLiked) adaptiveLikedHeartColor(lightInk) else buttonAccentColor,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            PlayerV2Slider(
-                                sliderStyle = sliderStyle,
-                                currentPos = currentPos,
-                                duration = duration,
-                                isPlaying = isPlaying,
-                                isListenTogetherGuest = isListenTogetherGuest,
-                                adaptivePrimary = adaptivePrimary,
-                                playerBackground = playerBackground,
-                                useDarkTheme = isSystemInDarkTheme(),
-                                onValueChange = onSliderPositionChange,
-                                onSeekTo = onSeekTo,
-                                currentSkipSegments = currentSkipSegments,
-                                sponsorBlockEnabled = sponsorBlockEnabled,
-                                isLive = isLive,
-                                isSeekable = !isLive || isLiveDvrSeekable,
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = if (isLive) {
-                                        stringResource(R.string.streaming_live)
-                                    } else {
-                                        makeTimeString(currentPos)
-                                    },
-                                    color = adaptiveSecondary,
-                                    style = MaterialTheme.typography.labelSmall
-                                )
-                                if (isLive) {
-                                    LiveStatusBadge(
-                                        isPlaying = isPlaying,
-                                        contentColor = adaptivePrimary,
-                                        onClick = onSeekToLiveEdge,
-                                    )
-                                } else {
-                                    Text(
-                                        text = "-" + makeTimeString(maxOf(0L, duration - currentPos)),
-                                        color = adaptiveSecondary,
-                                        style = MaterialTheme.typography.labelSmall
-                                    )
-                                }
-                            }
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            IconButton(
-                                onClick = {
-                                    if (!isListenTogetherGuest && canSkipPrevious) {
-                                        playerConnection.seekToPrevious()
-                                    }
-                                },
-                                enabled = !isListenTogetherGuest && canSkipPrevious,
-                                modifier = Modifier.size(36.dp)
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.skip_previous),
-                                    contentDescription = null,
-                                    tint = if (canSkipPrevious) buttonAccentColor else buttonAccentColor.copy(alpha = 0.35f),
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
-
-                            Surface(
-                                onClick = {
-                                    if (isListenTogetherGuest) playerConnection.toggleMute()
-                                    else playerConnection.togglePlayPause()
-                                },
-                                shape = CircleShape,
-                                color = buttonContainerColor,
-                                modifier = Modifier.size(48.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                                    Icon(
-                                        painter = painterResource(
-                                            if (isListenTogetherGuest) {
-                                                if (isMuted) R.drawable.volume_off else R.drawable.volume_up
-                                            } else {
-                                                if (isPlaying) R.drawable.pause else R.drawable.play
-                                            }
-                                        ),
-                                        contentDescription = null,
-                                        tint = buttonContentColor,
-                                        modifier = Modifier.size(26.dp)
-                                    )
-                                }
-                            }
-
-                            IconButton(
-                                onClick = {
-                                    if (!isListenTogetherGuest && canSkipNext) {
-                                        playerConnection.seekToNext()
-                                    }
-                                },
-                                enabled = !isListenTogetherGuest && canSkipNext,
-                                modifier = Modifier.size(36.dp)
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.skip_next),
-                                    contentDescription = null,
-                                    tint = if (canSkipNext) buttonAccentColor else buttonAccentColor.copy(alpha = 0.35f),
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .weight(if (minimalPlayerDesign) 1.2f else 1.15f)
-                            .fillMaxHeight()
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(adaptiveSurface.copy(alpha = 0.12f))
-                    ) {
-                        if (currentUiState == PlayerInternalState.LYRICS) {
-                            LyricsV2(
-                                mediaMetadata = mediaMetadata,
-                                showLyrics = true,
-                                positionProvider = { sliderPosition ?: playerConnection.player.currentPosition },
-                                textColor = adaptivePrimary,
-                                showRomanized = showRomanized,
-                                translateTrigger = translateTrigger,
-                                onTranslatedStateChange = onTranslatedStateChange,
-                                isCompactLandscape = true,
-                            )
-                        } else if (currentUiState == PlayerInternalState.QUEUE) {
-                            QueueV2(
-                                navController = navController,
-                                playerBottomSheetState = state,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        }
-                    }
+                            .weight(overlayWeight)
+                            .fillMaxHeight(),
+                    )
                 }
             }
         }
     }
+}
+
+@Composable
+private fun PlayerV2LandscapeScrim(
+    leftAlpha: Float,
+    rightAlpha: Float,
+    isOverlayPanelOpen: Boolean,
+) {
+    // Directional protective scrim ensures high contrast over bright album covers in both COVER and LYRICS/QUEUE modes.
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.horizontalGradient(
+                    0.0f to Color.Black.copy(alpha = leftAlpha),
+                    0.48f to Color.Black.copy(alpha = (leftAlpha + rightAlpha) * 0.5f),
+                    1.0f to Color.Black.copy(alpha = rightAlpha),
+                )
+            )
+    )
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    0.0f to Color.Black.copy(alpha = if (isOverlayPanelOpen) 0.28f else 0.16f),
+                    0.5f to Color.Transparent,
+                    1.0f to Color.Black.copy(alpha = if (isOverlayPanelOpen) 0.38f else 0.26f),
+                )
+            )
+    )
+}
+
+@Composable
+private fun PlayerV2LandscapeCoverArtwork(
+    playerConnection: com.cgens67.avidtune.playback.PlayerConnection,
+    state: BottomSheetState,
+    mediaMetadata: MediaMetadata?,
+    playback: PlayerV2PlaybackState,
+    preferences: PlayerV2Preferences,
+    colors: PlayerV2Colors,
+    videoActions: PlayerV2VideoActions,
+    modifier: Modifier = Modifier,
+) {
+    val isAppleMusicBg = preferences.playerBackground == PlayerBackgroundStyle.APPLE_MUSIC ||
+        preferences.playerBackground == PlayerBackgroundStyle.IMMERSIVE_ARTWORK
+    val coverRadius = preferences.thumbnailCornerRadius.dp
+    val showsVideo = rememberShowsMusicVideo(mediaMetadata)
+    val enableAnimatedArtwork by rememberPreference(EnableAnimatedArtworkKey, true)
+    val animatedArtworkUrl = rememberAnimatedArtworkUrl(
+        mediaMetadata = mediaMetadata,
+        enabled = enableAnimatedArtwork && !isAppleMusicBg && !preferences.hidePlayerThumbnail && !showsVideo
+    )
+    val isFullscreenVideoActive = LocalIsFullscreenVideoActive.current
+    var videoRendered by remember(mediaMetadata?.id) { mutableStateOf(false) }
+    val error by playerConnection.error.collectAsState()
+    var showSeekFeedback by remember { mutableStateOf(false) }
+    var seekDirectionText by remember { mutableStateOf("") }
+    var seekFeedbackNonce by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(showSeekFeedback, seekFeedbackNonce) {
+        if (showSeekFeedback) {
+            delay(800)
+            showSeekFeedback = false
+        }
     }
+
+    BoxWithConstraints(
+        modifier = modifier,
+        contentAlignment = Alignment.Center
+    ) {
+        val videoAspect by MusicVideoEngine.aspect.collectAsState()
+        val animatedAspect by animateFloatAsState(
+            targetValue = if (showsVideo) videoAspect.coerceAtLeast(0.5f) else 1f,
+            animationSpec = tween(durationMillis = 300),
+            label = "v2LandscapeAspect"
+        )
+        val maxBoxHeight = maxHeight * (if (preferences.minimalPlayerDesign) 0.92f else 0.88f)
+        val (boxW, boxH) = if (showsVideo) {
+            if (maxWidth / animatedAspect <= maxBoxHeight) {
+                maxWidth to (maxWidth / animatedAspect)
+            } else {
+                (maxBoxHeight * animatedAspect) to maxBoxHeight
+            }
+        } else {
+            val square = minOf(maxWidth, maxBoxHeight)
+            square to square
+        }
+
+        androidx.compose.animation.AnimatedVisibility(
+            visible = error == null,
+            enter = fadeIn(),
+            exit = fadeOut(),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(width = boxW, height = boxH)
+                    .customSoftShadow(
+                        elevation = preferences.playerThumbnailShadowElevation.dp,
+                        cornerRadius = coverRadius,
+                        enabled = preferences.showPlayerThumbnailShadow && !isAppleMusicBg
+                    )
+                    .background(
+                        if (showsVideo) Color.Black
+                        else if (isAppleMusicBg) Color.Transparent
+                        else colors.adaptiveSurface,
+                        RoundedCornerShape(coverRadius)
+                    )
+                    .clip(RoundedCornerShape(coverRadius))
+                    .pointerInput(isAppleMusicBg, showsVideo, playback.isListenTogetherGuest) {
+                        detectTapGestures(
+                            onTap = if (isAppleMusicBg && !showsVideo) {
+                                { playback.onPlayerStateChange(PlayerInternalState.LYRICS) }
+                            } else null,
+                            onDoubleTap = if (!playback.isListenTogetherGuest && (!videoActions.isLive || videoActions.isLiveDvrSeekable)) {
+                                { offset ->
+                                    if (offset.x < size.width / 2f) {
+                                        playerConnection.rewind()
+                                        seekDirectionText = "-${playerConnection.seekIncrementMs / 1000}s"
+                                    } else {
+                                        playerConnection.fastForward()
+                                        seekDirectionText = "+${playerConnection.seekIncrementMs / 1000}s"
+                                    }
+                                    showSeekFeedback = true
+                                    seekFeedbackNonce++
+                                }
+                            } else null
+                        )
+                    }
+                    .SwipeGesture(
+                        enabled = preferences.swipeThumbnail && !state.isCollapsed && !playback.isListenTogetherGuest,
+                        onSwipeLeft = { if (playback.canSkipNext) playerConnection.seekToNext() },
+                        onSwipeRight = { if (playback.canSkipPrevious) playerConnection.seekToPrevious() }
+                    )
+            ) {
+                if (isAppleMusicBg && showsVideo && !videoRendered) {
+                    VideoLoadingBackdrop(
+                        modifier = Modifier.fillMaxSize(),
+                        videoId = mediaMetadata?.id,
+                    )
+                } else if (isAppleMusicBg) {
+                } else if (preferences.hidePlayerThumbnail) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.avidtune_monochrome),
+                            contentDescription = null,
+                            modifier = Modifier.size(72.dp),
+                            tint = colors.adaptivePrimary.copy(alpha = 0.5f)
+                        )
+                    }
+                } else {
+                    AsyncImage(
+                        model = ImageRequest.Builder(LocalContext.current)
+                            .data(mediaMetadata?.thumbnailUrl?.resize(preferences.coverResolution.size, preferences.coverResolution.size))
+                            .memoryCachePolicy(CachePolicy.ENABLED)
+                            .diskCachePolicy(CachePolicy.ENABLED)
+                            .networkCachePolicy(CachePolicy.ENABLED)
+                            .crossfade(true)
+                            .build(),
+                        contentDescription = stringResource(R.string.cover_art),
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                    if (animatedArtworkUrl != null && !showsVideo) {
+                        AnimatedArtworkVideo(
+                            videoUrl = animatedArtworkUrl,
+                            isActive = !state.isCollapsed && playback.playerState == PlayerInternalState.COVER && !isFullscreenVideoActive,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                }
+
+                if (showsVideo && mediaMetadata != null) {
+                    AndroidMusicVideo(
+                        videoId = mediaMetadata.id,
+                        fit = true,
+                        onRenderedChanged = { videoRendered = it },
+                        modifier = Modifier.fillMaxSize(),
+                        priority = 1,
+                        showLoadingOverlay = !isAppleMusicBg,
+                    )
+                    VideoCornerControls(
+                        fullscreen = false,
+                        onToggleFullscreen = videoActions.onOpenFullscreenVideo,
+                        onOpenQuality = videoActions.onOpenVideoQuality,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(12.dp),
+                    )
+                }
+
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = showSeekFeedback,
+                    enter = fadeIn(tween(150)) + scaleIn(animationSpec = tween(150)),
+                    exit = fadeOut(tween(250)) + scaleOut(animationSpec = tween(250)),
+                    modifier = Modifier.align(Alignment.Center)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color.Black.copy(alpha = 0.75f),
+                        shadowElevation = 8.dp
+                    ) {
+                        Text(
+                            text = seekDirectionText,
+                            color = Color.White,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        androidx.compose.animation.AnimatedVisibility(
+            visible = error != null,
+            enter = fadeIn(),
+            exit = fadeOut(),
+        ) {
+            error?.let { err ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState()),
+                    contentAlignment = Alignment.Center
+                ) {
+                    PlaybackError(
+                        error = err,
+                        mediaId = mediaMetadata?.id,
+                        retry = {
+                            playerConnection.player.prepare()
+                            playerConnection.player.play()
+                        }
+                    )
+                }
+            }
+        }
     }
+}
+
+@Composable
+private fun PlayerV2LandscapeCoverControls(
+    playerConnection: com.cgens67.avidtune.playback.PlayerConnection,
+    state: BottomSheetState,
+    navController: NavController,
+    mediaMetadata: MediaMetadata?,
+    isLiked: Boolean,
+    shuffleModeEnabled: Boolean,
+    repeatMode: Int,
+    onOpenMenu: () -> Unit,
+    playback: PlayerV2PlaybackState,
+    preferences: PlayerV2Preferences,
+    colors: PlayerV2Colors,
+    videoActions: PlayerV2VideoActions,
+    modifier: Modifier = Modifier,
+) {
+    val playerBackground = preferences.playerBackground
+    val lightInk = playerBackground != PlayerBackgroundStyle.DEFAULT || preferences.isDarkTheme
+    val useChrome = playerBackground != PlayerBackgroundStyle.DEFAULT && playerBackground != PlayerBackgroundStyle.IMMERSIVE_ARTWORK
+    val immersiveArtwork = playerBackground == PlayerBackgroundStyle.IMMERSIVE_ARTWORK
+    val isAppleMusicBg = playerBackground == PlayerBackgroundStyle.APPLE_MUSIC || playerBackground == PlayerBackgroundStyle.IMMERSIVE_ARTWORK
+    val currentPos = playback.sliderPosition ?: playback.position
+    val isTextCentered = preferences.playerTextAlignment == PlayerTextAlignment.CENTER
+    val titleShadow = if (isAppleMusicBg) {
+        Shadow(color = Color.Black.copy(alpha = 0.52f), offset = Offset(0f, 1.5f), blurRadius = 8f)
+    } else {
+        Shadow.None
     }
+    val artistShadow = if (isAppleMusicBg) {
+        Shadow(color = Color.Black.copy(alpha = 0.45f), offset = Offset(0f, 1f), blurRadius = 6f)
+    } else {
+        Shadow.None
     }
+
+    Column(
+        modifier = modifier
+            .padding(vertical = if (preferences.minimalPlayerDesign) 2.dp else 4.dp)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.SpaceBetween,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        PlayerV2LandscapeCoverTopBar(
+            isAppleMusicBg = isAppleMusicBg,
+            minimalPlayerDesign = preferences.minimalPlayerDesign,
+            isLiked = isLiked,
+            lightInk = lightInk,
+            useChrome = useChrome,
+            immersiveArtwork = immersiveArtwork,
+            buttonAccentColor = colors.buttonAccentColor,
+            onCollapse = { state.collapseSoft() },
+            onToggleLike = playerConnection::toggleLike,
+            onOpenMenu = onOpenMenu,
+        )
+
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = if (isTextCentered) Alignment.CenterHorizontally else Alignment.Start
+        ) {
+            playback.originLabel?.takeIf { it.isNotBlank() }?.let { caption ->
+                PlayingFromOriginCaption(
+                    originLabel = caption,
+                    playerBackground = playerBackground,
+                    isDarkTheme = preferences.isDarkTheme,
+                    textAlign = if (isTextCentered) TextAlign.Center else TextAlign.Start,
+                    onClick = {
+                        navigateFromOriginCaption(
+                            metadata = mediaMetadata,
+                            queueTitle = playback.queueTitle,
+                            state = state,
+                            navController = navController,
+                            onOpenQueue = {
+                                playback.onPlayerStateChange(
+                                    if (playback.playerState == PlayerInternalState.QUEUE) PlayerInternalState.COVER
+                                    else PlayerInternalState.QUEUE
+                                )
+                            }
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(vertical = 2.dp),
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .v2AdditiveChrome(enabled = useChrome && lightInk && !immersiveArtwork && !isAppleMusicBg),
+                horizontalAlignment = if (isTextCentered) Alignment.CenterHorizontally else Alignment.Start
+            ) {
+                FadingMarqueeText(
+                    text = mediaMetadata?.title ?: stringResource(R.string.unknown),
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = if (isAppleMusicBg) 22.sp else 21.sp,
+                        lineHeight = if (isAppleMusicBg) 28.sp else 26.sp,
+                        letterSpacing = (-0.25).sp,
+                        shadow = titleShadow,
+                    ),
+                    color = if (lightInk) Color.White else MaterialTheme.colorScheme.onSurface,
+                    centered = isTextCentered,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable {
+                            if (com.cgens67.avidtune.local.isLocalMediaId(mediaMetadata?.id)) {
+                                val localAlbumTitle = mediaMetadata?.album?.title?.takeIf { it.isNotBlank() }
+                                if (localAlbumTitle != null) {
+                                    state.collapseSoft()
+                                    navController.navigate(com.cgens67.avidtune.local.localAlbumRoute(localAlbumTitle))
+                                }
+                            } else {
+                                mediaMetadata?.album?.id?.takeIf { it.isNotBlank() }?.let { albumId ->
+                                    state.collapseSoft()
+                                    val dest = if (albumId.startsWith("MPSP")) {
+                                        "online_playlist/$albumId"
+                                    } else {
+                                        "album/$albumId"
+                                    }
+                                    navController.navigate(dest)
+                                }
+                            }
+                        }
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                PlayerV2ArtistDisplay(
+                    artists = mediaMetadata?.artists.orEmpty(),
+                    isExplicit = mediaMetadata?.explicit == true,
+                    textStyle = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 16.sp,
+                        lineHeight = 20.sp,
+                        shadow = artistShadow,
+                    ),
+                    color = if (isAppleMusicBg) Color.White.copy(alpha = 0.86f)
+                    else if (lightInk) Color.White.copy(alpha = 0.68f)
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    state = state,
+                    navController = navController,
+                    onShowArtistChooser = playback.onShowArtistChooser,
+                    mediaId = mediaMetadata?.id,
+                    iconSize = 15.dp,
+                    centered = isTextCentered,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+
+        PlayerV2LandscapeSliderBlock(
+            sliderStyle = preferences.sliderStyle,
+            currentPos = currentPos,
+            duration = playback.duration,
+            isPlaying = playback.isPlaying,
+            isListenTogetherGuest = playback.isListenTogetherGuest,
+            activeColor = if (isAppleMusicBg) Color.White else colors.adaptivePrimary,
+            timestampColor = if (isAppleMusicBg) Color.White.copy(alpha = 0.86f) else colors.adaptiveSecondary,
+            playerBackground = playerBackground,
+            useDarkTheme = isSystemInDarkTheme(),
+            onValueChange = playback.onSliderPositionChange,
+            onSeekTo = playback.onSeekTo,
+            currentSkipSegments = playback.currentSkipSegments,
+            sponsorBlockEnabled = preferences.sponsorBlockEnabled,
+            isLive = videoActions.isLive,
+            isSeekable = !videoActions.isLive || videoActions.isLiveDvrSeekable,
+            onSeekToLiveEdge = videoActions.onSeekToLiveEdge,
+            horizontalPadding = 4.dp,
+            tabularNumbers = true,
+        )
+
+        if (isAppleMusicBg) {
+            val useDefaultPlay = colors.playerButtonsStyle == PlayerButtonsStyle.DEFAULT
+            PlayerV2LandscapeExpressiveTransportDock(
+                isPlaying = playback.isPlaying,
+                isListenTogetherGuest = playback.isListenTogetherGuest,
+                isMuted = playback.isMuted,
+                canSkipPrevious = playback.canSkipPrevious,
+                canSkipNext = playback.canSkipNext,
+                shuffleModeEnabled = shuffleModeEnabled,
+                repeatMode = repeatMode,
+                showMoreInsteadOfRepeat = false,
+                playContainerColor = if (useDefaultPlay) Color.White.copy(alpha = 0.95f) else colors.buttonContainerColor,
+                playContentColor = if (useDefaultPlay) Color(0xFF141218) else colors.buttonContentColor,
+                playWidth = if (preferences.minimalPlayerDesign) 62.dp else 70.dp,
+                playHeight = if (preferences.minimalPlayerDesign) 50.dp else 56.dp,
+                playIconSize = if (preferences.minimalPlayerDesign) 26.dp else 30.dp,
+                skipVisualSize = 44.dp,
+                skipIconSize = 24.dp,
+                onToggleShuffle = { playerConnection.player.shuffleModeEnabled = !shuffleModeEnabled },
+                onSkipPrevious = {
+                    if (!playback.isListenTogetherGuest && playback.canSkipPrevious) {
+                        playerConnection.seekToPrevious()
+                    }
+                },
+                onPlayPause = {
+                    if (playback.isListenTogetherGuest) playerConnection.toggleMute()
+                    else playerConnection.togglePlayPause()
+                },
+                onSkipNext = {
+                    if (!playback.isListenTogetherGuest && playback.canSkipNext) {
+                        playerConnection.seekToNext()
+                    }
+                },
+                onTrailingAction = { playerConnection.player.toggleRepeatMode() },
+                shuffleTag = "player_v2_shuffle_button",
+                prevTag = "player_v2_prev_button",
+                playTag = "player_v2_play_pause_button",
+                nextTag = "player_v2_next_button",
+                trailingTag = "player_v2_repeat_button",
+            )
+        } else {
+            PlayerV2LandscapeStandardCoverTransport(
+                minimalPlayerDesign = preferences.minimalPlayerDesign,
+                isPlaying = playback.isPlaying,
+                isListenTogetherGuest = playback.isListenTogetherGuest,
+                isMuted = playback.isMuted,
+                canSkipPrevious = playback.canSkipPrevious,
+                canSkipNext = playback.canSkipNext,
+                shuffleModeEnabled = shuffleModeEnabled,
+                repeatMode = repeatMode,
+                colors = colors,
+                onToggleShuffle = { playerConnection.player.shuffleModeEnabled = !shuffleModeEnabled },
+                onSkipPrevious = {
+                    if (!playback.isListenTogetherGuest && playback.canSkipPrevious) {
+                        playerConnection.seekToPrevious()
+                    }
+                },
+                onPlayPause = {
+                    if (playback.isListenTogetherGuest) playerConnection.toggleMute()
+                    else playerConnection.togglePlayPause()
+                },
+                onSkipNext = {
+                    if (!playback.isListenTogetherGuest && playback.canSkipNext) {
+                        playerConnection.seekToNext()
+                    }
+                },
+                onToggleRepeat = { playerConnection.player.toggleRepeatMode() },
+            )
+        }
+
+        if (!preferences.minimalPlayerDesign) {
+            PlayerV2LandscapeVolumeRow(
+                playerConnection = playerConnection,
+                isMuted = playback.isMuted,
+                playerVolume = playback.playerVolume,
+                isAppleMusicBg = isAppleMusicBg,
+                adaptivePrimary = colors.adaptivePrimary,
+                adaptiveSecondary = colors.adaptiveSecondary,
+                playerBackground = playerBackground,
+            )
+        }
+
+        PlayerV2BottomActionRow(
+            mediaMetadata = mediaMetadata,
+            playerState = playback.playerState,
+            onPlayerStateChange = playback.onPlayerStateChange,
+            showCommentsSheet = videoActions.showCommentsSheet,
+            onOpenComments = videoActions.onOpenComments,
+            repeatMode = repeatMode,
+            onToggleRepeat = { playerConnection.player.toggleRepeatMode() },
+            isListenTogetherGuest = playback.isListenTogetherGuest,
+            lightInk = lightInk,
+            useChrome = useChrome,
+            immersiveArtwork = immersiveArtwork || isAppleMusicBg,
+            commentsTestTag = "player_v2_comments_button_landscape",
+            isLive = videoActions.isLive,
+            modifier = Modifier.padding(vertical = if (preferences.minimalPlayerDesign) 2.dp else 4.dp),
+        )
+    }
+}
+
+@Composable
+private fun PlayerV2LandscapeCoverTopBar(
+    isAppleMusicBg: Boolean,
+    minimalPlayerDesign: Boolean,
+    isLiked: Boolean,
+    lightInk: Boolean,
+    useChrome: Boolean,
+    immersiveArtwork: Boolean,
+    buttonAccentColor: Color,
+    onCollapse: () -> Unit,
+    onToggleLike: () -> Unit,
+    onOpenMenu: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (isAppleMusicBg) {
+            PlayerV2ExpressiveTonalButton(
+                painter = painterResource(R.drawable.expand_more),
+                contentDescription = stringResource(R.string.back),
+                onClick = onCollapse,
+                visualWidth = 40.dp,
+                visualHeight = 40.dp,
+                iconSize = 22.dp,
+                testTag = "player_v2_collapse_button",
+            )
+        } else {
+            IconButton(
+                onClick = onCollapse,
+                modifier = Modifier.testTag("player_v2_collapse_button")
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.expand_more),
+                    contentDescription = stringResource(R.string.back),
+                    tint = buttonAccentColor
+                )
+            }
+        }
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(if (isAppleMusicBg) 6.dp else 2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (isAppleMusicBg) {
+                PlayerV2ExpressiveTonalButton(
+                    painter = painterResource(if (isLiked) R.drawable.favorite else R.drawable.favorite_border),
+                    contentDescription = if (isLiked) stringResource(R.string.remove_from_library) else stringResource(R.string.add_to_library),
+                    onClick = onToggleLike,
+                    active = false,
+                    visualWidth = 40.dp,
+                    visualHeight = 40.dp,
+                    iconSize = 20.dp,
+                    tintOverride = if (isLiked) adaptiveLikedHeartColor(true) else Color.White.copy(alpha = 0.94f),
+                    testTag = "player_v2_like_button",
+                )
+                PlayerV2ExpressiveTonalButton(
+                    painter = painterResource(R.drawable.more_horiz),
+                    contentDescription = stringResource(R.string.more_options),
+                    onClick = onOpenMenu,
+                    visualWidth = 40.dp,
+                    visualHeight = 40.dp,
+                    iconSize = 20.dp,
+                    testTag = "player_v2_more_button",
+                )
+            } else {
+                PlayerV2CircleGlyph(
+                    painter = painterResource(if (isLiked) R.drawable.favorite else R.drawable.favorite_border),
+                    contentDescription = if (isLiked) stringResource(R.string.remove_from_library) else stringResource(R.string.add_to_library),
+                    onClick = onToggleLike,
+                    lightInk = lightInk,
+                    useChrome = useChrome,
+                    immersiveArtwork = immersiveArtwork,
+                    visualSize = if (minimalPlayerDesign) 32.dp else 36.dp,
+                    iconSize = if (minimalPlayerDesign) 18.dp else 20.dp,
+                    tintOverride = if (isLiked) adaptiveLikedHeartColor(lightInk) else null,
+                )
+                PlayerV2CircleGlyph(
+                    painter = painterResource(R.drawable.more_horiz),
+                    contentDescription = stringResource(R.string.more_options),
+                    onClick = onOpenMenu,
+                    lightInk = lightInk,
+                    useChrome = useChrome,
+                    immersiveArtwork = immersiveArtwork,
+                    visualSize = if (minimalPlayerDesign) 32.dp else 36.dp,
+                    iconSize = if (minimalPlayerDesign) 18.dp else 20.dp,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayerV2LandscapeSliderBlock(
+    sliderStyle: SliderStyle,
+    currentPos: Long,
+    duration: Long,
+    isPlaying: Boolean,
+    isListenTogetherGuest: Boolean,
+    activeColor: Color,
+    timestampColor: Color,
+    playerBackground: PlayerBackgroundStyle,
+    useDarkTheme: Boolean,
+    onValueChange: (Long) -> Unit,
+    onSeekTo: (Long) -> Unit,
+    currentSkipSegments: List<Pair<Long, Long>>,
+    sponsorBlockEnabled: Boolean,
+    isLive: Boolean,
+    isSeekable: Boolean,
+    onSeekToLiveEdge: () -> Unit,
+    horizontalPadding: Dp = 0.dp,
+    tabularNumbers: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        PlayerV2Slider(
+            sliderStyle = sliderStyle,
+            currentPos = currentPos,
+            duration = duration,
+            isPlaying = isPlaying,
+            isListenTogetherGuest = isListenTogetherGuest,
+            adaptivePrimary = activeColor,
+            playerBackground = playerBackground,
+            useDarkTheme = useDarkTheme,
+            onValueChange = onValueChange,
+            onSeekTo = onSeekTo,
+            currentSkipSegments = currentSkipSegments,
+            sponsorBlockEnabled = sponsorBlockEnabled,
+            isLive = isLive,
+            isSeekable = isSeekable,
+        )
+        val tsStyle = if (tabularNumbers) {
+            MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum")
+        } else {
+            MaterialTheme.typography.labelSmall
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = horizontalPadding),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = if (isLive) stringResource(R.string.streaming_live) else makeTimeString(currentPos),
+                color = timestampColor,
+                style = tsStyle,
+                fontWeight = if (tabularNumbers) FontWeight.SemiBold else FontWeight.Normal,
+            )
+            if (isLive) {
+                LiveStatusBadge(
+                    isPlaying = isPlaying,
+                    contentColor = activeColor,
+                    onClick = onSeekToLiveEdge,
+                )
+            } else {
+                Text(
+                    text = "-" + makeTimeString(maxOf(0L, duration - currentPos)),
+                    color = timestampColor,
+                    style = tsStyle,
+                    fontWeight = if (tabularNumbers) FontWeight.SemiBold else FontWeight.Normal,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayerV2LandscapeExpressiveTransportDock(
+    isPlaying: Boolean,
+    isListenTogetherGuest: Boolean,
+    isMuted: Boolean,
+    canSkipPrevious: Boolean,
+    canSkipNext: Boolean,
+    shuffleModeEnabled: Boolean,
+    repeatMode: Int,
+    showMoreInsteadOfRepeat: Boolean,
+    playContainerColor: Color,
+    playContentColor: Color,
+    playWidth: Dp,
+    playHeight: Dp,
+    playIconSize: Dp,
+    skipVisualSize: Dp,
+    skipIconSize: Dp,
+    onToggleShuffle: () -> Unit,
+    onSkipPrevious: () -> Unit,
+    onPlayPause: () -> Unit,
+    onSkipNext: () -> Unit,
+    onTrailingAction: () -> Unit,
+    shuffleTag: String,
+    prevTag: String,
+    playTag: String,
+    nextTag: String,
+    trailingTag: String,
+) {
+    Surface(
+        shape = RoundedCornerShape(30.dp),
+        color = Color(0xFF101014).copy(alpha = 0.46f),
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(30.dp)),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(
+                onClick = onToggleShuffle,
+                enabled = !isListenTogetherGuest,
+                modifier = Modifier.testTag(shuffleTag),
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.shuffle),
+                    contentDescription = stringResource(R.string.shuffle),
+                    tint = if (shuffleModeEnabled) Color.White else Color.White.copy(alpha = 0.56f),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+
+            PlayerV2ExpressiveTonalButton(
+                painter = painterResource(R.drawable.skip_previous),
+                contentDescription = stringResource(R.string.previous_action),
+                onClick = onSkipPrevious,
+                enabled = !isListenTogetherGuest && canSkipPrevious,
+                visualWidth = skipVisualSize,
+                visualHeight = skipVisualSize,
+                iconSize = skipIconSize,
+                inactiveContainerColor = Color.White.copy(alpha = 0.12f),
+                testTag = prevTag,
+            )
+
+            PlayerV2ExpressiveMorphPlayButton(
+                isPlaying = isPlaying,
+                isListenTogetherGuest = isListenTogetherGuest,
+                isMuted = isMuted,
+                onClick = onPlayPause,
+                containerColor = playContainerColor,
+                contentColor = playContentColor,
+                width = playWidth,
+                height = playHeight,
+                iconSize = playIconSize,
+                testTag = playTag,
+            )
+
+            PlayerV2ExpressiveTonalButton(
+                painter = painterResource(R.drawable.skip_next),
+                contentDescription = stringResource(R.string.next_action),
+                onClick = onSkipNext,
+                enabled = !isListenTogetherGuest && canSkipNext,
+                visualWidth = skipVisualSize,
+                visualHeight = skipVisualSize,
+                iconSize = skipIconSize,
+                inactiveContainerColor = Color.White.copy(alpha = 0.12f),
+                testTag = nextTag,
+            )
+
+            if (showMoreInsteadOfRepeat) {
+                IconButton(
+                    onClick = onTrailingAction,
+                    modifier = Modifier.testTag(trailingTag),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.more_horiz),
+                        contentDescription = stringResource(R.string.more_options),
+                        tint = Color.White.copy(alpha = 0.86f),
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            } else {
+                IconButton(
+                    onClick = onTrailingAction,
+                    enabled = !isListenTogetherGuest,
+                    modifier = Modifier.testTag(trailingTag),
+                ) {
+                    Icon(
+                        painter = painterResource(
+                            if (repeatMode == Player.REPEAT_MODE_ONE) R.drawable.repeat_one else R.drawable.repeat
+                        ),
+                        contentDescription = stringResource(
+                            when (repeatMode) {
+                                Player.REPEAT_MODE_ONE -> R.string.repeat_mode_one
+                                Player.REPEAT_MODE_ALL -> R.string.repeat_mode_all
+                                else -> R.string.repeat_mode_off
+                            }
+                        ),
+                        tint = if (repeatMode != Player.REPEAT_MODE_OFF) Color.White else Color.White.copy(alpha = 0.56f),
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayerV2LandscapeStandardCoverTransport(
+    minimalPlayerDesign: Boolean,
+    isPlaying: Boolean,
+    isListenTogetherGuest: Boolean,
+    isMuted: Boolean,
+    canSkipPrevious: Boolean,
+    canSkipNext: Boolean,
+    shuffleModeEnabled: Boolean,
+    repeatMode: Int,
+    colors: PlayerV2Colors,
+    onToggleShuffle: () -> Unit,
+    onSkipPrevious: () -> Unit,
+    onPlayPause: () -> Unit,
+    onSkipNext: () -> Unit,
+    onToggleRepeat: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconButton(
+            onClick = onToggleShuffle,
+            enabled = !isListenTogetherGuest,
+            modifier = Modifier.size(if (minimalPlayerDesign) 32.dp else 36.dp)
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.shuffle),
+                contentDescription = stringResource(R.string.shuffle),
+                tint = if (shuffleModeEnabled) colors.buttonAccentColor else colors.secondaryButtonColor.copy(alpha = 0.8f),
+                modifier = Modifier.size(if (minimalPlayerDesign) 18.dp else 20.dp)
+            )
+        }
+
+        IconButton(
+            onClick = onSkipPrevious,
+            enabled = !isListenTogetherGuest && canSkipPrevious,
+            modifier = Modifier.size(if (minimalPlayerDesign) 38.dp else 44.dp)
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.skip_previous),
+                contentDescription = null,
+                tint = if (canSkipPrevious) colors.buttonAccentColor else colors.buttonAccentColor.copy(alpha = 0.35f),
+                modifier = Modifier.size(if (minimalPlayerDesign) 24.dp else 28.dp)
+            )
+        }
+
+        Surface(
+            onClick = onPlayPause,
+            shape = CircleShape,
+            color = colors.buttonContainerColor,
+            modifier = Modifier.size(if (minimalPlayerDesign) 50.dp else 56.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                if (isListenTogetherGuest) {
+                    Icon(
+                        painter = painterResource(if (isMuted) R.drawable.volume_off else R.drawable.volume_up),
+                        contentDescription = stringResource(R.string.volume),
+                        modifier = Modifier.size(if (minimalPlayerDesign) 24.dp else 28.dp),
+                        tint = colors.buttonContentColor
+                    )
+                } else {
+                    Icon(
+                        painter = painterResource(if (isPlaying) R.drawable.pause else R.drawable.play),
+                        contentDescription = stringResource(if (isPlaying) R.string.media3_controls_pause_description else R.string.play),
+                        modifier = Modifier.size(if (minimalPlayerDesign) 28.dp else 32.dp),
+                        tint = colors.buttonContentColor
+                    )
+                }
+            }
+        }
+
+        IconButton(
+            onClick = onSkipNext,
+            enabled = !isListenTogetherGuest && canSkipNext,
+            modifier = Modifier.size(if (minimalPlayerDesign) 38.dp else 44.dp)
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.skip_next),
+                contentDescription = null,
+                tint = if (canSkipNext) colors.buttonAccentColor else colors.buttonAccentColor.copy(alpha = 0.35f),
+                modifier = Modifier.size(if (minimalPlayerDesign) 24.dp else 28.dp)
+            )
+        }
+
+        IconButton(
+            onClick = onToggleRepeat,
+            enabled = !isListenTogetherGuest,
+            modifier = Modifier.size(if (minimalPlayerDesign) 32.dp else 36.dp)
+        ) {
+            Icon(
+                painter = painterResource(
+                    if (repeatMode == Player.REPEAT_MODE_ONE) R.drawable.repeat_one else R.drawable.repeat
+                ),
+                contentDescription = null,
+                tint = if (repeatMode != Player.REPEAT_MODE_OFF) colors.buttonAccentColor else colors.secondaryButtonColor.copy(alpha = 0.8f),
+                modifier = Modifier.size(if (minimalPlayerDesign) 18.dp else 20.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlayerV2LandscapeVolumeRow(
+    playerConnection: com.cgens67.avidtune.playback.PlayerConnection,
+    isMuted: Boolean,
+    playerVolume: Float,
+    isAppleMusicBg: Boolean,
+    adaptivePrimary: Color,
+    adaptiveSecondary: Color,
+    playerBackground: PlayerBackgroundStyle,
+) {
+    var volumeSliderPosition by remember { mutableStateOf<Float?>(null) }
+    val currentEffectiveVolume = volumeSliderPosition ?: (if (isMuted) 0f else playerVolume)
+    val iconTint = if (isAppleMusicBg) Color.White.copy(alpha = 0.85f) else adaptiveSecondary
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            painter = painterResource(if (isMuted) R.drawable.volume_off else R.drawable.volume_mute),
+            contentDescription = stringResource(R.string.volume_down),
+            tint = iconTint,
+            modifier = Modifier
+                .size(18.dp)
+                .clickable {
+                    volumeSliderPosition = null
+                    playerConnection.toggleMute()
+                }
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        val compactVolSliderState = com.cgens67.avidtune.ui.component.rememberSyncedSliderState(
+            value = currentEffectiveVolume.coerceIn(0f, 1f),
+            valueRange = 0f..1f,
+        )
+        Slider(
+            state = compactVolSliderState,
+            onValueChange = { newValue ->
+                compactVolSliderState.value = newValue
+                volumeSliderPosition = newValue
+                playerConnection.setVolume(newValue)
+            },
+            onValueChangeFinished = { volumeSliderPosition = null },
+            thumb = { Spacer(modifier = Modifier.size(0.dp)) },
+            track = { sliderState ->
+                PlayerSliderTrack(
+                    sliderState = sliderState,
+                    trackHeight = 4.dp,
+                    colors = PlayerSliderColors.getSliderColors(
+                        activeColor = (if (isAppleMusicBg) Color.White else adaptivePrimary).copy(alpha = 0.85f),
+                        playerBackground = playerBackground,
+                        useDarkTheme = isSystemInDarkTheme()
+                    )
+                )
+            },
+            modifier = Modifier
+                .weight(1f)
+                .height(20.dp)
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        Icon(
+            painter = painterResource(R.drawable.volume_up),
+            contentDescription = stringResource(R.string.volume_up),
+            tint = iconTint,
+            modifier = Modifier
+                .size(20.dp)
+                .clickable {
+                    volumeSliderPosition = null
+                    playerConnection.setVolume(1f)
+                }
+        )
+    }
+}
+
+@Composable
+private fun PlayerV2LandscapeExpressiveControls(
+    playerConnection: com.cgens67.avidtune.playback.PlayerConnection,
+    state: BottomSheetState,
+    navController: NavController,
+    mediaMetadata: MediaMetadata?,
+    currentUiState: PlayerInternalState,
+    isLiked: Boolean,
+    shuffleModeEnabled: Boolean,
+    repeatMode: Int,
+    onOpenMenu: () -> Unit,
+    playback: PlayerV2PlaybackState,
+    preferences: PlayerV2Preferences,
+    colors: PlayerV2Colors,
+    videoActions: PlayerV2VideoActions,
+    modifier: Modifier = Modifier,
+) {
+    val currentPos = playback.sliderPosition ?: playback.position
+    val useDefaultPlay = colors.playerButtonsStyle == PlayerButtonsStyle.DEFAULT
+
+    Column(
+        modifier = modifier.padding(vertical = 2.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        // Top bar: Collapse + Connected [Lyrics | Queue] pill + Repeat
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            PlayerV2ExpressiveTonalButton(
+                painter = painterResource(R.drawable.expand_more),
+                contentDescription = stringResource(R.string.back),
+                onClick = { playback.onPlayerStateChange(PlayerInternalState.COVER) },
+                visualWidth = 40.dp,
+                visualHeight = 40.dp,
+                iconSize = 22.dp,
+                testTag = "player_v2_back_to_cover",
+            )
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PlayerV2ExpressiveModePill(
+                    currentState = currentUiState,
+                    onSelect = playback.onPlayerStateChange,
+                )
+                PlayerV2ExpressiveTonalButton(
+                    painter = painterResource(
+                        if (repeatMode == Player.REPEAT_MODE_ONE) R.drawable.repeat_one else R.drawable.repeat
+                    ),
+                    contentDescription = stringResource(
+                        when (repeatMode) {
+                            Player.REPEAT_MODE_ONE -> R.string.repeat_mode_one
+                            Player.REPEAT_MODE_ALL -> R.string.repeat_mode_all
+                            else -> R.string.repeat_mode_off
+                        }
+                    ),
+                    onClick = { playerConnection.player.toggleRepeatMode() },
+                    enabled = !playback.isListenTogetherGuest,
+                    active = repeatMode != Player.REPEAT_MODE_OFF,
+                    visualWidth = 40.dp,
+                    visualHeight = 40.dp,
+                    iconSize = 19.dp,
+                    testTag = "player_v2_landscape_repeat",
+                )
+            }
+        }
+
+        // Sculpted Now Playing metadata card with compact anchored artwork
+        PlayerV2LandscapeNowPlayingCard(
+            state = state,
+            navController = navController,
+            mediaMetadata = mediaMetadata,
+            coverResolutionSize = preferences.coverResolution.size,
+            isLiked = isLiked,
+            onArtworkClick = { playback.onPlayerStateChange(PlayerInternalState.COVER) },
+            onToggleLike = playerConnection::toggleLike,
+            onShowArtistChooser = playback.onShowArtistChooser,
+        )
+
+        // Scrubber + crisp tabular timestamps
+        PlayerV2LandscapeSliderBlock(
+            sliderStyle = preferences.sliderStyle,
+            currentPos = currentPos,
+            duration = playback.duration,
+            isPlaying = playback.isPlaying,
+            isListenTogetherGuest = playback.isListenTogetherGuest,
+            activeColor = Color.White,
+            timestampColor = Color.White.copy(alpha = 0.88f),
+            playerBackground = preferences.playerBackground,
+            useDarkTheme = true,
+            onValueChange = playback.onSliderPositionChange,
+            onSeekTo = playback.onSeekTo,
+            currentSkipSegments = playback.currentSkipSegments,
+            sponsorBlockEnabled = preferences.sponsorBlockEnabled,
+            isLive = videoActions.isLive,
+            isSeekable = !videoActions.isLive || videoActions.isLiveDvrSeekable,
+            onSeekToLiveEdge = videoActions.onSeekToLiveEdge,
+            horizontalPadding = 4.dp,
+            tabularNumbers = true,
+            modifier = Modifier.padding(horizontal = 4.dp),
+        )
+
+        // Sculpted M3 Expressive transport dock
+        PlayerV2LandscapeExpressiveTransportDock(
+            isPlaying = playback.isPlaying,
+            isListenTogetherGuest = playback.isListenTogetherGuest,
+            isMuted = playback.isMuted,
+            canSkipPrevious = playback.canSkipPrevious,
+            canSkipNext = playback.canSkipNext,
+            shuffleModeEnabled = shuffleModeEnabled,
+            repeatMode = repeatMode,
+            showMoreInsteadOfRepeat = true,
+            playContainerColor = if (useDefaultPlay) Color.White.copy(alpha = 0.95f) else colors.buttonContainerColor,
+            playContentColor = if (useDefaultPlay) Color(0xFF141218) else colors.buttonContentColor,
+            playWidth = 64.dp,
+            playHeight = 52.dp,
+            playIconSize = 27.dp,
+            skipVisualSize = 42.dp,
+            skipIconSize = 23.dp,
+            onToggleShuffle = { playerConnection.player.shuffleModeEnabled = !shuffleModeEnabled },
+            onSkipPrevious = {
+                if (!playback.isListenTogetherGuest && playback.canSkipPrevious) {
+                    playerConnection.seekToPrevious()
+                }
+            },
+            onPlayPause = {
+                if (playback.isListenTogetherGuest) playerConnection.toggleMute()
+                else playerConnection.togglePlayPause()
+            },
+            onSkipNext = {
+                if (!playback.isListenTogetherGuest && playback.canSkipNext) {
+                    playerConnection.seekToNext()
+                }
+            },
+            onTrailingAction = onOpenMenu,
+            shuffleTag = "player_v2_landscape_shuffle",
+            prevTag = "player_v2_landscape_prev",
+            playTag = "player_v2_landscape_play_pause",
+            nextTag = "player_v2_landscape_next",
+            trailingTag = "player_v2_landscape_more",
+        )
+    }
+}
+
+@Composable
+private fun PlayerV2LandscapeNowPlayingCard(
+    state: BottomSheetState,
+    navController: NavController,
+    mediaMetadata: MediaMetadata?,
+    coverResolutionSize: Int,
+    isLiked: Boolean,
+    onArtworkClick: () -> Unit,
+    onToggleLike: () -> Unit,
+    onShowArtistChooser: (List<MediaMetadata.Artist>) -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = Color(0xFF101014).copy(alpha = 0.46f),
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(24.dp)),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color.White.copy(alpha = 0.12f))
+                    .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(14.dp))
+                    .clickable(onClick = onArtworkClick),
+                contentAlignment = Alignment.Center,
+            ) {
+                AsyncImage(
+                    model = mediaMetadata?.thumbnailUrl?.resize(coverResolutionSize, coverResolutionSize),
+                    contentDescription = stringResource(R.string.cover_art),
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                )
+            }
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = mediaMetadata?.title ?: stringResource(R.string.unknown),
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.2).sp,
+                    ),
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.basicMarquee(),
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                PlayerV2ArtistDisplay(
+                    artists = mediaMetadata?.artists.orEmpty(),
+                    isExplicit = mediaMetadata?.explicit == true,
+                    textStyle = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                    color = Color.White.copy(alpha = 0.80f),
+                    state = state,
+                    navController = navController,
+                    onShowArtistChooser = onShowArtistChooser,
+                    mediaId = mediaMetadata?.id,
+                    iconSize = 14.dp,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            IconButton(
+                onClick = onToggleLike,
+                modifier = Modifier.testTag("player_v2_landscape_like"),
+            ) {
+                Icon(
+                    painter = painterResource(if (isLiked) R.drawable.favorite else R.drawable.favorite_border),
+                    contentDescription = if (isLiked) stringResource(R.string.remove_from_library) else stringResource(R.string.add_to_library),
+                    tint = if (isLiked) adaptiveLikedHeartColor(true) else Color.White.copy(alpha = 0.9f),
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayerV2LandscapeStandardControls(
+    playerConnection: com.cgens67.avidtune.playback.PlayerConnection,
+    state: BottomSheetState,
+    navController: NavController,
+    mediaMetadata: MediaMetadata?,
+    currentUiState: PlayerInternalState,
+    isLiked: Boolean,
+    repeatMode: Int,
+    playback: PlayerV2PlaybackState,
+    preferences: PlayerV2Preferences,
+    colors: PlayerV2Colors,
+    videoActions: PlayerV2VideoActions,
+    modifier: Modifier = Modifier,
+) {
+    val lightInk = preferences.playerBackground != PlayerBackgroundStyle.DEFAULT || preferences.isDarkTheme
+    val currentPos = playback.sliderPosition ?: playback.position
+
+    Column(
+        modifier = modifier.padding(vertical = 4.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(
+                onClick = { playback.onPlayerStateChange(PlayerInternalState.COVER) },
+                modifier = Modifier.size(34.dp)
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.expand_more),
+                    contentDescription = stringResource(R.string.back),
+                    tint = colors.buttonAccentColor
+                )
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                IconButton(
+                    onClick = { playerConnection.player.toggleRepeatMode() },
+                    enabled = !playback.isListenTogetherGuest,
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Icon(
+                        painter = painterResource(
+                            if (repeatMode == Player.REPEAT_MODE_ONE) R.drawable.repeat_one else R.drawable.repeat
+                        ),
+                        contentDescription = null,
+                        tint = if (repeatMode != Player.REPEAT_MODE_OFF) colors.buttonAccentColor else colors.secondaryButtonColor.copy(alpha = 0.85f)
+                    )
+                }
+
+                IconButton(
+                    onClick = {
+                        playback.onPlayerStateChange(
+                            if (currentUiState == PlayerInternalState.LYRICS) PlayerInternalState.QUEUE
+                            else PlayerInternalState.LYRICS
+                        )
+                    },
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Icon(
+                        painter = painterResource(
+                            if (currentUiState == PlayerInternalState.LYRICS) R.drawable.queue_music else R.drawable.lyrics
+                        ),
+                        contentDescription = null,
+                        tint = colors.buttonAccentColor
+                    )
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(if (preferences.minimalPlayerDesign) 60.dp else 70.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(colors.adaptiveSurface)
+                    .clickable { playback.onPlayerStateChange(PlayerInternalState.COVER) }
+            ) {
+                AsyncImage(
+                    model = mediaMetadata?.thumbnailUrl?.resize(preferences.coverResolution.size, preferences.coverResolution.size),
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+            }
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = mediaMetadata?.title ?: stringResource(R.string.unknown),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.adaptivePrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.basicMarquee()
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                PlayerV2ArtistDisplay(
+                    artists = mediaMetadata?.artists.orEmpty(),
+                    isExplicit = mediaMetadata?.explicit == true,
+                    textStyle = MaterialTheme.typography.bodySmall,
+                    color = colors.adaptiveSecondary,
+                    state = state,
+                    navController = navController,
+                    onShowArtistChooser = playback.onShowArtistChooser,
+                    mediaId = mediaMetadata?.id,
+                    iconSize = 14.dp,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            IconButton(
+                onClick = playerConnection::toggleLike,
+                modifier = Modifier.size(32.dp)
+            ) {
+                Icon(
+                    painter = painterResource(if (isLiked) R.drawable.favorite else R.drawable.favorite_border),
+                    contentDescription = null,
+                    tint = if (isLiked) adaptiveLikedHeartColor(lightInk) else colors.buttonAccentColor,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+
+        PlayerV2LandscapeSliderBlock(
+            sliderStyle = preferences.sliderStyle,
+            currentPos = currentPos,
+            duration = playback.duration,
+            isPlaying = playback.isPlaying,
+            isListenTogetherGuest = playback.isListenTogetherGuest,
+            activeColor = colors.adaptivePrimary,
+            timestampColor = colors.adaptiveSecondary,
+            playerBackground = preferences.playerBackground,
+            useDarkTheme = isSystemInDarkTheme(),
+            onValueChange = playback.onSliderPositionChange,
+            onSeekTo = playback.onSeekTo,
+            currentSkipSegments = playback.currentSkipSegments,
+            sponsorBlockEnabled = preferences.sponsorBlockEnabled,
+            isLive = videoActions.isLive,
+            isSeekable = !videoActions.isLive || videoActions.isLiveDvrSeekable,
+            onSeekToLiveEdge = videoActions.onSeekToLiveEdge,
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(
+                onClick = {
+                    if (!playback.isListenTogetherGuest && playback.canSkipPrevious) {
+                        playerConnection.seekToPrevious()
+                    }
+                },
+                enabled = !playback.isListenTogetherGuest && playback.canSkipPrevious,
+                modifier = Modifier.size(36.dp)
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.skip_previous),
+                    contentDescription = null,
+                    tint = if (playback.canSkipPrevious) colors.buttonAccentColor else colors.buttonAccentColor.copy(alpha = 0.35f),
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+
+            Surface(
+                onClick = {
+                    if (playback.isListenTogetherGuest) playerConnection.toggleMute()
+                    else playerConnection.togglePlayPause()
+                },
+                shape = CircleShape,
+                color = colors.buttonContainerColor,
+                modifier = Modifier.size(48.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                    Icon(
+                        painter = painterResource(
+                            if (playback.isListenTogetherGuest) {
+                                if (playback.isMuted) R.drawable.volume_off else R.drawable.volume_up
+                            } else {
+                                if (playback.isPlaying) R.drawable.pause else R.drawable.play
+                            }
+                        ),
+                        contentDescription = null,
+                        tint = colors.buttonContentColor,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+            }
+
+            IconButton(
+                onClick = {
+                    if (!playback.isListenTogetherGuest && playback.canSkipNext) {
+                        playerConnection.seekToNext()
+                    }
+                },
+                enabled = !playback.isListenTogetherGuest && playback.canSkipNext,
+                modifier = Modifier.size(36.dp)
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.skip_next),
+                    contentDescription = null,
+                    tint = if (playback.canSkipNext) colors.buttonAccentColor else colors.buttonAccentColor.copy(alpha = 0.35f),
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayerV2LandscapeOverlayPane(
+    playerConnection: com.cgens67.avidtune.playback.PlayerConnection,
+    state: BottomSheetState,
+    navController: NavController,
+    mediaMetadata: MediaMetadata?,
+    currentUiState: PlayerInternalState,
+    isAppleMusicBg: Boolean,
+    playback: PlayerV2PlaybackState,
+    colors: PlayerV2Colors,
+    lyricsState: PlayerV2LyricsState,
+    modifier: Modifier = Modifier,
+) {
+    val panelShape = RoundedCornerShape(if (isAppleMusicBg) 28.dp else 20.dp)
+    val panelModifier = if (isAppleMusicBg) {
+        modifier
+            .clip(panelShape)
+            .background(
+                Brush.verticalGradient(
+                    0.0f to Color(0xFF0E0E12).copy(alpha = 0.56f),
+                    0.5f to Color(0xFF0E0E12).copy(alpha = 0.66f),
+                    1.0f to Color(0xFF0E0E12).copy(alpha = 0.58f),
+                )
+            )
+            .border(1.dp, Color.White.copy(alpha = 0.14f), panelShape)
+    } else {
+        modifier
+            .clip(panelShape)
+            .background(colors.adaptiveSurface.copy(alpha = 0.12f))
+    }
+
+    Box(modifier = panelModifier) {
+        if (currentUiState == PlayerInternalState.LYRICS) {
+            LyricsV2(
+                mediaMetadata = mediaMetadata,
+                showLyrics = true,
+                positionProvider = { playback.sliderPosition ?: playerConnection.player.currentPosition },
+                textColor = if (isAppleMusicBg) Color.White else colors.adaptivePrimary,
+                showRomanized = lyricsState.showRomanized,
+                translateTrigger = lyricsState.translateTrigger,
+                onTranslatedStateChange = lyricsState.onTranslatedStateChange,
+                isCompactLandscape = true,
+            )
+        } else if (currentUiState == PlayerInternalState.QUEUE) {
+            QueueV2(
+                navController = navController,
+                playerBottomSheetState = state,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
     }
 }
 
