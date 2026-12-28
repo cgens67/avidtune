@@ -704,6 +704,12 @@ private fun buildInternalItems(
             onClick = { navigateHighlighted("settings/player", "enable_sponsorblock") }
         ),
         SettingsItem(
+            icon = painterResource(R.drawable.tune),
+            title = stringResource(R.string.sponsorblock_categories),
+            keywords = listOf("sponsor", "block", "skip", "categories", "non-music", "self-promotion", "merch", "intro", "outro", "interaction", "sponsorblock"),
+            onClick = { navigateHighlighted("settings/player", "sponsorblock_categories") }
+        ),
+        SettingsItem(
             icon = painterResource(R.drawable.repeat),
             title = stringResource(R.string.ab_loop_setting_title),
             keywords = listOf("a-b", "ab", "loop", "repeat", "section", "segment", "marker", "seek"),

@@ -38,7 +38,9 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -46,6 +48,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -232,6 +237,318 @@ fun SponsorBlockOverlay(
             }
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DefaultExpressivePlayerSlider(
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    onValueChange: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+    onValueChangeFinished: (() -> Unit)? = null,
+    enabled: Boolean = true,
+    colors: SliderColors = SliderDefaults.colors(),
+    sponsorSegments: List<Pair<Float, Float>> = emptyList(),
+    trackHeight: Dp = 16.dp,
+    thumbHeight: Dp = 44.dp,
+    thumbGap: Dp = 6.dp,
+    insideCornerRadius: Dp = 2.dp,
+    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
+) {
+    val safeEnd = valueRange.endInclusive.coerceAtLeast(valueRange.start)
+    val safeRange = valueRange.start..safeEnd
+    val clampedValue = value.coerceIn(safeRange.start, safeRange.endInclusive)
+
+    val isDragged by interactionSource.collectIsDraggedAsState()
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val isInteracting = enabled && (isDragged || isPressed)
+
+    val animatedThumbWidth by animateDpAsState(
+        targetValue = if (isInteracting) 2.dp else 4.dp,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "defaultThumbWidth"
+    )
+
+    val activeColor = if (enabled) colors.activeTrackColor else colors.disabledActiveTrackColor
+    val inactiveColor = if (enabled) colors.inactiveTrackColor else colors.disabledInactiveTrackColor
+    val thumbColor = if (enabled) colors.thumbColor else colors.disabledThumbColor
+
+    // Pick refined emerald tones tuned to whether the active track is dark ink (light UI) or light ink (dark UI)
+    val isLightSurface = activeColor.luminance() < 0.5f
+    val sponsorTintColor = if (isLightSurface) {
+        Color(0xFF059669).copy(alpha = 0.22f)
+    } else {
+        Color(0xFF34D399).copy(alpha = 0.22f)
+    }
+    val sponsorStripeColor = if (isLightSurface) {
+        Color(0xFF047857).copy(alpha = 0.52f)
+    } else {
+        Color(0xFF6EE7B7).copy(alpha = 0.48f)
+    }
+    val sponsorEdgeColor = if (isLightSurface) {
+        Color(0xFF059669).copy(alpha = 0.90f)
+    } else {
+        Color(0xFF34D399).copy(alpha = 0.88f)
+    }
+    val playedStripeColor = if (isLightSurface) {
+        Color(0xFF34D399).copy(alpha = 0.28f)
+    } else {
+        Color(0xFF059669).copy(alpha = 0.24f)
+    }
+    val playedEdgeColor = if (isLightSurface) {
+        Color(0xFF34D399).copy(alpha = 0.58f)
+    } else {
+        Color(0xFF059669).copy(alpha = 0.50f)
+    }
+
+    val sliderState = rememberSyncedSliderState(
+        value = clampedValue,
+        valueRange = safeRange,
+    )
+    val activePath = remember { Path() }
+    val inactivePath = remember { Path() }
+
+    Slider(
+        state = sliderState,
+        onValueChange = { newValue ->
+            sliderState.value = newValue
+            onValueChange(newValue)
+        },
+        onValueChangeFinished = onValueChangeFinished,
+        enabled = enabled,
+        interactionSource = interactionSource,
+        colors = colors,
+        modifier = modifier,
+        thumb = {
+            Box(
+                modifier = Modifier.size(width = animatedThumbWidth, height = thumbHeight),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(width = animatedThumbWidth, height = thumbHeight)
+                        .background(thumbColor, CircleShape)
+                )
+            }
+        },
+        track = { currentSliderState ->
+            val fraction = calcFraction(
+                safeRange.start,
+                safeRange.endInclusive,
+                currentSliderState.value.coerceIn(safeRange.start, safeRange.endInclusive)
+            )
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(trackHeight)
+            ) {
+                val isRtl = layoutDirection == LayoutDirection.Rtl
+                val trackH = size.height
+                val outerR = CornerRadius(trackH / 2f, trackH / 2f)
+                val innerR = CornerRadius(insideCornerRadius.toPx().coerceAtMost(trackH / 2f), insideCornerRadius.toPx().coerceAtMost(trackH / 2f))
+                val thumbHalfPx = animatedThumbWidth.toPx() / 2f
+                val gapFromCenterPx = thumbHalfPx + thumbGap.toPx()
+
+                val minThumbCenter = thumbHalfPx
+                val maxThumbCenter = (size.width - thumbHalfPx).coerceAtLeast(minThumbCenter)
+                val activeCenterX = if (isRtl) {
+                    maxThumbCenter - (maxThumbCenter - minThumbCenter) * fraction
+                } else {
+                    minThumbCenter + (maxThumbCenter - minThumbCenter) * fraction
+                }
+
+                val stripeStrokePx = 1.6.dp.toPx()
+                val stripeSpacingPx = 5.5.dp.toPx()
+                val edgeStrokePx = 1.5.dp.toPx()
+                val minSegmentSpanPx = 5.dp.toPx()
+
+                fun DrawScope.drawSegmentHatch(
+                    segLeft: Float,
+                    segRight: Float,
+                    fillColor: Color?,
+                    stripeColor: Color,
+                    edgeColor: Color,
+                    drawStartEdge: Boolean = true,
+                    drawEndEdge: Boolean = true,
+                ) {
+                    if (segRight <= segLeft) return
+                    if (fillColor != null) {
+                        drawRect(
+                            color = fillColor,
+                            topLeft = Offset(segLeft, 0f),
+                            size = androidx.compose.ui.geometry.Size(segRight - segLeft, trackH)
+                        )
+                    }
+                    clipRect(left = segLeft, top = 0f, right = segRight, bottom = trackH) {
+                        // Slant forward in reading direction
+                        val slant = trackH * 0.72f
+                        var x = segLeft - slant - stripeSpacingPx
+                        while (x < segRight + slant + stripeSpacingPx) {
+                            val startX = if (isRtl) x + slant else x
+                            val endX = if (isRtl) x else x + slant
+                            drawLine(
+                                color = stripeColor,
+                                start = Offset(startX, trackH + 1f),
+                                end = Offset(endX, -1f),
+                                strokeWidth = stripeStrokePx,
+                                cap = StrokeCap.Butt
+                            )
+                            x += stripeSpacingPx
+                        }
+                    }
+                    // Crisp start & end hairline dividers framing true skip-zone boundaries
+                    val leftEdgeX = (segLeft + edgeStrokePx / 2f).coerceIn(0f, size.width)
+                    val rightEdgeX = (segRight - edgeStrokePx / 2f).coerceIn(0f, size.width)
+                    if (drawStartEdge) {
+                        drawLine(
+                            color = edgeColor,
+                            start = Offset(leftEdgeX, 0f),
+                            end = Offset(leftEdgeX, trackH),
+                            strokeWidth = edgeStrokePx,
+                        )
+                    }
+                    if (drawEndEdge && segRight - segLeft > edgeStrokePx * 2.5f) {
+                        drawLine(
+                            color = edgeColor,
+                            start = Offset(rightEdgeX, 0f),
+                            end = Offset(rightEdgeX, trackH),
+                            strokeWidth = edgeStrokePx,
+                        )
+                    }
+                }
+
+                // Compute unplayed & played pixel bounds with M3 Expressive thumb gap
+                val activeLeft = if (isRtl) (activeCenterX + gapFromCenterPx) else 0f
+                val activeRight = if (isRtl) size.width else (activeCenterX - gapFromCenterPx)
+                val inactiveLeft = if (isRtl) 0f else (activeCenterX + gapFromCenterPx)
+                val inactiveRight = if (isRtl) (activeCenterX - gapFromCenterPx) else size.width
+
+                // Precompute normalized segment spans across the full track width
+                val segBounds = sponsorSegments.mapNotNull { (startFrac, endFrac) ->
+                    val s = startFrac.coerceIn(0f, 1f)
+                    val e = endFrac.coerceIn(0f, 1f)
+                    if (e < s) return@mapNotNull null
+                    val rawA = if (isRtl) size.width * (1f - e) else size.width * s
+                    val rawB = if (isRtl) size.width * (1f - s) else size.width * e
+                    val segSpan = rawB - rawA
+                    if (segSpan < minSegmentSpanPx) {
+                        val mid = (rawA + rawB) / 2f
+                        val half = minSegmentSpanPx / 2f
+                        val cl = (mid - half).coerceAtLeast(0f)
+                        val cr = (cl + minSegmentSpanPx).coerceAtMost(size.width)
+                        cl to cr
+                    } else {
+                        rawA to rawB
+                    }
+                }
+
+                // 1. Inactive (unplayed) capsule track with embedded SponsorBlock hatched zones
+                if (inactiveRight - inactiveLeft > 1f) {
+                    val hasActiveTrack = activeRight - activeLeft > 1f
+                    val inLeftR = if (isRtl || !hasActiveTrack) outerR else innerR
+                    val inRightR = if (!isRtl || !hasActiveTrack) outerR else innerR
+                    inactivePath.reset()
+                    inactivePath.addRoundRect(
+                        RoundRect(
+                            left = inactiveLeft,
+                            top = 0f,
+                            right = inactiveRight,
+                            bottom = trackH,
+                            topLeftCornerRadius = inLeftR,
+                            bottomLeftCornerRadius = inLeftR,
+                            topRightCornerRadius = inRightR,
+                            bottomRightCornerRadius = inRightR,
+                        )
+                    )
+                    clipPath(inactivePath) {
+                        drawRect(
+                            color = inactiveColor,
+                            topLeft = Offset(inactiveLeft, 0f),
+                            size = androidx.compose.ui.geometry.Size(inactiveRight - inactiveLeft, trackH)
+                        )
+                        for ((segL, segR) in segBounds) {
+                            val cl = segL.coerceAtLeast(inactiveLeft)
+                            val cr = segR.coerceAtMost(inactiveRight)
+                            if (cr > cl) {
+                                drawSegmentHatch(
+                                    segLeft = cl,
+                                    segRight = cr,
+                                    fillColor = sponsorTintColor,
+                                    stripeColor = sponsorStripeColor,
+                                    edgeColor = sponsorEdgeColor,
+                                    drawStartEdge = segL >= inactiveLeft - 0.5f,
+                                    drawEndEdge = segR <= inactiveRight + 0.5f,
+                                )
+                            }
+                        }
+                    }
+
+                    // M3 Expressive trailing stop indicator dot
+                    val stopRadiusPx = 2.dp.toPx()
+                    val stopInsetPx = 8.dp.toPx()
+                    val stopCenterX = if (isRtl) stopInsetPx else size.width - stopInsetPx
+                    val hasSpaceForStop = if (isRtl) {
+                        inactiveRight > stopCenterX + stopRadiusPx * 2f
+                    } else {
+                        inactiveLeft < stopCenterX - stopRadiusPx * 2f
+                    }
+                    if (hasSpaceForStop) {
+                        drawCircle(
+                            color = activeColor,
+                            radius = stopRadiusPx,
+                            center = Offset(stopCenterX, center.y)
+                        )
+                    }
+                }
+
+                // 2. Active (played) capsule track with subtly recessed passed SponsorBlock markers
+                if (activeRight - activeLeft > 1f) {
+                    val hasInactiveTrack = inactiveRight - inactiveLeft > 1f
+                    val actLeftR = if (!isRtl || !hasInactiveTrack) outerR else innerR
+                    val actRightR = if (isRtl || !hasInactiveTrack) outerR else innerR
+                    activePath.reset()
+                    activePath.addRoundRect(
+                        RoundRect(
+                            left = activeLeft,
+                            top = 0f,
+                            right = activeRight,
+                            bottom = trackH,
+                            topLeftCornerRadius = actLeftR,
+                            bottomLeftCornerRadius = actLeftR,
+                            topRightCornerRadius = actRightR,
+                            bottomRightCornerRadius = actRightR,
+                        )
+                    )
+                    clipPath(activePath) {
+                        drawRect(
+                            color = activeColor,
+                            topLeft = Offset(activeLeft, 0f),
+                            size = androidx.compose.ui.geometry.Size(activeRight - activeLeft, trackH)
+                        )
+                        for ((segL, segR) in segBounds) {
+                            val cl = segL.coerceAtLeast(activeLeft)
+                            val cr = segR.coerceAtMost(activeRight)
+                            if (cr > cl) {
+                                drawSegmentHatch(
+                                    segLeft = cl,
+                                    segRight = cr,
+                                    fillColor = null,
+                                    stripeColor = playedStripeColor,
+                                    edgeColor = playedEdgeColor,
+                                    drawStartEdge = segL >= activeLeft - 0.5f,
+                                    drawEndEdge = segR <= activeRight + 0.5f,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

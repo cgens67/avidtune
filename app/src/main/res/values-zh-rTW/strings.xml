@@ -1020,7 +1020,7 @@
     <string name="in_app_audio_effects_and_eq">應用程式內音訊特效與等化器</string>
     
     <string name="new_beta_version_available">有新的 Beta 版本可用！</string>
-    <string name="beta_version_name">Beta %1$s</string>
+    <string name="beta_version_name">測試版 %1$s</string>
     <string name="update_beta_version">更新至 Beta %1$s？</string>
     <string name="download_beta_update_prompt">有包含實驗性功能的新 Beta 版本可用。是否立即下載並安裝？</string>
     
@@ -1089,7 +1089,7 @@
     <string name="together_ongoing_sessions_title">進行中的群組</string>
     <string name="together_ongoing_sessions_desc">在您的區域網路中發現</string>
     <string name="together_local_network">區域網路</string>
-    <string name="together_lan_badge">LAN</string>
+    <string name="together_lan_badge">區域網路</string>
     <string name="together_enter_pin_or_link">輸入 PIN 碼或連結</string>
     <string name="together_session_id_format">群組：%s…</string>
     <string name="together_join_with_pin">使用 PIN 碼加入</string>
@@ -1416,7 +1416,7 @@
     <string name="together_mode_lan">本機 (同一 Wi-Fi)</string>
     <string name="together_desc_worldwide">全球 (網路中繼)</string>
     <string name="together_badge_worldwide">全球</string>
-    <string name="together_badge_lan">LAN</string>
+    <string name="together_badge_lan">區域網路</string>
     <string name="together_relay_server">中繼伺服器</string>
     <string name="together_relay_server_url">中繼伺服器網址</string>
     <string name="together_default_cloud_server">預設雲端伺服器</string>
@@ -1708,10 +1708,10 @@
     <string name="dicebear_style_lorelei_neutral">Lorelei（中性）</string>
     <string name="dicebear_style_micah">Micah</string>
     <string name="dicebear_style_miniavs">Miniavs</string>
-    <string name="dicebear_style_notionists">Notionists</string>
-    <string name="dicebear_style_notionists_neutral">Notionists（中性）</string>
-    <string name="dicebear_style_open_peeps">Open Peeps</string>
-    <string name="dicebear_style_personas">Personas</string>
+    <string name="dicebear_style_notionists">Notion 風格</string>
+    <string name="dicebear_style_notionists_neutral">Notion 風格（中性）</string>
+    <string name="dicebear_style_open_peeps">手繪人物</string>
+    <string name="dicebear_style_personas">人物形象</string>
     <string name="dicebear_style_pixel_art">像素風</string>
     <string name="dicebear_style_pixel_art_neutral">像素風（中性）</string>
     <string name="dicebear_style_rings">圓環</string>
@@ -2238,4 +2238,92 @@
     <string name="update_notification_channel_name">應用程式更新</string>
     <string name="update_notification_channel_desc">當 AvidTune 有新的正式版或測試版可用時提醒</string>
     <string name="update_notification_permission_denied">需要授予通知權限才能接收更新提醒</string>
+
+    <!-- Stable update & changelog -->
+    <string name="new_stable_version_available">發現新的正式版！</string>
+    <string name="loading_changelog">正在載入更新日誌…</string>
+    <string name="changelog_unavailable">目前沒有此版本的更新日誌詳細內容。</string>
+
+    <!-- SponsorBlock categories -->
+    <string name="skipped_sponsor_category">已略過%1$s（SponsorBlock）</string>
+    <string name="sponsorblock_categories">略過類別</string>
+    <string name="sponsorblock_categories_desc_all">已選取全部 %1$d 個類別</string>
+    <string name="sponsorblock_categories_desc_none">未選取任何類別</string>
+    <string name="sponsorblock_categories_desc_count">已選取 %1$d/%2$d 個</string>
+    <string name="sponsorblock_categories_sheet_desc">選擇要在進度條上標記並在音樂影片中自動略過的 SponsorBlock 片段類別。</string>
+    <string name="sponsorblock_select_all">全選</string>
+    <string name="sponsorblock_clear_all">全不選</string>
+    <string name="sb_cat_sponsor">贊助廣告</string>
+    <string name="sb_cat_sponsor_desc">付費推廣、贊助口播與廣告插播</string>
+    <string name="sb_cat_music_offtopic">非音樂片段</string>
+    <string name="sb_cat_music_offtopic_desc">音樂影片中的劇情、對話與無關內容</string>
+    <string name="sb_cat_selfpromo">自我推廣與周邊</string>
+    <string name="sb_cat_selfpromo_desc">非付費宣傳、周邊新品與巡演公告</string>
+    <string name="sb_cat_intro">片頭與過場</string>
+    <string name="sb_cat_intro_desc">開場動畫、較長停頓與靜音片段</string>
+    <string name="sb_cat_outro">片尾與致謝</string>
+    <string name="sb_cat_outro_desc">片尾卡片、工作人員名單與結束後的閒聊</string>
+    <string name="sb_cat_interaction">互動提醒</string>
+    <string name="sb_cat_interaction_desc">按讚、訂閱與追蹤等互動提示</string>
+
+    <!-- Live chat -->
+    <string name="live_chat">即時聊天</string>
+    <string name="live_chat_empty">目前沒有即時聊天訊息</string>
+    <string name="live_chat_placeholder">傳送訊息…</string>
+    <string name="sign_in_to_live_chat">登入以參與即時聊天</string>
+    <string name="live_chat_unavailable">此直播目前尚不支援即時聊天</string>
+    <string name="live_chat_auto_translate">自動翻譯</string>
+    <string name="live_chat_jump_to_latest">最新</string>
+
+    <!-- Developer settings -->
+    <string name="developer_settings">開發者設定</string>
+    <string name="developer_settings_subtitle">用於測試更新、通知與音訊的內部工具</string>
+    <string name="dev_section_updates">更新測試</string>
+    <string name="dev_test_version_label">模擬目標版本</string>
+    <string name="dev_test_stable_sheet">開啟正式版更新視窗</string>
+    <string name="dev_test_beta_sheet">開啟測試版更新視窗</string>
+    <string name="dev_test_stable_notification">傳送正式版更新通知</string>
+    <string name="dev_test_beta_notification">傳送測試版更新通知</string>
+    <string name="dev_reset_update_state">重設已通知與已略過版本</string>
+    <string name="dev_notification_sent">已傳送測試更新通知</string>
+    <string name="dev_update_state_reset">已清除已通知與已略過的更新版本</string>
+    <string name="dev_section_waveform">即時音訊波形</string>
+    <string name="dev_waveform_rms">RMS 均方根</string>
+    <string name="dev_waveform_peak">峰值</string>
+    <string name="dev_waveform_zcr">ZCR 過零率</string>
+    <string name="dev_waveform_buckets">分桶數</string>
+    <string name="dev_section_diagnostics">診斷與記錄</string>
+    <string name="dev_inject_info_log">新增測試資訊記錄</string>
+    <string name="dev_inject_error_log">新增測試錯誤記錄</string>
+    <string name="dev_log_added">已將記錄項目新增至除錯與錯誤記錄</string>
+    <string name="dev_section_build">建置資訊</string>
+    <string name="dev_build_package">套件名稱</string>
+    <string name="dev_build_version">版本</string>
+    <string name="dev_build_debuggable">isDebuggable</string>
+    <string name="dev_build_sdk">Android SDK</string>
+
+    <!-- A-B Loop -->
+    <string name="ab_loop">A-B 循環</string>
+    <string name="ab_loop_desc">重複播放目前曲目中選取的片段</string>
+    <string name="ab_loop_setting_title">A-B 循環</string>
+    <string name="ab_loop_setting_desc">長按進度條或透過播放器選單在 A、B 兩點之間循環播放</string>
+    <string name="ab_loop_set_a">設為 A 點</string>
+    <string name="ab_loop_set_b">設為 B 點</string>
+    <string name="ab_loop_set_a_at">在 %1$s 設為 A 點</string>
+    <string name="ab_loop_set_b_at">在 %1$s 設為 B 點</string>
+    <string name="ab_loop_point_a">A 點</string>
+    <string name="ab_loop_point_b">B 點</string>
+    <string name="ab_loop_clear">清除循環</string>
+    <string name="ab_loop_off">關閉</string>
+    <string name="ab_loop_active_range">%1$s – %2$s</string>
+    <string name="ab_loop_only_a">A：%1$s（請設定 B 點）</string>
+    <string name="ab_loop_only_b">B：%1$s（請設定 A 點）</string>
+    <string name="ab_loop_prompt_title">設定 A-B 循環點</string>
+    <string name="ab_loop_prompt_desc">已選位置：%1$s</string>
+    <string name="ab_loop_not_set">未設定</string>
+    <string name="ab_loop_too_close">A 點和 B 點之間至少需間隔 0.5 秒</string>
+    <string name="ab_loop_a_set_toast">已在 %1$s 設定循環 A 點</string>
+    <string name="ab_loop_b_set_toast">已在 %1$s 設定循環 B 點</string>
+    <string name="ab_loop_cleared_toast">已清除 A-B 循環</string>
+    <string name="ab_loop_hint_hold">提示：長按進度條任意位置即可設定 A 點或 B 點。</string>
 </resources>

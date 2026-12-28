@@ -932,7 +932,11 @@ fun PlayerV2Slider(
         isLive = isLive,
         enabled = canDrag,
         horizontalPadding = 0.dp,
-        trackInset = if (sliderStyle == SliderStyle.EXPANDING) 4.dp else 10.dp,
+        trackInset = when (sliderStyle) {
+            SliderStyle.EXPANDING -> 4.dp
+            SliderStyle.DEFAULT -> 2.dp
+            else -> 10.dp
+        },
         accentColor = adaptivePrimary,
         modifier = modifier.fillMaxWidth(),
     ) { _ ->
@@ -1000,39 +1004,29 @@ fun PlayerV2Slider(
                 )
             }
             SliderStyle.DEFAULT -> {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Slider(
-                        value = displayValue,
-                        valueRange = 0f..maxRange,
-                        onValueChange = { value ->
-                            if (canDrag) {
-                                scrubbedValue = value
-                                onValueChange(value.toLong())
+                DefaultExpressivePlayerSlider(
+                    value = displayValue,
+                    valueRange = 0f..maxRange,
+                    onValueChange = { value ->
+                        if (canDrag) {
+                            scrubbedValue = value
+                            onValueChange(value.toLong())
+                        }
+                    },
+                    onValueChangeFinished = {
+                        if (canDrag) {
+                            val targetPos = scrubbedValue?.toLong()
+                            if (targetPos != null) {
+                                onSeekTo(targetPos)
                             }
-                        },
-                        onValueChangeFinished = {
-                            if (canDrag) {
-                                val targetPos = scrubbedValue?.toLong()
-                                if (targetPos != null) {
-                                    onSeekTo(targetPos)
-                                }
-                                scrubbedValue = null
-                            }
-                        },
-                        enabled = canDrag,
-                        colors = primarySliderColors,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    SponsorBlockOverlay(
-                        sponsorSegments = sponsorFractions,
-                        activeProgress = currentProgressFrac,
-                        trackHeight = 4.dp,
-                        thumbOffset = 10.dp
-                    )
-                }
+                            scrubbedValue = null
+                        }
+                    },
+                    enabled = canDrag,
+                    colors = primarySliderColors,
+                    sponsorSegments = sponsorFractions,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
             SliderStyle.SQUIGGLY -> {
                 WavyPlayerSlider(

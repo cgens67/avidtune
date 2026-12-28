@@ -1020,7 +1020,7 @@
     <string name="in_app_audio_effects_and_eq">应用内音频特效与均衡器</string>
     
     <string name="new_beta_version_available">有新的 Beta 版本可用！</string>
-    <string name="beta_version_name">Beta %1$s</string>
+    <string name="beta_version_name">测试版 %1$s</string>
     <string name="update_beta_version">更新至 Beta %1$s？</string>
     <string name="download_beta_update_prompt">有包含实验性功能的新 Beta 版本可用。是否立即下载并安装？</string>
     
@@ -1101,7 +1101,7 @@
     <string name="together_ongoing_sessions_title">进行中的群组</string>
     <string name="together_ongoing_sessions_desc">在您的局域网中发现</string>
     <string name="together_local_network">局域网</string>
-    <string name="together_lan_badge">LAN</string>
+    <string name="together_lan_badge">局域网</string>
     <string name="together_enter_pin_or_link">输入 PIN 码或链接</string>
     <string name="together_session_id_format">群组：%s…</string>
     <string name="together_join_with_pin">使用 PIN 码加入</string>
@@ -2308,4 +2308,92 @@
     <string name="update_notification_channel_name">应用更新</string>
     <string name="update_notification_channel_desc">当 AvidTune 有新的正式版或测试版可用时提醒</string>
     <string name="update_notification_permission_denied">需要授予通知权限才能接收更新提醒</string>
+
+    <!-- Stable update & changelog -->
+    <string name="new_stable_version_available">发现新的正式版！</string>
+    <string name="loading_changelog">正在加载更新日志…</string>
+    <string name="changelog_unavailable">暂无此版本的更新日志详情。</string>
+
+    <!-- SponsorBlock categories -->
+    <string name="skipped_sponsor_category">已跳过%1$s（SponsorBlock）</string>
+    <string name="sponsorblock_categories">跳过类别</string>
+    <string name="sponsorblock_categories_desc_all">已选择全部 %1$d 个类别</string>
+    <string name="sponsorblock_categories_desc_none">未选择任何类别</string>
+    <string name="sponsorblock_categories_desc_count">已选择 %1$d/%2$d 个</string>
+    <string name="sponsorblock_categories_sheet_desc">选择要在进度条上标记并在音乐视频中自动跳过的 SponsorBlock 片段类别。</string>
+    <string name="sponsorblock_select_all">全选</string>
+    <string name="sponsorblock_clear_all">全不选</string>
+    <string name="sb_cat_sponsor">赞助广告</string>
+    <string name="sb_cat_sponsor_desc">付费推广、赞助口播与广告插播</string>
+    <string name="sb_cat_music_offtopic">非音乐片段</string>
+    <string name="sb_cat_music_offtopic_desc">音乐视频中的剧情、对话与无关内容</string>
+    <string name="sb_cat_selfpromo">自我推广与周边</string>
+    <string name="sb_cat_selfpromo_desc">非付费宣传、周边上新与巡演公告</string>
+    <string name="sb_cat_intro">片头与过场</string>
+    <string name="sb_cat_intro_desc">开场动画、较长停顿与静音片段</string>
+    <string name="sb_cat_outro">片尾与致谢</string>
+    <string name="sb_cat_outro_desc">片尾卡片、演职员表与结束后的闲聊</string>
+    <string name="sb_cat_interaction">互动提醒</string>
+    <string name="sb_cat_interaction_desc">点赞、订阅与关注等互动提示</string>
+
+    <!-- Live chat -->
+    <string name="live_chat">实时聊天</string>
+    <string name="live_chat_empty">暂无实时聊天消息</string>
+    <string name="live_chat_placeholder">发送聊天…</string>
+    <string name="sign_in_to_live_chat">登录以参与实时聊天</string>
+    <string name="live_chat_unavailable">此直播暂不支持实时聊天</string>
+    <string name="live_chat_auto_translate">自动翻译</string>
+    <string name="live_chat_jump_to_latest">最新</string>
+
+    <!-- Developer settings -->
+    <string name="developer_settings">开发者设置</string>
+    <string name="developer_settings_subtitle">用于测试更新、通知与音频的内部工具</string>
+    <string name="dev_section_updates">更新测试</string>
+    <string name="dev_test_version_label">模拟目标版本</string>
+    <string name="dev_test_stable_sheet">打开正式版更新弹窗</string>
+    <string name="dev_test_beta_sheet">打开测试版更新弹窗</string>
+    <string name="dev_test_stable_notification">发送正式版更新通知</string>
+    <string name="dev_test_beta_notification">发送测试版更新通知</string>
+    <string name="dev_reset_update_state">重置已通知和已跳过版本</string>
+    <string name="dev_notification_sent">已发送测试更新通知</string>
+    <string name="dev_update_state_reset">已清除已通知和已跳过的更新版本</string>
+    <string name="dev_section_waveform">实时音频波形</string>
+    <string name="dev_waveform_rms">RMS 均方根</string>
+    <string name="dev_waveform_peak">峰值</string>
+    <string name="dev_waveform_zcr">ZCR 过零率</string>
+    <string name="dev_waveform_buckets">分桶数</string>
+    <string name="dev_section_diagnostics">诊断与日志</string>
+    <string name="dev_inject_info_log">添加测试信息日志</string>
+    <string name="dev_inject_error_log">添加测试错误日志</string>
+    <string name="dev_log_added">已将日志条目添加到调试与错误日志</string>
+    <string name="dev_section_build">构建信息</string>
+    <string name="dev_build_package">包名</string>
+    <string name="dev_build_version">版本</string>
+    <string name="dev_build_debuggable">isDebuggable</string>
+    <string name="dev_build_sdk">Android SDK</string>
+
+    <!-- A-B Loop -->
+    <string name="ab_loop">A-B 循环</string>
+    <string name="ab_loop_desc">重复播放当前曲目中选定的片段</string>
+    <string name="ab_loop_setting_title">A-B 循环</string>
+    <string name="ab_loop_setting_desc">长按进度条或通过播放器菜单在 A、B 两点之间循环播放</string>
+    <string name="ab_loop_set_a">设为 A 点</string>
+    <string name="ab_loop_set_b">设为 B 点</string>
+    <string name="ab_loop_set_a_at">在 %1$s 设为 A 点</string>
+    <string name="ab_loop_set_b_at">在 %1$s 设为 B 点</string>
+    <string name="ab_loop_point_a">A 点</string>
+    <string name="ab_loop_point_b">B 点</string>
+    <string name="ab_loop_clear">清除循环</string>
+    <string name="ab_loop_off">关闭</string>
+    <string name="ab_loop_active_range">%1$s – %2$s</string>
+    <string name="ab_loop_only_a">A：%1$s（请设置 B 点）</string>
+    <string name="ab_loop_only_b">B：%1$s（请设置 A 点）</string>
+    <string name="ab_loop_prompt_title">设置 A-B 循环点</string>
+    <string name="ab_loop_prompt_desc">已选位置：%1$s</string>
+    <string name="ab_loop_not_set">未设置</string>
+    <string name="ab_loop_too_close">A 点和 B 点之间至少需间隔 0.5 秒</string>
+    <string name="ab_loop_a_set_toast">已在 %1$s 设置循环 A 点</string>
+    <string name="ab_loop_b_set_toast">已在 %1$s 设置循环 B 点</string>
+    <string name="ab_loop_cleared_toast">已清除 A-B 循环</string>
+    <string name="ab_loop_hint_hold">提示：长按进度条任意位置即可设置 A 点或 B 点。</string>
 </resources>

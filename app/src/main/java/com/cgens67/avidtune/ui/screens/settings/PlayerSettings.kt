@@ -11,6 +11,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,10 +36,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
@@ -113,8 +119,11 @@ import com.cgens67.avidtune.constants.SeekIncrementKey
 import com.cgens67.avidtune.constants.ShowMusicVideosKey
 import com.cgens67.avidtune.constants.SkipSilenceKey
 import com.cgens67.avidtune.constants.AbLoopEnabledKey
+import com.cgens67.avidtune.constants.SponsorBlockCategoriesKey
 import com.cgens67.avidtune.constants.SponsorBlockEnabledKey
 import com.cgens67.avidtune.constants.StopMusicOnTaskClearKey
+import com.cgens67.avidtune.models.SponsorBlock
+import com.cgens67.avidtune.models.SponsorBlockCategory
 import com.cgens67.avidtune.local.LocalAudioTagReader
 import com.cgens67.avidtune.local.LocalMediaItem
 import com.cgens67.avidtune.local.LocalMediaManager
@@ -184,6 +193,14 @@ fun PlayerSettings(
         SponsorBlockEnabledKey,
         defaultValue = true
     )
+    val (sponsorBlockCategoriesRaw, onSponsorBlockCategoriesRawChange) = rememberPreference(
+        SponsorBlockCategoriesKey,
+        defaultValue = SponsorBlock.serializeEnabledCategories(SponsorBlock.DEFAULT_ENABLED_CATEGORIES)
+    )
+    val selectedSponsorBlockCategories = remember(sponsorBlockCategoriesRaw) {
+        SponsorBlock.parseEnabledCategories(sponsorBlockCategoriesRaw)
+    }
+    var showSponsorBlockCategoriesSheet by remember { mutableStateOf(false) }
     val (abLoopEnabled, onAbLoopEnabledChange) = rememberPreference(
         AbLoopEnabledKey,
         defaultValue = true
@@ -259,6 +276,16 @@ fun PlayerSettings(
     var showClientReorderDialog by remember { mutableStateOf(false) }
 
     val playerConnection = LocalPlayerConnection.current
+
+    if (showSponsorBlockCategoriesSheet) {
+        SponsorBlockCategoriesSheet(
+            selectedCategories = selectedSponsorBlockCategories,
+            onSelectionChange = { updated ->
+                onSponsorBlockCategoriesRawChange(SponsorBlock.serializeEnabledCategories(updated))
+            },
+            onDismiss = { showSponsorBlockCategoriesSheet = false },
+        )
+    }
 
     if (showSaavnDisclaimerDialog) {
         Dialog(
@@ -539,6 +566,25 @@ fun PlayerSettings(
                         icon = { Icon(painterResource(R.drawable.block), null) },
                         checked = sponsorBlockEnabled,
                         onCheckedChange = onSponsorBlockEnabledChange
+                    )
+                },
+                {
+                    val totalCategories = SponsorBlockCategory.entries.size
+                    val selectedCount = selectedSponsorBlockCategories.size
+                    val categoriesSummary = when (selectedCount) {
+                        0 -> stringResource(R.string.sponsorblock_categories_desc_none)
+                        totalCategories -> stringResource(R.string.sponsorblock_categories_desc_all, totalCategories)
+                        else -> stringResource(R.string.sponsorblock_categories_desc_count, selectedCount, totalCategories)
+                    }
+                    PreferenceEntry(
+                        modifier = Modifier
+                            .highlightSetting("sponsorblock_categories")
+                            .testTag("settings_sponsorblock_categories"),
+                        title = { Text(stringResource(R.string.sponsorblock_categories)) },
+                        description = categoriesSummary,
+                        icon = { Icon(painterResource(R.drawable.tune), null) },
+                        isEnabled = sponsorBlockEnabled,
+                        onClick = { showSponsorBlockCategoriesSheet = true }
                     )
                 },
                 {
@@ -1562,6 +1608,134 @@ private fun NerdStatChip(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+        }
+    }
+}
+
+@Composable
+private fun SponsorBlockCategoriesSheet(
+    selectedCategories: Set<String>,
+    onSelectionChange: (Set<String>) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        dragHandle = { BottomSheetDefaults.DragHandle() },
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.sponsorblock_categories),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+
+            Text(
+                text = stringResource(R.string.sponsorblock_categories_sheet_desc),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(
+                    onClick = { onSelectionChange(SponsorBlock.ALL_CATEGORY_KEYS) },
+                    enabled = selectedCategories.size < SponsorBlockCategory.entries.size,
+                    modifier = Modifier.testTag("sb_select_all_button"),
+                ) {
+                    Text(stringResource(R.string.sponsorblock_select_all))
+                }
+                TextButton(
+                    onClick = { onSelectionChange(emptySet()) },
+                    enabled = selectedCategories.isNotEmpty(),
+                    modifier = Modifier.testTag("sb_clear_all_button"),
+                ) {
+                    Text(stringResource(R.string.sponsorblock_clear_all))
+                }
+            }
+
+            SponsorBlockCategory.entries.forEach { category ->
+                val isChecked = category.apiKey in selectedCategories
+                val toggle: () -> Unit = {
+                    val updated = selectedCategories.toMutableSet()
+                    if (isChecked) {
+                        updated.remove(category.apiKey)
+                    } else {
+                        updated.add(category.apiKey)
+                    }
+                    onSelectionChange(updated)
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = if (isChecked) {
+                        MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f)
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable(onClick = toggle)
+                        .testTag("sb_cat_${category.apiKey}"),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                            .padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = stringResource(category.labelRes),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = stringResource(category.descRes),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Checkbox(
+                            checked = isChecked,
+                            onCheckedChange = { toggle() },
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Button(
+                onClick = onDismiss,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag("sb_categories_done_button"),
+            ) {
+                Text(stringResource(android.R.string.ok))
+            }
         }
     }
 }

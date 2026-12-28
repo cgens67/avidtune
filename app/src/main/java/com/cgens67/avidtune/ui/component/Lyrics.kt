@@ -2192,35 +2192,25 @@ private fun LyricsFullscreenFooter(
 
         when (sliderStyle) {
             SliderStyle.DEFAULT -> {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Slider(
-                        value = (sliderPosition ?: position).toFloat(),
-                        valueRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat()),
-                        onValueChange = { sliderPosition = it.toLong() },
-                        onValueChangeFinished = {
-                            sliderPosition?.let {
-                                playerConnection.player.seekTo(it)
-                                position = it
-                            }
-                            sliderPosition = null
-                        },
-                        colors = SliderDefaults.colors(
-                            activeTrackColor = textBackgroundColor,
-                            inactiveTrackColor = textBackgroundColor.copy(alpha = 0.3f),
-                            thumbColor = textBackgroundColor
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    SponsorBlockOverlay(
-                        sponsorSegments = sponsorFractions,
-                        activeProgress = currentProgressFrac,
-                        trackHeight = 4.dp,
-                        thumbOffset = 10.dp
-                    )
-                }
+                DefaultExpressivePlayerSlider(
+                    value = (sliderPosition ?: position).toFloat(),
+                    valueRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat()),
+                    onValueChange = { sliderPosition = it.toLong() },
+                    onValueChangeFinished = {
+                        sliderPosition?.let {
+                            playerConnection.player.seekTo(it)
+                            position = it
+                        }
+                        sliderPosition = null
+                    },
+                    colors = SliderDefaults.colors(
+                        activeTrackColor = textBackgroundColor,
+                        inactiveTrackColor = textBackgroundColor.copy(alpha = 0.3f),
+                        thumbColor = textBackgroundColor
+                    ),
+                    sponsorSegments = sponsorFractions,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
 
             SliderStyle.SQUIGGLY -> {

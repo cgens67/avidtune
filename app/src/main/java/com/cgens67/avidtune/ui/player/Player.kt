@@ -186,7 +186,7 @@ import com.cgens67.avidtune.ui.component.LocalMenuState
 import com.cgens67.avidtune.ui.component.PlayerSliderTrack
 import com.cgens67.avidtune.ui.component.SlimPlayerSlider
 import com.cgens67.avidtune.ui.component.AbLoopSliderContainer
-import com.cgens67.avidtune.ui.component.SponsorBlockOverlay
+import com.cgens67.avidtune.ui.component.DefaultExpressivePlayerSlider
 import com.cgens67.avidtune.ui.component.WavyPlayerSlider
 import com.cgens67.avidtune.ui.component.rememberAnimatedArtworkUrl
 import com.cgens67.avidtune.ui.component.rememberBottomSheetState
@@ -2084,7 +2084,11 @@ fun PlayerSliderV4(
         isLive = isLive,
         enabled = sliderEnabled,
         horizontalPadding = horizontalPadding,
-        trackInset = if (sliderStyle == SliderStyle.EXPANDING) 4.dp else 10.dp,
+        trackInset = when (sliderStyle) {
+            SliderStyle.EXPANDING -> 4.dp
+            SliderStyle.DEFAULT -> 2.dp
+            else -> 10.dp
+        },
         accentColor = textBackgroundColor,
     ) { _ ->
         when (sliderStyle) {
@@ -2129,28 +2133,18 @@ fun PlayerSliderV4(
                 )
             }
             SliderStyle.DEFAULT -> {
-                Box(
-                    contentAlignment = Alignment.Center,
+                DefaultExpressivePlayerSlider(
+                    value = effectiveValue,
+                    valueRange = effectiveRange,
+                    enabled = sliderEnabled,
+                    onValueChange = { if (sliderEnabled) onValueChange(it.toLong()) },
+                    onValueChangeFinished = { if (sliderEnabled) onValueChangeFinished() },
+                    colors = sliderColors,
+                    sponsorSegments = sponsorFractions,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = horizontalPadding)
-                ) {
-                    Slider(
-                        value = effectiveValue,
-                        valueRange = effectiveRange,
-                        enabled = sliderEnabled,
-                        onValueChange = { if (sliderEnabled) onValueChange(it.toLong()) },
-                        onValueChangeFinished = { if (sliderEnabled) onValueChangeFinished() },
-                        colors = sliderColors,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    SponsorBlockOverlay(
-                        sponsorSegments = sponsorFractions,
-                        activeProgress = currentProgressFrac,
-                        trackHeight = 4.dp,
-                        thumbOffset = 10.dp
-                    )
-                }
+                        .padding(horizontal = horizontalPadding),
+                )
             }
             SliderStyle.SQUIGGLY -> {
                 WavyPlayerSlider(

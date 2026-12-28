@@ -116,7 +116,10 @@ import com.cgens67.avidtune.constants.ShowWatchQuickActionsKey
 import com.cgens67.avidtune.constants.SimilarContent
 import com.cgens67.avidtune.constants.AbLoopEnabledKey
 import com.cgens67.avidtune.constants.SkipSilenceKey
+import com.cgens67.avidtune.constants.SponsorBlockCategoriesKey
 import com.cgens67.avidtune.constants.SponsorBlockEnabledKey
+import com.cgens67.avidtune.models.SponsorBlock
+import com.cgens67.avidtune.models.SponsorBlockCategory
 import com.cgens67.avidtune.constants.StopMusicOnTaskClearKey
 import com.cgens67.avidtune.db.MusicDatabase
 import com.cgens67.avidtune.db.entities.Event
@@ -313,7 +316,9 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     val playerVolume = MutableStateFlow(dataStore.get(PlayerVolumeKey, 1f).coerceIn(0f, 1f))
     val isMuted = MutableStateFlow(false)
     val sponsorBlockEnabled = MutableStateFlow(true)
+    val sponsorBlockCategories = MutableStateFlow(SponsorBlock.DEFAULT_ENABLED_CATEGORIES)
     val currentSkipSegments = MutableStateFlow<List<Pair<Long, Long>>>(emptyList())
+    private val currentSkipSegmentCategories = mutableMapOf<Pair<Long, Long>, String>()
     val abLoopEnabled = MutableStateFlow(true)
     val abLoopState = MutableStateFlow(AbLoopState())
     lateinit var sleepTimer: SleepTimer
@@ -821,21 +826,66 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                 sponsorBlockEnabled.value = it
             }
 
-        currentMediaMetadata.distinctUntilChangedBy { it?.id }.collectLatest(scope) { metadata ->
-            currentSkipSegments.value = emptyList()
-            lastSkippedSegment = null
-            if (metadata != null && sponsorBlockEnabled.value && metadata.isVideo && !isMediaLive(metadata.id)) {
-                val segments = withContext(Dispatchers.IO) {
-                    com.cgens67.avidtune.models.SponsorBlock.getSkipSegments(metadata.id)
+        dataStore.data
+            .map { SponsorBlock.parseEnabledCategories(it[SponsorBlockCategoriesKey]) }
+            .distinctUntilChanged()
+            .collectLatest(scope) {
+                sponsorBlockCategories.value = it
+            }
+
+        var cachedSponsorVideoId: String? = null
+        var cachedSponsorRequestedCategories: Set<String> = emptySet()
+        var cachedSponsorRawSegments: List<com.cgens67.avidtune.models.SponsorSegment> = emptyList()
+
+        fun applyFilteredSponsorSegments(enabledCategories: Set<String>) {
+            currentSkipSegmentCategories.clear()
+            val filtered = cachedSponsorRawSegments.filter {
+                it.actionType == "skip" && it.category in enabledCategories && it.segment.size >= 2
+            }.map {
+                val range = (it.segment[0] * 1000).toLong() to (it.segment[1] * 1000).toLong()
+                currentSkipSegmentCategories[range] = it.category
+                range
+            }
+            currentSkipSegments.value = filtered
+        }
+
+        combine(
+            currentMediaMetadata.distinctUntilChangedBy { it?.id },
+            sponsorBlockEnabled,
+            sponsorBlockCategories,
+        ) { metadata, enabled, categories ->
+            Triple(metadata, enabled, categories)
+        }.collectLatest(scope) { (metadata, enabled, categories) ->
+            if (metadata == null || !enabled || !metadata.isVideo || isMediaLive(metadata.id) || categories.isEmpty()) {
+                currentSkipSegments.value = emptyList()
+                currentSkipSegmentCategories.clear()
+                lastSkippedSegment = null
+                if (metadata?.id != cachedSponsorVideoId) {
+                    cachedSponsorVideoId = metadata?.id
+                    cachedSponsorRequestedCategories = emptySet()
+                    cachedSponsorRawSegments = emptyList()
                 }
-                if (segments != null) {
-                    currentSkipSegments.value = segments.filter {
-                        it.actionType == "skip"
-                    }.map {
-                        (it.segment[0] * 1000).toLong() to (it.segment[1] * 1000).toLong()
-                    }
+                return@collectLatest
+            }
+
+            if (metadata.id != cachedSponsorVideoId || !cachedSponsorRequestedCategories.containsAll(categories)) {
+                if (metadata.id != cachedSponsorVideoId) {
+                    lastSkippedSegment = null
+                }
+                val fetched = withContext(Dispatchers.IO) {
+                    SponsorBlock.getSkipSegments(metadata.id, categories)
+                }
+                if (fetched != null) {
+                    cachedSponsorVideoId = metadata.id
+                    cachedSponsorRequestedCategories = categories
+                    cachedSponsorRawSegments = fetched
+                } else {
+                    cachedSponsorVideoId = metadata.id
+                    cachedSponsorRequestedCategories = emptySet()
+                    cachedSponsorRawSegments = emptyList()
                 }
             }
+            applyFilteredSponsorSegments(categories)
         }
 
         combine(
@@ -854,7 +904,13 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                 if (segmentToSkip != null && segmentToSkip != lastSkippedSegment) {
                     player.seekTo(segmentToSkip.second)
                     lastSkippedSegment = segmentToSkip
-                    android.widget.Toast.makeText(this@MusicService, R.string.skipped_sponsor, android.widget.Toast.LENGTH_SHORT).show()
+                    val category = currentSkipSegmentCategories[segmentToSkip]?.let { SponsorBlockCategory.fromApiKey(it) }
+                    val message = if (category != null) {
+                        getString(R.string.skipped_sponsor_category, getString(category.labelRes))
+                    } else {
+                        getString(R.string.skipped_sponsor)
+                    }
+                    android.widget.Toast.makeText(this@MusicService, message, android.widget.Toast.LENGTH_SHORT).show()
                 }
                 val skippedSegment = lastSkippedSegment
                 if (skippedSegment != null && currentPos !in (skippedSegment.first - 2000)..(skippedSegment.second + 2000)) {
