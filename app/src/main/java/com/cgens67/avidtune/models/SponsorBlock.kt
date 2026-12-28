@@ -5,11 +5,13 @@ import com.cgens67.avidtune.R
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.cio.CIO
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import timber.log.Timber
@@ -72,6 +74,11 @@ object SponsorBlock {
                 coerceInputValues = true
             })
         }
+        install(HttpTimeout) {
+            connectTimeoutMillis = 5_000
+            requestTimeoutMillis = 8_000
+            socketTimeoutMillis = 8_000
+        }
         expectSuccess = false
     }
 
@@ -93,13 +100,15 @@ object SponsorBlock {
                 parameter("actionTypes", """["skip","mute"]""")
                 header("User-Agent", "AvidTune/1.0")
             }
-            if (response.status.value in 200..299) {
-                response.body()
-            } else {
-                null
+            when {
+                response.status.value in 200..299 -> response.body()
+                response.status.value == 404 -> emptyList()
+                else -> null
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            Timber.e(e, "Failed to fetch SponsorBlock segments")
+            Timber.e(e, "Failed to fetch SponsorBlock segments for $videoId")
             null
         }
     }
