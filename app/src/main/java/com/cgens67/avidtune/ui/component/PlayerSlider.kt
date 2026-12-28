@@ -48,8 +48,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -277,40 +276,30 @@ fun DefaultExpressivePlayerSlider(
     val inactiveColor = if (enabled) colors.inactiveTrackColor else colors.disabledInactiveTrackColor
     val thumbColor = if (enabled) colors.thumbColor else colors.disabledThumbColor
 
-    // Pick refined emerald tones tuned to whether the active track is dark ink (light UI) or light ink (dark UI)
+    // Harmonious Material 3 tonal greens (calm emerald for light UI, M3 Green 80 for dark UI)
     val isLightSurface = activeColor.luminance() < 0.5f
-    val sponsorTintColor = if (isLightSurface) {
-        Color(0xFF059669).copy(alpha = 0.22f)
+    val baseUnplayedSponsorColor = if (isLightSurface) {
+        Color(0xFF1E8E5A)
     } else {
-        Color(0xFF34D399).copy(alpha = 0.22f)
+        Color(0xFF6DD58C)
     }
-    val sponsorStripeColor = if (isLightSurface) {
-        Color(0xFF047857).copy(alpha = 0.52f)
+    val sponsorUnplayedColor = if (enabled) {
+        baseUnplayedSponsorColor
     } else {
-        Color(0xFF6EE7B7).copy(alpha = 0.48f)
+        baseUnplayedSponsorColor.copy(alpha = 0.42f)
     }
-    val sponsorEdgeColor = if (isLightSurface) {
-        Color(0xFF059669).copy(alpha = 0.90f)
+    val sponsorPlayedColor = lerpColor(activeColor, sponsorUnplayedColor, 0.36f)
+    val sponsorStopDotColor = if (isLightSurface) {
+        Color.White.copy(alpha = if (enabled) 0.92f else 0.5f)
     } else {
-        Color(0xFF34D399).copy(alpha = 0.88f)
-    }
-    val playedStripeColor = if (isLightSurface) {
-        Color(0xFF34D399).copy(alpha = 0.28f)
-    } else {
-        Color(0xFF059669).copy(alpha = 0.24f)
-    }
-    val playedEdgeColor = if (isLightSurface) {
-        Color(0xFF34D399).copy(alpha = 0.58f)
-    } else {
-        Color(0xFF059669).copy(alpha = 0.50f)
+        Color(0xFF0A3818).copy(alpha = if (enabled) 0.92f else 0.5f)
     }
 
     val sliderState = rememberSyncedSliderState(
         value = clampedValue,
         valueRange = safeRange,
     )
-    val activePath = remember { Path() }
-    val inactivePath = remember { Path() }
+    val segmentPath = remember { Path() }
 
     Slider(
         state = sliderState,
@@ -348,8 +337,8 @@ fun DefaultExpressivePlayerSlider(
             ) {
                 val isRtl = layoutDirection == LayoutDirection.Rtl
                 val trackH = size.height
-                val outerR = CornerRadius(trackH / 2f, trackH / 2f)
-                val innerR = CornerRadius(insideCornerRadius.toPx().coerceAtMost(trackH / 2f), insideCornerRadius.toPx().coerceAtMost(trackH / 2f))
+                val outerRadiusPx = trackH / 2f
+                val innerRadiusPx = insideCornerRadius.toPx().coerceAtMost(outerRadiusPx)
                 val thumbHalfPx = animatedThumbWidth.toPx() / 2f
                 val gapFromCenterPx = thumbHalfPx + thumbGap.toPx()
 
@@ -361,133 +350,156 @@ fun DefaultExpressivePlayerSlider(
                     minThumbCenter + (maxThumbCenter - minThumbCenter) * fraction
                 }
 
-                val stripeStrokePx = 1.6.dp.toPx()
-                val stripeSpacingPx = 5.5.dp.toPx()
-                val edgeStrokePx = 1.5.dp.toPx()
-                val minSegmentSpanPx = 5.dp.toPx()
+                // M3 Expressive negative-space cutout gap between adjacent track & SponsorBlock segments
+                val segmentGapPx = 3.dp.toPx()
+                val halfGapPx = segmentGapPx / 2f
+                val minVisibleSponsorPx = 6.dp.toPx()
+                val minRawSponsorPx = minVisibleSponsorPx + segmentGapPx
+                val mergeThresholdPx = segmentGapPx + 4.dp.toPx()
+                val edgeSnapPx = 4.dp.toPx()
+                val minNormalPiecePx = segmentGapPx + 2.dp.toPx()
 
-                fun DrawScope.drawSegmentHatch(
-                    segLeft: Float,
-                    segRight: Float,
-                    fillColor: Color?,
-                    stripeColor: Color,
-                    edgeColor: Color,
-                    drawStartEdge: Boolean = true,
-                    drawEndEdge: Boolean = true,
-                ) {
-                    if (segRight <= segLeft) return
-                    if (fillColor != null) {
-                        drawRect(
-                            color = fillColor,
-                            topLeft = Offset(segLeft, 0f),
-                            size = androidx.compose.ui.geometry.Size(segRight - segLeft, trackH)
-                        )
-                    }
-                    clipRect(left = segLeft, top = 0f, right = segRight, bottom = trackH) {
-                        // Slant forward in reading direction
-                        val slant = trackH * 0.72f
-                        var x = segLeft - slant - stripeSpacingPx
-                        while (x < segRight + slant + stripeSpacingPx) {
-                            val startX = if (isRtl) x + slant else x
-                            val endX = if (isRtl) x else x + slant
-                            drawLine(
-                                color = stripeColor,
-                                start = Offset(startX, trackH + 1f),
-                                end = Offset(endX, -1f),
-                                strokeWidth = stripeStrokePx,
-                                cap = StrokeCap.Butt
-                            )
-                            x += stripeSpacingPx
+                data class TrackPiece(val left: Float, val right: Float, val isSponsor: Boolean)
+
+                // Normalize, clamp, enforce minimum pill width, snap near edges, and merge close segments
+                val mergedSegments: List<Pair<Float, Float>> = if (sponsorSegments.isEmpty() || size.width <= 0f) {
+                    emptyList()
+                } else {
+                    val raw = sponsorSegments.mapNotNull { (startFrac, endFrac) ->
+                        val s = startFrac.coerceIn(0f, 1f)
+                        val e = endFrac.coerceIn(0f, 1f)
+                        if (e < s) return@mapNotNull null
+                        var a = if (isRtl) size.width * (1f - e) else size.width * s
+                        var b = if (isRtl) size.width * (1f - s) else size.width * e
+                        if (b - a < minRawSponsorPx) {
+                            val mid = (a + b) / 2f
+                            a = (mid - minRawSponsorPx / 2f).coerceAtLeast(0f)
+                            b = (a + minRawSponsorPx).coerceAtMost(size.width)
+                            if (b - a < minRawSponsorPx) {
+                                a = (b - minRawSponsorPx).coerceAtLeast(0f)
+                            }
+                        }
+                        if (a < edgeSnapPx) a = 0f
+                        if (size.width - b < edgeSnapPx) b = size.width
+                        a to b
+                    }.sortedBy { it.first }
+
+                    val merged = mutableListOf<Pair<Float, Float>>()
+                    for ((a, b) in raw) {
+                        if (merged.isEmpty()) {
+                            merged.add(a to b)
+                        } else {
+                            val last = merged.last()
+                            if (a <= last.second + mergeThresholdPx) {
+                                merged[merged.lastIndex] = last.first to maxOf(last.second, b)
+                            } else {
+                                merged.add(a to b)
+                            }
                         }
                     }
-                    // Crisp start & end hairline dividers framing true skip-zone boundaries
-                    val leftEdgeX = (segLeft + edgeStrokePx / 2f).coerceIn(0f, size.width)
-                    val rightEdgeX = (segRight - edgeStrokePx / 2f).coerceIn(0f, size.width)
-                    if (drawStartEdge) {
-                        drawLine(
-                            color = edgeColor,
-                            start = Offset(leftEdgeX, 0f),
-                            end = Offset(leftEdgeX, trackH),
-                            strokeWidth = edgeStrokePx,
-                        )
+                    merged
+                }
+
+                fun partitionHalfTrack(halfLeft: Float, halfRight: Float): List<TrackPiece> {
+                    if (halfRight - halfLeft <= 1f) return emptyList()
+                    if (mergedSegments.isEmpty()) {
+                        return listOf(TrackPiece(halfLeft, halfRight, isSponsor = false))
                     }
-                    if (drawEndEdge && segRight - segLeft > edgeStrokePx * 2.5f) {
-                        drawLine(
-                            color = edgeColor,
-                            start = Offset(rightEdgeX, 0f),
-                            end = Offset(rightEdgeX, trackH),
-                            strokeWidth = edgeStrokePx,
+                    val pieces = mutableListOf<TrackPiece>()
+                    var cursor = halfLeft
+                    for ((segL, segR) in mergedSegments) {
+                        val cl = segL.coerceAtLeast(halfLeft)
+                        val cr = segR.coerceAtMost(halfRight)
+                        if (cr - cl <= 0.5f) continue
+                        val gapBefore = cl - cursor
+                        if (gapBefore > minNormalPiecePx) {
+                            pieces.add(TrackPiece(cursor, cl, isSponsor = false))
+                            pieces.add(TrackPiece(cl, cr, isSponsor = true))
+                        } else {
+                            // Absorb tiny normal sliver into the sponsor segment to avoid ragged end crumbs
+                            val start = if (pieces.isEmpty()) halfLeft else cursor
+                            pieces.add(TrackPiece(start, cr, isSponsor = true))
+                        }
+                        cursor = cr
+                    }
+                    if (halfRight - cursor > minNormalPiecePx) {
+                        pieces.add(TrackPiece(cursor, halfRight, isSponsor = false))
+                    } else if (pieces.isNotEmpty()) {
+                        val last = pieces.last()
+                        pieces[pieces.lastIndex] = last.copy(right = halfRight)
+                    } else {
+                        pieces.add(TrackPiece(halfLeft, halfRight, isSponsor = false))
+                    }
+                    return pieces
+                }
+
+                fun DrawScope.drawTrackPieces(
+                    pieces: List<TrackPiece>,
+                    normalColor: Color,
+                    sponsorColor: Color,
+                    hasLeftOuter: Boolean,
+                    hasRightOuter: Boolean,
+                ) {
+                    val lastIndex = pieces.lastIndex
+                    for (i in pieces.indices) {
+                        val piece = pieces[i]
+                        val isFirst = i == 0
+                        val isLast = i == lastIndex
+                        val drawLeft = if (isFirst) piece.left else piece.left + halfGapPx
+                        val drawRight = if (isLast) piece.right else piece.right - halfGapPx
+                        val span = drawRight - drawLeft
+                        if (span < 1f) continue
+
+                        val maxR = minOf(outerRadiusPx, span / 2f)
+                        val leftR = CornerRadius(
+                            x = if (isFirst && hasLeftOuter) maxR else innerRadiusPx.coerceAtMost(maxR),
+                            y = if (isFirst && hasLeftOuter) maxR else innerRadiusPx.coerceAtMost(maxR),
+                        )
+                        val rightR = CornerRadius(
+                            x = if (isLast && hasRightOuter) maxR else innerRadiusPx.coerceAtMost(maxR),
+                            y = if (isLast && hasRightOuter) maxR else innerRadiusPx.coerceAtMost(maxR),
+                        )
+                        segmentPath.reset()
+                        segmentPath.addRoundRect(
+                            RoundRect(
+                                left = drawLeft,
+                                top = 0f,
+                                right = drawRight,
+                                bottom = trackH,
+                                topLeftCornerRadius = leftR,
+                                bottomLeftCornerRadius = leftR,
+                                topRightCornerRadius = rightR,
+                                bottomRightCornerRadius = rightR,
+                            )
+                        )
+                        drawPath(
+                            path = segmentPath,
+                            color = if (piece.isSponsor) sponsorColor else normalColor,
                         )
                     }
                 }
 
-                // Compute unplayed & played pixel bounds with M3 Expressive thumb gap
+                // Compute played & unplayed pixel bounds with M3 Expressive thumb gap
                 val activeLeft = if (isRtl) (activeCenterX + gapFromCenterPx) else 0f
                 val activeRight = if (isRtl) size.width else (activeCenterX - gapFromCenterPx)
                 val inactiveLeft = if (isRtl) 0f else (activeCenterX + gapFromCenterPx)
                 val inactiveRight = if (isRtl) (activeCenterX - gapFromCenterPx) else size.width
 
-                // Precompute normalized segment spans across the full track width
-                val segBounds = sponsorSegments.mapNotNull { (startFrac, endFrac) ->
-                    val s = startFrac.coerceIn(0f, 1f)
-                    val e = endFrac.coerceIn(0f, 1f)
-                    if (e < s) return@mapNotNull null
-                    val rawA = if (isRtl) size.width * (1f - e) else size.width * s
-                    val rawB = if (isRtl) size.width * (1f - s) else size.width * e
-                    val segSpan = rawB - rawA
-                    if (segSpan < minSegmentSpanPx) {
-                        val mid = (rawA + rawB) / 2f
-                        val half = minSegmentSpanPx / 2f
-                        val cl = (mid - half).coerceAtLeast(0f)
-                        val cr = (cl + minSegmentSpanPx).coerceAtMost(size.width)
-                        cl to cr
-                    } else {
-                        rawA to rawB
-                    }
-                }
+                val hasActive = activeRight - activeLeft > 1f
+                val hasInactive = inactiveRight - inactiveLeft > 1f
 
-                // 1. Inactive (unplayed) capsule track with embedded SponsorBlock hatched zones
-                if (inactiveRight - inactiveLeft > 1f) {
-                    val hasActiveTrack = activeRight - activeLeft > 1f
-                    val inLeftR = if (isRtl || !hasActiveTrack) outerR else innerR
-                    val inRightR = if (!isRtl || !hasActiveTrack) outerR else innerR
-                    inactivePath.reset()
-                    inactivePath.addRoundRect(
-                        RoundRect(
-                            left = inactiveLeft,
-                            top = 0f,
-                            right = inactiveRight,
-                            bottom = trackH,
-                            topLeftCornerRadius = inLeftR,
-                            bottomLeftCornerRadius = inLeftR,
-                            topRightCornerRadius = inRightR,
-                            bottomRightCornerRadius = inRightR,
-                        )
+                // 1. Inactive (unplayed) segmented M3 Expressive track
+                if (hasInactive) {
+                    val inactivePieces = partitionHalfTrack(inactiveLeft, inactiveRight)
+                    drawTrackPieces(
+                        pieces = inactivePieces,
+                        normalColor = inactiveColor,
+                        sponsorColor = sponsorUnplayedColor,
+                        hasLeftOuter = isRtl || !hasActive,
+                        hasRightOuter = !isRtl || !hasActive,
                     )
-                    clipPath(inactivePath) {
-                        drawRect(
-                            color = inactiveColor,
-                            topLeft = Offset(inactiveLeft, 0f),
-                            size = androidx.compose.ui.geometry.Size(inactiveRight - inactiveLeft, trackH)
-                        )
-                        for ((segL, segR) in segBounds) {
-                            val cl = segL.coerceAtLeast(inactiveLeft)
-                            val cr = segR.coerceAtMost(inactiveRight)
-                            if (cr > cl) {
-                                drawSegmentHatch(
-                                    segLeft = cl,
-                                    segRight = cr,
-                                    fillColor = sponsorTintColor,
-                                    stripeColor = sponsorStripeColor,
-                                    edgeColor = sponsorEdgeColor,
-                                    drawStartEdge = segL >= inactiveLeft - 0.5f,
-                                    drawEndEdge = segR <= inactiveRight + 0.5f,
-                                )
-                            }
-                        }
-                    }
 
-                    // M3 Expressive trailing stop indicator dot
+                    // M3 Expressive trailing stop indicator dot (adapts contrast if over an outro segment)
                     val stopRadiusPx = 2.dp.toPx()
                     val stopInsetPx = 8.dp.toPx()
                     val stopCenterX = if (isRtl) stopInsetPx else size.width - stopInsetPx
@@ -497,54 +509,27 @@ fun DefaultExpressivePlayerSlider(
                         inactiveLeft < stopCenterX - stopRadiusPx * 2f
                     }
                     if (hasSpaceForStop) {
+                        val stopIsOverSponsor = inactivePieces.any {
+                            it.isSponsor && stopCenterX >= it.left && stopCenterX <= it.right
+                        }
                         drawCircle(
-                            color = activeColor,
+                            color = if (stopIsOverSponsor) sponsorStopDotColor else activeColor,
                             radius = stopRadiusPx,
                             center = Offset(stopCenterX, center.y)
                         )
                     }
                 }
 
-                // 2. Active (played) capsule track with subtly recessed passed SponsorBlock markers
-                if (activeRight - activeLeft > 1f) {
-                    val hasInactiveTrack = inactiveRight - inactiveLeft > 1f
-                    val actLeftR = if (!isRtl || !hasInactiveTrack) outerR else innerR
-                    val actRightR = if (isRtl || !hasInactiveTrack) outerR else innerR
-                    activePath.reset()
-                    activePath.addRoundRect(
-                        RoundRect(
-                            left = activeLeft,
-                            top = 0f,
-                            right = activeRight,
-                            bottom = trackH,
-                            topLeftCornerRadius = actLeftR,
-                            bottomLeftCornerRadius = actLeftR,
-                            topRightCornerRadius = actRightR,
-                            bottomRightCornerRadius = actRightR,
-                        )
+                // 2. Active (played) segmented M3 Expressive track
+                if (hasActive) {
+                    val activePieces = partitionHalfTrack(activeLeft, activeRight)
+                    drawTrackPieces(
+                        pieces = activePieces,
+                        normalColor = activeColor,
+                        sponsorColor = sponsorPlayedColor,
+                        hasLeftOuter = !isRtl || !hasInactive,
+                        hasRightOuter = isRtl || !hasInactive,
                     )
-                    clipPath(activePath) {
-                        drawRect(
-                            color = activeColor,
-                            topLeft = Offset(activeLeft, 0f),
-                            size = androidx.compose.ui.geometry.Size(activeRight - activeLeft, trackH)
-                        )
-                        for ((segL, segR) in segBounds) {
-                            val cl = segL.coerceAtLeast(activeLeft)
-                            val cr = segR.coerceAtMost(activeRight)
-                            if (cr > cl) {
-                                drawSegmentHatch(
-                                    segLeft = cl,
-                                    segRight = cr,
-                                    fillColor = null,
-                                    stripeColor = playedStripeColor,
-                                    edgeColor = playedEdgeColor,
-                                    drawStartEdge = segL >= activeLeft - 0.5f,
-                                    drawEndEdge = segR <= activeRight + 0.5f,
-                                )
-                            }
-                        }
-                    }
                 }
             }
         }
