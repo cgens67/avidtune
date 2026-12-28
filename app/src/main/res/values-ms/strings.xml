@@ -1351,8 +1351,8 @@
     <string name="description_provider_priority">Keutamaan penyedia penerangan</string>
     <string name="description_provider_priority_desc">Seret untuk melaraskan susunan sumber penerangan</string>
     <!-- Music Together Worldwide Extensions -->
-    <string name="together_mode_worldwide">Seluruh Dunia (Awan)</string>
-    <string name="together_mode_lan">Tempatan (Wi-Fi Sama)</string>
+    <string name="together_mode_worldwide">Worldwide</string>
+    <string name="together_mode_lan">Local</string>
     <string name="together_desc_worldwide">Seluruh Dunia (Geganti Internet)</string>
     <string name="together_badge_worldwide">Seluruh Dunia</string>
     <string name="together_badge_lan">LAN</string>
@@ -2228,4 +2228,27 @@
     <string name="ab_loop_b_set_toast">Loop point B set at %1$s</string>
     <string name="ab_loop_cleared_toast">A-B loop cleared</string>
     <string name="ab_loop_hint_hold">Tip: Press and hold anywhere on the seek bar to place A or B.</string>
+    <!-- Sleep Timer Overhaul -->
+    <string name="sleep_timer_subtitle">Pause playback automatically</string>
+    <string name="sleep_timer_presets">Quick presets</string>
+    <string name="sleep_timer_custom">Custom duration</string>
+    <string name="sleep_timer_stops_at">Stops at %1$s</string>
+    <string name="sleep_timer_stop_after_songs">Stop after songs</string>
+    <string name="sleep_timer_fade_out">Gentle fade out</string>
+    <string name="sleep_timer_fade_out_desc">Smoothly lower volume over the last 10 seconds</string>
+    <string name="sleep_timer_fading_out">Fading out…</string>
+    <string name="sleep_timer_add_5_min">+5 min</string>
+    <string name="sleep_timer_add_15_min">+15 min</string>
+    <string name="sleep_timer_add_song">+1 song</string>
+    <string name="sleep_timer_done">Done</string>
+    <string name="sleep_timer_decrease_5_min">Decrease by 5 minutes</string>
+    <string name="sleep_timer_increase_5_min">Increase by 5 minutes</string>
+    <string name="sleep_timer_duration_hm">%1$d hr %2$d min</string>
+    <string name="sleep_timer_duration_h">%1$d hr</string>
+    <string name="sleep_timer_preset_min">%1$d min</string>
+    <string name="sleep_timer_preset_hr">%1$d hr</string>
+    <string name="sleep_timer_preset_hr_min">%1$dh %2$dm</string>
+    <plurals name="sleep_timer_songs_remaining">
+        <item quantity="other">%d songs left</item>
+    </plurals>
 </resources>
