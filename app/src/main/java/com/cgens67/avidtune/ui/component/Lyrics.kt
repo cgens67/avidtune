@@ -1718,28 +1718,29 @@ fun GapIndicator(
         }
     }
 
-    val enterEasing = remember { CubicBezierEasing(0.22f, 1f, 0.36f, 1f) }
-    val exitEasing = remember { CubicBezierEasing(0.4f, 0f, 0.2f, 1f) }
+    val smoothEasing = remember { CubicBezierEasing(0.42f, 0f, 0.58f, 1f) }
 
     AnimatedVisibility(
         visible = isVisible,
         enter = expandVertically(
-            animationSpec = tween(durationMillis = 1000, easing = enterEasing),
-            expandFrom = Alignment.CenterVertically
+            animationSpec = tween(durationMillis = 900, easing = smoothEasing),
+            expandFrom = Alignment.Top,
+            clip = false
         ) + fadeIn(
-            animationSpec = tween(durationMillis = 1100, delayMillis = 120, easing = enterEasing)
+            animationSpec = tween(durationMillis = 1000, delayMillis = 180, easing = smoothEasing)
         ) + scaleIn(
-            animationSpec = tween(durationMillis = 1100, easing = enterEasing),
-            initialScale = 0.72f
+            animationSpec = tween(durationMillis = 1000, delayMillis = 120, easing = smoothEasing),
+            initialScale = 0.78f
         ),
         exit = fadeOut(
-            animationSpec = tween(durationMillis = 850, easing = exitEasing)
+            animationSpec = tween(durationMillis = 700, easing = smoothEasing)
         ) + scaleOut(
-            animationSpec = tween(durationMillis = 950, easing = exitEasing),
-            targetScale = 0.72f
+            animationSpec = tween(durationMillis = 800, easing = smoothEasing),
+            targetScale = 0.78f
         ) + shrinkVertically(
-            animationSpec = tween(durationMillis = 1050, delayMillis = 120, easing = exitEasing),
-            shrinkTowards = Alignment.CenterVertically
+            animationSpec = tween(durationMillis = 850, delayMillis = 320, easing = smoothEasing),
+            shrinkTowards = Alignment.Top,
+            clip = false
         )
     ) {
         Box(
@@ -1752,6 +1753,7 @@ fun GapIndicator(
                 progress = { progress },
                 color = color,
                 trackColor = color.copy(alpha = 0.22f),
+                amplitude = { 1f },
                 modifier = Modifier.size(40.dp)
             )
         }
