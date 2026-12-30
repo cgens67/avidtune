@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -132,9 +133,12 @@ import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 import org.json.JSONObject
+import android.os.SystemClock
+import java.io.EOFException
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
+import java.net.SocketException
 import java.net.SocketTimeoutException
 import java.net.URI
 import java.net.URLDecoder
@@ -194,7 +198,8 @@ val TOGETHER_EMOJIS = listOf("😭", "🥀", "💅", "💩", "🙂‍↔️", "�
     val isPending: Boolean = false, 
     val isConnected: Boolean = true, 
     val avatar: String? = null,
-    val joinedAt: Long = 0L
+    val joinedAt: Long = 0L,
+    val latencyMs: Int? = null
 )
 @Serializable
 data class TogetherRoomSettings(
@@ -293,6 +298,9 @@ const val TogetherProtocolVersion: Int = 1
 @Serializable @SerialName("remove_request") data class RemoveRequestTrack(val trackId: String) : TogetherMessage
 @Serializable @SerialName("chat_message") data class ChatMessagePacket(val message: TogetherChatMessage) : TogetherMessage
 @Serializable @SerialName("vote_skip") data class VoteSkipPacket(val voterId: String) : TogetherMessage
+@Serializable @SerialName("ping_probe") data class PingProbe(val probeId: String, val sentAtElapsedMs: Long) : TogetherMessage
+@Serializable @SerialName("ping_pong") data class PingPong(val probeId: String, val sentAtElapsedMs: Long) : TogetherMessage
+@Serializable @SerialName("report_latency") data class ReportLatency(val latencyMs: Int) : TogetherMessage
 
 @Serializable enum class ServerRole { HOST, GUEST }
 
@@ -411,12 +419,42 @@ interface TogetherClientChannel {
     suspend fun close()
 }
 
+private val knownTogetherMessageTypes = setOf(
+    "client_hello",
+    "server_welcome",
+    "room_state",
+    "join_decision",
+    "update_playback",
+    "update_track",
+    "host_command",
+    "send_reaction",
+    "request_track",
+    "upvote_track",
+    "remove_request",
+    "chat_message",
+    "vote_skip",
+    "ping_probe",
+    "ping_pong",
+    "report_latency"
+)
+
 // --- MANAGER ---
 class TogetherManager(
     private val parentScope: CoroutineScope,
-    var player: ExoPlayer,
+    initialPlayer: ExoPlayer,
     private val context: Context = App.instance
 ) {
+    private var _player: ExoPlayer = initialPlayer
+    var player: ExoPlayer
+        get() = _player
+        set(value) {
+            if (_player !== value) {
+                runCatching { _player.removeListener(playerListener) }
+                _player = value
+                _player.addListener(playerListener)
+            }
+        }
+
     private var fallbackScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     val scope: CoroutineScope
         get() = if (parentScope.isActive) {
@@ -431,6 +469,7 @@ class TogetherManager(
     val sessionState = MutableStateFlow<TogetherSessionState>(TogetherSessionState.Idle)
     val reactionsFlow = MutableSharedFlow<FloatingReaction>(extraBufferCapacity = 64)
     val chatMessages = MutableStateFlow<List<TogetherChatMessage>>(emptyList())
+    val selfLatencyMs = MutableStateFlow<Int?>(null)
 
     private var serverEngine: EmbeddedServer<CIOApplicationEngine, CIOApplicationEngine.Configuration>? = null
     @Volatile private var clientSession: DefaultClientWebSocketSession? = null
@@ -471,6 +510,7 @@ class TogetherManager(
     private var isHost = false
     private var isHostOnline = false
     private var broadcastJob: Job? = null
+    private var latencyProbeJob: Job? = null
     private var sessionJob: Job? = null
     @Volatile private var intentionalLeave = false
 
@@ -481,6 +521,19 @@ class TogetherManager(
     private var currentJoinInfo: TogetherJoinInfo? = null
 
     @Volatile private var isSyncing = false
+    @Volatile private var lastSyncCompletedElapsedMs = 0L
+    @Volatile private var lastSyncedRoomTrackId: String? = null
+    @Volatile private var lastSyncedQueueIds: Set<String> = emptySet()
+    @Volatile private var lastBroadcastElapsedMs = 0L
+    @Volatile private var lastLatencyPushElapsedMs = 0L
+
+    val isGuestActiveOrJoining: Boolean
+        get() = !isHost && when (val state = sessionState.value) {
+            is TogetherSessionState.Joined -> state.role is TogetherRole.Guest
+            is TogetherSessionState.Joining -> true
+            is TogetherSessionState.Reconnecting -> !state.isHost
+            else -> false
+        }
 
     val isGuestPlaybackRestricted: Boolean
         get() {
@@ -496,12 +549,14 @@ class TogetherManager(
         override fun onPlaybackStateChanged(playbackState: Int) {
             if (isSyncing) return
             if (isHost) broadcastRoomState()
-            else if (!isGuestPlaybackRestricted) sendGuestUpdate()
         }
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
             if (isSyncing) return
-            if (isHost) broadcastRoomState()
-            else if (!isGuestPlaybackRestricted) sendGuestUpdate()
+            if (isHost) {
+                broadcastRoomState()
+            } else if (!isGuestPlaybackRestricted && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) {
+                sendGuestUpdate()
+            }
         }
         override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
             if (isSyncing) return
@@ -514,12 +569,31 @@ class TogetherManager(
                 hostSkipVoterIds.clear()
                 checkAndRemovePlayedRequest(mediaItem?.mediaId)
                 broadcastRoomState()
-            } else if (!isGuestPlaybackRestricted) {
-                sendGuestTrackUpdate(mediaItem)
             } else {
-                val curr = (sessionState.value as? TogetherSessionState.Joined)?.roomState
-                if (curr != null) {
-                    scope.launch { syncPlayerToState(curr) }
+                val recentlySynced = (SystemClock.elapsedRealtime() - lastSyncCompletedElapsedMs) < 1500L
+                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED && recentlySynced) {
+                    return
+                }
+                if (!isGuestPlaybackRestricted) {
+                    val newId = mediaItem?.mediaId
+                    if (newId != null && newId != lastSyncedRoomTrackId) {
+                        if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO &&
+                            lastSyncedQueueIds.isNotEmpty() &&
+                            newId !in lastSyncedQueueIds
+                        ) {
+                            val curr = (sessionState.value as? TogetherSessionState.Joined)?.roomState
+                            if (curr != null) {
+                                scope.launch { syncPlayerToState(curr) }
+                            }
+                        } else {
+                            sendGuestTrackUpdate(mediaItem)
+                        }
+                    }
+                } else {
+                    val curr = (sessionState.value as? TogetherSessionState.Joined)?.roomState
+                    if (curr != null) {
+                        scope.launch { syncPlayerToState(curr) }
+                    }
                 }
             }
         }
@@ -545,7 +619,7 @@ class TogetherManager(
     }
 
     init {
-        player.addListener(playerListener)
+        _player.addListener(playerListener)
     }
 
     private fun checkAndRemovePlayedRequest(mediaId: String?) {
@@ -742,7 +816,11 @@ class TogetherManager(
             } catch (ce: CancellationException) {
                 throw ce
             } catch (e: Exception) {
-                Timber.tag("TogetherManager").w(e, "Failed sending host relay frame ($payloadBytes bytes)")
+                if (e is EOFException || e is SocketException || e is SocketTimeoutException) {
+                    Timber.tag("TogetherManager").d(e, "Host relay send interrupted ($payloadBytes bytes)")
+                } else {
+                    Timber.tag("TogetherManager").w(e, "Failed sending host relay frame ($payloadBytes bytes)")
+                }
             }
         }
     }
@@ -838,6 +916,7 @@ class TogetherManager(
     private fun broadcastRoomState() {
         val currentState = sessionState.value
         if (currentState is TogetherSessionState.Hosting) {
+            lastBroadcastElapsedMs = SystemClock.elapsedRealtime()
             scope.launch(Dispatchers.Main) {
                 try {
                     val roomState = getCurrentRoomState(currentState.sessionId)
@@ -863,16 +942,92 @@ class TogetherManager(
         }
     }
 
+    private fun normalizeRelayHttpBase(rawUrl: String): String {
+        val clean = rawUrl.trim().trimEnd('/').ifBlank { DEFAULT_RELAY_SERVER }
+        return when {
+            clean.startsWith("wss://", ignoreCase = true) -> "https://" + clean.substring(6)
+            clean.startsWith("ws://", ignoreCase = true) -> "http://" + clean.substring(5)
+            clean.startsWith("https://", ignoreCase = true) || clean.startsWith("http://", ignoreCase = true) -> clean
+            else -> "https://$clean"
+        }
+    }
+
+    private fun updateParticipantLatencyAsHost(pId: String, newLatency: Int) {
+        val existing = hostParticipants[pId] ?: return
+        val prev = existing.latencyMs
+        if (prev == newLatency) return
+        hostParticipants[pId] = existing.copy(latencyMs = newLatency)
+        val now = SystemClock.elapsedRealtime()
+        val significantChange = prev == null || kotlin.math.abs(prev - newLatency) >= 10
+        if (significantChange && (now - lastLatencyPushElapsedMs) >= 4_000L) {
+            lastLatencyPushElapsedMs = now
+            broadcastRoomState()
+        }
+    }
+
+    private fun startHostLatencyLoop() {
+        latencyProbeJob?.cancel()
+        latencyProbeJob = scope.launch(Dispatchers.IO) {
+            delay(400)
+            while (isActive && isHost && !intentionalLeave) {
+                val hostEntry = hostParticipants.entries.firstOrNull { it.value.isHost }
+                if (isHostOnline) {
+                    val relayUrl = currentJoinInfo?.serverUrl?.takeIf { it.isNotBlank() } ?: DEFAULT_RELAY_SERVER
+                    val httpBase = normalizeRelayHttpBase(relayUrl)
+                    val t0 = SystemClock.elapsedRealtime()
+                    val reached = runCatching {
+                        httpClient.get(httpBase)
+                        true
+                    }.getOrDefault(false)
+                    if (reached && isHost) {
+                        val rtt = (SystemClock.elapsedRealtime() - t0).toInt().coerceIn(1, 9999)
+                        selfLatencyMs.value = rtt
+                        if (hostEntry != null) {
+                            updateParticipantLatencyAsHost(hostEntry.key, rtt)
+                        }
+                    }
+                } else {
+                    selfLatencyMs.value = 0
+                    if (hostEntry != null) {
+                        updateParticipantLatencyAsHost(hostEntry.key, 0)
+                    }
+                }
+
+                hostChannels.forEach { (guestId, channel) ->
+                    val participant = hostParticipants[guestId]
+                    if (participant != null && participant.isConnected && !participant.isPending) {
+                        val probe = TogetherJson.json.encodeToString(
+                            TogetherMessage.serializer(),
+                            PingProbe(
+                                probeId = UUID.randomUUID().toString(),
+                                sentAtElapsedMs = SystemClock.elapsedRealtime()
+                            )
+                        )
+                        try {
+                            channel.send(probe)
+                        } catch (_: Exception) {
+                        }
+                    }
+                }
+                delay(4000)
+            }
+        }
+    }
+
     private fun startPeriodicBroadcast() {
         broadcastJob?.cancel()
         broadcastJob = scope.launch {
             while (isActive) {
                 delay(3000)
-                if (isHost && player.isPlaying) {
+                if (!isHost) continue
+                val now = SystemClock.elapsedRealtime()
+                val needsRelayKeepalive = isHostOnline && hostRelaySession != null && (now - lastBroadcastElapsedMs) >= 20_000L
+                if (player.isPlaying || needsRelayKeepalive) {
                     broadcastRoomState()
                 }
             }
         }
+        startHostLatencyLoop()
     }
 
     private fun trackToMediaItem(track: TogetherTrack): MediaItem {
@@ -1031,8 +1186,11 @@ class TogetherManager(
                     if (roomSettings.allowGuestsToControlPlayback) {
                         scope.launch(Dispatchers.Main) {
                             isSyncing = true
-                            playTrackInternal(msg.track)
-                            isSyncing = false
+                            try {
+                                playOrSeekToTrackPreservingQueue(msg.track)
+                            } finally {
+                                isSyncing = false
+                            }
                             broadcastRoomState()
                         }
                     } else if (roomSettings.allowGuestsToAddTracks) {
@@ -1112,6 +1270,24 @@ class TogetherManager(
                     toggleSkipVoteAsHost(pId)
                 }
             }
+            is PingProbe -> {
+                val pong = TogetherJson.json.encodeToString(
+                    TogetherMessage.serializer(),
+                    PingPong(probeId = msg.probeId, sentAtElapsedMs = msg.sentAtElapsedMs)
+                )
+                scope.launch(Dispatchers.IO) {
+                    try {
+                        hostChannels[pId]?.send(pong)
+                    } catch (_: Exception) {}
+                }
+            }
+            is PingPong -> {
+                val rtt = (SystemClock.elapsedRealtime() - msg.sentAtElapsedMs).toInt().coerceIn(1, 9999)
+                updateParticipantLatencyAsHost(pId, rtt)
+            }
+            is ReportLatency -> {
+                updateParticipantLatencyAsHost(pId, msg.latencyMs.coerceIn(1, 9999))
+            }
             else -> {}
         }
     }
@@ -1151,7 +1327,7 @@ class TogetherManager(
     private fun scheduleParticipantDisconnectGrace(pId: String) {
         val existing = hostParticipants[pId] ?: return
         hostChannels.remove(pId)
-        hostParticipants[pId] = existing.copy(isConnected = false)
+        hostParticipants[pId] = existing.copy(isConnected = false, latencyMs = null)
         broadcastRoomState()
         hostDisconnectGraceJobs[pId]?.cancel()
         hostDisconnectGraceJobs[pId] = scope.launch {
@@ -1225,6 +1401,8 @@ class TogetherManager(
                     activeWs = this
                     hostRelaySession = this
                     attempt = 0
+                    fatalErrorDetail = null
+                    lastCloseReason = null
                     val initialRoomState = withContext(Dispatchers.Main) {
                         val rs = getCurrentRoomState(sId)
                         sessionState.value = TogetherSessionState.Hosting(sId, link, currentPin, null, 0, roomSettings, rs, isOnline = true)
@@ -1237,9 +1415,16 @@ class TogetherManager(
                         when (frame) {
                             is Frame.Close -> {
                                 lastCloseReason = frame.readReason()
-                                Timber.tag("TogetherManager").w(
-                                    "Host relay received close frame: code=${lastCloseReason?.code}, reason=${lastCloseReason?.message}"
-                                )
+                                val closeCode = lastCloseReason?.code
+                                if (closeCode == 4000.toShort() || closeCode == 4001.toShort() || closeCode == 4003.toShort()) {
+                                    Timber.tag("TogetherManager").w(
+                                        "Host relay received close frame: code=$closeCode, reason=${lastCloseReason?.message}"
+                                    )
+                                } else {
+                                    Timber.tag("TogetherManager").d(
+                                        "Host relay received close frame: code=$closeCode, reason=${lastCloseReason?.message}"
+                                    )
+                                }
                             }
                             is Frame.Text -> {
                                 try {
@@ -1294,17 +1479,30 @@ class TogetherManager(
                     if (lastCloseReason == null) {
                         lastCloseReason = runCatching { closeReason.await() }.getOrNull()
                     }
-                    Timber.tag("TogetherManager").w(
-                        "Host relay socket closed: code=${lastCloseReason?.code}, reason=${lastCloseReason?.message}"
-                    )
+                    val closeCode = lastCloseReason?.code
+                    if (closeCode == 4000.toShort() || closeCode == 4001.toShort() || closeCode == 4003.toShort() || attempt >= initialMaxAttempts) {
+                        Timber.tag("TogetherManager").w(
+                            "Host relay socket closed: code=$closeCode, reason=${lastCloseReason?.message}"
+                        )
+                    } else {
+                        Timber.tag("TogetherManager").d(
+                            "Host relay socket closed (will retry): code=$closeCode, reason=${lastCloseReason?.message}"
+                        )
+                    }
                 }
             } catch (ce: CancellationException) {
                 throw ce
             } catch (e: Exception) {
                 fatalErrorDetail = e.message?.takeIf { it.isNotBlank() } ?: e::class.simpleName
-                Timber.tag("TogetherManager").w(e, "Host relay socket error on attempt $attempt")
+                val isTransientDisconnect = e is EOFException || e is SocketException || e is SocketTimeoutException
+                if (isTransientDisconnect && attempt < initialMaxAttempts && !intentionalLeave && isHost) {
+                    Timber.tag("TogetherManager").d(e, "Host relay socket transient error on attempt $attempt; reconnecting")
+                } else {
+                    Timber.tag("TogetherManager").w(e, "Host relay socket error on attempt $attempt")
+                }
             } finally {
                 broadcastJob?.cancel()
+                latencyProbeJob?.cancel()
                 if (activeWs != null && hostRelaySession === activeWs) {
                     hostRelaySession = null
                 }
@@ -1514,6 +1712,7 @@ class TogetherManager(
             }
             currentJoinInfo = info
             withContext(Dispatchers.Main) {
+                (context as? MusicService)?.preparePlayerForTogetherGuest()
                 sessionState.value = TogetherSessionState.Joining(inputLink)
             }
 
@@ -1557,122 +1756,180 @@ class TogetherManager(
                         var selfPId = "guest"
                         var hasReceivedWelcome = false
                         var lastHelloRetryMs = System.currentTimeMillis()
-                        for (frame in incoming) {
-                            if (frame !is Frame.Text) continue
-                            val msgText = frame.readText()
-                            try {
-                                val rootJson = runCatching { JSONObject(msgText) }.getOrNull()
-                                val eventType = rootJson?.optString("type")
-
-                                if (eventType == "promoted_to_host") {
-                                    promotedToHost = true
-                                    withContext(Dispatchers.Main) {
-                                        promoteGuestToHost(info.sessionId, info.isOnline)
-                                    }
-                                    return@webSocket
+                        val guestPingJob = launch(Dispatchers.IO) {
+                            while (isActive && !hasReceivedWelcome) {
+                                delay(150)
+                            }
+                            while (isActive && !intentionalLeave && !promotedToHost) {
+                                val probe = TogetherJson.json.encodeToString(
+                                    TogetherMessage.serializer(),
+                                    PingProbe(
+                                        probeId = UUID.randomUUID().toString(),
+                                        sentAtElapsedMs = SystemClock.elapsedRealtime()
+                                    )
+                                )
+                                try {
+                                    send(probe)
+                                } catch (_: Exception) {
+                                    break
                                 }
+                                delay(4000)
+                            }
+                        }
+                        try {
+                            for (frame in incoming) {
+                                if (frame !is Frame.Text) continue
+                                val msgText = frame.readText()
+                                try {
+                                    val rootJson = runCatching { JSONObject(msgText) }.getOrNull()
+                                    val eventType = rootJson?.optString("type")
 
-                                when (val msg = TogetherJson.json.decodeFromString<TogetherMessage>(msgText)) {
-                                    is ServerWelcome -> {
-                                        selfPId = msg.participantId
-                                        hasReceivedWelcome = true
-                                        roomSettings = msg.settings
-                                        wasConnectedAtLeastOnce = true
-                                        attempt = 0
-                                    }
-                                    is RoomStateMessage -> {
-                                        val rs = msg.state
-                                        wasConnectedAtLeastOnce = true
-                                        attempt = 0
-                                        roomSettings = rs.settings
-
-                                        if (hasReceivedWelcome && rs.hostId != selfPId && rs.participants.none { it.id == selfPId }) {
-                                            val now = System.currentTimeMillis()
-                                            if (now - lastHelloRetryMs > 5_000L) {
-                                                lastHelloRetryMs = now
-                                                runCatching { send(helloPacket) }
-                                            }
-                                        }
-
-                                        val authoritative = rs.chatHistory
-                                        val authIds = authoritative.mapTo(HashSet(authoritative.size)) { it.id }
-                                        val nowMs = System.currentTimeMillis()
-                                        val recentPending = chatMessages.value.filter { local ->
-                                            local.id !in authIds && !local.isSystem && (nowMs - local.timestampMs) < 15_000L
-                                        }
-                                        val mergedChat = (authoritative + recentPending)
-                                            .distinctBy { it.id }
-                                            .takeLast(100)
-                                        if (mergedChat != chatMessages.value) {
-                                            chatMessages.value = mergedChat
-                                        }
-
+                                    if (eventType == "promoted_to_host") {
+                                        promotedToHost = true
                                         withContext(Dispatchers.Main) {
-                                            if (rs.hostId == selfPId && !isHost) {
-                                                promotedToHost = true
-                                                promoteGuestToHost(info.sessionId, info.isOnline)
-                                            } else {
-                                                sessionState.value = TogetherSessionState.Joined(
-                                                    TogetherRole.Guest,
-                                                    info.sessionId,
-                                                    selfPId,
-                                                    rs,
-                                                    isOnline = info.isOnline
-                                                )
-                                                val isPending = rs.participants.find { it.id == selfPId }?.isPending == true
-                                                if (!isPending) {
-                                                    syncPlayerToState(rs)
+                                            promoteGuestToHost(info.sessionId, info.isOnline)
+                                        }
+                                        return@webSocket
+                                    }
+
+                                    if (eventType == "guest_connected" ||
+                                        eventType == "guest_disconnected" ||
+                                        eventType == "host_connected" ||
+                                        eventType == "host_reconnected" ||
+                                        eventType == "host_disconnected" ||
+                                        eventType == "pong" ||
+                                        eventType == "ping" ||
+                                        eventType == "ack"
+                                    ) {
+                                        Timber.tag("TogetherManager").d("Ignoring relay control event on guest socket: $eventType")
+                                        continue
+                                    }
+
+                                    if (eventType.isNullOrBlank() || eventType !in knownTogetherMessageTypes) {
+                                        Timber.tag("TogetherManager").d("Ignoring unrecognized guest socket event: $eventType")
+                                        continue
+                                    }
+
+                                    when (val msg = TogetherJson.json.decodeFromString<TogetherMessage>(msgText)) {
+                                        is ServerWelcome -> {
+                                            selfPId = msg.participantId
+                                            hasReceivedWelcome = true
+                                            roomSettings = msg.settings
+                                            wasConnectedAtLeastOnce = true
+                                            attempt = 0
+                                        }
+                                        is RoomStateMessage -> {
+                                            val rs = msg.state
+                                            wasConnectedAtLeastOnce = true
+                                            attempt = 0
+                                            roomSettings = rs.settings
+
+                                            if (hasReceivedWelcome && rs.hostId != selfPId && rs.participants.none { it.id == selfPId }) {
+                                                val now = System.currentTimeMillis()
+                                                if (now - lastHelloRetryMs > 5_000L) {
+                                                    lastHelloRetryMs = now
+                                                    runCatching { send(helloPacket) }
                                                 }
                                             }
-                                        }
-                                    }
-                                    is ChatMessagePacket -> {
-                                        val existing = chatMessages.value
-                                        if (existing.none { it.id == msg.message.id }) {
-                                            chatMessages.value = (existing + msg.message).takeLast(100)
-                                        }
-                                    }
-                                    is SendReaction -> {
-                                        if (roomSettings.allowReactions) {
-                                            reactionsFlow.tryEmit(
-                                                FloatingReaction(id = msg.id, emoji = msg.emoji, senderName = msg.senderName)
-                                            )
-                                        }
-                                    }
-                                    is HostCommand -> {
-                                        if (msg.command == "KICK") {
-                                            kickedOrDenied = true
+
+                                            val authoritative = rs.chatHistory
+                                            val authIds = authoritative.mapTo(HashSet(authoritative.size)) { it.id }
+                                            val nowMs = System.currentTimeMillis()
+                                            val recentPending = chatMessages.value.filter { local ->
+                                                local.id !in authIds && !local.isSystem && (nowMs - local.timestampMs) < 15_000L
+                                            }
+                                            val mergedChat = (authoritative + recentPending)
+                                                .distinctBy { it.id }
+                                                .takeLast(100)
+                                            if (mergedChat != chatMessages.value) {
+                                                chatMessages.value = mergedChat
+                                            }
+
                                             withContext(Dispatchers.Main) {
-                                                sessionState.value = TogetherSessionState.Error(context.getString(R.string.together_disconnected_msg))
-                                            }
-                                            close()
-                                            return@webSocket
-                                        } else if (msg.command == "TRANSFER_HOST") {
-                                            val newHostId = msg.args
-                                            if (newHostId == selfPId) {
-                                                promotedToHost = true
-                                                withContext(Dispatchers.Main) {
+                                                if (rs.hostId == selfPId && !isHost) {
+                                                    promotedToHost = true
                                                     promoteGuestToHost(info.sessionId, info.isOnline)
+                                                } else {
+                                                    sessionState.value = TogetherSessionState.Joined(
+                                                        TogetherRole.Guest,
+                                                        info.sessionId,
+                                                        selfPId,
+                                                        rs,
+                                                        isOnline = info.isOnline
+                                                    )
+                                                    val isPending = rs.participants.find { it.id == selfPId }?.isPending == true
+                                                    if (!isPending) {
+                                                        syncPlayerToState(rs)
+                                                    }
                                                 }
+                                            }
+                                        }
+                                        is ChatMessagePacket -> {
+                                            val existing = chatMessages.value
+                                            if (existing.none { it.id == msg.message.id }) {
+                                                chatMessages.value = (existing + msg.message).takeLast(100)
+                                            }
+                                        }
+                                        is SendReaction -> {
+                                            if (roomSettings.allowReactions) {
+                                                reactionsFlow.tryEmit(
+                                                    FloatingReaction(id = msg.id, emoji = msg.emoji, senderName = msg.senderName)
+                                                )
+                                            }
+                                        }
+                                        is HostCommand -> {
+                                            if (msg.command == "KICK") {
+                                                kickedOrDenied = true
+                                                withContext(Dispatchers.Main) {
+                                                    sessionState.value = TogetherSessionState.Error(context.getString(R.string.together_disconnected_msg))
+                                                }
+                                                close()
+                                                return@webSocket
+                                            } else if (msg.command == "TRANSFER_HOST") {
+                                                val newHostId = msg.args
+                                                if (newHostId == selfPId) {
+                                                    promotedToHost = true
+                                                    withContext(Dispatchers.Main) {
+                                                        promoteGuestToHost(info.sessionId, info.isOnline)
+                                                    }
+                                                    return@webSocket
+                                                }
+                                            }
+                                        }
+                                        is JoinDecision -> {
+                                            if (!msg.approved) {
+                                                kickedOrDenied = true
+                                                withContext(Dispatchers.Main) {
+                                                    sessionState.value = TogetherSessionState.Error(context.getString(R.string.together_error_request_denied))
+                                                }
+                                                close()
                                                 return@webSocket
                                             }
                                         }
-                                    }
-                                    is JoinDecision -> {
-                                        if (!msg.approved) {
-                                            kickedOrDenied = true
-                                            withContext(Dispatchers.Main) {
-                                                sessionState.value = TogetherSessionState.Error(context.getString(R.string.together_error_request_denied))
-                                            }
-                                            close()
-                                            return@webSocket
+                                        is PingProbe -> {
+                                            val pong = TogetherJson.json.encodeToString(
+                                                TogetherMessage.serializer(),
+                                                PingPong(probeId = msg.probeId, sentAtElapsedMs = msg.sentAtElapsedMs)
+                                            )
+                                            runCatching { send(pong) }
                                         }
+                                        is PingPong -> {
+                                            val rtt = (SystemClock.elapsedRealtime() - msg.sentAtElapsedMs).toInt().coerceIn(1, 9999)
+                                            selfLatencyMs.value = rtt
+                                            val report = TogetherJson.json.encodeToString(
+                                                TogetherMessage.serializer(),
+                                                ReportLatency(latencyMs = rtt)
+                                            )
+                                            runCatching { send(report) }
+                                        }
+                                        else -> {}
                                     }
-                                    else -> {}
+                                } catch (e: Exception) {
+                                    Timber.tag("TogetherManager").w(e, "Failed parsing guest message")
                                 }
-                            } catch (e: Exception) {
-                                Timber.tag("TogetherManager").w(e, "Failed parsing guest message")
                             }
+                        } finally {
+                            guestPingJob.cancel()
                         }
                     }
                 } catch (ce: CancellationException) {
@@ -1712,49 +1969,126 @@ class TogetherManager(
     }
 
     private suspend fun syncPlayerToState(state: TogetherRoomState) = withContext(Dispatchers.Main) {
-        val currentTrack = state.queue.getOrNull(state.currentIndex) ?: return@withContext
+        if (state.queue.isEmpty()) return@withContext
+        val targetIndex = state.currentIndex.coerceIn(0, state.queue.lastIndex)
+        val currentTrack = state.queue[targetIndex]
 
-        val myTrackId = player.currentMediaItem?.mediaId
-        if (myTrackId != currentTrack.id && currentTrack.id.isNotEmpty()) {
-            isSyncing = true
-            playTrackInternal(currentTrack)
-            isSyncing = false
-        }
-
-        if (state.isPlaying && !player.isPlaying) {
-            isSyncing = true
-            player.play()
-            isSyncing = false
-        } else if (!state.isPlaying && player.isPlaying) {
-            isSyncing = true
-            player.pause()
-            isSyncing = false
-        }
-
-        val currentParams = player.playbackParameters
-        if (kotlin.math.abs(currentParams.speed - state.speed) > 0.01f ||
-            kotlin.math.abs(currentParams.pitch - state.pitch) > 0.01f) {
-            isSyncing = true
-            player.playbackParameters = PlaybackParameters(state.speed, state.pitch)
-            isSyncing = false
-        }
+        (context as? MusicService)?.preparePlayerForTogetherGuest()
 
         val expectedPosition = if (state.isPlaying && state.sentAtMs > 0) {
             val elapsed = System.currentTimeMillis() - state.sentAtMs
-            state.positionMs + (elapsed * state.speed).toLong()
+            (state.positionMs + (elapsed * state.speed).toLong()).coerceAtLeast(0L)
         } else {
-            state.positionMs
+            state.positionMs.coerceAtLeast(0L)
         }
 
-        if (kotlin.math.abs(player.currentPosition - expectedPosition) > 2000L) {
-            isSyncing = true
-            player.seekTo(expectedPosition)
+        lastSyncedRoomTrackId = currentTrack.id
+        lastSyncedQueueIds = state.queue.mapTo(HashSet(state.queue.size)) { it.id }
+
+        isSyncing = true
+        try {
+            if (player.shuffleModeEnabled) {
+                player.shuffleModeEnabled = false
+            }
+            if (player.repeatMode != state.repeatMode) {
+                player.repeatMode = state.repeatMode
+            }
+
+            val targetQueueIds = state.queue.map { it.id }
+            val currentCount = player.mediaItemCount
+            val currentQueueIds = List(currentCount) { idx -> player.getMediaItemAt(idx).mediaId }
+            val myIndex = player.currentMediaItemIndex
+            val myTrackId = if (myIndex in 0 until currentCount) player.getMediaItemAt(myIndex).mediaId else null
+
+            if (currentQueueIds == targetQueueIds) {
+                if (myIndex != targetIndex) {
+                    player.seekTo(targetIndex, expectedPosition)
+                }
+                if (player.playbackState == Player.STATE_IDLE || player.playbackState == Player.STATE_ENDED) {
+                    player.prepare()
+                }
+            } else if (myTrackId == currentTrack.id && currentTrack.id.isNotEmpty() && myIndex in 0 until currentCount) {
+                if (myIndex > 0) {
+                    player.removeMediaItems(0, myIndex)
+                }
+                if (player.mediaItemCount > 1) {
+                    player.removeMediaItems(1, player.mediaItemCount)
+                }
+                if (targetIndex > 0) {
+                    val prefix = state.queue.subList(0, targetIndex).map(::trackToMediaItem)
+                    player.addMediaItems(0, prefix)
+                }
+                if (targetIndex < state.queue.lastIndex) {
+                    val suffix = state.queue.subList(targetIndex + 1, state.queue.size).map(::trackToMediaItem)
+                    player.addMediaItems(suffix)
+                }
+                if (player.currentMediaItemIndex != targetIndex) {
+                    player.seekTo(targetIndex, player.currentPosition)
+                }
+                if (player.playbackState == Player.STATE_IDLE || player.playbackState == Player.STATE_ENDED) {
+                    player.prepare()
+                }
+            } else if (currentTrack.id.isNotEmpty()) {
+                val items = state.queue.map(::trackToMediaItem)
+                player.setMediaItems(items, targetIndex, expectedPosition)
+                player.prepare()
+            }
+
+            if (state.isPlaying && !player.playWhenReady) {
+                player.play()
+            } else if (!state.isPlaying && player.playWhenReady) {
+                player.pause()
+            } else if (state.isPlaying && !player.isPlaying && player.playbackState == Player.STATE_READY) {
+                player.play()
+            }
+
+            val currentParams = player.playbackParameters
+            if (kotlin.math.abs(currentParams.speed - state.speed) > 0.01f ||
+                kotlin.math.abs(currentParams.pitch - state.pitch) > 0.01f
+            ) {
+                player.playbackParameters = PlaybackParameters(state.speed, state.pitch)
+            }
+
+            if (kotlin.math.abs(player.currentPosition - expectedPosition) > 2000L) {
+                player.seekTo(expectedPosition)
+            }
+        } finally {
+            lastSyncCompletedElapsedMs = SystemClock.elapsedRealtime()
             isSyncing = false
+        }
+    }
+
+    private fun playOrSeekToTrackPreservingQueue(track: TogetherTrack) {
+        (context as? MusicService)?.let {
+            it.clearQueueContinuationForTogether()
+            it.queueTitle = context.getString(R.string.music_together)
+        }
+        var foundIndex = -1
+        for (i in 0 until player.mediaItemCount) {
+            if (player.getMediaItemAt(i).mediaId == track.id) {
+                foundIndex = i
+                break
+            }
+        }
+        if (foundIndex != -1) {
+            player.seekToDefaultPosition(foundIndex)
+            if (player.playbackState == Player.STATE_IDLE || player.playbackState == Player.STATE_ENDED) {
+                player.prepare()
+            }
+            player.play()
+        } else if (player.mediaItemCount > 0 && player.playbackState != Player.STATE_IDLE) {
+            val insertIndex = (player.currentMediaItemIndex + 1).coerceIn(0, player.mediaItemCount)
+            player.addMediaItem(insertIndex, trackToMediaItem(track))
+            player.seekToDefaultPosition(insertIndex)
+            player.play()
+        } else {
+            playTrackInternal(track)
         }
     }
 
     private fun playTrackInternal(track: TogetherTrack) {
         (context as? MusicService)?.let {
+            it.clearQueueContinuationForTogether()
             it.queueTitle = context.getString(R.string.music_together)
         }
         val mediaItem = trackToMediaItem(track)
@@ -1951,20 +2285,11 @@ class TogetherManager(
         val reqTrack = hostRequestedQueue.remove(trackId) ?: return
         scope.launch(Dispatchers.Main) {
             isSyncing = true
-            var foundIndex = -1
-            for (i in 0 until player.mediaItemCount) {
-                if (player.getMediaItemAt(i).mediaId == trackId) {
-                    foundIndex = i
-                    break
-                }
+            try {
+                playOrSeekToTrackPreservingQueue(reqTrack.track)
+            } finally {
+                isSyncing = false
             }
-            if (foundIndex != -1) {
-                player.seekToDefaultPosition(foundIndex)
-                player.play()
-            } else {
-                playTrackInternal(reqTrack.track)
-            }
-            isSyncing = false
             broadcastRoomState()
         }
     }
@@ -2009,6 +2334,8 @@ class TogetherManager(
 
         isHost = false
         broadcastJob?.cancel()
+        latencyProbeJob?.cancel()
+        selfLatencyMs.value = null
 
         val hostingState = sessionState.value as? TogetherSessionState.Hosting
         if (hostingState != null) {
@@ -2109,6 +2436,7 @@ class TogetherManager(
         }
 
         broadcastJob?.cancel()
+        latencyProbeJob?.cancel()
         discoveryJob?.cancel()
         discoverySocket?.close()
         val engineToStop = serverEngine
@@ -2119,6 +2447,12 @@ class TogetherManager(
         hostRelaySession = null
         isHost = false
         isHostOnline = false
+        lastSyncedRoomTrackId = null
+        lastSyncedQueueIds = emptySet()
+        lastSyncCompletedElapsedMs = 0L
+        lastBroadcastElapsedMs = 0L
+        lastLatencyPushElapsedMs = 0L
+        selfLatencyMs.value = null
         roomSettings = TogetherRoomSettings()
         chatMessages.value = emptyList()
 
@@ -2491,6 +2825,7 @@ fun MusicTogetherScreen(
     val sessionStateFlow = remember(playerConnection) { playerConnection.service.togetherSessionState }
     val sessionState by sessionStateFlow.collectAsState()
     val chatMessages by playerConnection.service.togetherManager.chatMessages.collectAsState()
+    val selfLatencyMs by playerConnection.service.togetherManager.selfLatencyMs.collectAsState()
 
     val isHosting = sessionState is TogetherSessionState.Hosting
     val isJoining = sessionState is TogetherSessionState.Joining
@@ -2852,6 +3187,7 @@ fun MusicTogetherScreen(
                     state = sessionState,
                     hostName = displayName,
                     relayServerUrl = relayServerUrl,
+                    selfLatencyMs = selfLatencyMs,
                     onCopyText = { value ->
                         clipboard.setText(AnnotatedString(value))
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -2934,6 +3270,8 @@ fun MusicTogetherScreen(
                 if (hostingLan?.roomState != null && isHostRole) {
                     OnlineParticipantsCard(
                         participants = hostingLan.roomState.participants,
+                        selfParticipantId = selfParticipantId,
+                        selfLatencyMs = selfLatencyMs,
                         hostApprovalEnabled = hostingLan.settings.requireHostApprovalToJoin,
                         onApprove = { pid, approved -> playerConnection.service.approveTogetherParticipant(pid, approved) },
                         onKick = { confirmKickParticipantId = it },
@@ -3602,10 +3940,63 @@ private fun GuestCrossfadeStatusCard(
 }
 
 @Composable
+private fun PingBadge(
+    latencyMs: Int?,
+    modifier: Modifier = Modifier,
+) {
+    if (latencyMs == null) return
+    val isLight = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+    val (bgColor, fgColor) = when {
+        latencyMs < 80 -> if (isLight) {
+            Color(0xFF1B8E3E).copy(alpha = 0.14f) to Color(0xFF137333)
+        } else {
+            Color(0xFF81C995).copy(alpha = 0.18f) to Color(0xFF81C995)
+        }
+        latencyMs < 200 -> if (isLight) {
+            Color(0xFFE37400).copy(alpha = 0.15f) to Color(0xFFB06000)
+        } else {
+            Color(0xFFFDD663).copy(alpha = 0.18f) to Color(0xFFFDD663)
+        }
+        else -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.85f) to MaterialTheme.colorScheme.onErrorContainer
+    }
+    Surface(
+        shape = CircleShape,
+        color = bgColor,
+        modifier = modifier,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(5.dp)
+                    .clip(CircleShape)
+                    .background(fgColor)
+            )
+            Text(
+                text = "${latencyMs}ms",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = FontFamily.Monospace,
+                    fontFeatureSettings = "tnum",
+                    fontSize = 10.sp,
+                ),
+                fontWeight = FontWeight.Bold,
+                color = fgColor,
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
+    }
+}
+
+@Composable
 private fun StatusCard(
     state: TogetherSessionState,
     hostName: String,
     relayServerUrl: String,
+    selfLatencyMs: Int?,
     onCopyText: (String) -> Unit,
     onShareLink: (String) -> Unit,
     onLeave: () -> Unit,
@@ -3632,7 +4023,10 @@ private fun StatusCard(
                                 style = MaterialTheme.typography.labelLarge, 
                                 color = statusColor
                             )
-                            if (isActive && !isError) { Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary)) } 
+                            if (isActive && !isError) { Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary)) }
+                            if ((state is TogetherSessionState.Hosting || state is TogetherSessionState.Joined) && !isWaitingApproval) {
+                                PingBadge(latencyMs = selfLatencyMs)
+                            }
                         }
                         Text(
                             text = when (state) {
@@ -3711,7 +4105,15 @@ private fun StatusCard(
                             }
                         }
                     }
-                    is TogetherSessionState.Joined -> { if (!isWaitingApproval) { ParticipantsCard(participants = state.roomState.participants) } }
+                    is TogetherSessionState.Joined -> {
+                        if (!isWaitingApproval) {
+                            ParticipantsCard(
+                                participants = state.roomState.participants,
+                                selfParticipantId = state.selfParticipantId,
+                                selfLatencyMs = selfLatencyMs,
+                            )
+                        }
+                    }
                     is TogetherSessionState.Error -> { Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f)), elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)) { Text(text = state.message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.padding(14.dp)) } }
                     else -> Unit
                 }
@@ -3863,6 +4265,8 @@ private fun SessionLinkCard(
 @Composable
 private fun OnlineParticipantsCard(
     participants: List<TogetherParticipant>,
+    selfParticipantId: String,
+    selfLatencyMs: Int?,
     hostApprovalEnabled: Boolean,
     onApprove: (String, Boolean) -> Unit,
     onKick: (String) -> Unit,
@@ -3957,17 +4361,30 @@ private fun OnlineParticipantsCard(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                Text(
-                                    text = when {
-                                        participant.isHost -> stringResource(R.string.together_role_host)
-                                        participant.isPending -> stringResource(R.string.together_pending_approval)
-                                        else -> stringResource(R.string.together_role_guest)
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                val effectiveLatency = if (participant.id == selfParticipantId) {
+                                    selfLatencyMs ?: participant.latencyMs
+                                } else {
+                                    participant.latencyMs
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text(
+                                        text = when {
+                                            participant.isHost -> stringResource(R.string.together_role_host)
+                                            participant.isPending -> stringResource(R.string.together_pending_approval)
+                                            else -> stringResource(R.string.together_role_guest)
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    if (!participant.isPending && participant.isConnected) {
+                                        PingBadge(latencyMs = effectiveLatency)
+                                    }
+                                }
                             }
 
                             if (!participant.isHost) {
@@ -4045,7 +4462,11 @@ private fun OnlineParticipantsCard(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ParticipantsCard(participants: List<TogetherParticipant>) {
+private fun ParticipantsCard(
+    participants: List<TogetherParticipant>,
+    selfParticipantId: String,
+    selfLatencyMs: Int?,
+) {
     Card(
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f)),
@@ -4091,6 +4512,11 @@ private fun ParticipantsCard(participants: List<TogetherParticipant>) {
                     val isHost = participant.isHost
                     val bgColor = if (isHost) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer
                     val contentColor = if (isHost) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSecondaryContainer
+                    val effectiveLatency = if (participant.id == selfParticipantId) {
+                        selfLatencyMs ?: participant.latencyMs
+                    } else {
+                        participant.latencyMs
+                    }
 
                     Surface(
                         shape = RoundedCornerShape(12.dp),
@@ -4121,6 +4547,9 @@ private fun ParticipantsCard(participants: List<TogetherParticipant>) {
                                     modifier = Modifier.size(16.dp),
                                     tint = contentColor
                                 )
+                            }
+                            if (!participant.isPending && participant.isConnected) {
+                                PingBadge(latencyMs = effectiveLatency)
                             }
                         }
                     }

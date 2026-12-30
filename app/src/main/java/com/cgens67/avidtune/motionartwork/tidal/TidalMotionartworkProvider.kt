@@ -10,9 +10,12 @@ import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
+import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -51,6 +54,19 @@ object TidalMotionartworkProvider {
         }
     }
 
+    private const val UNAUTHORIZED_COOLDOWN_MS = 1000L * 60 * 15 // 15 minutes
+
+    @Volatile
+    private var activeToken: String = TIDAL_TOKEN
+
+    @Volatile
+    private var unauthorizedUntilMs: Long = 0L
+
+    @Volatile
+    private var lastTokenRefreshAttemptMs: Long = 0L
+
+    private val tokenRefreshMutex = Mutex()
+
     private val cache = ConcurrentHashMap<String, CacheEntry>()
 
     private data class CacheEntry(
@@ -67,6 +83,64 @@ object TidalMotionartworkProvider {
 
     fun clearCache() {
         cache.clear()
+        unauthorizedUntilMs = 0L
+        lastTokenRefreshAttemptMs = 0L
+    }
+
+    private suspend fun tryRefreshToken(failedToken: String): String? = tokenRefreshMutex.withLock {
+        val now = System.currentTimeMillis()
+        if (activeToken != failedToken && now >= unauthorizedUntilMs) {
+            return activeToken
+        }
+        if (now - lastTokenRefreshAttemptMs < UNAUTHORIZED_COOLDOWN_MS) {
+            return null
+        }
+        lastTokenRefreshAttemptMs = now
+        return try {
+            val html = client.get("https://embed.tidal.com/") {
+                header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
+            }.bodyAsText()
+            val candidateTokens = mutableListOf<String>()
+            val tokenPatterns = listOf(
+                Regex("""(?:EMBED_API_TOKEN|X-Tidal-Token|clientId|apiToken)["'\s:=]+([A-Za-z0-9]{12,32})"""),
+            )
+            tokenPatterns.forEach { regex ->
+                regex.findAll(html).forEach { match ->
+                    match.groupValues.getOrNull(1)?.let(candidateTokens::add)
+                }
+            }
+            val scriptRegex = Regex("""(?:src|href)=["']([^"']*?(?:embed|main|app|index)[^"']*?\.js[^"']*)["']""")
+            val scripts = scriptRegex.findAll(html).map { it.groupValues[1] }.distinct().take(4).toList()
+            for (scriptRef in scripts) {
+                val scriptUrl = when {
+                    scriptRef.startsWith("http") -> scriptRef
+                    scriptRef.startsWith("//") -> "https:$scriptRef"
+                    scriptRef.startsWith("/") -> "https://embed.tidal.com$scriptRef"
+                    else -> "https://embed.tidal.com/$scriptRef"
+                }
+                val jsText = runCatching {
+                    client.get(scriptUrl) {
+                        header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
+                    }.bodyAsText()
+                }.getOrNull() ?: continue
+                tokenPatterns.forEach { regex ->
+                    regex.findAll(jsText).forEach { match ->
+                        match.groupValues.getOrNull(1)?.let(candidateTokens::add)
+                    }
+                }
+            }
+            val fresh = candidateTokens.firstOrNull { it != failedToken && it != activeToken }
+            if (fresh != null) {
+                activeToken = fresh
+                unauthorizedUntilMs = 0L
+                Timber.tag(TAG).d("Refreshed Tidal embed token")
+            }
+            fresh
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
     }
 
     suspend fun getBySongArtist(
@@ -122,19 +196,42 @@ object TidalMotionartworkProvider {
         artistValidation: String? = null,
         albumValidation: String? = null,
     ): Motionartwork? {
+        if (System.currentTimeMillis() < unauthorizedUntilMs) {
+            Timber.tag(TAG).d("Skipping Tidal search during auth cooldown")
+            return null
+        }
         try {
             Timber.tag(TAG).d(
                 "searching query='$query', types=$types, songValidation='$songValidation', artistValidation='$artistValidation', albumValidation='$albumValidation', countryCode=$countryCode"
             )
-            val response = client.get("${BASE_URL}search") {
-                header("X-Tidal-Token", TIDAL_TOKEN)
+            var usedToken = activeToken
+            var response = client.get("${BASE_URL}search") {
+                header("X-Tidal-Token", usedToken)
                 parameter("query", query)
                 parameter("limit", "10")
                 parameter("types", types)
                 parameter("countryCode", countryCode)
             }
+            if (response.status == HttpStatusCode.Unauthorized) {
+                val refreshed = tryRefreshToken(usedToken)
+                if (refreshed != null) {
+                    usedToken = refreshed
+                    response = client.get("${BASE_URL}search") {
+                        header("X-Tidal-Token", usedToken)
+                        parameter("query", query)
+                        parameter("limit", "10")
+                        parameter("types", types)
+                        parameter("countryCode", countryCode)
+                    }
+                }
+            }
             if (response.status != HttpStatusCode.OK) {
-                Timber.tag(TAG).w("API returned status ${response.status}")
+                if (response.status == HttpStatusCode.Unauthorized || response.status == HttpStatusCode.Forbidden) {
+                    unauthorizedUntilMs = System.currentTimeMillis() + UNAUTHORIZED_COOLDOWN_MS
+                    Timber.tag(TAG).d("API returned status ${response.status}; backing off for 15 minutes")
+                } else {
+                    Timber.tag(TAG).d("API returned status ${response.status}")
+                }
                 return null
             }
 

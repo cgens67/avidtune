@@ -10,6 +10,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -266,6 +267,7 @@ internal fun ArtistLandscapeContent(
                     // Open breathing room so the artist canvas displays prominently unobstructed
                     Spacer(modifier = Modifier.height(heroSpacerHeight))
 
+                    val hasVisualBackdrop = !thumbnail.isNullOrBlank() || !artistVideoUrl.isNullOrBlank()
                     ArtistLandscapeOpenHeroIdentity(
                         artistName = artistName,
                         subscriberCountText = artistPage?.subscriberCountText,
@@ -275,6 +277,7 @@ internal fun ArtistLandscapeContent(
                         radioEndpoint = artistPage?.artist?.radioEndpoint,
                         shuffleEndpoint = artistPage?.artist?.shuffleEndpoint,
                         isCompactHeight = isCompactHeight,
+                        hasVisualBackdrop = hasVisualBackdrop,
                         onSubscribeClick = onSubscribeClick,
                         onPlayQueue = playerConnection::playQueue,
                     )
@@ -499,11 +502,11 @@ private fun ArtistLandscapeBackdrop(
                     Brush.verticalGradient(
                         colorStops = arrayOf(
                             0.0f to Color.Black.copy(alpha = 0.30f),
-                            0.22f to Color.Transparent,
-                            0.48f to Color.Transparent,
-                            0.74f to surfaceColor.copy(alpha = 0.58f),
-                            0.90f to surfaceColor.copy(alpha = 0.90f),
-                            1.0f to surfaceColor,
+                            0.20f to Color.Transparent,
+                            0.42f to Color.Transparent,
+                            0.64f to surfaceColor.copy(alpha = 0.56f),
+                            0.84f to surfaceColor.copy(alpha = 0.88f),
+                            0.98f to surfaceColor,
                         ),
                     ),
                 ),
@@ -527,6 +530,7 @@ private fun ArtistLandscapeOpenHeroIdentity(
     radioEndpoint: WatchEndpoint?,
     shuffleEndpoint: WatchEndpoint?,
     isCompactHeight: Boolean,
+    hasVisualBackdrop: Boolean,
     onSubscribeClick: () -> Unit,
     onPlayQueue: (YouTubeQueue) -> Unit,
 ) {
@@ -536,18 +540,44 @@ private fun ArtistLandscapeOpenHeroIdentity(
             .padding(horizontal = 4.dp),
         verticalArrangement = Arrangement.spacedBy(if (isCompactHeight) 10.dp else 14.dp),
     ) {
-        Text(
-            text = artistName,
-            style = if (isCompactHeight) {
-                MaterialTheme.typography.headlineMedium
-            } else {
-                MaterialTheme.typography.displaySmall
-            },
-            fontWeight = FontWeight.ExtraBold,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
+        val titleStyle = if (isCompactHeight) {
+            MaterialTheme.typography.headlineMedium
+        } else {
+            MaterialTheme.typography.displaySmall
+        }
+        if (hasVisualBackdrop) {
+            Surface(
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.84f),
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                shape = RoundedCornerShape(22.dp),
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
+                ),
+            ) {
+                Text(
+                    text = artistName,
+                    style = titleStyle,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(
+                        horizontal = 16.dp,
+                        vertical = if (isCompactHeight) 8.dp else 10.dp,
+                    ),
+                )
+            }
+        } else {
+            Text(
+                text = artistName,
+                style = titleStyle,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         ArtistBadgesRow(
             subscriberCountText = subscriberCountText,
             monthlyListenerCount = monthlyListenerCount,

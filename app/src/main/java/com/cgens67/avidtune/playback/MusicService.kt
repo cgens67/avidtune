@@ -1636,7 +1636,21 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         }
     }
 
+    fun clearQueueContinuationForTogether() {
+        playQueueJob?.cancel()
+        playQueueJob = null
+        currentQueue = EmptyQueue
+    }
+
+    fun preparePlayerForTogetherGuest() {
+        clearQueueContinuationForTogether()
+        automixItems.value = emptyList()
+        cancelCrossfadeIfActive()
+        queueTitle = getString(R.string.music_together)
+    }
+
     fun startRadioSeamlessly() {
+        if (togetherManager.isGuestActiveOrJoining) return
         val currentMediaMetadata = player.currentMetadata ?: return
         if (player.currentMediaItemIndex > 0) {
             player.removeMediaItems(0, player.currentMediaItemIndex)
@@ -2443,6 +2457,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         consecutivePlaybackErr = 0
 
         if (dataStore.get(AutoLoadMoreKey, true) &&
+            !togetherManager.isGuestActiveOrJoining &&
             reason != Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT &&
             player.mediaItemCount - player.currentMediaItemIndex <= 5 &&
             currentQueue.hasNextPage() &&
@@ -3830,6 +3845,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         crossfadeTriggerJob?.cancel()
         crossfadeTriggerJob = null
         if (isCrossfading) return
+        if (togetherManager.isGuestActiveOrJoining) return
         if (!crossfadeEnabled || crossfadeDuration <= 0f || player.duration == C.TIME_UNSET || player.duration <= crossfadeDuration) return
         if (!player.hasNextMediaItem() && player.repeatMode != REPEAT_MODE_ONE) return
 
@@ -3932,6 +3948,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     }
 
     fun manualSkipToNextWithCrossfade(): Boolean {
+        if (togetherManager.isGuestActiveOrJoining) return false
         if (!crossfadeEnabled || !crossfadeManualSkipEnabled) return false
         if (isCrossfading) return false
         if (::multiDeviceController.isInitialized && multiDeviceController.isCasting.value) return false
@@ -3954,6 +3971,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     }
 
     fun manualSeekToIndexWithCrossfade(targetIndex: Int): Boolean {
+        if (togetherManager.isGuestActiveOrJoining) return false
         if (!crossfadeEnabled || !crossfadeManualSkipEnabled) return false
         if (isCrossfading) return false
         if (::multiDeviceController.isInitialized && multiDeviceController.isCasting.value) return false
@@ -4281,6 +4299,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
 
         scheduleCrossfade()
         if (dataStore.get(AutoLoadMoreKey, true) &&
+            !togetherManager.isGuestActiveOrJoining &&
             player.mediaItemCount - player.currentMediaItemIndex <= 5 &&
             currentQueue.hasNextPage() &&
             !(dataStore.get(DisableLoadMoreWhenRepeatAllKey, false) && player.repeatMode == REPEAT_MODE_ALL)

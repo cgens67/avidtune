@@ -7,8 +7,10 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.TransferListener
+import kotlinx.coroutines.CancellationException
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import timber.log.Timber
+import java.io.IOException
 import java.io.InterruptedIOException
 
 /**
@@ -46,7 +48,7 @@ class ChunkedDataSource(
             try {
                 return upstream.open(dataSpec)
             } catch (e: Exception) {
-                if (e !is InterruptedIOException) {
+                if (!isInterruptionOrCancellation(e)) {
                     Timber.tag(TAG).w("Stream open failed for ${dataSpec.uri.host}: ${e.message}")
                     report(dataSpec, e)
                 }
@@ -75,7 +77,7 @@ class ChunkedDataSource(
         try {
             upstream.open(spec)
         } catch (e: Exception) {
-            if (e !is InterruptedIOException) {
+            if (!isInterruptionOrCancellation(e)) {
                 Timber.tag(TAG).w(
                     "Range $position-${position + length - 1} refused for ${spec.uri.getQueryParameter("c")}: ${e.message}"
                 )
@@ -86,6 +88,17 @@ class ChunkedDataSource(
         chunkRemaining = length
         chunkOpen = true
     }
+
+    private fun isInterruptionOrCancellation(error: Throwable): Boolean =
+        generateSequence<Throwable>(error) { it.cause }.any { cause ->
+            cause is InterruptedIOException ||
+                cause is CancellationException ||
+                (cause is IOException && cause.message?.let { msg ->
+                    msg.contains("Canceled", ignoreCase = true) ||
+                        msg.contains("Cancelled", ignoreCase = true) ||
+                        msg.contains("Interrupted", ignoreCase = true)
+                } == true)
+        }
 
     private fun report(spec: DataSpec, e: Exception) {
         if (e is HttpDataSource.InvalidResponseCodeException) {
