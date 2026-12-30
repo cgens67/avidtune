@@ -18,6 +18,7 @@ import androidx.activity.compose.BackHandler
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -1710,16 +1711,36 @@ fun GapIndicator(
             ((smoothPosition - gapStart).toFloat() / gapDuration.toFloat()).coerceIn(0f, 1f)
         }
     }
-    val isVisible by remember(gapStart, gapEnd) {
+    val exitLeadMs = minOf(1200L, gapDuration / 2L)
+    val isVisible by remember(gapStart, gapEnd, exitLeadMs) {
         derivedStateOf {
-            smoothPosition in gapStart..(gapEnd - 1000L)
+            smoothPosition in gapStart..(gapEnd - exitLeadMs)
         }
     }
 
+    val enterEasing = remember { CubicBezierEasing(0.22f, 1f, 0.36f, 1f) }
+    val exitEasing = remember { CubicBezierEasing(0.4f, 0f, 0.2f, 1f) }
+
     AnimatedVisibility(
         visible = isVisible,
-        enter = fadeIn(tween(600)) + expandVertically(tween(500)),
-        exit = fadeOut(tween(400)) + shrinkVertically(tween(400))
+        enter = expandVertically(
+            animationSpec = tween(durationMillis = 1000, easing = enterEasing),
+            expandFrom = Alignment.CenterVertically
+        ) + fadeIn(
+            animationSpec = tween(durationMillis = 1100, delayMillis = 120, easing = enterEasing)
+        ) + scaleIn(
+            animationSpec = tween(durationMillis = 1100, easing = enterEasing),
+            initialScale = 0.72f
+        ),
+        exit = fadeOut(
+            animationSpec = tween(durationMillis = 850, easing = exitEasing)
+        ) + scaleOut(
+            animationSpec = tween(durationMillis = 950, easing = exitEasing),
+            targetScale = 0.72f
+        ) + shrinkVertically(
+            animationSpec = tween(durationMillis = 1050, delayMillis = 120, easing = exitEasing),
+            shrinkTowards = Alignment.CenterVertically
+        )
     ) {
         Box(
             modifier = Modifier
