@@ -1966,7 +1966,7 @@ class MainActivity : ComponentActivity() {
                                                     }
                                                     .drawBackdrop(
                                                         backdrop = backdropState,
-                                                        shape = { androidx.compose.ui.graphics.RectangleShape },
+                                                        shape = { RoundedCornerShape(0.dp) },
                                                         effects = {
                                                             colorControls(saturation = 1.2f)
                                                             blur(10.dp.toPx())
