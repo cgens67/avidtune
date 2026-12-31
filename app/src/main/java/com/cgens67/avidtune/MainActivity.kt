@@ -1045,11 +1045,12 @@ class MainActivity : ComponentActivity() {
                     val shouldShowBottomNav = !isLandscape
                     val disableLiquidGlass by rememberPreference(DisableLiquidGlassKey, defaultValue = false)
                     val surfaceColorForBackdrop = MaterialTheme.colorScheme.surface
+                    val rawBackdropState = rememberLayerBackdrop {
+                        drawRect(surfaceColorForBackdrop)
+                        drawContent()
+                    }
                     val backdropState = if (!disableLiquidGlass && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        rememberLayerBackdrop {
-                            drawRect(surfaceColorForBackdrop)
-                            drawContent()
-                        }
+                        rawBackdropState
                     } else {
                         null
                     }
@@ -1164,59 +1165,33 @@ class MainActivity : ComponentActivity() {
                                                         )
                                                     }
                                             ) {
-                                                // Very transparent liquid glass layer + gradient scrim
-                                                val topBarHeight = AppBarHeight +
-                                                    with(LocalDensity.current) {
-                                                        windowsInsets.getTop(LocalDensity.current).toDp()
-                                                    }
-                                                val topBarGlassTint = if (pureBlack) {
-                                                    Color.Black.copy(alpha = 0.14f)
-                                                } else {
-                                                    surfaceColor.copy(alpha = 0.16f)
-                                                }
-                                                Box(
-                                                    modifier = Modifier
-                                                        .offset {
-                                                            val raw = searchBarScrollBehavior.state.heightOffset
-                                                            val clamped = raw.coerceAtLeast(-appBarHeightPx)
-                                                            IntOffset(x = 0, y = (clamped - raw).roundToInt())
+                                                // Gradient fallback only when liquid glass backdrop is disabled/unavailable
+                                                if (backdropState == null) {
+                                                    val topBarHeight = AppBarHeight +
+                                                        with(LocalDensity.current) {
+                                                            windowsInsets.getTop(LocalDensity.current).toDp()
                                                         }
-                                                        .fillMaxWidth()
-                                                        .height(topBarHeight)
-                                                        .let { mod ->
-                                                            if (backdropState != null) {
-                                                                mod.drawBackdrop(
-                                                                    backdrop = backdropState,
-                                                                    shape = { androidx.compose.ui.graphics.RectangleShape },
-                                                                    effects = {
-                                                                        colorControls(saturation = 1.2f)
-                                                                        blur(10.dp.toPx())
-                                                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                                                            lens(
-                                                                                refractionHeight = 10.dp.toPx(),
-                                                                                refractionAmount = 14.dp.toPx(),
-                                                                                depthEffect = false,
-                                                                                chromaticAberration = false,
-                                                                            )
-                                                                        }
-                                                                    },
-                                                                    onDrawSurface = { drawRect(topBarGlassTint) },
-                                                                )
-                                                            } else {
-                                                                mod
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .offset {
+                                                                val raw = searchBarScrollBehavior.state.heightOffset
+                                                                val clamped = raw.coerceAtLeast(-appBarHeightPx)
+                                                                IntOffset(x = 0, y = (clamped - raw).roundToInt())
                                                             }
-                                                        }
-                                                        .background(
-                                                            Brush.verticalGradient(
-                                                                colors = listOf(
-                                                                    surfaceColor.copy(alpha = if (backdropState != null) 0.58f else 0.92f),
-                                                                    surfaceColor.copy(alpha = if (backdropState != null) 0.36f else 0.78f),
-                                                                    surfaceColor.copy(alpha = if (backdropState != null) 0.16f else 0.50f),
-                                                                    Color.Transparent
+                                                            .fillMaxWidth()
+                                                            .height(topBarHeight)
+                                                            .background(
+                                                                Brush.verticalGradient(
+                                                                    colors = listOf(
+                                                                        surfaceColor.copy(alpha = 0.92f),
+                                                                        surfaceColor.copy(alpha = 0.78f),
+                                                                        surfaceColor.copy(alpha = 0.50f),
+                                                                        Color.Transparent
+                                                                    )
                                                                 )
                                                             )
-                                                        )
-                                                )
+                                                    )
+                                                }
 
                                                 val safeSelectedValue = when {
                                                     playerBackground == PlayerBackgroundStyle.BLUR &&
@@ -1883,86 +1858,139 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
 
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .let { mod -> if (backdropState != null) mod.layerBackdrop(backdropState) else mod }
-                                            .background(MaterialTheme.colorScheme.surface),
-                                    ) {
-                                        NavHost(
-                                            navController = navController,
-                                            startDestination = when (tabOpenedFromShortcut ?: defaultOpenTab) {
-                                                NavigationTab.HOME -> Screens.Home
-                                                NavigationTab.EXPLORE -> Screens.Explore
-                                                NavigationTab.LIBRARY -> Screens.Library
-                                            }.route,
-
-                                            enterTransition = {
-                                                if (initialState.destination.route in topLevelScreens && targetState.destination.route in topLevelScreens) {
-                                                    fadeIn(animationSpec = tween(300, easing = FastOutSlowInEasing))
-                                                } else {
-                                                    slideInHorizontally(
-                                                        initialOffsetX = { it },
-                                                        animationSpec = tween(350, easing = FastOutSlowInEasing)
-                                                    ) + fadeIn(animationSpec = tween(300, easing = LinearEasing))
-                                                }
-                                            },
-
-                                            exitTransition = {
-                                                if (initialState.destination.route in topLevelScreens && targetState.destination.route in topLevelScreens) {
-                                                    fadeOut(animationSpec = tween(300, easing = FastOutSlowInEasing))
-                                                } else {
-                                                    slideOutHorizontally(
-                                                        targetOffsetX = { -it / 4 },
-                                                        animationSpec = tween(350, easing = FastOutSlowInEasing)
-                                                    ) + fadeOut(animationSpec = tween(300, easing = LinearEasing))
-                                                }
-                                            },
-
-                                            popEnterTransition = {
-                                                if ((initialState.destination.route in topLevelScreens || initialState.destination.route?.startsWith("search/") == true) && targetState.destination.route in topLevelScreens) {
-                                                    fadeIn(animationSpec = tween(300, easing = FastOutSlowInEasing))
-                                                } else {
-                                                    slideInHorizontally(
-                                                        initialOffsetX = { -it / 4 },
-                                                        animationSpec = tween(350, easing = FastOutSlowInEasing)
-                                                    ) + fadeIn(animationSpec = tween(300, easing = LinearEasing))
-                                                }
-                                            },
-
-                                            popExitTransition = {
-                                                if ((initialState.destination.route in topLevelScreens || initialState.destination.route?.startsWith("search/") == true) && targetState.destination.route in topLevelScreens) {
-                                                    fadeOut(animationSpec = tween(300, easing = FastOutSlowInEasing))
-                                                } else {
-                                                    slideOutHorizontally(
-                                                        targetOffsetX = { it },
-                                                        animationSpec = tween(350, easing = FastOutSlowInEasing)
-                                                    ) + fadeOut(animationSpec = tween(200, easing = LinearEasing))
-                                                }
-                                            },
-
-                                            modifier = Modifier.nestedScroll(
-                                                if (navigationItems.fastAny { it.route == navBackStackEntry?.destination?.route } ||
-                                                    navBackStackEntry?.destination?.route?.startsWith("search/") == true
-                                                ) {
-                                                    searchBarScrollBehavior.nestedScrollConnection
-                                                } else {
-                                                    topAppBarScrollBehavior.nestedScrollConnection
-                                                }
-                                            )
+                                    Box(modifier = Modifier.fillMaxSize()) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .let { mod -> if (backdropState != null) mod.layerBackdrop(backdropState) else mod }
+                                                .background(MaterialTheme.colorScheme.surface),
                                         ) {
-                                            navigationBuilder(
-                                                navController,
-                                                topAppBarScrollBehavior,
-                                                latestVersionName
-                                            )
+                                            NavHost(
+                                                navController = navController,
+                                                startDestination = when (tabOpenedFromShortcut ?: defaultOpenTab) {
+                                                    NavigationTab.HOME -> Screens.Home
+                                                    NavigationTab.EXPLORE -> Screens.Explore
+                                                    NavigationTab.LIBRARY -> Screens.Library
+                                                }.route,
+
+                                                enterTransition = {
+                                                    if (initialState.destination.route in topLevelScreens && targetState.destination.route in topLevelScreens) {
+                                                        fadeIn(animationSpec = tween(300, easing = FastOutSlowInEasing))
+                                                    } else {
+                                                        slideInHorizontally(
+                                                            initialOffsetX = { it },
+                                                            animationSpec = tween(350, easing = FastOutSlowInEasing)
+                                                        ) + fadeIn(animationSpec = tween(300, easing = LinearEasing))
+                                                    }
+                                                },
+
+                                                exitTransition = {
+                                                    if (initialState.destination.route in topLevelScreens && targetState.destination.route in topLevelScreens) {
+                                                        fadeOut(animationSpec = tween(300, easing = FastOutSlowInEasing))
+                                                    } else {
+                                                        slideOutHorizontally(
+                                                            targetOffsetX = { -it / 4 },
+                                                            animationSpec = tween(350, easing = FastOutSlowInEasing)
+                                                        ) + fadeOut(animationSpec = tween(300, easing = LinearEasing))
+                                                    }
+                                                },
+
+                                                popEnterTransition = {
+                                                    if ((initialState.destination.route in topLevelScreens || initialState.destination.route?.startsWith("search/") == true) && targetState.destination.route in topLevelScreens) {
+                                                        fadeIn(animationSpec = tween(300, easing = FastOutSlowInEasing))
+                                                    } else {
+                                                        slideInHorizontally(
+                                                            initialOffsetX = { -it / 4 },
+                                                            animationSpec = tween(350, easing = FastOutSlowInEasing)
+                                                        ) + fadeIn(animationSpec = tween(300, easing = LinearEasing))
+                                                    }
+                                                },
+
+                                                popExitTransition = {
+                                                    if ((initialState.destination.route in topLevelScreens || initialState.destination.route?.startsWith("search/") == true) && targetState.destination.route in topLevelScreens) {
+                                                        fadeOut(animationSpec = tween(300, easing = FastOutSlowInEasing))
+                                                    } else {
+                                                        slideOutHorizontally(
+                                                            targetOffsetX = { it },
+                                                            animationSpec = tween(350, easing = FastOutSlowInEasing)
+                                                        ) + fadeOut(animationSpec = tween(200, easing = LinearEasing))
+                                                    }
+                                                },
+
+                                                modifier = Modifier.nestedScroll(
+                                                    if (navigationItems.fastAny { it.route == navBackStackEntry?.destination?.route } ||
+                                                        navBackStackEntry?.destination?.route?.startsWith("search/") == true
+                                                    ) {
+                                                        searchBarScrollBehavior.nestedScrollConnection
+                                                    } else {
+                                                        topAppBarScrollBehavior.nestedScrollConnection
+                                                    }
+                                                )
+                                            ) {
+                                                navigationBuilder(
+                                                    navController,
+                                                    topAppBarScrollBehavior,
+                                                    latestVersionName
+                                                )
+                                            }
+
+                                            if (showTogetherScreen) {
+                                                com.cgens67.avidtune.together.MusicTogetherScreen(
+                                                    navController = navController,
+                                                    scrollBehavior = topAppBarScrollBehavior,
+                                                    onBack = { showTogetherScreen = false }
+                                                )
+                                            }
                                         }
 
-                                        if (showTogetherScreen) {
-                                            com.cgens67.avidtune.together.MusicTogetherScreen(
-                                                navController = navController,
-                                                scrollBehavior = topAppBarScrollBehavior,
-                                                onBack = { showTogetherScreen = false }
+                                        if (shouldShowTopBar && backdropState != null && !backdropState.graphicsLayer.isReleased) {
+                                            val topBarSurfaceColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface
+                                            val topBarAppBarHeightPx = with(LocalDensity.current) { AppBarHeight.toPx() }
+                                            val topBarGlassHeight = AppBarHeight +
+                                                with(LocalDensity.current) {
+                                                    windowsInsets.getTop(LocalDensity.current).toDp()
+                                                }
+                                            val topBarGlassTint = if (pureBlack) {
+                                                Color.Black.copy(alpha = 0.14f)
+                                            } else {
+                                                topBarSurfaceColor.copy(alpha = 0.16f)
+                                            }
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.TopCenter)
+                                                    .fillMaxWidth()
+                                                    .height(topBarGlassHeight)
+                                                    .graphicsLayer {
+                                                        translationY = searchBarScrollBehavior.state.heightOffset
+                                                            .coerceAtLeast(-topBarAppBarHeightPx)
+                                                    }
+                                                    .drawBackdrop(
+                                                        backdrop = backdropState,
+                                                        shape = { androidx.compose.ui.graphics.RectangleShape },
+                                                        effects = {
+                                                            colorControls(saturation = 1.2f)
+                                                            blur(10.dp.toPx())
+                                                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                                                lens(
+                                                                    refractionHeight = 10.dp.toPx(),
+                                                                    refractionAmount = 14.dp.toPx(),
+                                                                    depthEffect = false,
+                                                                    chromaticAberration = false,
+                                                                )
+                                                            }
+                                                        },
+                                                        onDrawSurface = { drawRect(topBarGlassTint) },
+                                                    )
+                                                    .background(
+                                                        Brush.verticalGradient(
+                                                            colors = listOf(
+                                                                topBarSurfaceColor.copy(alpha = 0.58f),
+                                                                topBarSurfaceColor.copy(alpha = 0.36f),
+                                                                topBarSurfaceColor.copy(alpha = 0.16f),
+                                                                Color.Transparent
+                                                            )
+                                                        )
+                                                    )
                                             )
                                         }
                                     }
