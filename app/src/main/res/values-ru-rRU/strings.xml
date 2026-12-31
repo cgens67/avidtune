@@ -2317,4 +2317,78 @@
         <item quantity="many">%d songs left</item>
         <item quantity="other">%d songs left</item>
     </plurals>
+    <!-- Download Library / Ongoing Downloads Redesign -->
+    <string name="downloads">Downloads</string>
+    <string name="download_storage_used">%1$s used</string>
+    <string name="download_in_progress">In progress</string>
+    <string name="download_count">%1$d</string>
+    <string name="sort_downloads">Sort downloads</string>
+    <string name="sort_order_ascending">Ascending</string>
+    <string name="sort_order_descending">Descending</string>
+    <string name="search_downloads">Search downloads</string>
+    <string name="download_meta_separator"> • </string>
+    <string name="download_progress_percent">%1$d%%</string>
+    <string name="download_paused_state">Paused</string>
+    <string name="download_failed_state">Failed</string>
+    <string name="download_waiting_state">Waiting…</string>
+    <string name="download_paused_progress">Paused • %1$d%%</string>
+    <string name="download_progress_summary">%1$d%% • %2$s</string>
+    <string name="download_complete_state">Completed</string>
+    <string name="download_playing_next">Playing next</string>
+    <string name="download_added_to_queue">Added to queue</string>
+    <string name="no_matching_downloads">No matching downloads</string>
+    <string name="no_matching_downloads_body">Try clearing your search or changing the active filters.</string>
+    <string name="clear_filters">Clear filters</string>
+    <string name="no_downloads_in_progress">No downloads in progress</string>
+    <string name="no_downloads_in_progress_body">Active offline downloads and device audio exports will appear here.</string>
+    <string name="view_downloaded">View downloaded</string>
+    <string name="view_in_progress">View in progress</string>
+    <string name="no_downloads">No downloads yet</string>
+    <string name="no_downloads_body">Songs and albums you download for offline listening will appear here.</string>
+    <string name="select_download">Select</string>
+    <string name="show_download_tracks">Show tracks</string>
+    <string name="hide_download_tracks">Hide tracks</string>
+    <string name="resume_download">Resume download</string>
+    <string name="pause_download">Pause download</string>
+    <string name="cancel_download">Cancel download</string>
+    <string name="cancel_downloads_title">Cancel downloads?</string>
+    <string name="cancel_downloads_action">Cancel</string>
+    <string name="cancel_all_downloads_confirm">Cancel all active offline downloads and device exports? Unfinished progress will be lost.</string>
+    <string name="cancel_download_section_confirm">Cancel all items in this section? Unfinished progress will be lost.</string>
+    <string name="remove_download_section_confirm">Remove all downloaded items in this section from offline storage?</string>
+    <string name="remove_download_confirm">Remove this download from offline storage?</string>
+    <string name="remove_all_downloads">Remove all</string>
+    <string name="retry_failed_downloads">Retry failed</string>
+    <string name="offline_tab_label">Offline</string>
+    <string name="exports_filter_label">Exports</string>
+    <plurals name="n_downloads_active">
+        <item quantity="one">%d active download</item>
+        <item quantity="few">%d active downloads</item>
+        <item quantity="many">%d active downloads</item>
+        <item quantity="other">%d active downloads</item>
+    </plurals>
+    <plurals name="n_downloads_failed">
+        <item quantity="one">%d failed</item>
+        <item quantity="few">%d failed</item>
+        <item quantity="many">%d failed</item>
+        <item quantity="other">%d failed</item>
+    </plurals>
+    <plurals name="n_songs_offline">
+        <item quantity="one">%d song offline</item>
+        <item quantity="few">%d songs offline</item>
+        <item quantity="many">%d songs offline</item>
+        <item quantity="other">%d songs offline</item>
+    </plurals>
+    <plurals name="cancel_downloads_selection_confirm">
+        <item quantity="one">Cancel %d selected item? Unfinished progress will be lost.</item>
+        <item quantity="few">Cancel %d selected items? Unfinished progress will be lost.</item>
+        <item quantity="many">Cancel %d selected items? Unfinished progress will be lost.</item>
+        <item quantity="other">Cancel %d selected items? Unfinished progress will be lost.</item>
+    </plurals>
+    <plurals name="remove_downloads_selection_confirm">
+        <item quantity="one">Remove %d selected download from offline storage?</item>
+        <item quantity="few">Remove %d selected downloads from offline storage?</item>
+        <item quantity="many">Remove %d selected downloads from offline storage?</item>
+        <item quantity="other">Remove %d selected downloads from offline storage?</item>
+    </plurals>
 </resources>
