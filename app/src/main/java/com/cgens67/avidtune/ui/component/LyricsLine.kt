@@ -10,6 +10,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -140,38 +143,8 @@ fun LyricsLine(
         label = "alpha"
     )
 
-    val itemModifier = modifier
-        .fillMaxWidth()
-        .then(
-            if (isSelectionModeActive) Modifier.clip(RoundedCornerShape(8.dp)) else Modifier
-        )
-        .combinedClickable(
-            enabled = true,
-            onClick = onClick,
-            onLongClick = onLongClick
-        )
-        .background(
-            if (isSelected && isSelectionModeActive)
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
-            else Color.Transparent
-        )
-        .graphicsLayer {
-            this.alpha = animatedAlpha
-            this.scaleX = animatedScale
-            this.scaleY = animatedScale
-            this.clip = false
-        }
-        .then(
-            if (blurRadius > 0.01f) {
-                Modifier.blur(
-                    radius = blurRadius.dp,
-                    edgeTreatment = BlurredEdgeTreatment.Unbounded,
-                )
-            } else {
-                Modifier
-            }
-        )
-        .padding(horizontal = 24.dp, vertical = lineSpacing.dp)
+    val interactionSource = remember { MutableInteractionSource() }
+    val lineRippleShape = remember { RoundedCornerShape(16.dp) }
 
     val agentAlignment = when {
         entry.agent == "v1" -> Alignment.Start
@@ -197,10 +170,54 @@ fun LyricsLine(
         }
     }
 
-    Column(
-        modifier = itemModifier,
-        horizontalAlignment = agentAlignment
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = true,
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
     ) {
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .clip(lineRippleShape)
+                .background(
+                    if (isSelected && isSelectionModeActive)
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
+                    else Color.Transparent
+                )
+                .indication(
+                    interactionSource = interactionSource,
+                    indication = ripple(color = textColor.copy(alpha = 1f))
+                )
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer {
+                    this.alpha = animatedAlpha
+                    this.scaleX = animatedScale
+                    this.scaleY = animatedScale
+                    this.clip = false
+                }
+                .then(
+                    if (blurRadius > 0.01f) {
+                        Modifier.blur(
+                            radius = blurRadius.dp,
+                            edgeTreatment = BlurredEdgeTreatment.Unbounded,
+                        )
+                    } else {
+                        Modifier
+                    }
+                )
+                .padding(horizontal = 24.dp, vertical = lineSpacing.dp),
+            horizontalAlignment = agentAlignment
+        ) {
         val inactiveAlpha = if (entry.isBackground) 0.08f else 0.2f
         val activeAlpha = 1f
         val focusedAlpha = if (entry.isBackground) 0.5f else 0.3f
@@ -371,6 +388,7 @@ fun LyricsLine(
                 color = lineColor.copy(alpha = lineAlpha * 0.8f),
                 modifier = Modifier.fillMaxWidth()
             )
+        }
         }
     }
 }

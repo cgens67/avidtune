@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,6 +32,10 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import com.cgens67.avidtune.ui.component.SafeSwipeToDismissBox
@@ -46,6 +51,8 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -53,7 +60,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -61,6 +70,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder
@@ -86,8 +96,10 @@ import com.cgens67.avidtune.ui.menu.ShowMediaInfo
 import com.cgens67.avidtune.utils.makeTimeString
 import com.cgens67.avidtune.utils.rememberEnumPreference
 import com.cgens67.avidtune.utils.rememberPreference
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import kotlin.math.roundToInt
@@ -116,8 +128,39 @@ fun QueueV2(
     val togetherSessionState by playerConnection.service.togetherSessionState.collectAsState()
     val isGuest = (togetherSessionState as? TogetherSessionState.Joined)?.role is TogetherRole.Guest
 
+    val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
+    var dismissJob: Job? by remember { mutableStateOf(null) }
+    val (enableHapticFeedback) = rememberPreference(booleanPreferencesKey("enable_haptic_feedback"), true)
+
     var locked by rememberPreference(QueueEditLockKey, true)
     val isQueueEffectivelyLocked = locked || isGuest
+
+    val onRemoveWithUndo: (Timeline.Window) -> Unit = { removedWindow ->
+        val removeIdx = removedWindow.firstPeriodIndex
+        if (removeIdx in 0 until playerConnection.player.mediaItemCount) {
+            playerConnection.player.removeMediaItem(removeIdx)
+            dismissJob?.cancel()
+            dismissJob = coroutineScope.launch {
+                val msg = context.getString(
+                    R.string.removed_song_from_playlist,
+                    removedWindow.mediaItem.metadata?.title ?: ""
+                )
+                val res = snackbarHostState.showSnackbar(
+                    message = msg,
+                    actionLabel = context.getString(R.string.undo),
+                    duration = SnackbarDuration.Short
+                )
+                if (res == SnackbarResult.ActionPerformed) {
+                    playerConnection.player.addMediaItem(removedWindow.mediaItem)
+                    val lastIdx = (playerConnection.player.mediaItemCount - 1).coerceAtLeast(0)
+                    val targetIdx = removeIdx.coerceIn(0, lastIdx)
+                    playerConnection.player.moveMediaItem(lastIdx, targetIdx)
+                }
+            }
+        }
+    }
 
     val sleepTimer = playerConnection.service.sleepTimer
     var showSleepTimerDialog by remember { mutableStateOf(false) }
@@ -243,10 +286,13 @@ fun QueueV2(
     }
 
     CompositionLocalProvider(LocalContentColor provides adaptivePrimary) {
-        Column(
+        Box(
             modifier = modifier
                 .fillMaxSize()
                 .background(Color.Transparent)
+        ) {
+        Column(
+            modifier = Modifier.fillMaxSize()
         ) {
             // Control Pills
             Row(
@@ -410,31 +456,38 @@ fun QueueV2(
                     items = mutableQueueWindows,
                     key = { _, item -> item.uid.hashCode() }
                 ) { _, window ->
+                    val metadata = window.mediaItem.metadata ?: return@itemsIndexed
                     ReorderableItem(
                         state = reorderableState,
                         key = window.uid.hashCode()
-                    ) {
+                    ) { isDragging ->
+                        val currentItem by rememberUpdatedState(window)
                         val isActive = window.uid == currentPlayingUid
 
                         val dismissBoxState = rememberSafeSwipeToDismissBoxState(
-                            positionalThreshold = { totalDistance -> totalDistance }
+                            positionalThreshold = { totalDistance -> totalDistance * 0.42f }
                         )
                         var processedDismiss by remember { mutableStateOf(false) }
 
                         LaunchedEffect(dismissBoxState.currentValue) {
                             val dv = dismissBoxState.currentValue
-                            if (!processedDismiss && (dv == SwipeToDismissBoxValue.StartToEnd || dv == SwipeToDismissBoxValue.EndToStart)) {
+                            if (!processedDismiss && dv == SwipeToDismissBoxValue.EndToStart) {
                                 processedDismiss = true
-                                playerConnection.player.removeMediaItem(window.firstPeriodIndex)
+                                onRemoveWithUndo(currentItem)
                             }
                             if (dv == SwipeToDismissBoxValue.Settled) {
                                 processedDismiss = false
                             }
                         }
 
+                        val swipeRowAlpha by animateFloatAsState(
+                            targetValue = if (dismissBoxState.targetValue != SwipeToDismissBoxValue.Settled) 0.82f else 1f,
+                            label = "queueV2SwipeRowAlpha"
+                        )
+
                         val content: @Composable () -> Unit = {
                             MediaMetadataListItem(
-                                mediaMetadata = window.mediaItem.metadata!!,
+                                mediaMetadata = metadata,
                                 isSelected = false,
                                 isActive = isActive,
                                 isPlaying = isPlaying && isActive,
@@ -444,7 +497,7 @@ fun QueueV2(
                                             onClick = {
                                                 menuState.show {
                                                     PlayerMenu(
-                                                        mediaMetadata = window.mediaItem.metadata!!,
+                                                        mediaMetadata = metadata,
                                                         navController = navController,
                                                         playerBottomSheetState = playerBottomSheetState,
                                                         isQueueTrigger = true,
@@ -483,53 +536,44 @@ fun QueueV2(
                                 },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .graphicsLayer { alpha = swipeRowAlpha }
+                                    .clip(RoundedCornerShape(14.dp))
                                     .clickable(enabled = !isGuest) {
                                         playerConnection.seekToQueueItem(window.firstPeriodIndex)
                                     }
                             )
                         }
 
-                        if (isQueueEffectivelyLocked) {
-                            content()
-                        } else {
-                            SafeSwipeToDismissBox(
-                                state = dismissBoxState,
-                                backgroundContent = {
-                                    val color by animateColorAsState(
-                                        targetValue = when (dismissBoxState.targetValue) {
-                                            SwipeToDismissBoxValue.Settled -> Color.Transparent
-                                            else -> MaterialTheme.colorScheme.error
-                                        }, label = "dismissColor"
-                                    )
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .padding(vertical = 4.dp, horizontal = 16.dp)
-                                            .background(color, RoundedCornerShape(8.dp)),
-                                        contentAlignment = Alignment.CenterEnd
-                                    ) {
-                                        val iconAlpha by animateFloatAsState(
-                                            targetValue = if (dismissBoxState.targetValue != SwipeToDismissBoxValue.Settled) 1f else 0f,
-                                            label = "iconAlpha"
-                                        )
-                                        Icon(
-                                            painter = painterResource(R.drawable.delete),
-                                            contentDescription = stringResource(R.string.delete),
-                                            modifier = Modifier
-                                                .padding(end = 16.dp)
-                                                .alpha(iconAlpha),
-                                            tint = MaterialTheme.colorScheme.onError
-                                        )
-                                    }
-                                },
-                                content = { content() },
-                                enableDismissFromStartToEnd = false
-                            )
-                        }
+                        SafeSwipeToDismissBox(
+                            state = dismissBoxState,
+                            enableDismissFromStartToEnd = false,
+                            gesturesEnabled = !isQueueEffectivelyLocked && !isDragging,
+                            backgroundContent = {
+                                QueueSwipeRemoveBackground(
+                                    dismissBoxState = dismissBoxState,
+                                    thresholdFraction = 0.42f,
+                                    enableHapticFeedback = enableHapticFeedback,
+                                    isCustomBackground = !useMaterialSurfaceColors,
+                                )
+                            },
+                            content = { content() }
+                        )
                     }
                 }
             }
+        }
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(
+                    start = 16.dp,
+                    end = 16.dp,
+                    bottom = if (isLandscape || useThemeColors) 16.dp else 108.dp
+                )
+        )
         }
     }
 

@@ -415,7 +415,7 @@ fun Queue(
                             val currentItem by rememberUpdatedState(window)
                             val isActive = window.uid == currentPlayingUid
                             val dismissBoxState = rememberSafeSwipeToDismissBoxState(
-                                positionalThreshold = { totalDistance -> totalDistance * 0.5f }
+                                positionalThreshold = { totalDistance -> totalDistance * 0.42f }
                             )
                             var processedDismiss by remember { mutableStateOf(false) }
 
@@ -450,11 +450,18 @@ fun Queue(
                                 label = "queueV1DragBg"
                             )
 
+                            val swipeRowAlpha by animateFloatAsState(
+                                targetValue = if (dismissBoxState.targetValue != SwipeToDismissBoxValue.Settled) 0.82f else 1f,
+                                animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                                label = "queueV1SwipeRowAlpha"
+                            )
+
                             val content: @Composable () -> Unit = {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .graphicsLayer {
+                                            alpha = swipeRowAlpha
                                             scaleX = dragScale
                                             scaleY = dragScale
                                             shadowElevation = dragElevation.toPx()
@@ -557,42 +564,12 @@ fun Queue(
                                 state = dismissBoxState,
                                 gesturesEnabled = !locked && !selection && !isDragging,
                                 backgroundContent = {
-                                    val bgColor by animateColorAsState(
-                                        targetValue = if (dismissBoxState.targetValue == SwipeToDismissBoxValue.Settled) {
-                                            Color.Transparent
-                                        } else {
-                                            MaterialTheme.colorScheme.error
-                                        },
-                                        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-                                        label = "queueV1DismissBg"
+                                    QueueSwipeRemoveBackground(
+                                        dismissBoxState = dismissBoxState,
+                                        thresholdFraction = 0.42f,
+                                        enableHapticFeedback = enableHapticFeedback,
+                                        isCustomBackground = isCustomBackground,
                                     )
-                                    val iconAlpha by animateFloatAsState(
-                                        targetValue = if (dismissBoxState.targetValue != SwipeToDismissBoxValue.Settled) 1f else 0f,
-                                        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-                                        label = "queueV1DismissIconAlpha"
-                                    )
-                                    val alignment = when (dismissBoxState.dismissDirection) {
-                                        SwipeToDismissBoxValue.StartToEnd -> Alignment.CenterStart
-                                        else -> Alignment.CenterEnd
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .background(bgColor),
-                                        contentAlignment = alignment
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.delete),
-                                            contentDescription = stringResource(R.string.delete),
-                                            tint = MaterialTheme.colorScheme.onError,
-                                            modifier = Modifier
-                                                .padding(horizontal = 20.dp)
-                                                .alpha(iconAlpha)
-                                                .size(22.dp)
-                                        )
-                                    }
                                 }
                             ) {
                                 content()
