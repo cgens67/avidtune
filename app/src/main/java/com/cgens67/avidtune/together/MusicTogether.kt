@@ -105,6 +105,7 @@ import com.cgens67.innertube.models.SongItem
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.timeout
 import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.plugins.websocket.webSocket
@@ -713,7 +714,12 @@ class TogetherManager(
                     cleanUrl.startsWith("http://") || cleanUrl.startsWith("https://") -> cleanUrl
                     else -> "https://$cleanUrl"
                 }
-                val res = httpClient.get("$httpUrl/pin/$pin")
+                val res = httpClient.get("$httpUrl/pin/${pin.filter(Char::isDigit)}") {
+                    timeout {
+                        requestTimeoutMillis = 12_000L
+                        socketTimeoutMillis = 12_000L
+                    }
+                }
                 if (res.status.isSuccess()) {
                     val jsonStr = res.bodyAsText()
                     val obj = JSONObject(jsonStr)
@@ -915,18 +921,22 @@ class TogetherManager(
 
     private fun broadcastRoomState() {
         val currentState = sessionState.value
-        if (currentState is TogetherSessionState.Hosting) {
+        if (currentState is TogetherSessionState.Hosting && isHost && !intentionalLeave) {
+            if (isHostOnline && hostRelaySession == null) return
             lastBroadcastElapsedMs = SystemClock.elapsedRealtime()
             scope.launch(Dispatchers.Main) {
                 try {
-                    val roomState = getCurrentRoomState(currentState.sessionId)
-                    sessionState.value = currentState.copy(settings = roomSettings, roomState = roomState)
+                    if (!isHost || intentionalLeave) return@launch
+                    val latestState = sessionState.value as? TogetherSessionState.Hosting ?: return@launch
+                    if (isHostOnline && hostRelaySession == null && latestState.roomState == null) return@launch
+                    val roomState = getCurrentRoomState(latestState.sessionId)
+                    sessionState.value = latestState.copy(settings = roomSettings, roomState = roomState)
 
                     withContext(Dispatchers.IO) {
                         if (isHostOnline && hostRelaySession != null) {
                             val wrap = encodeBoundedRoomStateWrap(roomState)
                             sendHostRelayWrap(wrap)
-                        } else {
+                        } else if (!isHostOnline) {
                             val rawStateMsg = TogetherJson.json.encodeToString(TogetherMessage.serializer(), RoomStateMessage(roomState))
                             hostChannels.values.forEach { channel ->
                                 try { channel.send(rawStateMsg) } catch (e: Exception) {}
@@ -968,22 +978,34 @@ class TogetherManager(
     private fun startHostLatencyLoop() {
         latencyProbeJob?.cancel()
         latencyProbeJob = scope.launch(Dispatchers.IO) {
-            delay(400)
+            delay(1_000)
+            var nextOnlineProbeAtMs = 0L
             while (isActive && isHost && !intentionalLeave) {
                 val hostEntry = hostParticipants.entries.firstOrNull { it.value.isHost }
+                val now = SystemClock.elapsedRealtime()
                 if (isHostOnline) {
-                    val relayUrl = currentJoinInfo?.serverUrl?.takeIf { it.isNotBlank() } ?: DEFAULT_RELAY_SERVER
-                    val httpBase = normalizeRelayHttpBase(relayUrl)
-                    val t0 = SystemClock.elapsedRealtime()
-                    val reached = runCatching {
-                        httpClient.get(httpBase)
-                        true
-                    }.getOrDefault(false)
-                    if (reached && isHost) {
-                        val rtt = (SystemClock.elapsedRealtime() - t0).toInt().coerceIn(1, 9999)
-                        selfLatencyMs.value = rtt
-                        if (hostEntry != null) {
-                            updateParticipantLatencyAsHost(hostEntry.key, rtt)
+                    if (now >= nextOnlineProbeAtMs) {
+                        val relayUrl = currentJoinInfo?.serverUrl?.takeIf { it.isNotBlank() } ?: DEFAULT_RELAY_SERVER
+                        val httpBase = normalizeRelayHttpBase(relayUrl)
+                        val t0 = SystemClock.elapsedRealtime()
+                        val res = runCatching {
+                            httpClient.get("$httpBase/health") {
+                                timeout {
+                                    requestTimeoutMillis = 10_000L
+                                    socketTimeoutMillis = 10_000L
+                                }
+                            }
+                        }.getOrNull()
+                        if (res != null && res.status.isSuccess() && isHost) {
+                            val rtt = (SystemClock.elapsedRealtime() - t0).toInt().coerceIn(1, 9999)
+                            selfLatencyMs.value = rtt
+                            if (hostEntry != null) {
+                                updateParticipantLatencyAsHost(hostEntry.key, rtt)
+                            }
+                            nextOnlineProbeAtMs = SystemClock.elapsedRealtime() + 15_000L
+                        } else {
+                            // Back off longer if Render/proxy is rate-limiting (429) or waking up
+                            nextOnlineProbeAtMs = SystemClock.elapsedRealtime() + 30_000L
                         }
                     }
                 } else {
@@ -1374,32 +1396,44 @@ class TogetherManager(
         hostWsUrl: String,
         initialMaxAttempts: Int = 5
     ) {
-        val backoffMs = longArrayOf(1500L, 3000L, 5000L, 8000L, 12000L)
+        val backoffMs = longArrayOf(2000L, 4000L, 6000L, 10000L, 15000L)
+        val rateLimitBackoffMs = longArrayOf(4000L, 7000L, 12000L, 18000L, 25000L)
         var attempt = 0
+        var wasConnectedAtLeastOnce = false
         var fatalErrorDetail: String? = null
         while (!intentionalLeave && isHost && attempt <= initialMaxAttempts) {
             var lastCloseReason: CloseReason? = null
             var activeWs: DefaultClientWebSocketSession? = null
+            var hitRateLimit = false
             try {
                 if (attempt > 0) {
                     withContext(Dispatchers.Main) {
-                        sessionState.value = TogetherSessionState.Reconnecting(
-                            attempt = attempt,
-                            maxAttempts = initialMaxAttempts,
-                            isHost = true,
-                            joinLink = link
-                        )
-                    }
-                } else {
-                    withContext(Dispatchers.Main) {
-                        val rs = getCurrentRoomState(sId)
-                        sessionState.value = TogetherSessionState.Hosting(sId, link, currentPin, null, 0, roomSettings, rs, isOnline = true)
+                        sessionState.value = if (wasConnectedAtLeastOnce) {
+                            TogetherSessionState.Reconnecting(
+                                attempt = attempt,
+                                maxAttempts = initialMaxAttempts,
+                                isHost = true,
+                                joinLink = link
+                            )
+                        } else {
+                            TogetherSessionState.Hosting(
+                                sessionId = sId,
+                                joinLink = link,
+                                pin = currentPin,
+                                localAddressHint = null,
+                                port = 0,
+                                settings = roomSettings,
+                                roomState = null,
+                                isOnline = true
+                            )
+                        }
                     }
                 }
 
                 httpClient.webSocket(hostWsUrl) {
                     activeWs = this
                     hostRelaySession = this
+                    wasConnectedAtLeastOnce = true
                     attempt = 0
                     fatalErrorDetail = null
                     lastCloseReason = null
@@ -1493,8 +1527,19 @@ class TogetherManager(
             } catch (ce: CancellationException) {
                 throw ce
             } catch (e: Exception) {
-                fatalErrorDetail = e.message?.takeIf { it.isNotBlank() } ?: e::class.simpleName
-                val isTransientDisconnect = e is EOFException || e is SocketException || e is SocketTimeoutException
+                val rawMsg = e.message?.takeIf { it.isNotBlank() } ?: e::class.simpleName.orEmpty()
+                hitRateLimit = rawMsg.contains("429") || rawMsg.contains("Too Many Requests", ignoreCase = true)
+                fatalErrorDetail = if (hitRateLimit) {
+                    "Relay server rate-limited (HTTP 429)"
+                } else {
+                    rawMsg
+                }
+                val isTransientDisconnect = hitRateLimit ||
+                    rawMsg.contains("502") ||
+                    rawMsg.contains("503") ||
+                    e is EOFException ||
+                    e is SocketException ||
+                    e is SocketTimeoutException
                 if (isTransientDisconnect && attempt < initialMaxAttempts && !intentionalLeave && isHost) {
                     Timber.tag("TogetherManager").d(e, "Host relay socket transient error on attempt $attempt; reconnecting")
                 } else {
@@ -1525,7 +1570,8 @@ class TogetherManager(
             }
             attempt++
             if (attempt <= initialMaxAttempts) {
-                delay(backoffMs[(attempt - 1).coerceIn(0, backoffMs.lastIndex)])
+                val table = if (hitRateLimit) rateLimitBackoffMs else backoffMs
+                delay(table[(attempt - 1).coerceIn(0, table.lastIndex)])
             }
         }
 
@@ -4031,7 +4077,9 @@ private fun StatusCard(
                         Text(
                             text = when (state) {
                                 TogetherSessionState.Idle -> stringResource(R.string.together_idle)
-                                is TogetherSessionState.Hosting -> stringResource(R.string.together_hosting)
+                                is TogetherSessionState.Hosting -> stringResource(
+                                    if (state.isOnline && state.roomState == null) R.string.loading else R.string.together_hosting
+                                )
                                 is TogetherSessionState.Joining -> stringResource(R.string.together_joining)
                                 is TogetherSessionState.Reconnecting -> stringResource(R.string.together_reconnecting_attempt, state.attempt, state.maxAttempts)
                                 is TogetherSessionState.Joined -> if (isWaitingApproval) stringResource(R.string.together_waiting_approval) else stringResource(R.string.together_connected)
@@ -4073,17 +4121,38 @@ private fun StatusCard(
                 }
                 when (state) {
                     is TogetherSessionState.Hosting -> {
-                        SessionLinkCard(
-                            link = state.joinLink,
-                            pin = state.pin,
-                            hostName = hostName,
-                            relayServerUrl = relayServerUrl,
-                            localAddressHint = state.localAddressHint,
-                            port = state.port,
-                            isOnline = state.isOnline,
-                            onCopyText = onCopyText,
-                            onShare = onShareLink
-                        )
+                        if (state.isOnline && state.roomState == null) {
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                                    Text(
+                                        text = stringResource(R.string.loading),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        } else {
+                            SessionLinkCard(
+                                link = state.joinLink,
+                                pin = state.pin,
+                                hostName = hostName,
+                                relayServerUrl = relayServerUrl,
+                                localAddressHint = state.localAddressHint,
+                                port = state.port,
+                                isOnline = state.isOnline,
+                                onCopyText = onCopyText,
+                                onShare = onShareLink
+                            )
+                        }
                     }
                     is TogetherSessionState.Reconnecting -> {
                         Surface(
