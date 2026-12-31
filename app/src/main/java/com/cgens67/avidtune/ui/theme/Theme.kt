@@ -128,7 +128,7 @@ private fun interTypography(default: Typography): Typography = Typography(
 )
 private fun googleSansFlexFontFamily(
     opticalSize: Float,
-    roundness: Float,
+    roundness: Float = 0f,
 ): FontFamily = FontFamily(
     listOf(
         FontWeight.W300,
@@ -153,94 +153,79 @@ private fun googleSansFlexFontFamily(
 
 val googleSansFontFamily = googleSansFlexFontFamily(
     opticalSize = 18f,
-    roundness = 100f,
+    roundness = 0f,
 )
 
 private val googleSansFlexDisplayFamily = googleSansFlexFontFamily(
     opticalSize = 36f,
-    roundness = 100f,
+    roundness = 0f,
 )
 
 private val googleSansFlexBodyFamily = googleSansFlexFontFamily(
     opticalSize = 14f,
-    roundness = 80f,
+    roundness = 0f,
 )
 
 private fun googleSansFlexTypography(default: Typography): Typography = Typography(
     displayLarge = default.displayLarge.copy(
         fontFamily = googleSansFlexDisplayFamily,
-        fontWeight = FontWeight.W700,
-        letterSpacing = (-0.4).sp,
+        fontWeight = FontWeight.W400,
     ),
     displayMedium = default.displayMedium.copy(
         fontFamily = googleSansFlexDisplayFamily,
-        fontWeight = FontWeight.W700,
-        letterSpacing = (-0.4).sp,
+        fontWeight = FontWeight.W400,
     ),
     displaySmall = default.displaySmall.copy(
         fontFamily = googleSansFlexDisplayFamily,
-        fontWeight = FontWeight.W700,
-        letterSpacing = (-0.4).sp,
+        fontWeight = FontWeight.W400,
     ),
     headlineLarge = default.headlineLarge.copy(
         fontFamily = googleSansFlexDisplayFamily,
-        fontWeight = FontWeight.W700,
-        letterSpacing = (-0.4).sp,
+        fontWeight = FontWeight.W400,
     ),
     headlineMedium = default.headlineMedium.copy(
         fontFamily = googleSansFlexDisplayFamily,
-        fontWeight = FontWeight.W700,
-        letterSpacing = (-0.4).sp,
+        fontWeight = FontWeight.W400,
     ),
     headlineSmall = default.headlineSmall.copy(
-        fontFamily = googleSansFlexDisplayFamily,
-        fontWeight = FontWeight.W600,
-        letterSpacing = (-0.3).sp,
+        fontFamily = googleSansFontFamily,
+        fontWeight = FontWeight.W400,
     ),
     titleLarge = default.titleLarge.copy(
-        fontFamily = googleSansFlexDisplayFamily,
-        fontWeight = FontWeight.W700,
-        letterSpacing = (-0.3).sp,
+        fontFamily = googleSansFontFamily,
+        fontWeight = FontWeight.W400,
     ),
     titleMedium = default.titleMedium.copy(
-        fontFamily = googleSansFontFamily,
-        fontWeight = FontWeight.W600,
-        letterSpacing = (-0.2).sp,
+        fontFamily = googleSansFlexBodyFamily,
+        fontWeight = FontWeight.W500,
     ),
     titleSmall = default.titleSmall.copy(
         fontFamily = googleSansFlexBodyFamily,
-        fontWeight = FontWeight.W600,
-        letterSpacing = 0.sp,
+        fontWeight = FontWeight.W500,
     ),
     bodyLarge = default.bodyLarge.copy(
         fontFamily = googleSansFlexBodyFamily,
         fontWeight = FontWeight.W400,
-        letterSpacing = 0.sp,
     ),
     bodyMedium = default.bodyMedium.copy(
         fontFamily = googleSansFlexBodyFamily,
         fontWeight = FontWeight.W400,
-        letterSpacing = 0.sp,
     ),
     bodySmall = default.bodySmall.copy(
         fontFamily = googleSansFlexBodyFamily,
         fontWeight = FontWeight.W400,
-        letterSpacing = 0.sp,
     ),
     labelLarge = default.labelLarge.copy(
         fontFamily = googleSansFlexBodyFamily,
-        fontWeight = FontWeight.W600,
-        letterSpacing = 0.sp,
+        fontWeight = FontWeight.W500,
     ),
     labelMedium = default.labelMedium.copy(
         fontFamily = googleSansFlexBodyFamily,
         fontWeight = FontWeight.W500,
-        letterSpacing = 0.sp,
     ),
     labelSmall = default.labelSmall.copy(
         fontFamily = googleSansFlexBodyFamily,
         fontWeight = FontWeight.W500,
-        letterSpacing = 0.sp,
     ),
 )
 

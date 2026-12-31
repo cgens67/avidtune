@@ -251,7 +251,6 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.colorControls
-import com.kyant.backdrop.effects.lens
 import com.cgens67.avidtune.ui.component.shimmer.ShimmerTheme
 import com.cgens67.avidtune.ui.menu.YouTubeSongMenu
 import com.cgens67.avidtune.ui.player.BottomSheetPlayer
@@ -1946,10 +1945,11 @@ class MainActivity : ComponentActivity() {
                                         if (shouldShowTopBar && backdropState != null && !backdropState.graphicsLayer.isReleased) {
                                             val topBarSurfaceColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface
                                             val topBarAppBarHeightPx = with(LocalDensity.current) { AppBarHeight.toPx() }
-                                            val topBarGlassHeight = AppBarHeight +
-                                                with(LocalDensity.current) {
-                                                    windowsInsets.getTop(LocalDensity.current).toDp()
-                                                }
+                                            val statusBarTopDp = with(LocalDensity.current) {
+                                                windowsInsets.getTop(LocalDensity.current).toDp()
+                                            }
+                                            val fadeTailDp = 24.dp
+                                            val topBarGlassHeight = statusBarTopDp + AppBarHeight + fadeTailDp
                                             val topBarGlassTint = if (pureBlack) {
                                                 Color.Black.copy(alpha = 0.14f)
                                             } else {
@@ -1961,37 +1961,59 @@ class MainActivity : ComponentActivity() {
                                                     .fillMaxWidth()
                                                     .height(topBarGlassHeight)
                                                     .graphicsLayer {
-                                                        translationY = searchBarScrollBehavior.state.heightOffset
-                                                            .coerceAtLeast(-topBarAppBarHeightPx)
+                                                        compositingStrategy = CompositingStrategy.Offscreen
                                                     }
-                                                    .drawBackdrop(
-                                                        backdrop = backdropState,
-                                                        shape = { RoundedCornerShape(0.dp) },
-                                                        effects = {
-                                                            colorControls(saturation = 1.2f)
-                                                            blur(10.dp.toPx())
-                                                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                                                lens(
-                                                                    refractionHeight = 10.dp.toPx(),
-                                                                    refractionAmount = 14.dp.toPx(),
-                                                                    depthEffect = false,
-                                                                    chromaticAberration = false,
+                                                    .drawWithContent {
+                                                        drawContent()
+                                                        val statusBarTopPx = statusBarTopDp.toPx()
+                                                        val fadeTailPx = fadeTailDp.toPx()
+                                                        val scrollOffset = searchBarScrollBehavior.state.heightOffset
+                                                            .coerceIn(-topBarAppBarHeightPx, 0f)
+                                                        val visibleBottomY = (statusBarTopPx + topBarAppBarHeightPx + scrollOffset + fadeTailPx)
+                                                            .coerceIn(statusBarTopPx + fadeTailPx, size.height)
+                                                        val fadeStartFraction = ((statusBarTopPx + (topBarAppBarHeightPx + scrollOffset) * 0.40f) / visibleBottomY)
+                                                            .coerceIn(0.15f, 0.72f)
+                                                        val midFraction1 = fadeStartFraction + (1f - fadeStartFraction) * 0.40f
+                                                        val midFraction2 = fadeStartFraction + (1f - fadeStartFraction) * 0.74f
+
+                                                        drawRect(
+                                                            brush = Brush.verticalGradient(
+                                                                0.0f to Color.Black,
+                                                                fadeStartFraction to Color.Black,
+                                                                midFraction1 to Color.Black.copy(alpha = 0.60f),
+                                                                midFraction2 to Color.Black.copy(alpha = 0.20f),
+                                                                1.0f to Color.Transparent,
+                                                                startY = 0f,
+                                                                endY = visibleBottomY,
+                                                            ),
+                                                            blendMode = BlendMode.DstIn,
+                                                        )
+                                                    }
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .matchParentSize()
+                                                        .drawBackdrop(
+                                                            backdrop = backdropState,
+                                                            shape = { RoundedCornerShape(0.dp) },
+                                                            effects = {
+                                                                colorControls(saturation = 1.15f)
+                                                                blur(12.dp.toPx())
+                                                            },
+                                                            onDrawSurface = { drawRect(topBarGlassTint) },
+                                                        )
+                                                        .background(
+                                                            Brush.verticalGradient(
+                                                                colors = listOf(
+                                                                    topBarSurfaceColor.copy(alpha = 0.58f),
+                                                                    topBarSurfaceColor.copy(alpha = 0.36f),
+                                                                    topBarSurfaceColor.copy(alpha = 0.16f),
+                                                                    Color.Transparent,
                                                                 )
-                                                            }
-                                                        },
-                                                        onDrawSurface = { drawRect(topBarGlassTint) },
-                                                    )
-                                                    .background(
-                                                        Brush.verticalGradient(
-                                                            colors = listOf(
-                                                                topBarSurfaceColor.copy(alpha = 0.58f),
-                                                                topBarSurfaceColor.copy(alpha = 0.36f),
-                                                                topBarSurfaceColor.copy(alpha = 0.16f),
-                                                                Color.Transparent
                                                             )
                                                         )
-                                                    )
-                                            )
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -2676,7 +2698,9 @@ private fun TopAppBarBrand() {
         }
         Text(
             text = stringResource(R.string.app_name),
-            style = MaterialTheme.typography.titleLargeEmphasized,
+            style = MaterialTheme.typography.titleLargeEmphasized.copy(
+                fontWeight = FontWeight.SemiBold,
+            ),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

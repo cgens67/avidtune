@@ -1503,104 +1503,10 @@ fun PlayerBackground(
                                         .build()
                                 }
 
-                                // Layer 1a: Base Full-Screen Blurred Backdrop
-                                AsyncImage(
-                                    model = blurredRequest,
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Crop,
-                                    alignment = Alignment.Center,
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .graphicsLayer {
-                                            scaleX = 1.15f
-                                            scaleY = 1.15f
-                                        }
-                                        .let { if (!disableBlur) it.blur(56.dp) else it }
-                                )
-
-                                // Layer 1b: Mirrored Top-Center Blurred Layer (faded smoothly over right side)
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-                                        .drawWithContent {
-                                            drawContent()
-                                            drawRect(
-                                                brush = Brush.radialGradient(
-                                                    colors = listOf(
-                                                        Color.Black.copy(alpha = 0.85f),
-                                                        Color.Black.copy(alpha = 0.45f),
-                                                        Color.Transparent
-                                                    ),
-                                                    center = Offset(size.width * 0.78f, size.height * 0.24f),
-                                                    radius = size.width * 0.62f
-                                                ),
-                                                blendMode = BlendMode.DstIn
-                                            )
-                                        }
-                                ) {
-                                    AsyncImage(
-                                        model = blurredRequest,
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Crop,
-                                        alignment = Alignment.TopCenter,
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .graphicsLayer {
-                                                scaleX = -1.25f
-                                                scaleY = 1.25f
-                                            }
-                                            .let { if (!disableBlur) it.blur(56.dp) else it }
-                                    )
-                                }
-
-                                // Layer 1c: Inverted Bottom-Center Blurred Layer (faded smoothly over lower-right)
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-                                        .drawWithContent {
-                                            drawContent()
-                                            drawRect(
-                                                brush = Brush.radialGradient(
-                                                    colors = listOf(
-                                                        Color.Black.copy(alpha = 0.78f),
-                                                        Color.Black.copy(alpha = 0.35f),
-                                                        Color.Transparent
-                                                    ),
-                                                    center = Offset(size.width * 0.62f, size.height * 0.85f),
-                                                    radius = size.width * 0.58f
-                                                ),
-                                                blendMode = BlendMode.DstIn
-                                            )
-                                        }
-                                ) {
-                                    AsyncImage(
-                                        model = blurredRequest,
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Crop,
-                                        alignment = Alignment.BottomCenter,
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .graphicsLayer {
-                                                scaleX = 1.3f
-                                                scaleY = -1.3f
-                                            }
-                                            .let { if (!disableBlur) it.blur(56.dp) else it }
-                                    )
-                                }
-
-                                // Layer 1.5: Horizontal Artwork Depth Scrim
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(
-                                            Brush.horizontalGradient(
-                                                0.00f to Color.Black.copy(alpha = 0.22f),
-                                                0.45f to Color.Black.copy(alpha = 0.46f),
-                                                1.00f to Color.Black.copy(alpha = 0.64f)
-                                            )
-                                        )
+                                ImmersiveLandscapeBackdrop(
+                                    blurredRequest = blurredRequest,
+                                    disableBlur = disableBlur,
+                                    modifier = Modifier.fillMaxSize()
                                 )
 
                                 // Layer 2: Clear Artwork on Left (Dissolves horizontally along smootherStep into backdrop)
@@ -1638,50 +1544,46 @@ fun PlayerBackground(
                                                     scaleY = coverScale
                                                 }
                                         )
-                                        // Blurred dissolve overlay on top of TextureView (avoids Offscreen DstIn wrapping TextureView)
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxSize()
-                                                .graphicsLayer {
-                                                    clip = true
-                                                    compositingStrategy = CompositingStrategy.Offscreen
-                                                }
-                                                .drawWithContent {
-                                                    drawContent()
-                                                    if (size.width <= 0f || size.height <= 0f) return@drawWithContent
-                                                    val fadeStops = buildList {
-                                                        add(0f to Color.Transparent)
-                                                        for (i in 0..16) {
-                                                            val t = i / 16f
-                                                            val pos = 0.58f + t * 0.42f
-                                                            add(pos to Color.Black.copy(alpha = smootherStep(t)))
-                                                        }
+                                    }
+                                    // Full-screen blurred backdrop dissolve overlay on top of TextureView
+                                    // (avoids Offscreen DstIn wrapping TextureView AND prevents any 0.58f edge seam)
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .graphicsLayer {
+                                                clip = true
+                                                compositingStrategy = CompositingStrategy.Offscreen
+                                            }
+                                            .drawWithContent {
+                                                drawContent()
+                                                if (size.width <= 0f || size.height <= 0f) return@drawWithContent
+                                                val startFrac = 0.58f * 0.58f
+                                                val endFrac = 0.575f
+                                                val fadeStops = buildList {
+                                                    add(0f to Color.Transparent)
+                                                    for (i in 0..16) {
+                                                        val t = i / 16f
+                                                        val pos = startFrac + t * (endFrac - startFrac)
+                                                        add(pos to Color.Black.copy(alpha = smootherStep(t)))
                                                     }
-                                                    drawRect(
-                                                        brush = Brush.horizontalGradient(
-                                                            colorStops = fadeStops.toTypedArray(),
-                                                            startX = 0f,
-                                                            endX = size.width,
-                                                        ),
-                                                        blendMode = BlendMode.DstIn
-                                                    )
+                                                    add(0.58f to Color.Black)
+                                                    add(1f to Color.Black)
                                                 }
-                                        ) {
-                                            AsyncImage(
-                                                model = blurredRequest,
-                                                contentDescription = null,
-                                                contentScale = ContentScale.Crop,
-                                                alignment = Alignment.Center,
-                                                modifier = Modifier
-                                                    .fillMaxSize()
-                                                    .let { if (!disableBlur) it.blur(56.dp) else it }
-                                            )
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxSize()
-                                                    .background(Color.Black.copy(alpha = 0.36f))
-                                            )
-                                        }
+                                                drawRect(
+                                                    brush = Brush.horizontalGradient(
+                                                        colorStops = fadeStops.toTypedArray(),
+                                                        startX = 0f,
+                                                        endX = size.width,
+                                                    ),
+                                                    blendMode = BlendMode.DstIn
+                                                )
+                                            }
+                                    ) {
+                                        ImmersiveLandscapeBackdrop(
+                                            blurredRequest = blurredRequest,
+                                            disableBlur = disableBlur,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
                                     }
                                 } else {
                                     Box(
@@ -1733,32 +1635,19 @@ fun PlayerBackground(
                                     }
                                 }
                             } else {
-                                // Layer 1: Full-Screen Blurred Backdrop
-                                AsyncImage(
-                                    model = ImageRequest.Builder(context)
+                                val portraitBlurredRequest = remember(thumbnailUrl) {
+                                    ImageRequest.Builder(context)
                                         .data(thumbnailUrl)
                                         .size(128, 128)
                                         .crossfade(600)
                                         .allowHardware(false)
-                                        .build(),
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .let { if (!disableBlur) it.blur(100.dp) else it }
-                                )
+                                        .build()
+                                }
 
-                                // Layer 1.5: Artwork Depth Scrim
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(
-                                            Brush.verticalGradient(
-                                                0.00f to Color.Black.copy(alpha = 0.34f),
-                                                0.55f to Color.Black.copy(alpha = 0.48f),
-                                                1.00f to Color.Black.copy(alpha = 0.64f)
-                                            )
-                                        )
+                                ImmersivePortraitBackdrop(
+                                    blurredRequest = portraitBlurredRequest,
+                                    disableBlur = disableBlur,
+                                    modifier = Modifier.fillMaxSize()
                                 )
 
                                 // Layer 2: Clear Artwork (Dissolves along smootherStep into backdrop)
@@ -1807,15 +1696,16 @@ fun PlayerBackground(
                                             .drawWithContent {
                                                 drawContent()
                                                 if (size.width <= 0f || size.height <= 0f) return@drawWithContent
+                                                val startFrac = 0.65f * 0.58f
+                                                val endFrac = 0.645f
                                                 val fadeStops = buildList {
                                                     add(0f to Color.Transparent)
-                                                    val startFrac = 0.65f * 0.58f
-                                                    val rangeFrac = 0.65f * 0.42f
                                                     for (i in 0..16) {
                                                         val t = i / 16f
-                                                        val pos = startFrac + t * rangeFrac
+                                                        val pos = startFrac + t * (endFrac - startFrac)
                                                         add(pos to Color.Black.copy(alpha = smootherStep(t)))
                                                     }
+                                                    add(0.65f to Color.Black)
                                                     add(1f to Color.Black)
                                                 }
                                                 drawRect(
@@ -1828,29 +1718,10 @@ fun PlayerBackground(
                                                 )
                                             }
                                     ) {
-                                        AsyncImage(
-                                            model = ImageRequest.Builder(context)
-                                                .data(thumbnailUrl)
-                                                .size(128, 128)
-                                                .crossfade(600)
-                                                .allowHardware(false)
-                                                .build(),
-                                            contentDescription = null,
-                                            contentScale = ContentScale.Crop,
-                                            modifier = Modifier
-                                                .fillMaxSize()
-                                                .let { if (!disableBlur) it.blur(100.dp) else it }
-                                        )
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxSize()
-                                                .background(
-                                                    Brush.verticalGradient(
-                                                        0.00f to Color.Black.copy(alpha = 0.34f),
-                                                        0.55f to Color.Black.copy(alpha = 0.48f),
-                                                        1.00f to Color.Black.copy(alpha = 0.64f)
-                                                    )
-                                                )
+                                        ImmersivePortraitBackdrop(
+                                            blurredRequest = portraitBlurredRequest,
+                                            disableBlur = disableBlur,
+                                            modifier = Modifier.fillMaxSize()
                                         )
                                     }
                                 } else {
@@ -2017,6 +1888,147 @@ fun PlayerBackground(
             else -> {
             }
         }
+    }
+}
+
+@Composable
+private fun ImmersiveLandscapeBackdrop(
+    blurredRequest: ImageRequest,
+    disableBlur: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier = modifier) {
+        // Layer 1a: Base Full-Screen Blurred Backdrop
+        AsyncImage(
+            model = blurredRequest,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            alignment = Alignment.Center,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = 1.15f
+                    scaleY = 1.15f
+                }
+                .let { if (!disableBlur) it.blur(56.dp) else it }
+        )
+
+        // Layer 1b: Mirrored Top-Center Blurred Layer (faded smoothly over right side)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                .drawWithContent {
+                    drawContent()
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                Color.Black.copy(alpha = 0.85f),
+                                Color.Black.copy(alpha = 0.45f),
+                                Color.Transparent
+                            ),
+                            center = Offset(size.width * 0.78f, size.height * 0.24f),
+                            radius = size.width * 0.62f
+                        ),
+                        blendMode = BlendMode.DstIn
+                    )
+                }
+        ) {
+            AsyncImage(
+                model = blurredRequest,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                alignment = Alignment.TopCenter,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = -1.25f
+                        scaleY = 1.25f
+                    }
+                    .let { if (!disableBlur) it.blur(56.dp) else it }
+            )
+        }
+
+        // Layer 1c: Inverted Bottom-Center Blurred Layer (faded smoothly over lower-right)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                .drawWithContent {
+                    drawContent()
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                Color.Black.copy(alpha = 0.78f),
+                                Color.Black.copy(alpha = 0.35f),
+                                Color.Transparent
+                            ),
+                            center = Offset(size.width * 0.62f, size.height * 0.85f),
+                            radius = size.width * 0.58f
+                        ),
+                        blendMode = BlendMode.DstIn
+                    )
+                }
+        ) {
+            AsyncImage(
+                model = blurredRequest,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                alignment = Alignment.BottomCenter,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = 1.3f
+                        scaleY = -1.3f
+                    }
+                    .let { if (!disableBlur) it.blur(56.dp) else it }
+            )
+        }
+
+        // Layer 1.5: Horizontal Artwork Depth Scrim
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.horizontalGradient(
+                        0.00f to Color.Black.copy(alpha = 0.22f),
+                        0.45f to Color.Black.copy(alpha = 0.46f),
+                        1.00f to Color.Black.copy(alpha = 0.64f)
+                    )
+                )
+        )
+    }
+}
+
+@Composable
+private fun ImmersivePortraitBackdrop(
+    blurredRequest: ImageRequest,
+    disableBlur: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier = modifier) {
+        // Layer 1: Full-Screen Blurred Backdrop
+        AsyncImage(
+            model = blurredRequest,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                .let { if (!disableBlur) it.blur(100.dp) else it }
+        )
+
+        // Layer 1.5: Artwork Depth Scrim
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0.00f to Color.Black.copy(alpha = 0.34f),
+                        0.55f to Color.Black.copy(alpha = 0.48f),
+                        1.00f to Color.Black.copy(alpha = 0.64f)
+                    )
+                )
+        )
     }
 }
 
