@@ -28,6 +28,7 @@ import androidx.annotation.RequiresApi
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -86,10 +87,17 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialogDefaults
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
@@ -112,6 +120,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -130,26 +139,35 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Matrix
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastAny
 import androidx.compose.ui.util.fastFirstOrNull
@@ -161,6 +179,7 @@ import androidx.core.net.toUri
 import androidx.core.util.Consumer
 import androidx.core.view.WindowCompat
 import androidx.datastore.preferences.core.edit
+import androidx.graphics.shapes.Morph
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -230,6 +249,7 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.cgens67.avidtune.ui.component.shimmer.ShimmerTheme
 import com.cgens67.avidtune.ui.menu.YouTubeSongMenu
 import com.cgens67.avidtune.ui.player.BottomSheetPlayer
+import com.cgens67.avidtune.ui.player.toComposePath
 import com.cgens67.avidtune.ui.screens.Screens
 import com.cgens67.avidtune.ui.screens.navigationBuilder
 import com.cgens67.avidtune.ui.screens.search.LocalSearchScreen
@@ -259,6 +279,7 @@ import com.cgens67.innertube.models.SongItem
 import com.cgens67.innertube.models.WatchEndpoint
 import com.valentinilk.shimmer.LocalShimmerTheme
 import dagger.hilt.android.AndroidEntryPoint
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -1110,21 +1131,63 @@ class MainActivity : ComponentActivity() {
                                         )
 
                                         if (shouldShowTopBar) {
-                                        SimpleAnimatedVisibility(
-                                            visible = shouldShowTopBar,
-                                            enter = fadeIn(animationSpec = tween(400)) + slideInVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) { -it },
-                                            exit = fadeOut(animationSpec = tween(300)) + slideOutVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) { -it }
-                                        ) {
-                                            Box(modifier = Modifier.fillMaxWidth()) {
+                                            val surfaceColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface
+                                            val appBarHeightPx = with(LocalDensity.current) { AppBarHeight.toPx() }
+                                            var headerHeightPx by remember { mutableIntStateOf(0) }
+                                            LaunchedEffect(searchBarScrollBehavior, headerHeightPx) {
+                                                if (headerHeightPx > 0) {
+                                                    val limit = -headerHeightPx.toFloat()
+                                                    val state = searchBarScrollBehavior.state
+                                                    if (state.heightOffsetLimit != limit) {
+                                                        state.heightOffsetLimit = limit
+                                                        state.heightOffset = state.heightOffset.coerceIn(limit, 0f)
+                                                    }
+                                                }
+                                            }
+
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .onSizeChanged { size ->
+                                                        if (size.height > 0) headerHeightPx = size.height
+                                                    }
+                                                    .offset {
+                                                        IntOffset(
+                                                            x = 0,
+                                                            y = searchBarScrollBehavior.state.heightOffset.roundToInt()
+                                                        )
+                                                    }
+                                            ) {
+                                                // Gradient shadow scrim docked over the status bar when scrolling
                                                 Box(
                                                     modifier = Modifier
-                                                        .matchParentSize()
-                                                        .background(MaterialTheme.colorScheme.surface)
+                                                        .offset {
+                                                            val raw = searchBarScrollBehavior.state.heightOffset
+                                                            val clamped = raw.coerceAtLeast(-appBarHeightPx)
+                                                            IntOffset(x = 0, y = (clamped - raw).roundToInt())
+                                                        }
+                                                        .fillMaxWidth()
+                                                        .height(
+                                                            AppBarHeight +
+                                                                with(LocalDensity.current) {
+                                                                    windowsInsets.getTop(LocalDensity.current).toDp()
+                                                                }
+                                                        )
+                                                        .background(
+                                                            Brush.verticalGradient(
+                                                                colors = listOf(
+                                                                    surfaceColor.copy(alpha = 0.95f),
+                                                                    surfaceColor.copy(alpha = 0.85f),
+                                                                    surfaceColor.copy(alpha = 0.6f),
+                                                                    Color.Transparent
+                                                                )
+                                                            )
+                                                        )
                                                 )
 
                                                 val safeSelectedValue = when {
                                                     playerBackground == PlayerBackgroundStyle.BLUR &&
-                                                            Build.VERSION.SDK_INT < Build.VERSION_CODES.S -> {
+                                                        Build.VERSION.SDK_INT < Build.VERSION_CODES.S -> {
                                                         PlayerBackgroundStyle.DEFAULT
                                                     }
                                                     else -> playerBackground
@@ -1177,196 +1240,192 @@ class MainActivity : ComponentActivity() {
                                                     }
                                                 }
 
-                                                val primaryColor = MaterialTheme.colorScheme.primary
-                                                val tertiaryColor = MaterialTheme.colorScheme.tertiary
-                                                val titleGradient = remember(primaryColor, tertiaryColor) {
-                                                    Brush.linearGradient(
-                                                        colors = listOf(
-                                                            primaryColor,
-                                                            tertiaryColor,
-                                                            primaryColor
-                                                        )
-                                                    )
-                                                }
-
                                                 TopAppBar(
+                                                    windowInsets = windowsInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                                                     title = {
-                                                        Row(
-                                                            verticalAlignment = Alignment.CenterVertically,
-                                                            modifier = Modifier.fillMaxWidth()
-                                                        ) {
-                                                            Icon(
-                                                                painter = painterResource(R.drawable.avidtune),
-                                                                contentDescription = null,
-                                                                tint = MaterialTheme.colorScheme.primary,
-                                                                modifier = Modifier.size(28.dp)
-                                                            )
-                                                            Spacer(modifier = Modifier.width(8.dp))
-                                                            Text(
-                                                                text = stringResource(R.string.app_name),
-                                                                style = MaterialTheme.typography.titleLarge.copy(
-                                                                    brush = titleGradient
-                                                                ),
-                                                                fontWeight = FontWeight.ExtraBold,
-                                                                maxLines = 1,
-                                                                overflow = TextOverflow.Ellipsis
-                                                            )
-                                                        }
+                                                        TopAppBarBrand()
                                                     },
-
                                                     actions = {
+                                                        val context = LocalContext.current
+                                                        val newReleaseViewModel: NewReleaseViewModel = hiltViewModel()
+                                                        val hasNewReleases by newReleaseViewModel.hasNewReleases.collectAsState()
+                                                        val hasUpdateAvailable = remember(latestVersionName) {
+                                                            isNewerVersion(latestVersionName, BuildConfig.VERSION_NAME)
+                                                        }
+                                                        val avatarManager = remember { AvatarPreferenceManager(context) }
+                                                        val currentSelection by avatarManager.getAvatarSelection.collectAsState(initial = AvatarSelection.Default)
+                                                        var overflowMenuExpanded by rememberSaveable { mutableStateOf(false) }
+
                                                         Row(
                                                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                                                             verticalAlignment = Alignment.CenterVertically
                                                         ) {
-                                                            val context = LocalContext.current
-                                                            val viewModel: NewReleaseViewModel = hiltViewModel()
-                                                            val hasNewReleases by viewModel.hasNewReleases.collectAsState()
-
-                                                            val notifInteractionSource = remember { MutableInteractionSource() }
-                                                            val isNotifPressed by notifInteractionSource.collectIsPressedAsState()
-                                                            val notifScale by animateFloatAsState(
-                                                                targetValue = if (isNotifPressed) 0.8f else 1f,
-                                                                animationSpec = spring<Float>(stiffness = Spring.StiffnessMedium),
-                                                                label = "notif_scale"
-                                                            )
-
-                                                            Box(
-                                                                modifier = Modifier
-                                                                    .size(48.dp)
-                                                                    .scale(notifScale)
-                                                            ) {
-                                                                IconButton(
-                                                                    onClick = {
-                                                                        try {
-                                                                            viewModel.markNewReleasesAsSeen()
-                                                                            navController.navigate("new_release")
-                                                                        } catch (e: Exception) {
-                                                                            e.printStackTrace()
-                                                                            Toast.makeText(
-                                                                                context,
-                                                                                R.string.navigation_error,
-                                                                                Toast.LENGTH_SHORT
-                                                                            ).show()
-                                                                        }
-                                                                    },
-                                                                    onLongClick = {},
-                                                                    interactionSource = notifInteractionSource
-                                                                ) {
-                                                                    Icon(
-                                                                        painter = painterResource(R.drawable.notification_on),
-                                                                        contentDescription = stringResource(R.string.new_release_albums),
-                                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                                                    )
-                                                                }
-
-                                                                if (hasNewReleases) {
-                                                                    val badgeTransition = rememberInfiniteTransition(label = "new_release_badge_transition")
-                                                                    val badgeScale by badgeTransition.animateFloat(
-                                                                        initialValue = 0.8f,
-                                                                        targetValue = 1.2f,
-                                                                        animationSpec = infiniteRepeatable(
-                                                                            animation = tween(800, easing = FastOutSlowInEasing),
-                                                                            repeatMode = RepeatMode.Reverse
-                                                                        ),
-                                                                        label = "badge_scale"
-                                                                    )
-                                                                    Box(
-                                                                        modifier = Modifier
-                                                                            .align(Alignment.TopEnd)
-                                                                            .size(10.dp)
-                                                                            .scale(badgeScale)
-                                                                            .clip(CircleShape)
-                                                                            .background(
-                                                                                color = MaterialTheme.colorScheme.primary,
-                                                                                shape = CircleShape
-                                                                            )
-                                                                            .border(
-                                                                                width = 1.dp,
-                                                                                color = MaterialTheme.colorScheme.background,
-                                                                                shape = CircleShape
-                                                                            )
-                                                                    )
-                                                                }
-                                                            }
-
-                                                            val togetherInteractionSource = remember { MutableInteractionSource() }
-                                                            val isTogetherPressed by togetherInteractionSource.collectIsPressedAsState()
-                                                            val togetherScale by animateFloatAsState(
-                                                                targetValue = if (isTogetherPressed) 0.8f else 1f,
-                                                                animationSpec = spring<Float>(stiffness = Spring.StiffnessMedium),
-                                                                label = "together_scale"
-                                                            )
-
-                                                            IconButton(
-                                                                onClick = { showTogetherScreen = true },
-                                                                onLongClick = {},
-                                                                interactionSource = togetherInteractionSource,
-                                                                modifier = Modifier.scale(togetherScale)
-                                                            ) {
-                                                                Icon(
-                                                                    painter = painterResource(R.drawable.group),
-                                                                    contentDescription = stringResource(R.string.music_together),
-                                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                                                )
-                                                            }
-
-                                                            val searchInteractionSource = remember { MutableInteractionSource() }
-                                                            val isSearchPressed by searchInteractionSource.collectIsPressedAsState()
-                                                            val searchScale by animateFloatAsState(
-                                                                targetValue = if (isSearchPressed) 0.8f else 1f,
-                                                                animationSpec = spring<Float>(stiffness = Spring.StiffnessMedium),
-                                                                label = "search_scale"
-                                                            )
-
-                                                            IconButton(
-                                                                onClick = { onActiveChange(true) },
-                                                                onLongClick = {},
-                                                                interactionSource = searchInteractionSource,
-                                                                modifier = Modifier.scale(searchScale)
+                                                            TranslucentTopAppBarIconButton(
+                                                                onClick = { onActiveChange(true) }
                                                             ) {
                                                                 Icon(
                                                                     painter = painterResource(R.drawable.search),
-                                                                    contentDescription = stringResource(R.string.search),
-                                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                                                    contentDescription = stringResource(R.string.search)
                                                                 )
                                                             }
 
-                                                            val profileInteractionSource = remember { MutableInteractionSource() }
-                                                            val isProfilePressed by profileInteractionSource.collectIsPressedAsState()
-                                                            val profileScale by animateFloatAsState(
-                                                                targetValue = if (isProfilePressed) 0.85f else 1f,
-                                                                animationSpec = spring<Float>(stiffness = Spring.StiffnessMedium),
-                                                                label = "profile_scale"
-                                                            )
-
-                                                            Box(modifier = Modifier.scale(profileScale)) {
-                                                                ProfileIconWithUpdateBadge(
-                                                                    currentVersion = BuildConfig.VERSION_NAME,
-                                                                    onProfileClick = {
-                                                                        try {
-                                                                            navController.navigate("settings")
-                                                                        } catch (e: Exception) {
-                                                                            e.printStackTrace()
-                                                                            Toast.makeText(
-                                                                                context,
-                                                                                R.string.navigation_error,
-                                                                                Toast.LENGTH_SHORT
-                                                                            ).show()
+                                                            Box {
+                                                                TranslucentTopAppBarIconButton(
+                                                                    onClick = { overflowMenuExpanded = !overflowMenuExpanded }
+                                                                ) {
+                                                                    BadgedBox(
+                                                                        badge = {
+                                                                            if (hasNewReleases || hasUpdateAvailable) {
+                                                                                Badge()
+                                                                            }
                                                                         }
+                                                                    ) {
+                                                                        Icon(
+                                                                            painter = painterResource(R.drawable.more_horiz),
+                                                                            contentDescription = stringResource(R.string.more_options)
+                                                                        )
                                                                     }
-                                                                )
+                                                                }
+
+                                                                DropdownMenu(
+                                                                    expanded = overflowMenuExpanded,
+                                                                    onDismissRequest = { overflowMenuExpanded = false },
+                                                                    shape = RoundedCornerShape(20.dp),
+                                                                    containerColor = if (pureBlack) {
+                                                                        MaterialTheme.colorScheme.surfaceContainerLow
+                                                                    } else {
+                                                                        MaterialTheme.colorScheme.surfaceContainerHigh
+                                                                    }
+                                                                ) {
+                                                                    DropdownMenuItem(
+                                                                        text = { Text(stringResource(R.string.settings)) },
+                                                                        leadingIcon = {
+                                                                            when (val sel = currentSelection) {
+                                                                                is AvatarSelection.Custom -> {
+                                                                                    AsyncImage(
+                                                                                        model = ImageRequest.Builder(context)
+                                                                                            .data(sel.uri.toUri())
+                                                                                            .crossfade(true)
+                                                                                            .error(R.drawable.person)
+                                                                                            .placeholder(R.drawable.person)
+                                                                                            .build(),
+                                                                                        contentDescription = null,
+                                                                                        contentScale = ContentScale.Crop,
+                                                                                        modifier = Modifier
+                                                                                            .size(24.dp)
+                                                                                            .clip(CircleShape)
+                                                                                    )
+                                                                                }
+                                                                                is AvatarSelection.DiceBear -> {
+                                                                                    AsyncImage(
+                                                                                        model = ImageRequest.Builder(context)
+                                                                                            .data(sel.url)
+                                                                                            .crossfade(true)
+                                                                                            .error(R.drawable.person)
+                                                                                            .placeholder(R.drawable.person)
+                                                                                            .build(),
+                                                                                        contentDescription = null,
+                                                                                        contentScale = ContentScale.Crop,
+                                                                                        modifier = Modifier
+                                                                                            .size(24.dp)
+                                                                                            .clip(CircleShape)
+                                                                                    )
+                                                                                }
+                                                                                else -> {
+                                                                                    Icon(
+                                                                                        painter = painterResource(R.drawable.person),
+                                                                                        contentDescription = null,
+                                                                                        modifier = Modifier.size(24.dp)
+                                                                                    )
+                                                                                }
+                                                                            }
+                                                                        },
+                                                                        trailingIcon = if (hasUpdateAvailable) {
+                                                                            {
+                                                                                Icon(
+                                                                                    painter = painterResource(R.drawable.update),
+                                                                                    contentDescription = stringResource(R.string.update_available),
+                                                                                    tint = MaterialTheme.colorScheme.primary,
+                                                                                    modifier = Modifier.size(18.dp)
+                                                                                )
+                                                                            }
+                                                                        } else null,
+                                                                        onClick = {
+                                                                            overflowMenuExpanded = false
+                                                                            try {
+                                                                                navController.navigate("settings")
+                                                                            } catch (e: Exception) {
+                                                                                e.printStackTrace()
+                                                                                Toast.makeText(
+                                                                                    context,
+                                                                                    R.string.navigation_error,
+                                                                                    Toast.LENGTH_SHORT
+                                                                                ).show()
+                                                                            }
+                                                                        }
+                                                                    )
+
+                                                                    HorizontalDivider(
+                                                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                                                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                                                    )
+
+                                                                    DropdownMenuItem(
+                                                                        text = { Text(stringResource(R.string.new_release_albums)) },
+                                                                        leadingIcon = {
+                                                                            Icon(
+                                                                                painter = painterResource(R.drawable.notification_on),
+                                                                                contentDescription = null,
+                                                                                modifier = Modifier.size(22.dp)
+                                                                            )
+                                                                        },
+                                                                        trailingIcon = if (hasNewReleases) {
+                                                                            { Badge() }
+                                                                        } else null,
+                                                                        onClick = {
+                                                                            overflowMenuExpanded = false
+                                                                            try {
+                                                                                newReleaseViewModel.markNewReleasesAsSeen()
+                                                                                navController.navigate("new_release")
+                                                                            } catch (e: Exception) {
+                                                                                e.printStackTrace()
+                                                                                Toast.makeText(
+                                                                                    context,
+                                                                                    R.string.navigation_error,
+                                                                                    Toast.LENGTH_SHORT
+                                                                                ).show()
+                                                                            }
+                                                                        }
+                                                                    )
+
+                                                                    DropdownMenuItem(
+                                                                        text = { Text(stringResource(R.string.music_together)) },
+                                                                        leadingIcon = {
+                                                                            Icon(
+                                                                                painter = painterResource(R.drawable.group),
+                                                                                contentDescription = null,
+                                                                                modifier = Modifier.size(22.dp)
+                                                                            )
+                                                                        },
+                                                                        onClick = {
+                                                                            overflowMenuExpanded = false
+                                                                            showTogetherScreen = true
+                                                                        }
+                                                                    )
+                                                                }
                                                             }
                                                         }
                                                     },
-                                                    scrollBehavior = searchBarScrollBehavior,
-                                                    windowInsets = windowsInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+                                                    scrollBehavior = null,
                                                     colors = TopAppBarDefaults.topAppBarColors(
-                                                        containerColor = Color.Transparent
+                                                        containerColor = Color.Transparent,
+                                                        scrolledContainerColor = Color.Transparent,
+                                                        titleContentColor = MaterialTheme.colorScheme.onSurface,
+                                                        actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant
                                                     )
                                                 )
                                             }
-                                        }
                                         }
 
                                         val isSearchRoute =
@@ -2427,5 +2486,102 @@ fun SimpleAnimatedVisibility(
         enter = enter,
         exit = exit,
         content = content
+    )
+}
+
+private const val TopAppBarIconButtonContainerAlpha = 0.48f
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private class TopAppBarMorphShape(
+    private val morph: Morph,
+    private val progress: Float,
+) : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density,
+    ): Outline {
+        val path = morph.toComposePath(progress = progress)
+        path.transform(Matrix().apply { scale(x = size.width, y = size.height) })
+        val bounds = path.getBounds()
+        val boundsCenter = Offset(bounds.left + bounds.width / 2f, bounds.top + bounds.height / 2f)
+        val sizeCenter = Offset(size.width / 2f, size.height / 2f)
+        path.translate(sizeCenter - boundsCenter)
+        return Outline.Generic(path)
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun TopAppBarBrand() {
+    val playerConnection = LocalPlayerConnection.current
+    val isPlaying = playerConnection?.isPlaying?.collectAsState()?.value == true
+    val morph = remember { Morph(MaterialShapes.Circle, MaterialShapes.Cookie9Sided) }
+    val morphProgress by animateFloatAsState(
+        targetValue = if (isPlaying) 1f else 0f,
+        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+        label = "brandBadgeMorph",
+    )
+    val badgeColor by animateColorAsState(
+        targetValue = if (isPlaying) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.primaryContainer
+        },
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "brandBadgeColor",
+    )
+    val badgeContentColor by animateColorAsState(
+        targetValue = if (isPlaying) {
+            MaterialTheme.colorScheme.onPrimary
+        } else {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        },
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "brandBadgeContentColor",
+    )
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.semantics(mergeDescendants = true) { heading() },
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(40.dp)
+                .clip(TopAppBarMorphShape(morph, morphProgress))
+                .background(badgeColor),
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.avidtune),
+                contentDescription = null,
+                tint = badgeContentColor,
+                modifier = Modifier.size(26.dp),
+            )
+        }
+        Text(
+            text = stringResource(R.string.app_name),
+            style = MaterialTheme.typography.titleLargeEmphasized,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun TranslucentTopAppBarIconButton(
+    onClick: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    androidx.compose.material3.IconButton(
+        onClick = onClick,
+        colors = IconButtonDefaults.iconButtonColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(
+                alpha = TopAppBarIconButtonContainerAlpha,
+            ),
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        ),
+        content = content,
     )
 }
