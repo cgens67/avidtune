@@ -280,17 +280,5 @@ fun AccountSettings(
 
                 )
         )
-
-        SettingsGeneralCategory(
-            title = stringResource(R.string.discord),
-            items = listOf(
-                {PreferenceEntry(
-                    modifier = Modifier.highlightSetting("discord_integration"),
-                    title = { Text(stringResource(R.string.discord_integration)) },
-                    icon = { Icon(painterResource(R.drawable.discord), null) },
-                    onClick = { navController.navigate("settings/discord") }
-                )}
-            )
-        )
     }
 }

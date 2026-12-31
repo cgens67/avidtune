@@ -46,6 +46,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.ConnectionPool
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Request
@@ -105,6 +106,13 @@ object AudioExportHelper {
     private val downloadClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .proxy(YouTube.proxy)
+            .proxyAuthenticator { _, response ->
+                YouTube.proxyAuth?.let { auth ->
+                    response.request.newBuilder()
+                        .header("Proxy-Authorization", auth)
+                        .build()
+                } ?: response.request
+            }
             .connectionPool(ConnectionPool(8, 2, TimeUnit.MINUTES))
             .protocols(listOf(Protocol.HTTP_2, Protocol.HTTP_1_1))
             .connectTimeout(20, TimeUnit.SECONDS)
@@ -121,9 +129,11 @@ object AudioExportHelper {
         val fetchedStreams = mutableListOf<StreamInfo>()
         val sourceName = context.getString(R.string.source_google_innertube)
 
-        val audioStreams = YTPlayerUtils.getAudioStreamsForExport(songId).getOrNull()
+        val audioStreams = YTPlayerUtils.getAudioStreamsForExportWithHeaders(songId).getOrNull()
         if (!audioStreams.isNullOrEmpty()) {
-            for ((format, streamUrl) in audioStreams) {
+            for (exportStream in audioStreams) {
+                val format = exportStream.format
+                val streamUrl = exportStream.url
                 val isWebm = format.mimeType.contains("webm", ignoreCase = true) ||
                     format.mimeType.contains("opus", ignoreCase = true)
                 val ext = if (isWebm) "opus" else "m4a"
@@ -143,7 +153,8 @@ object AudioExportHelper {
                         bitrate = bitrate,
                         itag = format.itag,
                         source = sourceName,
-                        sizeBytes = format.contentLength ?: 0L
+                        sizeBytes = format.contentLength ?: 0L,
+                        headers = exportStream.headers,
                     )
                 )
             }
@@ -155,7 +166,9 @@ object AudioExportHelper {
             val playbackData = YTPlayerUtils.playerResponseForPlayback(
                 videoId = songId,
                 audioQuality = AudioQuality.HIGH,
-                connectivityManager = connectivityManager
+                connectivityManager = connectivityManager,
+                context = context,
+                requireProgressiveForDownload = true,
             ).getOrNull()
 
             if (playbackData != null) {
@@ -171,7 +184,8 @@ object AudioExportHelper {
                         bitrate = bitrate,
                         itag = format.itag,
                         source = sourceName,
-                        sizeBytes = format.contentLength ?: 0L
+                        sizeBytes = format.contentLength ?: 0L,
+                        headers = playbackData.streamHeaders,
                     )
                 )
             }
@@ -471,10 +485,12 @@ object AudioExportHelper {
                     } else null
                 }
 
+                val effectiveHeaders = resolveExportHeaders(stream.url, song.id, stream.headers)
                 val (downloadedBytes, totalContentLength) = downloadStreamFast(
                     context = context,
                     url = stream.url,
                     knownSizeBytes = stream.sizeBytes,
+                    headers = effectiveHeaders,
                     targetFile = rawTempFile,
                     onProgress = onProgress,
                     awaitIfPaused = awaitIfPaused,
@@ -518,10 +534,43 @@ object AudioExportHelper {
      * YouTube's single-connection real-time playback bandwidth throttling. Falls back seamlessly
      * to a single full GET stream if the server does not return HTTP 206 Partial Content.
      */
+    private fun resolveExportHeaders(
+        url: String,
+        songId: String,
+        explicitHeaders: Map<String, String>,
+    ): Map<String, String> = buildMap {
+        val httpUrl = url.toHttpUrlOrNull()
+        val inferred = if (httpUrl != null) {
+            YTPlayerUtils.resolveMediaRequestHeaders(httpUrl, songId)
+        } else {
+            emptyMap()
+        }
+        putAll(inferred)
+        putAll(explicitHeaders)
+        val host = httpUrl?.host.orEmpty()
+        if (host.endsWith("saavncdn.com") || host.endsWith("jio.com") || host.endsWith("jiosaavn.com")) {
+            putIfAbsent("Referer", "https://www.jiosaavn.com/")
+            putIfAbsent("Origin", "https://www.jiosaavn.com")
+        }
+        if (keys.none { it.equals("User-Agent", ignoreCase = true) }) {
+            put("User-Agent", SPOOFED_AGENT)
+        }
+    }
+
+    private fun Request.Builder.applyExportHeaders(headers: Map<String, String>): Request.Builder {
+        headers.forEach { (key, value) ->
+            if (value.isNotBlank()) header(key, value)
+        }
+        header("Connection", "keep-alive")
+        header("Accept", "*/*")
+        return this
+    }
+
     private suspend fun downloadStreamFast(
         context: Context,
         url: String,
         knownSizeBytes: Long,
+        headers: Map<String, String>,
         targetFile: File,
         onProgress: (downloadedBytes: Long, totalBytes: Long, fraction: Float) -> Unit,
         awaitIfPaused: suspend () -> Unit,
@@ -534,9 +583,7 @@ object AudioExportHelper {
 
         val probeReq = Request.Builder()
             .url(url)
-            .header("User-Agent", SPOOFED_AGENT)
-            .header("Connection", "keep-alive")
-            .header("Accept", "*/*")
+            .applyExportHeaders(headers)
             .header("Range", "bytes=0-$firstEnd")
             .build()
 
@@ -614,6 +661,7 @@ object AudioExportHelper {
                 context = context,
                 url = url,
                 knownSizeBytes = knownSizeBytes,
+                headers = headers,
                 targetFile = targetFile,
                 onProgress = onProgress,
                 awaitIfPaused = awaitIfPaused,
@@ -643,6 +691,7 @@ object AudioExportHelper {
                                 downloadChunkWithRetry(
                                     context = context,
                                     url = url,
+                                    headers = headers,
                                     start = start,
                                     end = end,
                                     totalLength = resolvedTotalLength,
@@ -665,6 +714,7 @@ object AudioExportHelper {
     private suspend fun downloadChunkWithRetry(
         context: Context,
         url: String,
+        headers: Map<String, String>,
         start: Long,
         end: Long,
         totalLength: Long,
@@ -686,9 +736,7 @@ object AudioExportHelper {
             var writtenInAttempt = 0L
             val req = Request.Builder()
                 .url(url)
-                .header("User-Agent", SPOOFED_AGENT)
-                .header("Connection", "keep-alive")
-                .header("Accept", "*/*")
+                .applyExportHeaders(headers)
                 .header("Range", "bytes=$start-$end")
                 .build()
 
@@ -759,15 +807,14 @@ object AudioExportHelper {
         context: Context,
         url: String,
         knownSizeBytes: Long,
+        headers: Map<String, String>,
         targetFile: File,
         onProgress: (Long, Long, Float) -> Unit,
         awaitIfPaused: suspend () -> Unit,
     ): Pair<Long, Long> {
         val request = Request.Builder()
             .url(url)
-            .header("User-Agent", SPOOFED_AGENT)
-            .header("Connection", "keep-alive")
-            .header("Accept", "*/*")
+            .applyExportHeaders(headers)
             .build()
 
         var contentLength = knownSizeBytes

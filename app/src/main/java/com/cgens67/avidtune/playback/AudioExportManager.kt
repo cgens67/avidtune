@@ -461,7 +461,54 @@ class AudioExportManager @Inject constructor(
                     return@launch
                 }
 
-                runSingleStreamExport(song = song, stream = match, options = options)
+                val orderedCandidates = buildList {
+                    add(match)
+                    addAll(streams.filter { it.url != match.url }.take(2))
+                }
+                var lastStreamError: Exception? = null
+                var exported = false
+                for (candidate in orderedCandidates) {
+                    try {
+                        runSingleStreamExport(song = song, stream = candidate, options = options)
+                        exported = true
+                        break
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } catch (e: Exception) {
+                        lastStreamError = e
+                        val is403 = e.message?.contains("403") == true
+                        if (!is403) throw e
+                        Timber.w(e, "Export stream returned 403 for %s, trying next candidate", song.song.title)
+                    }
+                }
+                if (!exported) {
+                    val connectivityManager =
+                        context.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+                    val fallbackData = com.cgens67.avidtune.utils.YTPlayerUtils.playerResponseForPlayback(
+                        videoId = song.song.id,
+                        audioQuality = com.cgens67.avidtune.constants.AudioQuality.HIGH,
+                        connectivityManager = connectivityManager,
+                        context = context,
+                        requireProgressiveForDownload = true,
+                    ).getOrNull()
+                    if (fallbackData != null) {
+                        val fmt = fallbackData.format
+                        val isWebm = fmt.mimeType.contains("webm", ignoreCase = true) ||
+                            fmt.mimeType.contains("opus", ignoreCase = true)
+                        val fallbackStream = StreamInfo(
+                            url = fallbackData.streamUrl,
+                            ext = if (isWebm) "opus" else "m4a",
+                            bitrate = (fmt.bitrate.takeIf { it > 0 } ?: 128000) / 1000,
+                            itag = fmt.itag,
+                            source = context.getString(R.string.source_google_innertube),
+                            sizeBytes = fmt.contentLength ?: 0L,
+                            headers = fallbackData.streamHeaders,
+                        )
+                        runSingleStreamExport(song = song, stream = fallbackStream, options = options)
+                    } else {
+                        throw lastStreamError ?: IllegalStateException(context.getString(R.string.export_error_extraction_failed))
+                    }
+                }
             } catch (_: CancellationException) {
                 _singleTasks.update { current ->
                     current + (song.id to SingleExportTaskState(

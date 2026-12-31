@@ -120,7 +120,25 @@ import com.cgens67.avidtune.constants.SponsorBlockCategoriesKey
 import com.cgens67.avidtune.constants.SponsorBlockEnabledKey
 import com.cgens67.avidtune.models.SponsorBlock
 import com.cgens67.avidtune.models.SponsorBlockCategory
+import com.cgens67.avidtune.constants.EnableLastFMScrobblingKey
+import com.cgens67.avidtune.constants.EnableListenBrainzScrobblingKey
+import com.cgens67.avidtune.constants.LastFMUseNowPlaying
+import com.cgens67.avidtune.constants.LastFMUseSendLikes
+import com.cgens67.avidtune.constants.LastFmApiKeyKey
+import com.cgens67.avidtune.constants.LastFmEndpointKey
+import com.cgens67.avidtune.constants.LastFmSecretKey
+import com.cgens67.avidtune.constants.LastFmSessionKey
+import com.cgens67.avidtune.constants.ListenBrainzApiUrlKey
+import com.cgens67.avidtune.constants.ListenBrainzTokenKey
+import com.cgens67.avidtune.constants.ListenBrainzUseNowPlayingKey
+import com.cgens67.avidtune.constants.ListenBrainzUseSendLikesKey
+import com.cgens67.avidtune.constants.ScrobbleDelayPercentKey
+import com.cgens67.avidtune.constants.ScrobbleDelaySecondsKey
+import com.cgens67.avidtune.constants.ScrobbleMinSongDurationKey
 import com.cgens67.avidtune.constants.StopMusicOnTaskClearKey
+import com.cgens67.avidtune.lastfm.LastFM
+import com.cgens67.avidtune.lastfm.models.PendingScrobble
+import com.cgens67.avidtune.listenbrainz.ListenBrainz
 import com.cgens67.avidtune.db.MusicDatabase
 import com.cgens67.avidtune.db.entities.Event
 import com.cgens67.avidtune.db.entities.FormatEntity
@@ -729,6 +747,42 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             updateNotification()
             if (song != null && player.playWhenReady && player.playbackState == Player.STATE_READY) {
                 discordRpc?.updateSong(song, player.currentPosition, player.playbackParameters.speed, dataStore.get(DiscordUseDetailsKey, false))
+                val artistName = song.artists.joinToString(", ") { it.name }.trim()
+                val trackTitle = song.song.title.trim()
+                val albumTitle = song.album?.title
+                val durationSec = song.song.duration.takeIf { it > 0 }
+                if (artistName.isNotEmpty() && trackTitle.isNotEmpty()) {
+                    if (dataStore.get(EnableLastFMScrobblingKey, false) &&
+                        dataStore.get(LastFMUseNowPlaying, true) &&
+                        LastFM.isSignedIn()
+                    ) {
+                        scope.launch(Dispatchers.IO) {
+                            LastFM.updateNowPlaying(
+                                artist = artistName,
+                                track = trackTitle,
+                                album = albumTitle,
+                                duration = durationSec,
+                            ).onFailure {
+                                Timber.tag(TAG).w(it, "Last.fm updateNowPlaying failed")
+                            }
+                        }
+                    }
+                    if (dataStore.get(EnableListenBrainzScrobblingKey, false) &&
+                        dataStore.get(ListenBrainzUseNowPlayingKey, false) &&
+                        ListenBrainz.isSignedIn()
+                    ) {
+                        scope.launch(Dispatchers.IO) {
+                            ListenBrainz.updateNowPlaying(
+                                artist = artistName,
+                                track = trackTitle,
+                                album = albumTitle,
+                                duration = durationSec,
+                            ).onFailure {
+                                Timber.tag(TAG).w(it, "ListenBrainz updateNowPlaying failed")
+                            }
+                        }
+                    }
+                }
             } else {
                 discordRpc?.closeRPC()
             }
@@ -1016,6 +1070,40 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             setupLoudnessEnhancer()
             secondaryPlayer?.let { setupSecondaryLoudnessEnhancer(it) }
         }
+
+        dataStore.data
+            .map { prefs ->
+                listOf(
+                    prefs[LastFmEndpointKey] ?: LastFM.DEFAULT_API_ENDPOINT,
+                    prefs[LastFmApiKeyKey].orEmpty(),
+                    prefs[LastFmSecretKey].orEmpty(),
+                    prefs[LastFmSessionKey].orEmpty(),
+                )
+            }
+            .distinctUntilChanged()
+            .collect(scope) { (endpoint, apiKey, secret, sessionKey) ->
+                LastFM.configure(
+                    endpoint = endpoint,
+                    apiKey = apiKey,
+                    secret = secret,
+                    sessionKey = sessionKey.takeIf { it.isNotBlank() },
+                )
+            }
+
+        dataStore.data
+            .map { prefs ->
+                prefs[ListenBrainzTokenKey].orEmpty() to prefs[ListenBrainzApiUrlKey].orEmpty()
+            }
+            .distinctUntilChanged()
+            .collect(scope) { (lbToken, lbApiUrl) ->
+                ListenBrainz.token = lbToken.takeIf { it.isNotBlank() }
+                ListenBrainz.apiUrl = lbApiUrl
+                if (!lbToken.isBlank()) {
+                    scope.launch(Dispatchers.IO) {
+                        ListenBrainz.flushPending(filesDir)
+                    }
+                }
+            }
 
         dataStore.data
             .map { it[DiscordTokenKey] to (it[EnableDiscordRPCKey] ?: true) }
@@ -1786,13 +1874,37 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     }
 
     fun toggleLike() {
+        var toggledArtist = ""
+        var toggledTrack = ""
+        var newLikedState: Boolean? = null
         database.transaction {
             val metadata = currentMediaMetadata.value ?: return@transaction
             val song = getSongById(metadata.id)
-            if (song != null) {
-                update(song.song.toggleLike())
+            val updated = if (song != null) {
+                val toggled = song.song.toggleLike()
+                update(toggled)
+                toggled.liked
             } else {
                 insert(metadata) { it.toggleLike() }
+                true
+            }
+            toggledArtist = metadata.artists.joinToString(", ") { it.name }.trim()
+            toggledTrack = metadata.title.trim()
+            newLikedState = updated
+        }
+        val liked = newLikedState ?: return
+        if (toggledArtist.isNotEmpty() && toggledTrack.isNotEmpty()) {
+            scope.launch(Dispatchers.IO) {
+                if (dataStore.get(LastFMUseSendLikes, false) && LastFM.isSignedIn()) {
+                    LastFM.setLoveStatus(toggledArtist, toggledTrack, liked).onFailure {
+                        Timber.tag(TAG).w(it, "Last.fm setLoveStatus failed")
+                    }
+                }
+                if (dataStore.get(ListenBrainzUseSendLikesKey, false) && ListenBrainz.isSignedIn()) {
+                    ListenBrainz.setLoveStatus(toggledArtist, toggledTrack, liked).onFailure {
+                        Timber.tag(TAG).w(it, "ListenBrainz setLoveStatus failed")
+                    }
+                }
             }
         }
     }
@@ -3571,6 +3683,44 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                         isHistoryEnabled = { true }
                     ).onFailure {
                         Timber.tag(TAG).w(it, "Failed to register playback tracking")
+                    }
+                }
+            }
+        }
+
+        val lastFmActive = dataStore.get(EnableLastFMScrobblingKey, false) && LastFM.isSignedIn()
+        val listenBrainzActive = dataStore.get(EnableListenBrainzScrobblingKey, false) && ListenBrainz.isSignedIn()
+        if (lastFmActive || listenBrainzActive) {
+            val metadata = mediaItem.metadata
+            val artistName = metadata?.artists?.joinToString(", ") { it.name }?.trim().orEmpty()
+            val trackTitle = metadata?.title?.trim().orEmpty()
+            val durationSec = metadata?.duration ?: 0
+            val minDuration = dataStore.get(ScrobbleMinSongDurationKey, LastFM.DEFAULT_SCROBBLE_MIN_SONG_DURATION)
+            val delayPercent = dataStore.get(ScrobbleDelayPercentKey, LastFM.DEFAULT_SCROBBLE_DELAY_PERCENT)
+            val delaySeconds = dataStore.get(ScrobbleDelaySecondsKey, LastFM.DEFAULT_SCROBBLE_DELAY_SECONDS)
+            val thresholdMs = if (durationSec > 0) {
+                minOf((durationSec * 1000f * delayPercent).toLong(), delaySeconds * 1000L)
+            } else {
+                delaySeconds * 1000L
+            }
+            val durationOk = durationSec <= 0 || durationSec >= minDuration
+            if (artistName.isNotEmpty() && trackTitle.isNotEmpty() && durationOk && playbackStats.totalPlayTimeMs >= thresholdMs) {
+                val scrobbleTimestamp = (System.currentTimeMillis() - playbackStats.totalPlayTimeMs) / 1000L
+                val pending = PendingScrobble(
+                    artist = artistName,
+                    track = trackTitle,
+                    timestamp = scrobbleTimestamp,
+                    album = metadata?.album?.title,
+                    duration = durationSec.takeIf { it > 0 },
+                )
+                scope.launch(Dispatchers.IO) {
+                    if (lastFmActive) {
+                        LastFM.scrobble(listOf(pending)).onFailure {
+                            Timber.tag(TAG).w(it, "Last.fm scrobble failed")
+                        }
+                    }
+                    if (listenBrainzActive) {
+                        ListenBrainz.scrobbleOrSave(filesDir, pending)
                     }
                 }
             }

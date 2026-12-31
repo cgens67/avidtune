@@ -45,8 +45,12 @@ import com.cgens67.avidtune.ui.screens.settings.AppearanceSettings
 import com.cgens67.avidtune.ui.screens.settings.BackupAndRestore
 import com.cgens67.avidtune.ui.screens.settings.ContentSettings
 import com.cgens67.avidtune.ui.screens.settings.DebugLogScreen
+import com.cgens67.avidtune.ui.screens.settings.DeveloperSettingsScreen
 import com.cgens67.avidtune.ui.screens.settings.DiscordLoginScreen
 import com.cgens67.avidtune.ui.screens.settings.DiscordSettings
+import com.cgens67.avidtune.ui.screens.settings.IntegrationsSettings
+import com.cgens67.avidtune.ui.screens.settings.LastFmSettings
+import com.cgens67.avidtune.ui.screens.settings.ListenBrainzSettings
 import com.cgens67.avidtune.ui.screens.settings.LyricsSettings
 import com.cgens67.avidtune.ui.screens.settings.MultiDeviceSettings
 import com.cgens67.avidtune.ui.screens.settings.PalettePickerScreen
@@ -507,11 +511,62 @@ fun NavGraphBuilder.navigationBuilder(
     composable("settings/discord/login") {
         DiscordLoginScreen(navController)
     }
+    composable(
+        route = "settings/integrations?highlight={highlight}",
+        arguments = listOf(
+            navArgument("highlight") {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            }
+        )
+    ) { backStackEntry ->
+        IntegrationsSettings(
+            navController = navController,
+            scrollBehavior = scrollBehavior,
+            highlightKey = backStackEntry.arguments?.getString("highlight"),
+        )
+    }
+    composable(
+        route = "settings/lastfm?highlight={highlight}",
+        arguments = listOf(
+            navArgument("highlight") {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            }
+        )
+    ) { backStackEntry ->
+        LastFmSettings(
+            navController = navController,
+            scrollBehavior = scrollBehavior,
+            highlightKey = backStackEntry.arguments?.getString("highlight"),
+        )
+    }
+    composable(
+        route = "settings/listenbrainz?highlight={highlight}",
+        arguments = listOf(
+            navArgument("highlight") {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            }
+        )
+    ) { backStackEntry ->
+        ListenBrainzSettings(
+            navController = navController,
+            scrollBehavior = scrollBehavior,
+            highlightKey = backStackEntry.arguments?.getString("highlight"),
+        )
+    }
     composable("settings/changelog") {
         ChangelogScreen(onDismiss = { navController.navigateUp() })
     }
     composable("settings/logs") {
         DebugLogScreen(navController, scrollBehavior)
+    }
+    composable("settings/developer") {
+        DeveloperSettingsScreen(navController, scrollBehavior)
     }
     composable("settings/about") {
         AboutScreen(navController, scrollBehavior)

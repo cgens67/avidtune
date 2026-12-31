@@ -75,6 +75,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
@@ -83,6 +84,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -246,6 +248,10 @@ import com.cgens67.avidtune.ui.component.TopSearch
 import com.cgens67.avidtune.ui.component.rememberBottomSheetState
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.colorControls
+import com.kyant.backdrop.effects.lens
 import com.cgens67.avidtune.ui.component.shimmer.ShimmerTheme
 import com.cgens67.avidtune.ui.menu.YouTubeSongMenu
 import com.cgens67.avidtune.ui.player.BottomSheetPlayer
@@ -1158,7 +1164,16 @@ class MainActivity : ComponentActivity() {
                                                         )
                                                     }
                                             ) {
-                                                // Gradient shadow scrim docked over the status bar when scrolling
+                                                // Very transparent liquid glass layer + gradient scrim
+                                                val topBarHeight = AppBarHeight +
+                                                    with(LocalDensity.current) {
+                                                        windowsInsets.getTop(LocalDensity.current).toDp()
+                                                    }
+                                                val topBarGlassTint = if (pureBlack) {
+                                                    Color.Black.copy(alpha = 0.14f)
+                                                } else {
+                                                    surfaceColor.copy(alpha = 0.16f)
+                                                }
                                                 Box(
                                                     modifier = Modifier
                                                         .offset {
@@ -1167,18 +1182,36 @@ class MainActivity : ComponentActivity() {
                                                             IntOffset(x = 0, y = (clamped - raw).roundToInt())
                                                         }
                                                         .fillMaxWidth()
-                                                        .height(
-                                                            AppBarHeight +
-                                                                with(LocalDensity.current) {
-                                                                    windowsInsets.getTop(LocalDensity.current).toDp()
-                                                                }
-                                                        )
+                                                        .height(topBarHeight)
+                                                        .let { mod ->
+                                                            if (backdropState != null) {
+                                                                mod.drawBackdrop(
+                                                                    backdrop = backdropState,
+                                                                    shape = { androidx.compose.ui.graphics.RectangleShape },
+                                                                    effects = {
+                                                                        colorControls(saturation = 1.2f)
+                                                                        blur(10.dp.toPx())
+                                                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                                                            lens(
+                                                                                refractionHeight = 10.dp.toPx(),
+                                                                                refractionAmount = 14.dp.toPx(),
+                                                                                depthEffect = false,
+                                                                                chromaticAberration = false,
+                                                                            )
+                                                                        }
+                                                                    },
+                                                                    onDrawSurface = { drawRect(topBarGlassTint) },
+                                                                )
+                                                            } else {
+                                                                mod
+                                                            }
+                                                        }
                                                         .background(
                                                             Brush.verticalGradient(
                                                                 colors = listOf(
-                                                                    surfaceColor.copy(alpha = 0.95f),
-                                                                    surfaceColor.copy(alpha = 0.85f),
-                                                                    surfaceColor.copy(alpha = 0.6f),
+                                                                    surfaceColor.copy(alpha = if (backdropState != null) 0.58f else 0.92f),
+                                                                    surfaceColor.copy(alpha = if (backdropState != null) 0.36f else 0.78f),
+                                                                    surfaceColor.copy(alpha = if (backdropState != null) 0.16f else 0.50f),
                                                                     Color.Transparent
                                                                 )
                                                             )
@@ -1297,121 +1330,174 @@ class MainActivity : ComponentActivity() {
                                                                         MaterialTheme.colorScheme.surfaceContainerHigh
                                                                     }
                                                                 ) {
-                                                                    DropdownMenuItem(
-                                                                        text = { Text(stringResource(R.string.settings)) },
-                                                                        leadingIcon = {
-                                                                            when (val sel = currentSelection) {
-                                                                                is AvatarSelection.Custom -> {
-                                                                                    AsyncImage(
-                                                                                        model = ImageRequest.Builder(context)
-                                                                                            .data(sel.uri.toUri())
-                                                                                            .crossfade(true)
-                                                                                            .error(R.drawable.person)
-                                                                                            .placeholder(R.drawable.person)
-                                                                                            .build(),
-                                                                                        contentDescription = null,
-                                                                                        contentScale = ContentScale.Crop,
-                                                                                        modifier = Modifier
-                                                                                            .size(24.dp)
-                                                                                            .clip(CircleShape)
-                                                                                    )
-                                                                                }
-                                                                                is AvatarSelection.DiceBear -> {
-                                                                                    AsyncImage(
-                                                                                        model = ImageRequest.Builder(context)
-                                                                                            .data(sel.url)
-                                                                                            .crossfade(true)
-                                                                                            .error(R.drawable.person)
-                                                                                            .placeholder(R.drawable.person)
-                                                                                            .build(),
-                                                                                        contentDescription = null,
-                                                                                        contentScale = ContentScale.Crop,
-                                                                                        modifier = Modifier
-                                                                                            .size(24.dp)
-                                                                                            .clip(CircleShape)
-                                                                                    )
-                                                                                }
-                                                                                else -> {
-                                                                                    Icon(
-                                                                                        painter = painterResource(R.drawable.person),
-                                                                                        contentDescription = null,
-                                                                                        modifier = Modifier.size(24.dp)
-                                                                                    )
+                                                                    val itemShape = RoundedCornerShape(14.dp)
+                                                                    Row(
+                                                                        modifier = Modifier
+                                                                            .fillMaxWidth()
+                                                                            .widthIn(min = 188.dp)
+                                                                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                                                                            .graphicsLayer {
+                                                                                shape = itemShape
+                                                                                clip = true
+                                                                                compositingStrategy = CompositingStrategy.Offscreen
+                                                                            }
+                                                                            .clip(itemShape)
+                                                                            .clickable {
+                                                                                overflowMenuExpanded = false
+                                                                                try {
+                                                                                    navController.navigate("settings")
+                                                                                } catch (e: Exception) {
+                                                                                    e.printStackTrace()
+                                                                                    Toast.makeText(
+                                                                                        context,
+                                                                                        R.string.navigation_error,
+                                                                                        Toast.LENGTH_SHORT
+                                                                                    ).show()
                                                                                 }
                                                                             }
-                                                                        },
-                                                                        trailingIcon = if (hasUpdateAvailable) {
-                                                                            {
-                                                                                Icon(
-                                                                                    painter = painterResource(R.drawable.update),
-                                                                                    contentDescription = stringResource(R.string.update_available),
-                                                                                    tint = MaterialTheme.colorScheme.primary,
-                                                                                    modifier = Modifier.size(18.dp)
+                                                                            .heightIn(min = 48.dp)
+                                                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                                                        verticalAlignment = Alignment.CenterVertically,
+                                                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                                                    ) {
+                                                                        when (val sel = currentSelection) {
+                                                                            is AvatarSelection.Custom -> {
+                                                                                AsyncImage(
+                                                                                    model = ImageRequest.Builder(context)
+                                                                                        .data(sel.uri.toUri())
+                                                                                        .crossfade(true)
+                                                                                        .error(R.drawable.person)
+                                                                                        .placeholder(R.drawable.person)
+                                                                                        .build(),
+                                                                                    contentDescription = null,
+                                                                                    contentScale = ContentScale.Crop,
+                                                                                    modifier = Modifier
+                                                                                        .size(24.dp)
+                                                                                        .clip(CircleShape)
                                                                                 )
                                                                             }
-                                                                        } else null,
-                                                                        onClick = {
-                                                                            overflowMenuExpanded = false
-                                                                            try {
-                                                                                navController.navigate("settings")
-                                                                            } catch (e: Exception) {
-                                                                                e.printStackTrace()
-                                                                                Toast.makeText(
-                                                                                    context,
-                                                                                    R.string.navigation_error,
-                                                                                    Toast.LENGTH_SHORT
-                                                                                ).show()
+                                                                            is AvatarSelection.DiceBear -> {
+                                                                                AsyncImage(
+                                                                                    model = ImageRequest.Builder(context)
+                                                                                        .data(sel.url)
+                                                                                        .crossfade(true)
+                                                                                        .error(R.drawable.person)
+                                                                                        .placeholder(R.drawable.person)
+                                                                                        .build(),
+                                                                                    contentDescription = null,
+                                                                                    contentScale = ContentScale.Crop,
+                                                                                    modifier = Modifier
+                                                                                        .size(24.dp)
+                                                                                        .clip(CircleShape)
+                                                                                )
+                                                                            }
+                                                                            else -> {
+                                                                                Icon(
+                                                                                    painter = painterResource(R.drawable.person),
+                                                                                    contentDescription = null,
+                                                                                    modifier = Modifier.size(24.dp)
+                                                                                )
                                                                             }
                                                                         }
-                                                                    )
+                                                                        Text(
+                                                                            text = stringResource(R.string.settings),
+                                                                            style = MaterialTheme.typography.labelLarge,
+                                                                            color = MaterialTheme.colorScheme.onSurface,
+                                                                            modifier = Modifier.weight(1f)
+                                                                        )
+                                                                        if (hasUpdateAvailable) {
+                                                                            Icon(
+                                                                                painter = painterResource(R.drawable.update),
+                                                                                contentDescription = stringResource(R.string.update_available),
+                                                                                tint = MaterialTheme.colorScheme.primary,
+                                                                                modifier = Modifier.size(18.dp)
+                                                                            )
+                                                                        }
+                                                                    }
 
                                                                     HorizontalDivider(
                                                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                                                                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                                                                     )
 
-                                                                    DropdownMenuItem(
-                                                                        text = { Text(stringResource(R.string.new_release_albums)) },
-                                                                        leadingIcon = {
-                                                                            Icon(
-                                                                                painter = painterResource(R.drawable.notification_on),
-                                                                                contentDescription = null,
-                                                                                modifier = Modifier.size(22.dp)
-                                                                            )
-                                                                        },
-                                                                        trailingIcon = if (hasNewReleases) {
-                                                                            { Badge() }
-                                                                        } else null,
-                                                                        onClick = {
-                                                                            overflowMenuExpanded = false
-                                                                            try {
-                                                                                newReleaseViewModel.markNewReleasesAsSeen()
-                                                                                navController.navigate("new_release")
-                                                                            } catch (e: Exception) {
-                                                                                e.printStackTrace()
-                                                                                Toast.makeText(
-                                                                                    context,
-                                                                                    R.string.navigation_error,
-                                                                                    Toast.LENGTH_SHORT
-                                                                                ).show()
+                                                                    Row(
+                                                                        modifier = Modifier
+                                                                            .fillMaxWidth()
+                                                                            .widthIn(min = 188.dp)
+                                                                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                                                                            .graphicsLayer {
+                                                                                shape = itemShape
+                                                                                clip = true
+                                                                                compositingStrategy = CompositingStrategy.Offscreen
                                                                             }
+                                                                            .clip(itemShape)
+                                                                            .clickable {
+                                                                                overflowMenuExpanded = false
+                                                                                try {
+                                                                                    newReleaseViewModel.markNewReleasesAsSeen()
+                                                                                    navController.navigate("new_release")
+                                                                                } catch (e: Exception) {
+                                                                                    e.printStackTrace()
+                                                                                    Toast.makeText(
+                                                                                        context,
+                                                                                        R.string.navigation_error,
+                                                                                        Toast.LENGTH_SHORT
+                                                                                    ).show()
+                                                                                }
+                                                                            }
+                                                                            .heightIn(min = 48.dp)
+                                                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                                                        verticalAlignment = Alignment.CenterVertically,
+                                                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                                                    ) {
+                                                                        Icon(
+                                                                            painter = painterResource(R.drawable.notification_on),
+                                                                            contentDescription = null,
+                                                                            modifier = Modifier.size(22.dp)
+                                                                        )
+                                                                        Text(
+                                                                            text = stringResource(R.string.new_release_albums),
+                                                                            style = MaterialTheme.typography.labelLarge,
+                                                                            color = MaterialTheme.colorScheme.onSurface,
+                                                                            modifier = Modifier.weight(1f)
+                                                                        )
+                                                                        if (hasNewReleases) {
+                                                                            Badge()
                                                                         }
-                                                                    )
+                                                                    }
 
-                                                                    DropdownMenuItem(
-                                                                        text = { Text(stringResource(R.string.music_together)) },
-                                                                        leadingIcon = {
-                                                                            Icon(
-                                                                                painter = painterResource(R.drawable.group),
-                                                                                contentDescription = null,
-                                                                                modifier = Modifier.size(22.dp)
-                                                                            )
-                                                                        },
-                                                                        onClick = {
-                                                                            overflowMenuExpanded = false
-                                                                            showTogetherScreen = true
-                                                                        }
-                                                                    )
+                                                                    Row(
+                                                                        modifier = Modifier
+                                                                            .fillMaxWidth()
+                                                                            .widthIn(min = 188.dp)
+                                                                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                                                                            .graphicsLayer {
+                                                                                shape = itemShape
+                                                                                clip = true
+                                                                                compositingStrategy = CompositingStrategy.Offscreen
+                                                                            }
+                                                                            .clip(itemShape)
+                                                                            .clickable {
+                                                                                overflowMenuExpanded = false
+                                                                                showTogetherScreen = true
+                                                                            }
+                                                                            .heightIn(min = 48.dp)
+                                                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                                                        verticalAlignment = Alignment.CenterVertically,
+                                                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                                                    ) {
+                                                                        Icon(
+                                                                            painter = painterResource(R.drawable.group),
+                                                                            contentDescription = null,
+                                                                            modifier = Modifier.size(22.dp)
+                                                                        )
+                                                                        Text(
+                                                                            text = stringResource(R.string.music_together),
+                                                                            style = MaterialTheme.typography.labelLarge,
+                                                                            color = MaterialTheme.colorScheme.onSurface,
+                                                                            modifier = Modifier.weight(1f)
+                                                                        )
+                                                                    }
                                                                 }
                                                             }
                                                         }

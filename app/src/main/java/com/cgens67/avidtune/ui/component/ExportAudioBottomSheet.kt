@@ -125,7 +125,8 @@ data class StreamInfo(
     val itag: Int,
     val source: String,
     var sizeBytes: Long = 0L,
-    val frontendUrl: String? = null
+    val frontendUrl: String? = null,
+    val headers: Map<String, String> = emptyMap(),
 )
 
 fun formatBytes(bytes: Long, unknownLabel: String) =

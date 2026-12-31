@@ -444,8 +444,8 @@ private fun buildInternalItems(
         SettingsItem(
             icon = painterResource(R.drawable.discord),
             title = stringResource(R.string.discord_integration),
-            keywords = listOf("discord", "integration", "rpc", "account"),
-            onClick = { navigateHighlighted("settings/account", "discord_integration") }
+            keywords = listOf("discord", "integration", "rpc"),
+            onClick = { navigateHighlighted("settings/integrations", "discord_integration") }
         ),
 
         // Appearance
@@ -1153,6 +1153,38 @@ private fun buildInternalItems(
             title = stringResource(R.string.discord_use_details),
             keywords = listOf("discord", "details", "status"),
             onClick = { navigateHighlighted("settings/discord", "discord_details") }
+        ),
+
+        // Integrations
+        SettingsItem(
+            icon = painterResource(R.drawable.extension),
+            title = stringResource(R.string.integrations),
+            keywords = listOf("integration", "integrations", "discord", "lastfm", "last.fm", "listenbrainz", "scrobble"),
+            onClick = { resetSearch(); navController.navigate("settings/integrations") }
+        ),
+
+        // Last.fm
+        SettingsItem(
+            icon = painterResource(R.drawable.ic_lastfm),
+            title = stringResource(R.string.lastfm),
+            keywords = listOf("lastfm", "last.fm", "librefm", "scrobble", "scrobbling", "now playing"),
+            onClick = { navigateHighlighted("settings/lastfm", "lastfm") }
+        ),
+
+        // ListenBrainz
+        SettingsItem(
+            icon = painterResource(R.drawable.ic_listenbrainz),
+            title = stringResource(R.string.listenbrainz_integration),
+            keywords = listOf("listenbrainz", "musicbrainz", "scrobble", "scrobbling", "now playing"),
+            onClick = { navigateHighlighted("settings/listenbrainz", "listenbrainz") }
+        ),
+
+        // Developer
+        SettingsItem(
+            icon = painterResource(R.drawable.bug_report),
+            title = stringResource(R.string.developer_settings),
+            keywords = listOf("developer", "dev", "debug", "test", "update", "notification", "waveform"),
+            onClick = { resetSearch(); navController.navigate("settings/developer") }
         ),
 
         // General

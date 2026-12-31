@@ -707,10 +707,10 @@ private fun buildIntegrationActions(
             accentColor = Color(0xFF1DB954)
         ),
         SettingsIntegrationAction(
-            icon = painterResource(R.drawable.discord),
-            label = stringResource(R.string.discord),
-            onClick = { resetSearch(); navController.navigate("settings/discord") },
-            accentColor = Color(0xFF5865F2)
+            icon = painterResource(R.drawable.extension),
+            label = stringResource(R.string.integrations),
+            onClick = { resetSearch(); navController.navigate("settings/integrations") },
+            accentColor = MaterialTheme.colorScheme.primary
         ),
         SettingsIntegrationAction(
             icon = painterResource(R.drawable.github),
@@ -743,6 +743,14 @@ private fun buildSettingsGroups(
                     accentColor = MaterialTheme.colorScheme.primary,
                     keywords = listOf("account", "login", "profile"),
                     onClick = { resetSearch(); navController.navigate("settings/account") }
+                ),
+                SettingsItem(
+                    icon = painterResource(R.drawable.extension),
+                    title = stringResource(R.string.integrations),
+                    subtitle = stringResource(R.string.integrations_subtitle),
+                    accentColor = Color(0xFF5865F2),
+                    keywords = listOf("integrations", "discord", "lastfm", "last.fm", "listenbrainz", "scrobble", "rpc"),
+                    onClick = { resetSearch(); navController.navigate("settings/integrations") }
                 ),
                 SettingsItem(
                     icon = painterResource(R.drawable.lyrics),
@@ -840,6 +848,14 @@ private fun buildSettingsGroups(
                     accentColor = MaterialTheme.colorScheme.error,
                     keywords = listOf("debug", "error", "logs", "crash", "exception", "trace", "stacktrace"),
                     onClick = { resetSearch(); navController.navigate("settings/logs") }
+                ),
+                SettingsItem(
+                    icon = painterResource(R.drawable.bug_report),
+                    title = stringResource(R.string.developer_settings),
+                    subtitle = stringResource(R.string.developer_settings_subtitle),
+                    accentColor = MaterialTheme.colorScheme.secondary,
+                    keywords = listOf("developer", "dev", "debug", "test", "update", "notification", "waveform"),
+                    onClick = { resetSearch(); navController.navigate("settings/developer") }
                 ),
                 SettingsItem(
                     icon = painterResource(R.drawable.update),

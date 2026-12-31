@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
@@ -184,6 +185,12 @@ fun LyricsLine(
         Box(
             modifier = Modifier
                 .matchParentSize()
+                .padding(horizontal = 8.dp)
+                .graphicsLayer {
+                    shape = lineRippleShape
+                    clip = true
+                    compositingStrategy = CompositingStrategy.Offscreen
+                }
                 .clip(lineRippleShape)
                 .background(
                     if (isSelected && isSelectionModeActive)
@@ -192,7 +199,7 @@ fun LyricsLine(
                 )
                 .indication(
                     interactionSource = interactionSource,
-                    indication = ripple(color = textColor.copy(alpha = 1f))
+                    indication = ripple(bounded = true, color = textColor.copy(alpha = 1f))
                 )
         )
 

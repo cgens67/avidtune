@@ -39,6 +39,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.firstOrNull
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import timber.log.Timber
@@ -1115,21 +1116,34 @@ object YTPlayerUtils {
         return YouTube.player(videoId, playlistId, client = YouTubeClient.WEB_REMIX, poToken = poToken)
     }
 
+    data class ExportAudioStream(
+        val format: PlayerResponse.StreamingData.Format,
+        val url: String,
+        val headers: Map<String, String>,
+    )
+
     suspend fun getAudioStreamsForExport(
         videoId: String,
         playlistId: String? = null
-    ): Result<List<Pair<PlayerResponse.StreamingData.Format, String>>> = runCatching {
+    ): Result<List<Pair<PlayerResponse.StreamingData.Format, String>>> =
+        getAudioStreamsForExportWithHeaders(videoId, playlistId)
+            .map { streams -> streams.map { it.format to it.url } }
+
+    suspend fun getAudioStreamsForExportWithHeaders(
+        videoId: String,
+        playlistId: String? = null
+    ): Result<List<ExportAudioStream>> = runCatching {
         val isLoggedIn = YouTube.cookie != null
         val sessionId = if (isLoggedIn) YouTube.dataSyncId else YouTube.visitorData
         var cachedSignatureTimestamp: Int? = null
         var sigFetched = false
-        var cachedWebPoToken: String? = null
+        var cachedPoTokenResult: com.cgens67.avidtune.utils.potoken.PoTokenResult? = null
         var poTokenFetched = false
 
-        val validStreams = mutableListOf<Pair<PlayerResponse.StreamingData.Format, String>>()
+        val validStreams = mutableListOf<ExportAudioStream>()
         val clientChain = getClientFallbackChain()
 
-        for ((_, client) in clientChain) {
+        for ((clientKey, client) in clientChain) {
             if (client.loginRequired && !isLoggedIn) continue
 
             val signatureTimestamp = if (client.useSignatureTimestamp) {
@@ -1142,17 +1156,23 @@ object YTPlayerUtils {
                 null
             }
 
-            val clientPoToken = if (client.useWebPoTokens) {
+            val poTokenResult = if (client.useWebPoTokens) {
                 if (!poTokenFetched) {
                     poTokenFetched = true
-                    cachedWebPoToken = PoTokenGenerator.getPoTokenSuspending(videoId, sessionId ?: "")?.playerRequestPoToken
+                    cachedPoTokenResult = PoTokenGenerator.getPoTokenSuspending(videoId, sessionId ?: "")
                 }
-                cachedWebPoToken
+                cachedPoTokenResult
             } else {
                 null
             }
 
-            val response = YouTube.player(videoId, playlistId, client, signatureTimestamp, clientPoToken).getOrNull()
+            val response = YouTube.player(
+                videoId = videoId,
+                playlistId = playlistId,
+                client = client,
+                signatureTimestamp = signatureTimestamp,
+                poToken = poTokenResult?.playerRequestPoToken,
+            ).getOrNull()
 
             if (response?.playabilityStatus?.status == "OK") {
                 if (response.isActiveLiveStream) {
@@ -1161,14 +1181,44 @@ object YTPlayerUtils {
                 val audioFormats = response.streamingData?.adaptiveFormats
                     ?.filter { it.isAudio } ?: emptyList()
 
+                val clientHeaders = mediaHeadersForClient(client)
+                val candidates = mutableListOf<ExportAudioStream>()
                 for (format in audioFormats) {
-                    val url = resolveFormatUrl(format, videoId) ?: continue
-                    if (validStreams.none { it.first.itag == format.itag }) {
-                        validStreams.add(format to url)
+                    var url = resolveFormatUrl(format, videoId) ?: continue
+                    val streamingPot = poTokenResult?.streamingDataPoToken
+                    if (client.useWebPoTokens && !streamingPot.isNullOrBlank() && !url.contains("pot=")) {
+                        val separator = if (url.contains("?")) "&" else "?"
+                        url = "$url${separator}pot=$streamingPot"
+                    }
+                    if (candidates.none { it.format.itag == format.itag }) {
+                        candidates.add(ExportAudioStream(format = format, url = url, headers = clientHeaders))
                     }
                 }
 
-                if (validStreams.isNotEmpty()) break
+                if (candidates.isNotEmpty()) {
+                    val sampleCandidate = candidates.firstOrNull { it.format.itag == 140 }
+                        ?: candidates.maxByOrNull { it.format.bitrate }
+                        ?: candidates.first()
+                    val sampleUrl = sampleCandidate.url
+                    val resolvedHeaders = sampleUrl.toHttpUrlOrNull()?.let { httpUrl ->
+                        resolveMediaRequestHeaders(httpUrl, videoId).ifEmpty { clientHeaders }
+                    } ?: clientHeaders
+
+                    if (probeAudioStreamUrl(sampleUrl, resolvedHeaders)) {
+                        lastAttemptedClientByVideoId[videoId] = clientKey
+                        streamHeadersByVideoId[videoId] = resolvedHeaders
+                        lastActiveStreamHeaders = resolvedHeaders
+                        for (candidate in candidates) {
+                            if (validStreams.none { it.format.itag == candidate.format.itag }) {
+                                validStreams.add(candidate.copy(headers = resolvedHeaders))
+                            }
+                        }
+                        break
+                    } else {
+                        markClientFailed(videoId, clientKey)
+                        Timber.tag(logTag).w("Export stream URL from client $clientKey failed CDN probe, trying next client...")
+                    }
+                }
             }
         }
 

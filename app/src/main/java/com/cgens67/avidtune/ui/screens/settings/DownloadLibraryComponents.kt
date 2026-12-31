@@ -31,9 +31,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -101,6 +103,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -405,32 +408,35 @@ private fun DownloadSortChip(
             },
             modifier = Modifier.semantics { contentDescription = "$sortLabel, $fieldLabel, $orderLabel" },
         )
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
+        MaterialTheme(
+            shapes = MaterialTheme.shapes.copy(extraSmall = RoundedCornerShape(16.dp))
         ) {
-            DownloadLibrarySortField.entries.forEach { field ->
-                DownloadSortMenuItem(
-                    label = stringResource(field.labelRes()),
-                    icon = if (field == DownloadLibrarySortField.NAME) R.drawable.text_fields else R.drawable.date_range,
-                    selected = sort.field == field,
-                    onClick = {
-                        onSortFieldSelected(field)
-                        expanded = false
-                    },
-                )
-            }
-            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-            DownloadLibrarySortOrder.entries.forEach { order ->
-                DownloadSortMenuItem(
-                    label = stringResource(order.labelRes()),
-                    icon = order.iconRes(),
-                    selected = sort.order == order,
-                    onClick = {
-                        onSortOrderSelected(order)
-                        expanded = false
-                    },
-                )
+            DropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false },
+                modifier = Modifier.widthIn(min = 172.dp),
+            ) {
+                DownloadLibrarySortField.entries.forEach { field ->
+                    DownloadSortMenuItem(
+                        label = stringResource(field.labelRes()),
+                        selected = sort.field == field,
+                        onClick = {
+                            onSortFieldSelected(field)
+                            expanded = false
+                        },
+                    )
+                }
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+                DownloadLibrarySortOrder.entries.forEach { order ->
+                    DownloadSortMenuItem(
+                        label = stringResource(order.labelRes()),
+                        selected = sort.order == order,
+                        onClick = {
+                            onSortOrderSelected(order)
+                            expanded = false
+                        },
+                    )
+                }
             }
         }
     }
@@ -439,20 +445,42 @@ private fun DownloadSortChip(
 @Composable
 private fun DownloadSortMenuItem(
     label: String,
-    icon: Int,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
     DropdownMenuItem(
-        text = { Text(label) },
-        onClick = onClick,
-        leadingIcon = { Icon(painterResource(icon), contentDescription = null) },
-        trailingIcon = if (selected) {
-            { Icon(painterResource(R.drawable.check), contentDescription = null) }
-        } else {
-            null
+        text = {
+            Text(
+                text = label,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                color = if (selected) {
+                    MaterialTheme.colorScheme.onSecondaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+            )
         },
-        modifier = Modifier.semantics { this.selected = selected },
+        onClick = onClick,
+        trailingIcon = {
+            Icon(
+                painter = painterResource(
+                    if (selected) R.drawable.radio_button_checked else R.drawable.radio_button_unchecked
+                ),
+                contentDescription = null,
+                tint = if (selected) {
+                    MaterialTheme.colorScheme.onSecondaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+        },
+        modifier = Modifier
+            .padding(horizontal = 8.dp, vertical = 3.dp)
+            .clip(CircleShape)
+            .background(
+                if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
+            )
+            .semantics { this.selected = selected },
     )
 }
 
@@ -787,65 +815,70 @@ internal fun DownloadSectionHeader(
                         contentDescription = stringResource(R.string.more_options),
                     )
                 }
-                DropdownMenu(
-                    expanded = expanded,
-                    onDismissRequest = { expanded = false },
+                MaterialTheme(
+                    shapes = MaterialTheme.shapes.copy(extraSmall = RoundedCornerShape(16.dp))
                 ) {
-                    if (inProgress) {
-                        DownloadMenuAction(
-                            icon = if (section.paused) R.drawable.play else R.drawable.pause,
-                            label = stringResource(if (section.paused) R.string.resume_all else R.string.pause_all),
-                            onClick = {
-                                expanded = false
-                                if (section.paused) onResumeSection() else onPauseSection()
-                            },
-                        )
-                        if (hasFinishedInSection) {
+                    DropdownMenu(
+                        expanded = expanded,
+                        onDismissRequest = { expanded = false },
+                        modifier = Modifier.widthIn(min = 172.dp),
+                    ) {
+                        if (inProgress) {
                             DownloadMenuAction(
-                                icon = R.drawable.clear_all,
-                                label = stringResource(R.string.clear_finished),
+                                icon = if (section.paused) R.drawable.play else R.drawable.pause,
+                                label = stringResource(if (section.paused) R.string.resume_all else R.string.pause_all),
                                 onClick = {
                                     expanded = false
-                                    onClearFinished()
+                                    if (section.paused) onResumeSection() else onPauseSection()
+                                },
+                            )
+                            if (hasFinishedInSection) {
+                                DownloadMenuAction(
+                                    icon = R.drawable.clear_all,
+                                    label = stringResource(R.string.clear_finished),
+                                    onClick = {
+                                        expanded = false
+                                        onClearFinished()
+                                    },
+                                )
+                            }
+                        } else {
+                            DownloadMenuAction(
+                                icon = R.drawable.play,
+                                label = stringResource(R.string.play),
+                                onClick = {
+                                    expanded = false
+                                    onPlaySection(false)
+                                },
+                            )
+                            DownloadMenuAction(
+                                icon = R.drawable.shuffle,
+                                label = stringResource(R.string.shuffle),
+                                onClick = {
+                                    expanded = false
+                                    onPlaySection(true)
                                 },
                             )
                         }
-                    } else {
                         DownloadMenuAction(
-                            icon = R.drawable.play,
-                            label = stringResource(R.string.play),
+                            icon = R.drawable.select_all,
+                            label = stringResource(R.string.select),
                             onClick = {
                                 expanded = false
-                                onPlaySection(false)
+                                onSelectSection()
                             },
                         )
+                        HorizontalDivider(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
                         DownloadMenuAction(
-                            icon = R.drawable.shuffle,
-                            label = stringResource(R.string.shuffle),
+                            icon = if (inProgress) R.drawable.close else R.drawable.delete,
+                            label = stringResource(if (inProgress) R.string.cancel_all else R.string.remove_all_downloads),
+                            destructive = true,
                             onClick = {
                                 expanded = false
-                                onPlaySection(true)
+                                onRequestRemoveSection()
                             },
                         )
                     }
-                    DownloadMenuAction(
-                        icon = R.drawable.select_all,
-                        label = stringResource(R.string.select),
-                        onClick = {
-                            expanded = false
-                            onSelectSection()
-                        },
-                    )
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                    DownloadMenuAction(
-                        icon = if (inProgress) R.drawable.close else R.drawable.delete,
-                        label = stringResource(if (inProgress) R.string.cancel_all else R.string.remove_all_downloads),
-                        destructive = true,
-                        onClick = {
-                            expanded = false
-                            onRequestRemoveSection()
-                        },
-                    )
                 }
             }
         }
@@ -871,6 +904,9 @@ private fun DownloadMenuAction(
         } else {
             MenuDefaults.itemColors()
         },
+        modifier = Modifier
+            .padding(horizontal = 8.dp, vertical = 2.dp)
+            .clip(CircleShape),
     )
 }
 
@@ -948,62 +984,67 @@ internal fun DownloadedEntryRow(
                                 contentDescription = stringResource(R.string.more_options),
                             )
                         }
-                        DropdownMenu(
-                            expanded = menuExpanded,
-                            onDismissRequest = { menuExpanded = false },
+                        MaterialTheme(
+                            shapes = MaterialTheme.shapes.copy(extraSmall = RoundedCornerShape(16.dp))
                         ) {
-                            DownloadMenuAction(
-                                icon = R.drawable.play,
-                                label = stringResource(R.string.play),
-                                onClick = {
-                                    menuExpanded = false
-                                    onPlay(false)
-                                },
-                            )
-                            if (isCollection) {
+                            DropdownMenu(
+                                expanded = menuExpanded,
+                                onDismissRequest = { menuExpanded = false },
+                                modifier = Modifier.widthIn(min = 172.dp),
+                            ) {
                                 DownloadMenuAction(
-                                    icon = R.drawable.shuffle,
-                                    label = stringResource(R.string.shuffle),
+                                    icon = R.drawable.play,
+                                    label = stringResource(R.string.play),
                                     onClick = {
                                         menuExpanded = false
-                                        onPlay(true)
+                                        onPlay(false)
+                                    },
+                                )
+                                if (isCollection) {
+                                    DownloadMenuAction(
+                                        icon = R.drawable.shuffle,
+                                        label = stringResource(R.string.shuffle),
+                                        onClick = {
+                                            menuExpanded = false
+                                            onPlay(true)
+                                        },
+                                    )
+                                }
+                                DownloadMenuAction(
+                                    icon = R.drawable.playlist_play,
+                                    label = stringResource(R.string.play_next),
+                                    onClick = {
+                                        menuExpanded = false
+                                        onPlayNext()
+                                    },
+                                )
+                                DownloadMenuAction(
+                                    icon = R.drawable.queue_music,
+                                    label = stringResource(R.string.add_to_queue),
+                                    onClick = {
+                                        menuExpanded = false
+                                        onAddToQueue()
+                                    },
+                                )
+                                DownloadMenuAction(
+                                    icon = R.drawable.select_all,
+                                    label = stringResource(R.string.select_download),
+                                    onClick = {
+                                        menuExpanded = false
+                                        onToggleSelection()
+                                    },
+                                )
+                                HorizontalDivider(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+                                DownloadMenuAction(
+                                    icon = R.drawable.delete,
+                                    label = stringResource(R.string.remove_download),
+                                    destructive = true,
+                                    onClick = {
+                                        menuExpanded = false
+                                        onRequestRemove()
                                     },
                                 )
                             }
-                            DownloadMenuAction(
-                                icon = R.drawable.playlist_play,
-                                label = stringResource(R.string.play_next),
-                                onClick = {
-                                    menuExpanded = false
-                                    onPlayNext()
-                                },
-                            )
-                            DownloadMenuAction(
-                                icon = R.drawable.queue_music,
-                                label = stringResource(R.string.add_to_queue),
-                                onClick = {
-                                    menuExpanded = false
-                                    onAddToQueue()
-                                },
-                            )
-                            DownloadMenuAction(
-                                icon = R.drawable.select_all,
-                                label = stringResource(R.string.select_download),
-                                onClick = {
-                                    menuExpanded = false
-                                    onToggleSelection()
-                                },
-                            )
-                            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                            DownloadMenuAction(
-                                icon = R.drawable.delete,
-                                label = stringResource(R.string.remove_download),
-                                destructive = true,
-                                onClick = {
-                                    menuExpanded = false
-                                    onRequestRemove()
-                                },
-                            )
                         }
                     }
                 }
