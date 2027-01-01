@@ -234,6 +234,7 @@
     <string name="playlist_imported">Playlista zaimportowana</string>
     <string name="imported_playlist">Importowana playlista</string>
     <string name="removed_song_from_playlist">Usunięto \"%s\" utworów z playlisty</string>
+    <string name="removed_song_from_queue">Removed \"%s\" from queue</string>
     <string name="playlist_synced">Playlista zsynchronizowana</string>
     <string name="undo">Cofnij</string>
     <!-- Player -->
@@ -2331,7 +2332,7 @@ Aplikacja zrestartuje się automatycznie.</string>
     <string name="sort_order_ascending">Ascending</string>
     <string name="sort_order_descending">Descending</string>
     <string name="search_downloads">Search downloads</string>
-    <string name="download_meta_separator"> • </string>
+    <string name="download_meta_separator">" • "</string>
     <string name="download_progress_percent">%1$d%%</string>
     <string name="download_paused_state">Paused</string>
     <string name="download_failed_state">Failed</string>
