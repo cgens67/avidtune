@@ -1888,6 +1888,8 @@
     <string name="translating">Translating…</string>
     <string name="translated">Translated</string>
     <string name="comment_gif">Comment GIF</string>
+    <string name="comment_pinned">Pinned</string>
+    <string name="comment_hearted_by_creator">Loved by creator</string>
     <!-- Playlist Descriptions -->
     <string name="playlist_description_hm">Цей ретельно підібраний плейлист містить %1$s. Насолоджуйтесь %2$s і %3$s музики. Приємного прослуховування.</string>
     <string name="playlist_description_h">Цей ретельно підібраний плейлист містить %1$s. Насолоджуйтесь %2$s музики. Приємного прослуховування.</string>
