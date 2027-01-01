@@ -75,6 +75,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -150,6 +151,11 @@ enum class CommentSort {
     TIMED
 }
 
+private enum class CommentSheetTab {
+    COMMENTS,
+    LIVE_CHAT,
+}
+
 private fun commentListItemShape(index: Int, count: Int, radius: Dp = 20.dp): RoundedCornerShape {
     val smallRadius = 6.dp
     return when {
@@ -222,10 +228,20 @@ fun CommentSheet(
     val liveChatMessages by commentViewModel.liveChatMessages.collectAsState()
     val isLiveChatLoading by commentViewModel.isLiveChatLoading.collectAsState()
     val isLiveChatUnavailable by commentViewModel.isLiveChatUnavailable.collectAsState()
+    val isLiveChatAvailable by commentViewModel.isLiveChatAvailable.collectAsState()
+    val isLiveChatReplay by commentViewModel.isLiveChatReplay.collectAsState()
+    val isLiveChatEnded by commentViewModel.isLiveChatEnded.collectAsState()
+    val isLoadingMoreLiveChat by commentViewModel.isLoadingMoreLiveChat.collectAsState()
     val canSendLiveChat by commentViewModel.canSendLiveChat.collectAsState()
     val isSendingLiveChat by commentViewModel.isSendingLiveChat.collectAsState()
     val autoTranslateLiveChat by commentViewModel.autoTranslateLiveChat.collectAsState()
     val liveChatListState = rememberLazyListState()
+    var activeTab by rememberSaveable(videoId, isLive) {
+        mutableStateOf(if (isLive) CommentSheetTab.LIVE_CHAT else CommentSheetTab.COMMENTS)
+    }
+    val isShowingLiveChat = activeTab == CommentSheetTab.LIVE_CHAT
+    val hasCommentsTab = !isLive || comments.isNotEmpty() || !totalComments.isNullOrBlank()
+    val hasLiveChatTab = isLive || isLiveChatAvailable
     val context = LocalContext.current
     val guestLikePrompt = stringResource(R.string.sign_in_to_like)
     val fallbackAuthorLabel = stringResource(R.string.you)
@@ -286,16 +302,22 @@ fun CommentSheet(
         }
     }
 
-    LaunchedEffect(videoId, innerTubeCookie, isLive) {
+    LaunchedEffect(videoId, innerTubeCookie) {
+        commentViewModel.loadComments(videoId, forceRefresh = false)
+    }
+
+    LaunchedEffect(videoId, isLive) {
         if (!isLive) {
-            commentViewModel.loadComments(videoId, forceRefresh = false)
+            commentViewModel.probeLiveChatAvailability(videoId)
         }
     }
 
-    DisposableEffect(videoId, isLive) {
-        if (isLive) {
+    DisposableEffect(videoId, isShowingLiveChat) {
+        if (isShowingLiveChat) {
+            commentViewModel.stopLiveSync()
             commentViewModel.startLiveChat(videoId)
         } else {
+            commentViewModel.stopLiveChat()
             commentViewModel.startLiveSync(videoId)
         }
         onDispose {
@@ -318,8 +340,8 @@ fun CommentSheet(
         }
     }
 
-    LaunchedEffect(isLive, liveChatListState) {
-        if (!isLive) return@LaunchedEffect
+    LaunchedEffect(isShowingLiveChat, isLiveChatReplay, liveChatListState) {
+        if (!isShowingLiveChat || isLiveChatReplay) return@LaunchedEffect
         snapshotFlow {
             liveChatListState.canScrollForward to liveChatListState.layoutInfo.totalItemsCount
         }.collect { (canScrollForward, totalCount) ->
@@ -330,8 +352,8 @@ fun CommentSheet(
     }
 
     val latestLiveChatId = liveChatMessages.lastOrNull()?.id
-    LaunchedEffect(isLive, latestLiveChatId, liveChatMessages.size, liveChatAutoScroll) {
-        if (isLive && liveChatMessages.isNotEmpty() && liveChatAutoScroll) {
+    LaunchedEffect(isShowingLiveChat, isLiveChatReplay, latestLiveChatId, liveChatMessages.size, liveChatAutoScroll) {
+        if (isShowingLiveChat && !isLiveChatReplay && liveChatMessages.isNotEmpty() && liveChatAutoScroll) {
             val lastIndex = liveChatMessages.lastIndex
             if (!didInitialLiveScroll) {
                 liveChatListState.scrollToItem(lastIndex)
@@ -347,8 +369,8 @@ fun CommentSheet(
     }
 
     val onSend: () -> Unit = {
-        if (isLive) {
-            if (textInput.isNotBlank() && !isSendingLiveChat) {
+        if (isShowingLiveChat) {
+            if (textInput.isNotBlank() && !isSendingLiveChat && !isLiveChatReplay) {
                 val msg = textInput
                 commentViewModel.sendLiveChatMessage(
                     text = msg,
@@ -523,7 +545,7 @@ fun CommentSheet(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        if (isLive) {
+                        if (isShowingLiveChat && !isLiveChatReplay) {
                             Box(
                                 modifier = Modifier
                                     .size(9.dp)
@@ -532,11 +554,17 @@ fun CommentSheet(
                             )
                         }
                         Text(
-                            text = stringResource(if (isLive) R.string.live_chat else R.string.comments_header),
+                            text = stringResource(
+                                when {
+                                    isShowingLiveChat && isLiveChatReplay -> R.string.live_chat_replay
+                                    isShowingLiveChat -> R.string.live_chat
+                                    else -> R.string.comments_header
+                                }
+                            ),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold
                         )
-                        if (!isLive) {
+                        if (!isShowingLiveChat) {
                             val countDisplay = if (!totalComments.isNullOrBlank()) {
                                 totalComments!!.replace("Comments", "", ignoreCase = true)
                                     .replace("Comment", "", ignoreCase = true)
@@ -562,7 +590,7 @@ fun CommentSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    if (isLive && !isDetail) {
+                    if (isShowingLiveChat && !isDetail) {
                         Surface(
                             onClick = { commentViewModel.toggleAutoTranslateLiveChat() },
                             shape = CircleShape,
@@ -623,7 +651,92 @@ fun CommentSheet(
                 }
             }
 
-            if (!isDetail && !isLive) {
+            if (!isDetail && hasCommentsTab && hasLiveChatTab) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val chatLabel = stringResource(
+                        if (isLiveChatReplay) R.string.live_chat_replay else R.string.live_chat
+                    )
+                    Surface(
+                        onClick = {
+                            activeTab = CommentSheetTab.COMMENTS
+                            focusManager.clearFocus()
+                        },
+                        shape = CircleShape,
+                        color = if (!isShowingLiveChat) {
+                            MaterialTheme.colorScheme.secondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHighest
+                        },
+                        contentColor = if (!isShowingLiveChat) {
+                            MaterialTheme.colorScheme.onSecondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("comments_tab_button")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.comments_header),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (!isShowingLiveChat) FontWeight.Bold else FontWeight.Medium,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                        )
+                    }
+
+                    Surface(
+                        onClick = {
+                            activeTab = CommentSheetTab.LIVE_CHAT
+                            selectedThread = null
+                            replyingToAuthor = null
+                            focusManager.clearFocus()
+                        },
+                        shape = CircleShape,
+                        color = if (isShowingLiveChat) {
+                            MaterialTheme.colorScheme.secondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHighest
+                        },
+                        contentColor = if (isShowingLiveChat) {
+                            MaterialTheme.colorScheme.onSecondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("live_chat_tab_button")
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                        ) {
+                            if (!isLiveChatReplay) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.error)
+                                )
+                            }
+                            Text(
+                                text = chatLabel,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = if (isShowingLiveChat) FontWeight.Bold else FontWeight.Medium,
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (!isDetail && !isShowingLiveChat) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Row(
                     modifier = Modifier
@@ -748,7 +861,7 @@ fun CommentSheet(
                     },
                     label = "CommentViewTransition"
                 ) { thread ->
-                    if (isLive) {
+                    if (isShowingLiveChat) {
                         when {
                             isLiveChatLoading && liveChatMessages.isEmpty() -> {
                                 Box(
@@ -847,6 +960,7 @@ fun CommentSheet(
                                                 translatedText = translatedComments[chatMessage.id],
                                                 isShowingOriginal = chatMessage.id in showingOriginalIds,
                                                 isTranslating = chatMessage.id in translatingCommentIds,
+                                                onTimestampClick = if (isLiveChatReplay) onTimestampClick else null,
                                                 onToggleTranslate = {
                                                     commentViewModel.toggleTranslateLiveChatMessage(
                                                         message = chatMessage,
@@ -861,10 +975,38 @@ fun CommentSheet(
                                                 }
                                             )
                                         }
+
+                                        if (isLiveChatReplay && !isLiveChatEnded) {
+                                            item(key = "live_chat_replay_more") {
+                                                LaunchedEffect(liveChatMessages.size) {
+                                                    commentViewModel.loadMoreLiveChatReplay()
+                                                }
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(vertical = 12.dp),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    if (isLoadingMoreLiveChat) {
+                                                        LoadingIndicator(
+                                                            modifier = Modifier.size(28.dp),
+                                                            color = MaterialTheme.colorScheme.primary
+                                                        )
+                                                    } else {
+                                                        TextButton(
+                                                            onClick = { commentViewModel.loadMoreLiveChatReplay() },
+                                                            modifier = Modifier.testTag("live_chat_load_more")
+                                                        ) {
+                                                            Text(text = stringResource(R.string.live_chat_load_more))
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
                                     }
 
                                     androidx.compose.animation.AnimatedVisibility(
-                                        visible = !liveChatAutoScroll && liveChatListState.canScrollForward,
+                                        visible = !isLiveChatReplay && !liveChatAutoScroll && liveChatListState.canScrollForward,
                                         enter = fadeIn(),
                                         exit = fadeOut(),
                                         modifier = Modifier
@@ -1305,13 +1447,13 @@ fun CommentSheet(
                 }
             }
 
-            if (isLive && isLiveChatUnavailable && liveChatMessages.isEmpty()) {
-                // Nothing to compose when live chat is disabled for this stream
-            } else if (isLive && isLoggedIn && !canSendLiveChat) {
+            if (isShowingLiveChat && (isLiveChatReplay || (isLiveChatUnavailable && liveChatMessages.isEmpty()))) {
+                // Read-only replay chat or disabled live chat
+            } else if (isShowingLiveChat && isLoggedIn && !canSendLiveChat) {
                 // Read-only stream chat (e.g., members-only or slow/disabled composer)
             } else if (isLoggedIn) {
                 val placeholder = when {
-                    isLive -> stringResource(R.string.live_chat_placeholder)
+                    isShowingLiveChat -> stringResource(R.string.live_chat_placeholder)
                     isDetail -> {
                         val target = replyingToAuthor
                             ?: selectedThread?.comment?.commentRenderer?.authorText?.runs?.firstOrNull()?.text
@@ -1408,7 +1550,7 @@ fun CommentSheet(
 
                         Spacer(modifier = Modifier.width(6.dp))
 
-                        if (if (isLive) isSendingLiveChat else isSubmitting) {
+                        if (if (isShowingLiveChat) isSendingLiveChat else isSubmitting) {
                             Box(
                                 modifier = Modifier.size(36.dp),
                                 contentAlignment = Alignment.Center
@@ -1476,7 +1618,7 @@ fun CommentSheet(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = stringResource(if (isLive) R.string.sign_in_to_live_chat else R.string.sign_in_to_comment),
+                                text = stringResource(if (isShowingLiveChat) R.string.sign_in_to_live_chat else R.string.sign_in_to_comment),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -2438,6 +2580,7 @@ private fun LiveChatMessageRow(
     translatedText: String? = null,
     isShowingOriginal: Boolean = false,
     isTranslating: Boolean = false,
+    onTimestampClick: ((Long) -> Unit)? = null,
     onToggleTranslate: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -2582,13 +2725,34 @@ private fun LiveChatMessageRow(
                             )
                         }
                     }
-                    val timestampText = message.timestampText
+                    val offsetMs = message.videoOffsetTimeMs
+                    val timestampText = message.timestampText?.takeIf { it.isNotBlank() }
+                        ?: offsetMs?.let { com.cgens67.avidtune.utils.makeTimeString(it) }
                     if (!timestampText.isNullOrBlank()) {
-                        Text(
-                            text = timestampText,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                        )
+                        if (onTimestampClick != null && offsetMs != null && offsetMs >= 0L) {
+                            Surface(
+                                onClick = { onTimestampClick(offsetMs) },
+                                shape = RoundedCornerShape(6.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("live_chat_timestamp_chip"),
+                            ) {
+                                Text(
+                                    text = timestampText,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                )
+                            }
+                        } else {
+                            Text(
+                                text = timestampText,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            )
+                        }
                     }
 
                     Spacer(modifier = Modifier.weight(1f))

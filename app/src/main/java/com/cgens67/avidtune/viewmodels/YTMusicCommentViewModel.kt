@@ -14,6 +14,7 @@ import com.cgens67.innertube.models.Thumbnails
 import com.cgens67.innertube.models.comment.CommentRenderer
 import com.cgens67.innertube.models.comment.CommentThreadRenderer
 import com.cgens67.innertube.models.comment.LiveChatMessage
+import com.cgens67.innertube.models.comment.LiveChatSessionInfo
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -740,6 +741,18 @@ class YTMusicCommentViewModel @Inject constructor() : ViewModel() {
     private val _isLiveChatUnavailable = MutableStateFlow(false)
     val isLiveChatUnavailable: StateFlow<Boolean> = _isLiveChatUnavailable.asStateFlow()
 
+    private val _isLiveChatAvailable = MutableStateFlow(false)
+    val isLiveChatAvailable: StateFlow<Boolean> = _isLiveChatAvailable.asStateFlow()
+
+    private val _isLiveChatReplay = MutableStateFlow(false)
+    val isLiveChatReplay: StateFlow<Boolean> = _isLiveChatReplay.asStateFlow()
+
+    private val _isLiveChatEnded = MutableStateFlow(false)
+    val isLiveChatEnded: StateFlow<Boolean> = _isLiveChatEnded.asStateFlow()
+
+    private val _isLoadingMoreLiveChat = MutableStateFlow(false)
+    val isLoadingMoreLiveChat: StateFlow<Boolean> = _isLoadingMoreLiveChat.asStateFlow()
+
     private val _liveChatSendParams = MutableStateFlow<String?>(null)
     private val _canSendLiveChat = MutableStateFlow(false)
     val canSendLiveChat: StateFlow<Boolean> = _canSendLiveChat.asStateFlow()
@@ -752,6 +765,11 @@ class YTMusicCommentViewModel @Inject constructor() : ViewModel() {
 
     private var liveChatVideoId: String? = null
     private var liveChatPollJob: Job? = null
+    private var liveChatProbeJob: Job? = null
+    private var probedLiveChatSession: Pair<String, LiveChatSessionInfo>? = null
+    private var liveChatProbedVideoId: String? = null
+    private var liveChatReplayNextToken: String? = null
+    private var liveChatReplayIsLoadingMore: Boolean = false
 
     fun toggleAutoTranslateLiveChat() {
         val next = !_autoTranslateLiveChat.value
@@ -834,21 +852,78 @@ class YTMusicCommentViewModel @Inject constructor() : ViewModel() {
         }
     }
 
-    fun startLiveChat(videoId: String) {
-        if (videoId.isBlank()) return
+    private fun resetLiveChatForVideo(videoId: String) {
         if (liveChatVideoId != videoId) {
             _liveChatMessages.value = emptyList()
             _liveChatSendParams.value = null
             _canSendLiveChat.value = false
             _isLiveChatUnavailable.value = false
+            _isLiveChatAvailable.value = false
+            _isLiveChatReplay.value = false
+            _isLiveChatEnded.value = false
+            _isLoadingMoreLiveChat.value = false
+            liveChatReplayNextToken = null
+            liveChatReplayIsLoadingMore = false
             liveChatVideoId = videoId
         }
+    }
+
+    fun probeLiveChatAvailability(videoId: String) {
+        if (videoId.isBlank()) return
+        resetLiveChatForVideo(videoId)
+        if (liveChatProbedVideoId == videoId) return
+        liveChatProbedVideoId = videoId
+        liveChatProbeJob?.cancel()
+        liveChatProbeJob = viewModelScope.launch {
+            val session = YouTube.probeLiveChatSession(videoId).getOrNull()
+            if (liveChatVideoId != videoId) return@launch
+            if (session != null) {
+                probedLiveChatSession = videoId to session
+                _isLiveChatAvailable.value = true
+                _isLiveChatReplay.value = session.isReplay
+            }
+        }
+    }
+
+    fun loadMoreLiveChatReplay() {
+        val token = liveChatReplayNextToken?.takeIf { it.isNotBlank() } ?: return
+        val videoId = liveChatVideoId ?: return
+        if (liveChatReplayIsLoadingMore || _isLiveChatEnded.value) return
+        liveChatReplayIsLoadingMore = true
+        _isLoadingMoreLiveChat.value = true
+        viewModelScope.launch {
+            val result = YouTube.liveChatContinuation(
+                continuationToken = token,
+                isReplay = true,
+            )
+            if (liveChatVideoId != videoId) {
+                liveChatReplayIsLoadingMore = false
+                _isLoadingMoreLiveChat.value = false
+                return@launch
+            }
+            val page = result.getOrNull()
+            liveChatReplayIsLoadingMore = false
+            _isLoadingMoreLiveChat.value = false
+            if (page == null) {
+                Timber.w(result.exceptionOrNull(), "Failed to load more live chat replay for $videoId")
+                return@launch
+            }
+            mergeLiveChatMessages(page.messages)
+            liveChatReplayNextToken = page.continuationToken
+            _isLiveChatEnded.value = page.isChatEnded || page.continuationToken.isNullOrBlank()
+        }
+    }
+
+    fun startLiveChat(videoId: String) {
+        if (videoId.isBlank()) return
+        resetLiveChatForVideo(videoId)
         liveChatPollJob?.cancel()
         liveChatPollJob = viewModelScope.launch {
             _isLiveChatLoading.value = _liveChatMessages.value.isEmpty()
             _isLiveChatUnavailable.value = false
 
-            val initialResult = YouTube.liveChat(videoId)
+            val cachedSession = probedLiveChatSession?.takeIf { it.first == videoId }?.second
+            val initialResult = YouTube.liveChat(videoId, cachedSession = cachedSession)
             _isLiveChatLoading.value = false
 
             var result = initialResult.getOrNull()
@@ -858,7 +933,35 @@ class YTMusicCommentViewModel @Inject constructor() : ViewModel() {
                 return@launch
             }
 
+            _isLiveChatAvailable.value = true
+            _isLiveChatReplay.value = result.isReplay
+            _isLiveChatEnded.value = result.isChatEnded
             mergeLiveChatMessages(result.messages)
+
+            if (result.isReplay) {
+                _canSendLiveChat.value = false
+                _liveChatSendParams.value = null
+                liveChatReplayNextToken = result.continuationToken
+                // If the opening replay batch is very small, fetch one more page so the sheet feels populated.
+                var extraPages = 0
+                while (
+                    isActive &&
+                    _liveChatMessages.value.size < 12 &&
+                    !liveChatReplayNextToken.isNullOrBlank() &&
+                    extraPages < 2
+                ) {
+                    extraPages++
+                    val nextPage = YouTube.liveChatContinuation(
+                        continuationToken = liveChatReplayNextToken!!,
+                        isReplay = true,
+                    ).getOrNull() ?: break
+                    mergeLiveChatMessages(nextPage.messages)
+                    liveChatReplayNextToken = nextPage.continuationToken
+                    _isLiveChatEnded.value = nextPage.isChatEnded || nextPage.continuationToken.isNullOrBlank()
+                }
+                return@launch
+            }
+
             result.sendMessageParams?.let { params ->
                 _liveChatSendParams.value = params
                 _canSendLiveChat.value = true
@@ -870,7 +973,7 @@ class YTMusicCommentViewModel @Inject constructor() : ViewModel() {
 
             while (isActive && !nextToken.isNullOrBlank()) {
                 delay(delayMs)
-                val poll = YouTube.liveChatContinuation(nextToken)
+                val poll = YouTube.liveChatContinuation(nextToken, isReplay = false)
                 val page = poll.getOrNull()
                 if (page == null) {
                     consecutiveFailures++
@@ -883,11 +986,22 @@ class YTMusicCommentViewModel @Inject constructor() : ViewModel() {
                 }
                 consecutiveFailures = 0
                 mergeLiveChatMessages(page.messages)
+                if (page.isReplay) {
+                    _isLiveChatReplay.value = true
+                    _canSendLiveChat.value = false
+                    _liveChatSendParams.value = null
+                    liveChatReplayNextToken = page.continuationToken
+                    _isLiveChatEnded.value = page.isChatEnded || page.continuationToken.isNullOrBlank()
+                    break
+                }
                 page.sendMessageParams?.let { params ->
                     _liveChatSendParams.value = params
                     _canSendLiveChat.value = true
                 }
-                if (page.isChatEnded) break
+                if (page.isChatEnded) {
+                    _isLiveChatEnded.value = true
+                    break
+                }
                 nextToken = page.continuationToken
                 delayMs = page.pollTimeoutMs.coerceIn(1_500L, 15_000L)
             }
@@ -934,6 +1048,8 @@ class YTMusicCommentViewModel @Inject constructor() : ViewModel() {
         super.onCleared()
         stopLiveSync()
         stopLiveChat()
+        liveChatProbeJob?.cancel()
+        liveChatProbeJob = null
     }
 
     companion object {

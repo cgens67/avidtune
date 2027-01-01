@@ -76,6 +76,7 @@ import com.cgens67.innertube.models.comment.CommentThreadRenderer
 import com.cgens67.innertube.models.comment.LiveChatMessage
 import com.cgens67.innertube.models.comment.LiveChatPart
 import com.cgens67.innertube.models.comment.LiveChatResult
+import com.cgens67.innertube.models.comment.LiveChatSessionInfo
 import com.cgens67.innertube.pages.SearchSuggestionPage
 import com.cgens67.innertube.pages.SearchSummary
 import com.cgens67.innertube.pages.SearchSummaryPage
@@ -2282,11 +2283,11 @@ object YouTube {
         RegexOption.IGNORE_CASE
     )
 
-    suspend fun liveChat(videoId: String): Result<LiveChatResult> = runCatching {
+    suspend fun probeLiveChatSession(videoId: String): Result<LiveChatSessionInfo?> = runCatching {
         val nextResponse = innerTube.next(WEB, videoId, null, null, null, null, null)
         val rawText = nextResponse.bodyAsText()
         val root = commentJson.parseToJsonElement(rawText) as? JsonObject
-            ?: throw Exception("Invalid watch-next response for live chat")
+            ?: return@runCatching null
 
         val liveChatRenderer = root["contents"]
             ?.let { it as? JsonObject }?.get("twoColumnWatchNextResults")
@@ -2294,40 +2295,78 @@ object YouTube {
             ?.let { it as? JsonObject }?.get("liveChatRenderer")
             ?.let { it as? JsonObject }
 
-        val initialToken = liveChatRenderer?.get("continuations")
-            ?.let { it as? JsonArray }
-            ?.firstNotNullOfOrNull { item ->
-                val obj = item as? JsonObject ?: return@firstNotNullOfOrNull null
-                (obj["reloadContinuationData"] as? JsonObject)?.get("continuation")?.jsonPrimitive?.contentOrNull
-                    ?: (obj["invalidationContinuationData"] as? JsonObject)?.get("continuation")?.jsonPrimitive?.contentOrNull
-                    ?: (obj["timedContinuationData"] as? JsonObject)?.get("continuation")?.jsonPrimitive?.contentOrNull
-            }
-            ?: findLiveChatContinuationRecursive(root)
-            ?: throw Exception("No live chat continuation token found for videoId=$videoId")
-
-        liveChatContinuation(initialToken).getOrThrow()
+        liveChatRenderer?.let { extractInitialLiveChatSession(it) }
+            ?: findLiveChatSessionRecursive(root)
     }
 
-    suspend fun liveChatContinuation(continuationToken: String): Result<LiveChatResult> = runCatching {
-        val httpResponse = innerTube.getLiveChat(continuationToken)
-        if (!httpResponse.status.isSuccess()) {
-            throw Exception("Live chat request failed (${httpResponse.status.value})")
-        }
-        val rawText = httpResponse.bodyAsText()
-        val root = commentJson.parseToJsonElement(rawText) as? JsonObject
-            ?: return@runCatching LiveChatResult()
+    suspend fun liveChat(
+        videoId: String,
+        cachedSession: LiveChatSessionInfo? = null,
+    ): Result<LiveChatResult> = runCatching {
+        val session = cachedSession
+            ?: probeLiveChatSession(videoId).getOrThrow()
+            ?: throw Exception("No live chat continuation token found for videoId=$videoId")
 
-        val liveChatCont = root["continuationContents"]
+        liveChatContinuation(
+            continuationToken = session.continuationToken,
+            isReplay = session.isReplay,
+            playerOffsetMs = if (session.isReplay) 0L else null,
+        ).getOrThrow()
+    }
+
+    suspend fun liveChatContinuation(
+        continuationToken: String,
+        isReplay: Boolean = false,
+        playerOffsetMs: Long? = null,
+    ): Result<LiveChatResult> = runCatching {
+        suspend fun fetch(replayMode: Boolean): JsonObject? {
+            val httpResponse = innerTube.getLiveChat(
+                continuation = continuationToken,
+                isReplay = replayMode,
+                playerOffsetMs = if (replayMode) playerOffsetMs else null,
+            )
+            if (!httpResponse.status.isSuccess()) {
+                throw Exception("Live chat request failed (${httpResponse.status.value})")
+            }
+            val rawText = httpResponse.bodyAsText()
+            return commentJson.parseToJsonElement(rawText) as? JsonObject
+        }
+
+        var effectiveReplay = isReplay
+        var root = fetch(effectiveReplay) ?: return@runCatching LiveChatResult(isReplay = effectiveReplay)
+        var liveChatCont = root["continuationContents"]
             ?.let { it as? JsonObject }?.get("liveChatContinuation")
             ?.let { it as? JsonObject }
-            ?: return@runCatching LiveChatResult(isChatEnded = true)
 
-        val messages = (liveChatCont["actions"] as? JsonArray)
+        // Handle premieres that just finished and transitioned from live chat to replay.
+        if (liveChatCont == null && !effectiveReplay) {
+            val replayRoot = runCatching { fetch(true) }.getOrNull()
+            val replayCont = replayRoot?.get("continuationContents")
+                ?.let { it as? JsonObject }?.get("liveChatContinuation")
+                ?.let { it as? JsonObject }
+            if (replayCont != null) {
+                effectiveReplay = true
+                root = replayRoot
+                liveChatCont = replayCont
+            }
+        }
+
+        val activeCont = liveChatCont ?: return@runCatching LiveChatResult(
+            isChatEnded = true,
+            isReplay = effectiveReplay,
+        )
+
+        val messages = (activeCont["actions"] as? JsonArray)
             .orEmpty()
-            .mapNotNull { action -> parseLiveChatAction(action as? JsonObject) }
+            .flatMap { action -> parseLiveChatActions(action as? JsonObject) }
 
-        val contData = extractNextLiveChatContinuation(liveChatCont["continuations"] as? JsonArray)
-        val sendParams = extractLiveChatSendParams(liveChatCont["actionPanel"] as? JsonObject)
+        val contData = extractNextLiveChatContinuation(activeCont["continuations"] as? JsonArray)
+        val nextReplay = effectiveReplay || contData.third
+        val sendParams = if (nextReplay) {
+            null
+        } else {
+            extractLiveChatSendParams(activeCont["actionPanel"] as? JsonObject)
+        }
 
         LiveChatResult(
             messages = messages,
@@ -2335,6 +2374,7 @@ object YouTube {
             pollTimeoutMs = contData.second,
             sendMessageParams = sendParams,
             isChatEnded = contData.first.isNullOrBlank(),
+            isReplay = nextReplay,
         )
     }
 
@@ -2355,30 +2395,80 @@ object YouTube {
         val root = commentJson.parseToJsonElement(rawText) as? JsonObject ?: return@runCatching null
         (root["actions"] as? JsonArray)
             .orEmpty()
-            .firstNotNullOfOrNull { action -> parseLiveChatAction(action as? JsonObject) }
+            .flatMap { action -> parseLiveChatActions(action as? JsonObject) }
+            .firstOrNull()
     }
 
-    private fun findLiveChatContinuationRecursive(element: JsonElement?): String? {
+    private fun extractInitialLiveChatSession(renderer: JsonObject): LiveChatSessionInfo? {
+        val rendererIsReplay = renderer["isReplay"]?.jsonPrimitive?.contentOrNull?.equals("true", ignoreCase = true) == true
+        var foundReplayMarker = rendererIsReplay
+
+        val directToken = (renderer["continuations"] as? JsonArray)
+            ?.firstNotNullOfOrNull { item ->
+                val obj = item as? JsonObject ?: return@firstNotNullOfOrNull null
+                val replayData = obj["liveChatReplayContinuationData"] as? JsonObject
+                if (replayData != null) {
+                    foundReplayMarker = true
+                    replayData["continuation"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+                } else {
+                    (obj["reloadContinuationData"] as? JsonObject)?.get("continuation")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+                        ?: (obj["invalidationContinuationData"] as? JsonObject)?.get("continuation")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+                        ?: (obj["timedContinuationData"] as? JsonObject)?.get("continuation")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+                }
+            }
+        if (!directToken.isNullOrBlank()) {
+            return LiveChatSessionInfo(
+                continuationToken = directToken,
+                isReplay = foundReplayMarker,
+            )
+        }
+
+        val subMenuItems = (((renderer["header"] as? JsonObject)
+            ?.get("liveChatHeaderRenderer") as? JsonObject)
+            ?.get("viewSelector") as? JsonObject)
+            ?.get("sortFilterSubMenuRenderer")?.let { it as? JsonObject }
+            ?.get("subMenuItems") as? JsonArray
+
+        val subMenuSession = subMenuItems
+            .orEmpty()
+            .mapNotNull { item ->
+                val obj = item as? JsonObject ?: return@mapNotNull null
+                val title = obj["title"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                val isSelected = obj["selected"]?.jsonPrimitive?.contentOrNull?.equals("true", ignoreCase = true) == true
+                val contObj = obj["continuation"] as? JsonObject ?: return@mapNotNull null
+                val replayData = contObj["liveChatReplayContinuationData"] as? JsonObject
+                val token = replayData?.get("continuation")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+                    ?: (contObj["reloadContinuationData"] as? JsonObject)?.get("continuation")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+                    ?: (contObj["invalidationContinuationData"] as? JsonObject)?.get("continuation")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+                    ?: (contObj["timedContinuationData"] as? JsonObject)?.get("continuation")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+                    ?: return@mapNotNull null
+                val itemIsReplay = rendererIsReplay ||
+                    replayData != null ||
+                    title.contains("replay", ignoreCase = true)
+                Triple(isSelected, title, LiveChatSessionInfo(token, itemIsReplay))
+            }
+            .sortedByDescending { (selected, _, _) -> if (selected) 1 else 0 }
+            .firstOrNull()
+            ?.third
+
+        return subMenuSession
+    }
+
+    private fun findLiveChatSessionRecursive(element: JsonElement?): LiveChatSessionInfo? {
         when (element) {
             is JsonObject -> {
                 (element["liveChatRenderer"] as? JsonObject)?.let { renderer ->
-                    val token = (renderer["continuations"] as? JsonArray)
-                        ?.firstNotNullOfOrNull { item ->
-                            val obj = item as? JsonObject ?: return@firstNotNullOfOrNull null
-                            (obj["reloadContinuationData"] as? JsonObject)?.get("continuation")?.jsonPrimitive?.contentOrNull
-                                ?: (obj["timedContinuationData"] as? JsonObject)?.get("continuation")?.jsonPrimitive?.contentOrNull
-                        }
-                    if (!token.isNullOrBlank()) return token
+                    extractInitialLiveChatSession(renderer)?.let { return it }
                 }
                 for ((_, value) in element) {
-                    val found = findLiveChatContinuationRecursive(value)
-                    if (!found.isNullOrBlank()) return found
+                    val found = findLiveChatSessionRecursive(value)
+                    if (found != null) return found
                 }
             }
             is JsonArray -> {
                 for (item in element) {
-                    val found = findLiveChatContinuationRecursive(item)
-                    if (!found.isNullOrBlank()) return found
+                    val found = findLiveChatSessionRecursive(item)
+                    if (found != null) return found
                 }
             }
             else -> Unit
@@ -2386,22 +2476,23 @@ object YouTube {
         return null
     }
 
-    private fun extractNextLiveChatContinuation(continuations: JsonArray?): Pair<String?, Long> {
+    private fun extractNextLiveChatContinuation(continuations: JsonArray?): Triple<String?, Long, Boolean> {
         val entries = continuations.orEmpty()
         for (entry in entries) {
             val obj = entry as? JsonObject ?: continue
+            val replayObj = obj["liveChatReplayContinuationData"] as? JsonObject
             val data = (obj["invalidationContinuationData"] as? JsonObject)
                 ?: (obj["timedContinuationData"] as? JsonObject)
                 ?: (obj["reloadContinuationData"] as? JsonObject)
-                ?: (obj["liveChatReplayContinuationData"] as? JsonObject)
+                ?: replayObj
                 ?: continue
             val token = data["continuation"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
             val timeoutMs = data["timeoutMs"]?.jsonPrimitive?.intOrNull?.toLong() ?: 3_000L
             if (token != null) {
-                return token to timeoutMs.coerceIn(1_500L, 15_000L)
+                return Triple(token, timeoutMs.coerceIn(1_500L, 15_000L), replayObj != null)
             }
         }
-        return null to 3_000L
+        return Triple(null, 3_000L, false)
     }
 
     private fun extractLiveChatSendParams(actionPanel: JsonObject?): String? {
@@ -2413,10 +2504,32 @@ object YouTube {
             ?.get("params")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
     }
 
-    private fun parseLiveChatAction(action: JsonObject?): LiveChatMessage? {
-        val item = ((action?.get("addChatItemAction") as? JsonObject)?.get("item") as? JsonObject)
-            ?: return null
+    private fun parseLiveChatActions(
+        action: JsonObject?,
+        videoOffsetTimeMs: Long? = null,
+    ): List<LiveChatMessage> {
+        if (action == null) return emptyList()
 
+        // Premieres and archived live chats wrap messages inside replayChatItemAction.
+        val replayAction = action["replayChatItemAction"] as? JsonObject
+        if (replayAction != null) {
+            val offsetMs = replayAction["videoOffsetTimeMsec"]?.jsonPrimitive?.contentOrNull?.toLongOrNull()
+                ?: videoOffsetTimeMs
+            return (replayAction["actions"] as? JsonArray)
+                .orEmpty()
+                .flatMap { nested -> parseLiveChatActions(nested as? JsonObject, offsetMs) }
+        }
+
+        val item = ((action["addChatItemAction"] as? JsonObject)?.get("item") as? JsonObject)
+            ?: return emptyList()
+
+        return listOfNotNull(parseLiveChatItem(item, videoOffsetTimeMs))
+    }
+
+    private fun parseLiveChatItem(
+        item: JsonObject,
+        videoOffsetTimeMs: Long? = null,
+    ): LiveChatMessage? {
         val textRenderer = item["liveChatTextMessageRenderer"] as? JsonObject
         val paidRenderer = item["liveChatPaidMessageRenderer"] as? JsonObject
         val memberRenderer = item["liveChatMembershipItemRenderer"] as? JsonObject
@@ -2467,6 +2580,7 @@ object YouTube {
             }
         }
 
+        val resolvedOffsetMs = videoOffsetTimeMs?.takeIf { it >= 0L }
         return LiveChatMessage(
             id = id,
             authorName = authorName,
@@ -2474,6 +2588,7 @@ object YouTube {
             messageText = messageText,
             messageParts = messageParts,
             timestampText = timestampText,
+            videoOffsetTimeMs = resolvedOffsetMs,
             isAuthor = isAuthor,
             isModerator = isModerator,
             isMember = isMember,

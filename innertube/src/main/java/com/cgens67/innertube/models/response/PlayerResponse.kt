@@ -14,6 +14,7 @@ data class PlayerResponse(
     val videoDetails: VideoDetails? = null,
     @SerialName("playbackTracking")
     val playbackTracking: PlaybackTracking? = null,
+    val microformat: Microformat? = null,
 ) {
     val isLiveMetadata: Boolean
         get() {
@@ -27,6 +28,7 @@ data class PlayerResponse(
         get() {
             val details = videoDetails
             if (details?.isLive == true) return true
+            if (microformat?.playerMicroformatRenderer?.liveBroadcastDetails?.isLiveNow == true) return true
             if (details?.isLiveContent == true) {
                 val durationSec = details.lengthSeconds.toLongOrNull() ?: 0L
                 val hasHls = !streamingData?.hlsManifestUrl.isNullOrBlank()
@@ -36,6 +38,34 @@ data class PlayerResponse(
             }
             return false
         }
+
+    val isUpcomingOrPremiere: Boolean
+        get() {
+            val status = playabilityStatus.status
+            val reason = playabilityStatus.reason.orEmpty()
+            if (status.equals("LIVE_STREAM_OFFLINE", ignoreCase = true)) return true
+            if (reason.contains("premiere", ignoreCase = true)) return true
+            val details = videoDetails
+            val durationSec = details?.lengthSeconds?.toLongOrNull() ?: 0L
+            return details?.isLiveContent == true && isActiveLiveStream && durationSec > 0L
+        }
+
+    @Serializable
+    data class Microformat(
+        val playerMicroformatRenderer: PlayerMicroformatRenderer? = null,
+    ) {
+        @Serializable
+        data class PlayerMicroformatRenderer(
+            val liveBroadcastDetails: LiveBroadcastDetails? = null,
+        ) {
+            @Serializable
+            data class LiveBroadcastDetails(
+                val isLiveNow: Boolean? = null,
+                val startTimestamp: String? = null,
+                val endTimestamp: String? = null,
+            )
+        }
+    }
 
     @Serializable
     data class PlayabilityStatus(

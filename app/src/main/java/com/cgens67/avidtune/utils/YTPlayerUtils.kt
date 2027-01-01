@@ -846,6 +846,24 @@ object YTPlayerUtils {
         }
 
         if (resolvedPlaybackData == null) {
+            val (premiereFallback, upcomingReason) = resolvePremiereOrLiveFallback(
+                videoId = videoId,
+                playlistId = playlistId,
+                requireProgressiveForDownload = requireProgressiveForDownload,
+                isLoggedIn = isLoggedIn,
+            )
+            if (premiereFallback != null) {
+                resolvedPlaybackData = premiereFallback
+            } else if (!upcomingReason.isNullOrBlank()) {
+                throw PlaybackException(
+                    upcomingReason,
+                    null,
+                    PlaybackException.ERROR_CODE_REMOTE_ERROR
+                )
+            }
+        }
+
+        if (resolvedPlaybackData == null) {
             if (!saavnAttempted && !detectedLivestream) {
                 saavnAttempted = true
                 Timber.tag(logTag).d("Attempting final JioSaavn fallback for videoId: $videoId")
@@ -875,6 +893,130 @@ object YTPlayerUtils {
         throw e
     } catch (t: Throwable) {
         Result.failure(t)
+    }
+
+    private suspend fun resolvePremiereOrLiveFallback(
+        videoId: String,
+        playlistId: String?,
+        requireProgressiveForDownload: Boolean,
+        isLoggedIn: Boolean,
+    ): Pair<PlaybackData?, String?> {
+        val clients = listOf(
+            "TVHTML5_SIMPLY" to YouTubeClient.TVHTML5_SIMPLY,
+            "WEB" to YouTubeClient.WEB,
+            "WEB_CREATOR" to YouTubeClient.WEB_CREATOR,
+            "WEB_REMIX" to YouTubeClient.WEB_REMIX,
+        )
+        val sessionId = if (isLoggedIn) YouTube.dataSyncId else YouTube.visitorData
+        var poTokenResult: com.cgens67.avidtune.utils.potoken.PoTokenResult? = null
+        var poTokenFetched = false
+        var upcomingReason: String? = null
+
+        for ((clientKey, client) in clients) {
+            if (client.loginRequired && !isLoggedIn) continue
+            val poToken = if (client.useWebPoTokens) {
+                if (!poTokenFetched) {
+                    poTokenFetched = true
+                    poTokenResult = PoTokenGenerator.getPoTokenSuspending(videoId, sessionId ?: "")
+                }
+                poTokenResult?.playerRequestPoToken
+            } else {
+                null
+            }
+
+            val response = YouTube.player(
+                videoId = videoId,
+                playlistId = playlistId,
+                client = client,
+                poToken = poToken,
+            ).getOrNull() ?: continue
+
+            val status = response.playabilityStatus.status
+            val reason = response.playabilityStatus.reason?.takeIf { it.isNotBlank() }
+            if (status.equals("LIVE_STREAM_OFFLINE", ignoreCase = true) ||
+                reason?.contains("premiere", ignoreCase = true) == true
+            ) {
+                if (upcomingReason == null) upcomingReason = reason
+                continue
+            }
+
+            if (!status.equals("OK", ignoreCase = true)) continue
+
+            val details = response.videoDetails
+            val isPremiereContent = response.isUpcomingOrPremiere ||
+                (details?.isLiveContent == true && (details.lengthSeconds.toLongOrNull() ?: 0L) > 0L)
+            val isLiveLike = response.isActiveLiveStream || details?.isLive == true || isPremiereContent
+            if (!isLiveLike) continue
+
+            val headers = mediaHeadersForClient(client)
+            val hlsUrl = response.streamingData?.hlsManifestUrl?.takeIf { it.isNotBlank() }
+            if (hlsUrl != null && !requireProgressiveForDownload && probeHlsManifestUrl(hlsUrl, headers)) {
+                lastAttemptedClientByVideoId[videoId] = clientKey
+                streamHeadersByVideoId[videoId] = headers
+                lastActiveStreamHeaders = headers
+
+                val label = if (isPremiereContent && !response.isActiveLiveStream) {
+                    "$clientKey (Premiere)"
+                } else if (isPremiereContent) {
+                    "$clientKey (Premiere Live)"
+                } else {
+                    "$clientKey (Live)"
+                }
+                val format = PlayerResponse.StreamingData.Format(
+                    itag = 94,
+                    url = hlsUrl,
+                    mimeType = "application/x-mpegURL",
+                    bitrate = 128_000,
+                    quality = "live",
+                    qualityLabel = if (isPremiereContent) "PREMIERE" else "LIVE",
+                    audioChannels = 2,
+                )
+                return PlaybackData(
+                    audioConfig = response.playerConfig?.audioConfig,
+                    videoDetails = details,
+                    playbackTracking = response.playbackTracking,
+                    format = format,
+                    streamUrl = hlsUrl,
+                    streamExpiresInSeconds = response.streamingData?.expiresInSeconds?.coerceIn(60, 21600) ?: 21600,
+                    clientName = label,
+                    musicVideoType = details?.musicVideoType,
+                    isLive = true,
+                    streamHeaders = headers,
+                ) to null
+            }
+
+            // Finished premieres still report isLiveContent=true but serve standard adaptive audio formats.
+            val audioFormat = response.streamingData?.adaptiveFormats
+                ?.filter { it.isAudio }
+                ?.maxByOrNull { it.bitrate }
+            if (audioFormat != null) {
+                var url = resolveFormatUrl(audioFormat, videoId)
+                val streamingPot = poTokenResult?.streamingDataPoToken
+                if (url != null && client.useWebPoTokens && !streamingPot.isNullOrBlank() && !url.contains("pot=")) {
+                    val separator = if (url.contains("?")) "&" else "?"
+                    url = "$url${separator}pot=$streamingPot"
+                }
+                if (url != null && probeAudioStreamUrl(url, headers)) {
+                    lastAttemptedClientByVideoId[videoId] = clientKey
+                    streamHeadersByVideoId[videoId] = headers
+                    lastActiveStreamHeaders = headers
+                    return PlaybackData(
+                        audioConfig = response.playerConfig?.audioConfig,
+                        videoDetails = details,
+                        playbackTracking = response.playbackTracking,
+                        format = audioFormat.copy(url = url),
+                        streamUrl = url,
+                        streamExpiresInSeconds = response.streamingData?.expiresInSeconds?.coerceIn(60, 21600) ?: 21600,
+                        clientName = clientKey,
+                        musicVideoType = details?.musicVideoType,
+                        isLive = false,
+                        streamHeaders = headers,
+                    ) to null
+                }
+            }
+        }
+
+        return null to upcomingReason
     }
 
     private suspend fun resolveJioSaavnPlayback(

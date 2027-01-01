@@ -557,13 +557,25 @@ class InnerTube(
     suspend fun getLiveChat(
         continuation: String,
         setLogin: Boolean = !cookie.isNullOrBlank(),
+        isReplay: Boolean = false,
+        playerOffsetMs: Long? = null,
     ) = withRetry {
-        httpClient.post("https://www.youtube.com/youtubei/v1/live_chat/get_live_chat") {
+        val endpoint = if (isReplay) {
+            "https://www.youtube.com/youtubei/v1/live_chat/get_live_chat_replay"
+        } else {
+            "https://www.youtube.com/youtubei/v1/live_chat/get_live_chat"
+        }
+        httpClient.post(endpoint) {
             ytWebLiveChatHeaders(setLogin = setLogin)
             setBody(
                 GetLiveChatBody(
                     context = YouTubeClient.WEB.toCommentContext(locale, visitorData, dataSyncId),
                     continuation = continuation,
+                    currentPlayerState = if (isReplay && playerOffsetMs != null && playerOffsetMs >= 0L) {
+                        GetLiveChatBody.CurrentPlayerState(playerOffsetMs = playerOffsetMs.toString())
+                    } else {
+                        null
+                    },
                 )
             )
         }

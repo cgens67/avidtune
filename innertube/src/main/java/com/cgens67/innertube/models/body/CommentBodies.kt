@@ -68,7 +68,13 @@ data class PerformCommentActionBody(
 data class GetLiveChatBody(
     val context: CommentContext,
     val continuation: String,
-)
+    val currentPlayerState: CurrentPlayerState? = null,
+) {
+    @Serializable
+    data class CurrentPlayerState(
+        val playerOffsetMs: String,
+    )
+}
 
 @Serializable
 data class SendLiveChatMessageBody(

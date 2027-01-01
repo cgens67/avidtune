@@ -19,6 +19,7 @@ data class LiveChatMessage(
     val messageText: String,
     val messageParts: List<LiveChatPart> = emptyList(),
     val timestampText: String? = null,
+    val videoOffsetTimeMs: Long? = null,
     val isAuthor: Boolean = false,
     val isModerator: Boolean = false,
     val isMember: Boolean = false,
@@ -33,4 +34,11 @@ data class LiveChatResult(
     val pollTimeoutMs: Long = 3_000L,
     val sendMessageParams: String? = null,
     val isChatEnded: Boolean = false,
+    val isReplay: Boolean = false,
+)
+
+@Serializable
+data class LiveChatSessionInfo(
+    val continuationToken: String,
+    val isReplay: Boolean = false,
 )
