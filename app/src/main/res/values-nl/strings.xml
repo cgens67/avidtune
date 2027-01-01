@@ -206,6 +206,7 @@
     <string name="playlist_imported">Afspeellijst geimporteerd</string>
     <string name="imported_playlist">Afspeellijst geimporteerd</string>
     <string name="removed_song_from_playlist">\"%s\" van afspeelijst verwijderd</string>
+    <string name="removed_song_from_queue">Removed \"%s\" from queue</string>
     <string name="playlist_synced">Playlist synced</string>
     <string name="undo">Ongedaan maken</string>
     <!-- Player -->
@@ -2282,7 +2283,7 @@
     <string name="sort_order_ascending">Ascending</string>
     <string name="sort_order_descending">Descending</string>
     <string name="search_downloads">Search downloads</string>
-    <string name="download_meta_separator"> • </string>
+    <string name="download_meta_separator">" • "</string>
     <string name="download_progress_percent">%1$d%%</string>
     <string name="download_paused_state">Paused</string>
     <string name="download_failed_state">Failed</string>
