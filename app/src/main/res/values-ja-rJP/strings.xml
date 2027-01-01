@@ -192,6 +192,7 @@
     <string name="playlist_imported">プレイリストをインポートしました</string>
     <string name="imported_playlist">インポートしたプレイリスト</string>
     <string name="removed_song_from_playlist">プレイリストから「%s」を削除しました</string>
+    <string name="removed_song_from_queue">Removed \"%s\" from queue</string>
     <string name="playlist_synced">プレイリストを同期しました</string>
     <string name="undo">元に戻す</string>
     <!-- Player -->
@@ -2278,7 +2279,7 @@
     <string name="sort_order_ascending">Ascending</string>
     <string name="sort_order_descending">Descending</string>
     <string name="search_downloads">Search downloads</string>
-    <string name="download_meta_separator"> • </string>
+    <string name="download_meta_separator">" • "</string>
     <string name="download_progress_percent">%1$d%%</string>
     <string name="download_paused_state">Paused</string>
     <string name="download_failed_state">Failed</string>
