@@ -610,4 +610,11 @@ fun NavGraphBuilder.navigationBuilder(
             songIdArg = songId
         )
     }
+    composable("music_together") {
+        com.cgens67.avidtune.together.MusicTogetherScreen(
+            navController = navController,
+            scrollBehavior = scrollBehavior,
+            onBack = { navController.popBackStack() }
+        )
+    }
 }

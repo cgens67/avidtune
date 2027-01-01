@@ -67,6 +67,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -79,6 +80,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -350,10 +354,62 @@ fun PlayerV4(
     }
 
     val isFullscreenVideoActive = LocalIsFullscreenVideoActive.current
-    LaunchedEffect(isPlaying, isFullscreenVideoActive, state.isCollapsed) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var lifecycleResumeTick by remember { mutableIntStateOf(0) }
+    val activePlayerForSync = playerConnection.activePlayer
+
+    DisposableEffect(lifecycleOwner, activePlayerForSync) {
+        fun syncProgress(force: Boolean = false) {
+            if (scrubbedPosition == null) {
+                val rawDuration = activePlayerForSync.duration
+                val livePos = activePlayerForSync.currentPosition.coerceAtLeast(0L)
+                val now = System.currentTimeMillis()
+                if (force || now >= seekLockUntilMs || kotlin.math.abs(livePos - position) < 1_200L) {
+                    position = livePos
+                    if (force) {
+                        seekLockUntilMs = 0L
+                    }
+                }
+                duration = if (rawDuration == C.TIME_UNSET || rawDuration < 0L) 0L else rawDuration
+            }
+        }
+        val lifecycleObserver = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_START || event == Lifecycle.Event.ON_RESUME) {
+                syncProgress(force = true)
+                lifecycleResumeTick++
+            }
+        }
+        val listener = object : Player.Listener {
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo,
+                newPosition: Player.PositionInfo,
+                reason: Int
+            ) {
+                syncProgress(force = false)
+            }
+
+            override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
+                syncProgress(force = true)
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                syncProgress(force = false)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(lifecycleObserver)
+        activePlayerForSync.addListener(listener)
+        syncProgress(force = true)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
+            activePlayerForSync.removeListener(listener)
+        }
+    }
+
+    LaunchedEffect(isPlaying, mediaMetadata?.id, isFullscreenVideoActive, state.isCollapsed, lifecycleResumeTick) {
         if (scrubbedPosition == null) {
-            val rawDuration = playerConnection.player.duration
-            val livePos = playerConnection.player.currentPosition.coerceAtLeast(0L)
+            val target = playerConnection.activePlayer
+            val rawDuration = target.duration
+            val livePos = target.currentPosition.coerceAtLeast(0L)
             val now = System.currentTimeMillis()
             if (now >= seekLockUntilMs || kotlin.math.abs(livePos - position) < 1_200L) {
                 position = livePos
@@ -364,8 +420,9 @@ fun PlayerV4(
             while (isActive) {
                 delay(120L)
                 if (scrubbedPosition == null) {
-                    val rawDuration = playerConnection.player.duration
-                    val livePos = playerConnection.player.currentPosition.coerceAtLeast(0L)
+                    val target = playerConnection.activePlayer
+                    val rawDuration = target.duration
+                    val livePos = target.currentPosition.coerceAtLeast(0L)
                     val now = System.currentTimeMillis()
                     val caughtUp = kotlin.math.abs(livePos - position) < 1_200L
                     if (now >= seekLockUntilMs || caughtUp) {

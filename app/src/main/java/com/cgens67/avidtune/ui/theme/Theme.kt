@@ -203,19 +203,19 @@ private fun googleSansFlexTypography(default: Typography): Typography = Typograp
         letterSpacing = (-0.005).em,
     ),
     titleMedium = default.titleMedium.copy(
-        fontFamily = googleSansFlexBodyFamily,
+        fontFamily = googleSansFontFamily,
         fontWeight = FontWeight.W500,
-        letterSpacing = 0.sp,
+        letterSpacing = (-0.01).em,
     ),
     titleSmall = default.titleSmall.copy(
         fontFamily = googleSansFlexBodyFamily,
         fontWeight = FontWeight.W500,
-        letterSpacing = 0.sp,
+        letterSpacing = (-0.005).em,
     ),
     bodyLarge = default.bodyLarge.copy(
-        fontFamily = googleSansFlexBodyFamily,
+        fontFamily = googleSansFontFamily,
         fontWeight = FontWeight.W400,
-        letterSpacing = 0.sp,
+        letterSpacing = (-0.005).em,
     ),
     bodyMedium = default.bodyMedium.copy(
         fontFamily = googleSansFlexBodyFamily,
@@ -228,19 +228,19 @@ private fun googleSansFlexTypography(default: Typography): Typography = Typograp
         letterSpacing = 0.sp,
     ),
     labelLarge = default.labelLarge.copy(
-        fontFamily = googleSansFlexBodyFamily,
+        fontFamily = googleSansFontFamily,
         fontWeight = FontWeight.W500,
         letterSpacing = 0.sp,
     ),
     labelMedium = default.labelMedium.copy(
         fontFamily = googleSansFlexBodyFamily,
         fontWeight = FontWeight.W500,
-        letterSpacing = 0.1.sp,
+        letterSpacing = 0.05.sp,
     ),
     labelSmall = default.labelSmall.copy(
         fontFamily = googleSansFlexBodyFamily,
         fontWeight = FontWeight.W500,
-        letterSpacing = 0.1.sp,
+        letterSpacing = 0.05.sp,
     ),
 )
 

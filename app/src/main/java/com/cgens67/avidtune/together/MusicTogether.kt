@@ -2794,25 +2794,7 @@ fun MusicTogetherScreen(
     val haptic = LocalHapticFeedback.current
     val coroutineScope = rememberCoroutineScope()
 
-    var isVisible by remember { mutableStateOf(false) }
-
-    LaunchedEffect(Unit) {
-        isVisible = true
-    }
-
-    val handleBack: () -> Unit = {
-        if (isVisible) {
-            isVisible = false
-            coroutineScope.launch {
-                delay(350)
-                onBack()
-            }
-        }
-    }
-
-    BackHandler(enabled = isVisible) {
-        handleBack()
-    }
+    val handleBack: () -> Unit = onBack
 
     val (welcomeShown, setWelcomeShown) = rememberPreference(TogetherWelcomeShownKey, false)
     var welcomeDismissedThisSession by rememberSaveable { mutableStateOf(false) }
@@ -3198,23 +3180,11 @@ fun MusicTogetherScreen(
         )
     }
 
-    AnimatedVisibility(
-        visible = isVisible,
-        enter = slideInHorizontally(
-            initialOffsetX = { it },
-            animationSpec = tween(350, easing = FastOutSlowInEasing)
-        ) + fadeIn(animationSpec = tween(300, easing = LinearEasing)),
-        exit = slideOutHorizontally(
-            targetOffsetX = { it },
-            animationSpec = tween(350, easing = FastOutSlowInEasing)
-        ) + fadeOut(animationSpec = tween(200, easing = LinearEasing)),
-        modifier = Modifier.fillMaxSize().zIndex(100f)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surface)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.surface)
-        ) {
             val showReactionsUi = (isHosting || isJoinedAsAcceptedGuest) && roomSettingsActive.allowReactions
             FloatingReactionsOverlay(
                 togetherManager = playerConnection.service.togetherManager,
@@ -3480,7 +3450,6 @@ fun MusicTogetherScreen(
                     containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f)
                 )
             )
-        }
     }
 }
 

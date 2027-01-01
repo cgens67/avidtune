@@ -83,6 +83,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -92,6 +93,9 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -365,18 +369,64 @@ fun PlayerV3(
     }
 
     val isFullscreenVideoActive = LocalIsFullscreenVideoActive.current
-    LaunchedEffect(isPlaying, isFullscreenVideoActive, state.isCollapsed) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var lifecycleResumeTick by remember { mutableIntStateOf(0) }
+    val activePlayerForSync = playerConnection.activePlayer
+
+    DisposableEffect(lifecycleOwner, activePlayerForSync) {
+        fun syncProgress() {
+            if (scrubbedPosition == null) {
+                val rawDuration = activePlayerForSync.duration
+                position = activePlayerForSync.currentPosition.coerceAtLeast(0L)
+                duration = if (rawDuration == C.TIME_UNSET || rawDuration < 0) 0L else rawDuration
+            }
+        }
+        val lifecycleObserver = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_START || event == Lifecycle.Event.ON_RESUME) {
+                syncProgress()
+                lifecycleResumeTick++
+            }
+        }
+        val listener = object : Player.Listener {
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo,
+                newPosition: Player.PositionInfo,
+                reason: Int
+            ) {
+                syncProgress()
+            }
+
+            override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
+                syncProgress()
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                syncProgress()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(lifecycleObserver)
+        activePlayerForSync.addListener(listener)
+        syncProgress()
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
+            activePlayerForSync.removeListener(listener)
+        }
+    }
+
+    LaunchedEffect(isPlaying, mediaMetadata?.id, isFullscreenVideoActive, state.isCollapsed, lifecycleResumeTick) {
         if (scrubbedPosition == null) {
-            val rawDuration = playerConnection.player.duration
-            position = playerConnection.player.currentPosition.coerceAtLeast(0L)
+            val target = playerConnection.activePlayer
+            val rawDuration = target.duration
+            position = target.currentPosition.coerceAtLeast(0L)
             duration = if (rawDuration == C.TIME_UNSET || rawDuration < 0) 0L else rawDuration
         }
         if (isPlaying && !isFullscreenVideoActive && !state.isCollapsed) {
             while (isActive) {
                 delay(250L)
                 if (scrubbedPosition == null) {
-                    val rawDuration = playerConnection.player.duration
-                    position = playerConnection.player.currentPosition.coerceAtLeast(0L)
+                    val target = playerConnection.activePlayer
+                    val rawDuration = target.duration
+                    position = target.currentPosition.coerceAtLeast(0L)
                     duration = if (rawDuration == C.TIME_UNSET || rawDuration < 0) 0L else rawDuration
                 }
             }
@@ -1489,7 +1539,7 @@ private fun PlayerV3ExpressiveBottomControls(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(32.dp),
+                    .heightIn(min = 44.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 if (isUnboundedLive) {
@@ -1502,26 +1552,36 @@ private fun PlayerV3ExpressiveBottomControls(
                     )
                 } else {
                     val safeMax = duration.coerceAtLeast(1L).toFloat()
-                    WavyPlayerSlider(
-                        value = currentDisplayPos.toFloat().coerceIn(0f, safeMax),
-                        valueRange = 0f..safeMax,
-                        onValueChange = { onSeekChange(it.toLong()) },
-                        onValueChangeFinished = onSeekFinish,
+                    com.cgens67.avidtune.ui.component.AbLoopSliderContainer(
+                        durationMs = duration,
+                        isLive = isLive,
                         enabled = duration > 0L,
-                        isPlaying = isPlaying,
-                        trackThickness = 4.dp,
-                        wavelength = 32.dp,
-                        amplitude = 3.5.dp,
-                        thumbHeight = 24.dp,
-                        colors = SliderDefaults.colors(
-                            thumbColor = activeTrackColor,
-                            activeTrackColor = activeTrackColor,
-                            inactiveTrackColor = inactiveTrackColor,
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("player_v3_wavy_slider"),
-                    )
+                        horizontalPadding = 0.dp,
+                        trackInset = 4.dp,
+                        accentColor = activeTrackColor,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { _ ->
+                        WavyPlayerSlider(
+                            value = currentDisplayPos.toFloat().coerceIn(0f, safeMax),
+                            valueRange = 0f..safeMax,
+                            onValueChange = { onSeekChange(it.toLong()) },
+                            onValueChangeFinished = onSeekFinish,
+                            enabled = duration > 0L,
+                            isPlaying = isPlaying,
+                            trackThickness = 4.dp,
+                            wavelength = 32.dp,
+                            amplitude = 3.5.dp,
+                            thumbHeight = 24.dp,
+                            colors = SliderDefaults.colors(
+                                thumbColor = activeTrackColor,
+                                activeTrackColor = activeTrackColor,
+                                inactiveTrackColor = inactiveTrackColor,
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("player_v3_wavy_slider"),
+                        )
+                    }
                 }
             }
 

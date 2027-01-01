@@ -224,6 +224,7 @@
     <string name="playlist_imported">Playlist imported</string>
     <string name="imported_playlist">Imported playlist</string>
     <string name="removed_song_from_playlist">Removed \"%s\" from playlist</string>
+    <string name="removed_song_from_queue">Removed \"%s\" from queue</string>
     <string name="playlist_synced">Playlist synced</string>
     <string name="undo">Undo</string>
 

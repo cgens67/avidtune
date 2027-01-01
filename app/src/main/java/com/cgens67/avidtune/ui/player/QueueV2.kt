@@ -32,12 +32,14 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import com.cgens67.avidtune.ui.component.SafeSwipeToDismissBox
 import com.cgens67.avidtune.ui.component.rememberSafeSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
@@ -137,14 +139,16 @@ fun QueueV2(
     var locked by rememberPreference(QueueEditLockKey, true)
     val isQueueEffectivelyLocked = locked || isGuest
 
+    val mutableQueueWindows = remember { mutableStateListOf<Timeline.Window>() }
     val onRemoveWithUndo: (Timeline.Window) -> Unit = { removedWindow ->
         val removeIdx = removedWindow.firstPeriodIndex
         if (removeIdx in 0 until playerConnection.player.mediaItemCount) {
+            mutableQueueWindows.removeAll { it.uid == removedWindow.uid }
             playerConnection.player.removeMediaItem(removeIdx)
             dismissJob?.cancel()
             dismissJob = coroutineScope.launch {
                 val msg = context.getString(
-                    R.string.removed_song_from_playlist,
+                    R.string.removed_song_from_queue,
                     removedWindow.mediaItem.metadata?.title ?: ""
                 )
                 val res = snackbarHostState.showSnackbar(
@@ -222,7 +226,6 @@ fun QueueV2(
         }
     }
 
-    val mutableQueueWindows = remember { mutableStateListOf<Timeline.Window>() }
     var dragInfo by remember { mutableStateOf<Pair<Int, Int>?>(null) }
 
     val currentPlayingUid = remember(currentWindowIndex, queueWindows) {
@@ -239,10 +242,18 @@ fun QueueV2(
     }
 
     val headerItems = 0
+    var lastAutoScrolledPlayingUid by remember { mutableStateOf<Any?>(null) }
 
-    LaunchedEffect(mutableQueueWindows.size, currentWindowIndex) {
-        if (currentWindowIndex in mutableQueueWindows.indices) {
-            lazyListState.scrollToItem(currentWindowIndex)
+    LaunchedEffect(currentPlayingUid, mutableQueueWindows.isNotEmpty()) {
+        if (mutableQueueWindows.isNotEmpty() &&
+            currentPlayingUid != null &&
+            currentPlayingUid != lastAutoScrolledPlayingUid
+        ) {
+            val targetIdx = mutableQueueWindows.indexOfFirst { it.uid == currentPlayingUid }
+            if (targetIdx in mutableQueueWindows.indices) {
+                lastAutoScrolledPlayingUid = currentPlayingUid
+                lazyListState.scrollToItem(targetIdx)
+            }
         }
     }
 
@@ -445,7 +456,11 @@ fun QueueV2(
                 }
             }
 
-            val bottomPadding = if (isLandscape) 24.dp else 120.dp
+            val bottomPadding = when {
+                useThemeColors -> 88.dp
+                isLandscape -> 64.dp
+                else -> 72.dp
+            }
 
             LazyColumn(
                 state = lazyListState,
@@ -567,13 +582,45 @@ fun QueueV2(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(
-                    start = 16.dp,
-                    end = 16.dp,
-                    bottom = if (isLandscape || useThemeColors) 16.dp else 108.dp
+                .then(if (useThemeColors) Modifier.navigationBarsPadding() else Modifier)
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+        ) { data ->
+            Snackbar(
+                shape = RoundedCornerShape(14.dp),
+                containerColor = if (useMaterialSurfaceColors) {
+                    MaterialTheme.colorScheme.inverseSurface
+                } else {
+                    Color(0xE6222222)
+                },
+                contentColor = if (useMaterialSurfaceColors) {
+                    MaterialTheme.colorScheme.inverseOnSurface
+                } else {
+                    Color.White
+                },
+                action = data.visuals.actionLabel?.let { actionLabel ->
+                    {
+                        TextButton(onClick = { data.performAction() }) {
+                            Text(
+                                text = actionLabel,
+                                color = if (useMaterialSurfaceColors) {
+                                    MaterialTheme.colorScheme.inversePrimary
+                                } else {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                },
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                },
+            ) {
+                Text(
+                    text = data.visuals.message,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-        )
+            }
+        }
         }
     }
 

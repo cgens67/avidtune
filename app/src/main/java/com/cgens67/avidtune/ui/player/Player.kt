@@ -84,12 +84,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -97,6 +99,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
@@ -290,11 +295,11 @@ fun BottomSheetPlayer(
 
     val sliderStyle by rememberEnumPreference(SliderStyleKey, SliderStyle.DEFAULT)
 
-    var position by rememberSaveable(playbackState, mediaMetadata?.id) {
-        mutableLongStateOf(playerConnection.player.currentPosition.coerceAtLeast(0L))
+    var position by remember {
+        mutableLongStateOf(playerConnection.activePlayer.currentPosition.coerceAtLeast(0L))
     }
-    var duration by rememberSaveable(playbackState, mediaMetadata?.id) {
-        val raw = playerConnection.player.duration
+    var duration by remember {
+        val raw = playerConnection.activePlayer.duration
         mutableLongStateOf(if (raw == C.TIME_UNSET || raw < 0L) 0L else raw)
     }
     var sliderPosition by remember {
@@ -455,17 +460,61 @@ fun BottomSheetPlayer(
         expandedBound = state.expandedBound,
     )
 
-    LaunchedEffect(playbackState, isPlaying, isFullscreenVideoActive, state.isExpanded, playerVersion) {
-        if (playbackState == STATE_READY) {
-            position = playerConnection.player.currentPosition
-            duration = playerConnection.player.duration
-            val shouldPoll = !isFullscreenVideoActive && (playerVersion == PlayerVersion.V1 || !state.isExpanded)
-            if (isPlaying && shouldPoll) {
-                while (isActive) {
-                    delay(250L)
-                    position = playerConnection.player.currentPosition
-                    duration = playerConnection.player.duration
-                }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var lifecycleResumeTick by remember { mutableIntStateOf(0) }
+    val activePlayerForSync = playerConnection.activePlayer
+
+    DisposableEffect(lifecycleOwner, activePlayerForSync) {
+        fun syncProgress() {
+            val rawDuration = activePlayerForSync.duration
+            position = activePlayerForSync.currentPosition.coerceAtLeast(0L)
+            duration = if (rawDuration == C.TIME_UNSET || rawDuration < 0L) 0L else rawDuration
+        }
+        val lifecycleObserver = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_START || event == Lifecycle.Event.ON_RESUME) {
+                syncProgress()
+                lifecycleResumeTick++
+            }
+        }
+        val playerListener = object : Player.Listener {
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo,
+                newPosition: Player.PositionInfo,
+                reason: Int
+            ) {
+                syncProgress()
+            }
+
+            override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
+                syncProgress()
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                syncProgress()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(lifecycleObserver)
+        activePlayerForSync.addListener(playerListener)
+        syncProgress()
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
+            activePlayerForSync.removeListener(playerListener)
+        }
+    }
+
+    LaunchedEffect(playbackState, isPlaying, mediaMetadata?.id, isFullscreenVideoActive, state.isExpanded, playerVersion, lifecycleResumeTick) {
+        val target = playerConnection.activePlayer
+        val rawInitialDuration = target.duration
+        position = target.currentPosition.coerceAtLeast(0L)
+        duration = if (rawInitialDuration == C.TIME_UNSET || rawInitialDuration < 0L) 0L else rawInitialDuration
+        val shouldPoll = !isFullscreenVideoActive && (playerVersion == PlayerVersion.V1 || !state.isExpanded)
+        if (isPlaying && shouldPoll) {
+            while (isActive) {
+                delay(250L)
+                val pollTarget = playerConnection.activePlayer
+                val rawDuration = pollTarget.duration
+                position = pollTarget.currentPosition.coerceAtLeast(0L)
+                duration = if (rawDuration == C.TIME_UNSET || rawDuration < 0L) 0L else rawDuration
             }
         }
     }

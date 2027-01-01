@@ -1029,6 +1029,17 @@ class PlayerConnection(
         _currentMediaItemIndex.value = target.currentMediaItemIndex
         _currentWindowIndex.value = target.getCurrentQueueIndex()
 
+        // Force progress state refresh immediately so track changes (including while screen is off)
+        // never remain stuck on stale position/duration values.
+        lastPosition = -1L
+        val currentPos = target.currentPosition.coerceAtLeast(0L)
+        val totalDuration = target.duration
+        _currentPosition.value = currentPos
+        _duration.value = totalDuration
+        _bufferedPosition.value = target.bufferedPosition.coerceAtLeast(0L)
+        lastPosition = currentPos
+        syncProgressUpdatesWithPlayer(target)
+
         CoroutineScope(Dispatchers.IO).launch {
             updateLikeStatusForCurrentSong()
         }

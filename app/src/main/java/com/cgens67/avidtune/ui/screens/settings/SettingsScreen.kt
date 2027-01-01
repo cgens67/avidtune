@@ -341,17 +341,6 @@ fun SettingsScreen(
         defaultValue = com.cgens67.avidtune.constants.UpdateChannel.STABLE,
     )
 
-    var showTogetherScreen by remember { mutableStateOf(false) }
-
-    if (showTogetherScreen) {
-        com.cgens67.avidtune.together.MusicTogetherScreen(
-            navController = navController,
-            scrollBehavior = scrollBehavior,
-            onBack = { showTogetherScreen = false }
-        )
-        return
-    }
-
     LaunchedEffect(updateChannel) {
         hasUpdate = false
         hasBetaUpdate = false
@@ -462,7 +451,9 @@ fun SettingsScreen(
     }
 
     val quickActions = buildQuickActions(navController, resetSearch)
-    val integrationActions = buildIntegrationActions(navController, resetSearch) { showTogetherScreen = true }
+    val integrationActions = buildIntegrationActions(navController, resetSearch) {
+        navController.navigate("music_together") { launchSingleTop = true }
+    }
     val settingsGroups = buildSettingsGroups(
         navController = navController,
         resetSearch = resetSearch,

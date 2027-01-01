@@ -508,7 +508,7 @@ class MainActivity : ComponentActivity() {
 
             var showFullscreenLyrics by remember { mutableStateOf(false) }
             var showFullscreenVideo by rememberSaveable { mutableStateOf(false) }
-            var showTogetherScreen by rememberSaveable { mutableStateOf(false) }
+            var pendingOpenTogetherScreen by rememberSaveable { mutableStateOf(false) }
 
             val activePendingTogether = pendingTogetherLink
             val activePlayerConn = playerConnection
@@ -520,7 +520,7 @@ class MainActivity : ComponentActivity() {
                         (currentState is com.cgens67.avidtune.together.TogetherSessionState.Hosting && currentState.sessionId == decoded.sessionId) ||
                             (currentState is com.cgens67.avidtune.together.TogetherSessionState.Joined && currentState.sessionId == decoded.sessionId)
                         )
-                    showTogetherScreen = true
+                    pendingOpenTogetherScreen = true
                     if (!alreadyInSession) {
                         val prefs = withContext(Dispatchers.IO) { this@MainActivity.dataStore.data.first() }
                         val displayName = prefs[com.cgens67.avidtune.together.TogetherDisplayNameKey]
@@ -800,11 +800,19 @@ class MainActivity : ComponentActivity() {
                                     navBackStackEntry?.destination?.route?.startsWith("search/") == true
                         }
 
+                    LaunchedEffect(pendingOpenTogetherScreen, navController) {
+                        if (pendingOpenTogetherScreen) {
+                            pendingOpenTogetherScreen = false
+                            navController.navigate("music_together") { launchSingleTop = true }
+                        }
+                    }
+
                     val shouldShowNavigationBar =
-                        remember(navBackStackEntry, active, showTogetherScreen) {
-                            (navBackStackEntry?.destination?.route == null ||
-                                    navigationItems.fastAny { it.route == navBackStackEntry?.destination?.route } &&
-                                    !active) && !showTogetherScreen
+                        remember(navBackStackEntry, active) {
+                            val route = navBackStackEntry?.destination?.route
+                            (route == null ||
+                                    navigationItems.fastAny { it.route == route } &&
+                                    !active) && route != "music_together"
                         }
 
                     val navigationBarHeight by animateDpAsState(
@@ -956,9 +964,10 @@ class MainActivity : ComponentActivity() {
 
                     var shouldShowTopBar by rememberSaveable { mutableStateOf(false) }
 
-                    LaunchedEffect(navBackStackEntry, active, showTogetherScreen) {
+                    LaunchedEffect(navBackStackEntry, active) {
+                        val route = navBackStackEntry?.destination?.route
                         shouldShowTopBar =
-                            !active && navBackStackEntry?.destination?.route in topLevelScreens && navBackStackEntry?.destination?.route != "settings" && !showTogetherScreen
+                            !active && route in topLevelScreens && route != "settings" && route != "music_together"
                     }
 
                     val coroutineScope = rememberCoroutineScope()
@@ -1453,7 +1462,7 @@ class MainActivity : ComponentActivity() {
                                                                             .clip(itemShape)
                                                                             .clickable {
                                                                                 overflowMenuExpanded = false
-                                                                                showTogetherScreen = true
+                                                                                navController.navigate("music_together") { launchSingleTop = true }
                                                                             }
                                                                             .heightIn(min = 48.dp)
                                                                             .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -1932,14 +1941,6 @@ class MainActivity : ComponentActivity() {
                                                     latestVersionName
                                                 )
                                             }
-
-                                            if (showTogetherScreen) {
-                                                com.cgens67.avidtune.together.MusicTogetherScreen(
-                                                    navController = navController,
-                                                    scrollBehavior = topAppBarScrollBehavior,
-                                                    onBack = { showTogetherScreen = false }
-                                                )
-                                            }
                                         }
 
                                         if (shouldShowTopBar && backdropState != null && !backdropState.graphicsLayer.isReleased) {
@@ -2000,6 +2001,8 @@ class MainActivity : ComponentActivity() {
                                                                 colorControls(saturation = 1.15f)
                                                                 blur(12.dp.toPx())
                                                             },
+                                                            highlight = { null },
+                                                            shadow = { null },
                                                             onDrawSurface = { drawRect(topBarGlassTint) },
                                                         )
                                                         .background(

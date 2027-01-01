@@ -83,6 +83,9 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.Dp
@@ -1393,17 +1396,24 @@ fun PlayerV2(
     )
 
     val isFullscreenVideoActive = LocalIsFullscreenVideoActive.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var lifecycleResumeTick by remember { mutableIntStateOf(0) }
+    val activePlayerForSync = playerConnection.activePlayer
+
     LaunchedEffect(
         isPlaying,
+        resolvedMetadata?.id,
         isFullscreenVideoActive,
         state.isCollapsed,
         controlsVisible,
         playerState,
-        sliderPosition == null
+        sliderPosition == null,
+        lifecycleResumeTick,
     ) {
         if (sliderPosition == null) {
-            val rawDuration = playerConnection.player.duration
-            position = playerConnection.player.currentPosition.coerceAtLeast(0L)
+            val target = playerConnection.activePlayer
+            val rawDuration = target.duration
+            position = target.currentPosition.coerceAtLeast(0L)
             duration = if (rawDuration == C.TIME_UNSET || rawDuration < 0) 0L else rawDuration
         }
         val shouldPoll = isPlaying &&
@@ -1414,8 +1424,9 @@ fun PlayerV2(
             while (isActive) {
                 delay(250L)
                 if (sliderPosition == null) {
-                    val rawDuration = playerConnection.player.duration
-                    position = playerConnection.player.currentPosition.coerceAtLeast(0L)
+                    val target = playerConnection.activePlayer
+                    val rawDuration = target.duration
+                    position = target.currentPosition.coerceAtLeast(0L)
                     duration = if (rawDuration == C.TIME_UNSET || rawDuration < 0) 0L else rawDuration
                 }
             }
@@ -1423,17 +1434,24 @@ fun PlayerV2(
     }
 
     LaunchedEffect(resolvedMetadata?.id) {
-        val rawDuration = playerConnection.player.duration
-        position = playerConnection.player.currentPosition.coerceAtLeast(0L)
+        val target = playerConnection.activePlayer
+        val rawDuration = target.duration
+        position = target.currentPosition.coerceAtLeast(0L)
         duration = if (rawDuration == C.TIME_UNSET || rawDuration < 0) 0L else rawDuration
     }
 
-    DisposableEffect(playerConnection) {
+    DisposableEffect(lifecycleOwner, activePlayerForSync) {
         fun syncProgress() {
             if (sliderPosition == null) {
-                val rawDuration = playerConnection.player.duration
-                position = playerConnection.player.currentPosition.coerceAtLeast(0L)
+                val rawDuration = activePlayerForSync.duration
+                position = activePlayerForSync.currentPosition.coerceAtLeast(0L)
                 duration = if (rawDuration == C.TIME_UNSET || rawDuration < 0) 0L else rawDuration
+            }
+        }
+        val lifecycleObserver = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_START || event == Lifecycle.Event.ON_RESUME) {
+                syncProgress()
+                lifecycleResumeTick++
             }
         }
         val listener = object : Player.Listener {
@@ -1453,9 +1471,12 @@ fun PlayerV2(
                 syncProgress()
             }
         }
-        playerConnection.player.addListener(listener)
+        lifecycleOwner.lifecycle.addObserver(lifecycleObserver)
+        activePlayerForSync.addListener(listener)
+        syncProgress()
         onDispose {
-            playerConnection.player.removeListener(listener)
+            lifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
+            activePlayerForSync.removeListener(listener)
         }
     }
 
