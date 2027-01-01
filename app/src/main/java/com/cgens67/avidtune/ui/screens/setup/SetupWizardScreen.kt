@@ -117,7 +117,6 @@ import com.cgens67.avidtune.R
 import com.cgens67.avidtune.constants.EnableUpdateBottomSheetKey
 import com.cgens67.avidtune.constants.LanguageCodeToName
 import com.cgens67.avidtune.ui.component.LocaleManager
-import com.cgens67.avidtune.ui.theme.googleSansFontFamily
 import com.cgens67.avidtune.utils.rememberPreference
 import kotlinx.coroutines.launch
 import kotlin.math.cos
@@ -240,7 +239,6 @@ private fun SetupGroupedCard(
                             text = item.title,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
-                            fontFamily = googleSansFontFamily,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
@@ -313,7 +311,6 @@ private fun SetupSplitActionRow(
                 text = label,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
-                fontFamily = googleSansFontFamily,
                 maxLines = 1,
             )
         }
@@ -640,7 +637,6 @@ fun SetupWizardScreen(
                     text = stringResource(R.string.setup_choose_language),
                     fontSize = 24.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    fontFamily = googleSansFontFamily,
                 )
                 Text(
                     text = stringResource(R.string.setup_choose_language_desc),
@@ -736,7 +732,6 @@ fun SetupWizardScreen(
                         text = stringResource(R.string.setup_btn_apply),
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
-                        fontFamily = googleSansFontFamily,
                     )
                 }
             }
@@ -771,7 +766,6 @@ private fun WelcomeStep(
                     text = stringResource(R.string.setup_welcome_hi_there),
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Medium,
-                    fontFamily = googleSansFontFamily,
                     color = MaterialTheme.colorScheme.primary,
                 )
 
@@ -788,7 +782,6 @@ private fun WelcomeStep(
                     fontSize = 44.sp,
                     lineHeight = 50.sp,
                     fontWeight = FontWeight.Bold,
-                    fontFamily = googleSansFontFamily,
                     color = MaterialTheme.colorScheme.onBackground,
                 )
 
@@ -868,7 +861,6 @@ private fun WelcomeStep(
                             text = currentLanguageName,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
-                            fontFamily = googleSansFontFamily,
                         )
                     }
                 }
@@ -893,7 +885,6 @@ private fun WelcomeStep(
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
-                            fontFamily = googleSansFontFamily,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -911,7 +902,6 @@ private fun WelcomeStep(
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
-                            fontFamily = googleSansFontFamily,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
                     }
@@ -959,7 +949,6 @@ private fun PermissionsStep(
                 fontSize = 32.sp,
                 fontWeight = FontWeight.Light,
                 lineHeight = 36.sp,
-                fontFamily = googleSansFontFamily,
                 color = MaterialTheme.colorScheme.onBackground,
             )
             Text(
@@ -967,7 +956,6 @@ private fun PermissionsStep(
                 fontSize = 44.sp,
                 fontWeight = FontWeight.ExtraBold,
                 lineHeight = 46.sp,
-                fontFamily = googleSansFontFamily,
                 color = MaterialTheme.colorScheme.primary,
             )
             Spacer(Modifier.height(12.dp))
@@ -1156,7 +1144,6 @@ private fun PrivacyStep(
                 text = stringResource(R.string.setup_privacy_title),
                 fontSize = 36.sp,
                 fontWeight = FontWeight.Bold,
-                fontFamily = googleSansFontFamily,
                 color = MaterialTheme.colorScheme.onBackground,
             )
 
@@ -1170,7 +1157,6 @@ private fun PrivacyStep(
                         text = line.removePrefix("## ").trim(),
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
-                        fontFamily = googleSansFontFamily,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(top = 10.dp),
                     )
@@ -1272,7 +1258,6 @@ private fun CommunityStep(
                 text = stringResource(R.string.setup_community_title),
                 fontSize = 36.sp,
                 fontWeight = FontWeight.Bold,
-                fontFamily = googleSansFontFamily,
                 color = MaterialTheme.colorScheme.onBackground,
             )
 
@@ -1351,7 +1336,6 @@ private fun AllSetStep(
                 text = stringResource(R.string.setup_all_set_title),
                 fontSize = 36.sp,
                 fontWeight = FontWeight.Bold,
-                fontFamily = googleSansFontFamily,
                 color = MaterialTheme.colorScheme.onBackground,
             )
 

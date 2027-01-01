@@ -364,7 +364,7 @@ fun rememberColoredPlayerSliderColor(
     fallbackColor: Color? = null,
     surroundingColors: List<Color> = emptyList(),
 ): Color? {
-    val coloredSliderEnabled by rememberPreference(ColoredPlayerSliderKey, defaultValue = false)
+    val coloredSliderEnabled by rememberPreference(ColoredPlayerSliderKey, defaultValue = true)
     val isExcludedBackground =
         playerBackground == PlayerBackgroundStyle.APPLE_MUSIC ||
             playerBackground == PlayerBackgroundStyle.IMMERSIVE_ARTWORK

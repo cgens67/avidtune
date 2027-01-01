@@ -521,6 +521,8 @@ class TogetherManager(
     private var currentHostName: String = ""
     private var currentJoinInfo: TogetherJoinInfo? = null
 
+    @Volatile private var lastRelayPrewarmElapsedMs = 0L
+    @Volatile private var lastRelayPrewarmUrl = ""
     @Volatile private var isSyncing = false
     @Volatile private var lastSyncCompletedElapsedMs = 0L
     @Volatile private var lastSyncedRoomTrackId: String? = null
@@ -975,10 +977,32 @@ class TogetherManager(
         }
     }
 
+    fun prewarmRelayServer(relayServerUrl: String) {
+        val effectiveUrl = relayServerUrl.trim().trimEnd('/').ifBlank { DEFAULT_RELAY_SERVER }
+        val httpBase = normalizeRelayHttpBase(effectiveUrl)
+        val now = SystemClock.elapsedRealtime()
+        if (httpBase == lastRelayPrewarmUrl && (now - lastRelayPrewarmElapsedMs) < 30_000L) {
+            return
+        }
+        lastRelayPrewarmUrl = httpBase
+        lastRelayPrewarmElapsedMs = now
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                httpClient.get("$httpBase/health") {
+                    timeout {
+                        connectTimeoutMillis = 20_000L
+                        requestTimeoutMillis = 20_000L
+                        socketTimeoutMillis = 20_000L
+                    }
+                }
+            }
+        }
+    }
+
     private fun startHostLatencyLoop() {
         latencyProbeJob?.cancel()
         latencyProbeJob = scope.launch(Dispatchers.IO) {
-            delay(1_000)
+            delay(3_000)
             var nextOnlineProbeAtMs = 0L
             while (isActive && isHost && !intentionalLeave) {
                 val hostEntry = hostParticipants.entries.firstOrNull { it.value.isHost }
@@ -1396,8 +1420,8 @@ class TogetherManager(
         hostWsUrl: String,
         initialMaxAttempts: Int = 5
     ) {
-        val backoffMs = longArrayOf(2000L, 4000L, 6000L, 10000L, 15000L)
-        val rateLimitBackoffMs = longArrayOf(4000L, 7000L, 12000L, 18000L, 25000L)
+        val backoffMs = longArrayOf(500L, 1200L, 2500L, 5000L, 8000L)
+        val rateLimitBackoffMs = longArrayOf(2500L, 5000L, 9000L, 15000L, 22000L)
         var attempt = 0
         var wasConnectedAtLeastOnce = false
         var fatalErrorDetail: String? = null
@@ -2825,6 +2849,11 @@ fun MusicTogetherScreen(
         TogetherRelayServerKey,
         defaultValue = DEFAULT_RELAY_SERVER
     )
+    LaunchedEffect(isOnlineMode, relayServerUrl) {
+        if (isOnlineMode) {
+            playerConnection.service.togetherManager.prewarmRelayServer(relayServerUrl)
+        }
+    }
 
     val avatarManager = remember { AvatarPreferenceManager(context) }
     val currentAvatarSelection by avatarManager.getAvatarSelection.collectAsState(initial = AvatarSelection.Default)

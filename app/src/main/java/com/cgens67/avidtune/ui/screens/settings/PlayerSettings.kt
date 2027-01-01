@@ -962,7 +962,7 @@ fun ReorderPlaybackClientsBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.navigationBars)
+                .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
         ) {
             Row(
                 modifier = Modifier
