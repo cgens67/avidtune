@@ -1843,6 +1843,8 @@
     <string name="translating">번역 중…</string>
     <string name="translated">번역됨</string>
     <string name="comment_gif">댓글 GIF</string>
+    <string name="comment_pinned">Pinned</string>
+    <string name="comment_hearted_by_creator">Loved by creator</string>
     <!-- Playlist Descriptions -->
     <string name="playlist_description_hm">엄선된 이 재생목록에는 %1$s이(가) 포함되어 있습니다. 총 %2$s %3$s 동안 음악을 즐겨보세요.</string>
     <string name="playlist_description_h">엄선된 이 재생목록에는 %1$s이(가) 포함되어 있습니다. 총 %2$s 동안 음악을 즐겨보세요.</string>
