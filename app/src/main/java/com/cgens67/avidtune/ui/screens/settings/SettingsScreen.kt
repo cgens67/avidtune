@@ -2701,7 +2701,9 @@ fun UpdateDownloadDialog(
                                     Surface(
                                         shape = RoundedCornerShape(22.dp),
                                         color = MaterialTheme.colorScheme.surfaceContainer,
-                                        modifier = Modifier.fillMaxWidth(),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(22.dp)),
                                     ) {
                                         Column(
                                             modifier = Modifier.fillMaxWidth(),
@@ -2711,7 +2713,7 @@ fun UpdateDownloadDialog(
                                                 ChangelogMediaPreview(
                                                     mediaUrl = media,
                                                     modifier = Modifier.fillMaxWidth(),
-                                                    maxHeight = 220.dp,
+                                                    maxHeight = 340.dp,
                                                 )
                                             }
                                             Column(

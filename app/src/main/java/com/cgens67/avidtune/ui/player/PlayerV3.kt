@@ -346,10 +346,9 @@ fun PlayerV3(
     )
     val isTextCentered = playerTextAlignment == PlayerTextAlignment.CENTER
 
-    var thumbnailCornerRadius by remember { mutableFloatStateOf(24f) }
-    LaunchedEffect(Unit) {
-        thumbnailCornerRadius = AppConfig.getThumbnailCornerRadius(context)
-    }
+    val thumbnailCornerRadius by remember(context) {
+        AppConfig.thumbnailCornerRadiusFlow(context)
+    }.collectAsState(initial = 16f)
 
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }

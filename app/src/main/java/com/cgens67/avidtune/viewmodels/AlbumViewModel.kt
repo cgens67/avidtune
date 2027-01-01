@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 import java.util.Locale
 import javax.inject.Inject
 
@@ -185,6 +186,12 @@ constructor(
                 }
 
                 if (desc != null) {
+                    Timber.tag("AlbumDescription").i(
+                        "Fetched album description for %s (%s) by %s",
+                        albumTitle,
+                        albumId,
+                        providerName ?: "Unknown",
+                    )
                     originalDescription.value = desc
                     descriptionProvider.value = providerName
                     canTranslate.value = true

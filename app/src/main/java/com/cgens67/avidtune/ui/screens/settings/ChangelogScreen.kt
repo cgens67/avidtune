@@ -2139,8 +2139,9 @@ internal fun ChangelogMediaPreview(
             contentDescription = null,
             modifier = modifier
                 .fillMaxWidth()
-                .then(if (maxHeight != Dp.Unspecified) Modifier.heightIn(max = maxHeight) else Modifier),
-            contentScale = if (maxHeight != Dp.Unspecified) ContentScale.Crop else ContentScale.FillWidth,
+                .then(if (maxHeight != Dp.Unspecified) Modifier.heightIn(max = maxHeight) else Modifier)
+                .clipToBounds(),
+            contentScale = if (maxHeight != Dp.Unspecified) ContentScale.Fit else ContentScale.FillWidth,
         )
     }
 }

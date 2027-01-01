@@ -3135,10 +3135,9 @@ private fun PlayerV1Artwork(
         playerBackground == PlayerBackgroundStyle.APPLE_MUSIC ||
             playerBackground == PlayerBackgroundStyle.IMMERSIVE_ARTWORK
 
-    var thumbnailCornerRadius by remember { mutableStateOf(16f) }
-    LaunchedEffect(Unit) {
-        thumbnailCornerRadius = AppConfig.getThumbnailCornerRadius(context)
-    }
+    val thumbnailCornerRadius by remember(context) {
+        AppConfig.thumbnailCornerRadiusFlow(context)
+    }.collectAsState(initial = 16f)
 
     val textBackgroundColor = when (playerBackground) {
         PlayerBackgroundStyle.DEFAULT -> MaterialTheme.colorScheme.onBackground

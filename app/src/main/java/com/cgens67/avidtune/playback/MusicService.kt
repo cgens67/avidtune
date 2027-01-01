@@ -2516,6 +2516,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             else -> AbLoopState(mediaId = mediaId, startMs = clamped, endMs = existingEnd)
         }
         abLoopState.value = nextState
+        seekIntoAbLoopIfNeeded(activePlayer, nextState)
     }
 
     fun setAbLoopEnd(positionMs: Long? = null) {
@@ -2534,8 +2535,18 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             else -> AbLoopState(mediaId = mediaId, startMs = existingStart, endMs = clamped)
         }
         abLoopState.value = nextState
-        if (nextState.isActive && activePlayer.currentPosition >= nextState.endMs!!) {
-            activePlayer.seekTo(nextState.startMs!!)
+        seekIntoAbLoopIfNeeded(activePlayer, nextState)
+    }
+
+    private fun seekIntoAbLoopIfNeeded(activePlayer: Player, state: AbLoopState) {
+        if (!state.isActive) return
+        val startMs = state.startMs ?: return
+        val endMs = state.endMs ?: return
+        crossfadeTriggerJob?.cancel()
+        crossfadeTriggerJob = null
+        val currentPos = activePlayer.currentPosition
+        if (currentPos < startMs || currentPos >= endMs) {
+            activePlayer.seekTo(startMs)
         }
     }
 
@@ -3996,6 +4007,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         crossfadeTriggerJob = null
         if (isCrossfading) return
         if (togetherManager.isGuestActiveOrJoining) return
+        if (abLoopEnabled.value && abLoopState.value.isActive) return
         if (!crossfadeEnabled || crossfadeDuration <= 0f || player.duration == C.TIME_UNSET || player.duration <= crossfadeDuration) return
         if (!player.hasNextMediaItem() && player.repeatMode != REPEAT_MODE_ONE) return
 

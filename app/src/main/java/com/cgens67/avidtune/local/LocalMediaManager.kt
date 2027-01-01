@@ -27,6 +27,8 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -107,7 +109,18 @@ object LocalMediaManager {
         coerceInputValues = true
     }
 
+    private val scanMutex = Mutex()
     private val AUDIO_EXTENSIONS = setOf("mp3", "m4a", "aac", "flac", "ogg", "opus", "wav", "wma", "alac", "aiff", "amr")
+
+    private fun isUriReadable(context: Context, uri: Uri): Boolean {
+        return try {
+            context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { afd ->
+                afd.length != 0L
+            } ?: false
+        } catch (_: Exception) {
+            false
+        }
+    }
 
     fun requiredAudioPermission(): String =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -235,8 +248,9 @@ object LocalMediaManager {
     suspend fun scanDeviceAudio(context: Context): List<LocalMediaItem> = scanAllLocalMedia(context)
 
     suspend fun scanAllLocalMedia(context: Context): List<LocalMediaItem> = withContext(Dispatchers.IO) {
-        val appContext = context.applicationContext
-        val scannedMap = LinkedHashMap<String, LocalMediaItem>()
+        scanMutex.withLock {
+            val appContext = context.applicationContext
+            val scannedMap = LinkedHashMap<String, LocalMediaItem>()
 
         if (hasAudioReadPermission(appContext)) {
             queryMediaStoreAudio(appContext).forEach { scannedMap[it.uriString] = it }
@@ -286,22 +300,16 @@ object LocalMediaManager {
 
         for (item in previous) {
             if (item.source == LocalMediaSource.PICKED && !item.isVideo) {
-                val stillReadable = try {
-                    appContext.contentResolver.openAssetFileDescriptor(item.uri, "r")?.use { true } ?: false
-                } catch (_: SecurityException) {
-                    false
-                } catch (_: Exception) {
-                    true
-                }
-                if (stillReadable) {
+                if (isUriReadable(appContext, item.uri)) {
                     scannedMap.putIfAbsent(item.uriString, item)
                 }
             }
         }
 
-        val merged = scannedMap.values.sortedByDescending { it.addedAtMs }
-        saveItems(appContext, merged)
-        merged
+            val merged = scannedMap.values.sortedByDescending { it.addedAtMs }
+            saveItems(appContext, merged)
+            merged
+        }
     }
 
     fun createInitialFolderUri(folderName: String): Uri? =
@@ -339,7 +347,17 @@ object LocalMediaManager {
             MediaStore.Audio.Media.TRACK,
             pathColName,
         )
-        val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0 OR ${MediaStore.Audio.Media.DURATION} >= 5000"
+        val selectionParts = mutableListOf(
+            "(${MediaStore.Audio.Media.IS_MUSIC} != 0 OR ${MediaStore.Audio.Media.DURATION} >= 5000)",
+            "${MediaStore.Audio.Media.SIZE} > 0",
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            selectionParts += "${MediaStore.MediaColumns.IS_PENDING} = 0"
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            selectionParts += "${MediaStore.MediaColumns.IS_TRASHED} = 0"
+        }
+        val selection = selectionParts.joinToString(" AND ")
         val sortOrder = "${MediaStore.Audio.Media.DATE_ADDED} DESC"
 
         runCatching {
@@ -370,6 +388,7 @@ object LocalMediaManager {
                         MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
                         id,
                     )
+                    if (!isUriReadable(context, contentUri)) continue
                     val title = cursor.getString(titleCol).orEmpty().ifBlank { "Audio track" }
                     val artist = cursor.getString(artistCol).orEmpty()
                         .takeUnless { it == "<unknown>" }.orEmpty()
@@ -476,7 +495,7 @@ object LocalMediaManager {
                         )
                         if (extracted != null) {
                             discovered += extracted
-                        } else if (!mime.startsWith("video/", ignoreCase = true)) {
+                        } else if (!mime.startsWith("video/", ignoreCase = true) && isUriReadable(context, docUri)) {
                             discovered += LocalMediaItem(
                                 uriString = docUri.toString(),
                                 title = name.substringBeforeLast('.').ifBlank { name },

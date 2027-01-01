@@ -143,6 +143,7 @@ import com.cgens67.avidtune.local.localArtistRoute
 import com.cgens67.avidtune.models.MediaMetadata
 import com.cgens67.avidtune.playback.LiveWaveformState
 import com.cgens67.avidtune.rememberAppSystemBarsInsets
+import com.cgens67.avidtune.ui.component.AppConfig
 import com.cgens67.avidtune.ui.component.AnimatedArtworkVideo
 import com.cgens67.avidtune.ui.component.BottomSheetState
 import com.cgens67.avidtune.ui.component.LocalBottomSheetPageState
@@ -262,11 +263,15 @@ fun PlayerV4(
     onOpenVideoQuality: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     val playerConnection = LocalPlayerConnection.current ?: return
     val menuState = LocalMenuState.current
     val bottomSheetPageState = LocalBottomSheetPageState.current
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val thumbnailCornerRadius by remember(context) {
+        AppConfig.thumbnailCornerRadiusFlow(context)
+    }.collectAsState(initial = 16f)
 
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
     val isPlaying by playerConnection.isPlaying.collectAsState()
@@ -535,6 +540,7 @@ fun PlayerV4(
                                     WaveArtworkCard(
                                         mediaMetadata = currentMetadata,
                                         coverResolution = coverResolution,
+                                        thumbnailCornerRadius = thumbnailCornerRadius,
                                         waveColors = waveColors,
                                         isPlaying = isPlaying,
                                         isImmersiveBackground = isImmersiveBackground,
@@ -756,6 +762,7 @@ fun PlayerV4(
                                     WaveArtworkCard(
                                         mediaMetadata = currentMetadata,
                                         coverResolution = coverResolution,
+                                        thumbnailCornerRadius = thumbnailCornerRadius,
                                         waveColors = waveColors,
                                         isPlaying = isPlaying,
                                         isImmersiveBackground = isImmersiveBackground,
@@ -929,6 +936,7 @@ private fun WaveOriginHeader(
 private fun WaveArtworkCard(
     mediaMetadata: MediaMetadata?,
     coverResolution: CoverResolution,
+    thumbnailCornerRadius: Float,
     waveColors: WaveThemeColors,
     isPlaying: Boolean,
     isImmersiveBackground: Boolean,
@@ -971,17 +979,14 @@ private fun WaveArtworkCard(
         animationSpec = defaultSpatialFloat,
         label = "waveCoverScale",
     )
+    val resolvedCornerDp = thumbnailCornerRadius.coerceAtLeast(0f).dp
     val coverCorner by animateDpAsState(
-        targetValue = when {
-            showsVideo -> 24.dp
-            isPlaying -> 36.dp
-            else -> 28.dp
-        },
+        targetValue = resolvedCornerDp,
         animationSpec = defaultSpatialDp,
         label = "waveCoverCorner",
     )
     val backingCorner by animateDpAsState(
-        targetValue = if (isPlaying) 38.dp else 30.dp,
+        targetValue = if (thumbnailCornerRadius <= 0f) 0.dp else (thumbnailCornerRadius + 2f).dp,
         animationSpec = defaultSpatialDp,
         label = "waveBackingCorner",
     )

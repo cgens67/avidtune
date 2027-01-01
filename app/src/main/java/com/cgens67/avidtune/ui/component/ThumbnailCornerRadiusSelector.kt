@@ -86,6 +86,7 @@ import coil.compose.AsyncImage
 import com.cgens67.avidtune.LocalPlayerConnection
 import com.cgens67.avidtune.R
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -97,17 +98,21 @@ private val Context.appConfigDataStore: DataStore<Preferences> by preferencesDat
 object AppConfig {
     private val THUMBNAIL_CORNER_RADIUS_KEY = floatPreferencesKey("thumbnail_corner_radius")
 
+    fun thumbnailCornerRadiusFlow(context: Context, defaultValue: Float = 16f): Flow<Float> {
+        return context.applicationContext.appConfigDataStore.data
+            .map { preferences ->
+                preferences[THUMBNAIL_CORNER_RADIUS_KEY] ?: defaultValue
+            }
+    }
+
     suspend fun saveThumbnailCornerRadius(context: Context, radius: Float) {
-        context.appConfigDataStore.edit { preferences ->
+        context.applicationContext.appConfigDataStore.edit { preferences ->
             preferences[THUMBNAIL_CORNER_RADIUS_KEY] = radius
         }
     }
 
     suspend fun getThumbnailCornerRadius(context: Context, defaultValue: Float = 16f): Float {
-        return context.appConfigDataStore.data
-            .map { preferences ->
-                preferences[THUMBNAIL_CORNER_RADIUS_KEY] ?: defaultValue
-            }.first()
+        return thumbnailCornerRadiusFlow(context, defaultValue).first()
     }
 }
 
@@ -120,11 +125,9 @@ fun ThumbnailCornerRadiusSelectorButton(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     var showBottomSheet by remember { mutableStateOf(false) }
-    var currentRadius by remember { mutableFloatStateOf(16f) }
-
-    LaunchedEffect(Unit) {
-        currentRadius = AppConfig.getThumbnailCornerRadius(context)
-    }
+    val currentRadius by remember(context) {
+        AppConfig.thumbnailCornerRadiusFlow(context)
+    }.collectAsState(initial = 16f)
 
     Card(
         modifier = modifier
@@ -195,7 +198,6 @@ fun ThumbnailCornerRadiusSelectorButton(
                 coroutineScope.launch(Dispatchers.IO) {
                     AppConfig.saveThumbnailCornerRadius(context, newRadius)
                 }
-                currentRadius = newRadius
                 onRadiusSelected(newRadius)
                 showBottomSheet = false
             }

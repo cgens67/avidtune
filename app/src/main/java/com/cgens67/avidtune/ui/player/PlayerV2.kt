@@ -1365,10 +1365,9 @@ fun PlayerV2(
         defaultValue = PlayerBackgroundStyle.DEFAULT
     )
 
-    var thumbnailCornerRadius by remember { mutableFloatStateOf(16f) }
-    LaunchedEffect(Unit) {
-        thumbnailCornerRadius = AppConfig.getThumbnailCornerRadius(context)
-    }
+    val thumbnailCornerRadius by remember(context) {
+        AppConfig.thumbnailCornerRadiusFlow(context)
+    }.collectAsState(initial = 16f)
 
     val (coverResolution) = rememberEnumPreference(
         key = CoverResolutionKey,
@@ -2156,27 +2155,48 @@ private fun PlayerV2Landscape(
         targetValue = when {
             !isAppleMusicBg -> 0f
             isOverlayPanelOpen -> 0.62f
-            else -> 0.08f
+            else -> 0f
         },
         animationSpec = tween(320, easing = FastOutSlowInEasing),
         label = "v2LandscapeLeftScrim",
+    )
+    val midScrimAlpha by animateFloatAsState(
+        targetValue = when {
+            !isAppleMusicBg -> 0f
+            isOverlayPanelOpen -> 0.49f
+            else -> 0f
+        },
+        animationSpec = tween(320, easing = FastOutSlowInEasing),
+        label = "v2LandscapeMidScrim",
     )
     val rightScrimAlpha by animateFloatAsState(
         targetValue = when {
             !isAppleMusicBg -> 0f
             isOverlayPanelOpen -> 0.36f
-            else -> 0.56f
+            else -> 0.46f
         },
         animationSpec = tween(320, easing = FastOutSlowInEasing),
         label = "v2LandscapeRightScrim",
+    )
+    val verticalTopScrimAlpha by animateFloatAsState(
+        targetValue = if (isAppleMusicBg && isOverlayPanelOpen) 0.28f else 0f,
+        animationSpec = tween(320, easing = FastOutSlowInEasing),
+        label = "v2LandscapeVerticalTopScrim",
+    )
+    val verticalBottomScrimAlpha by animateFloatAsState(
+        targetValue = if (isAppleMusicBg && isOverlayPanelOpen) 0.38f else 0f,
+        animationSpec = tween(320, easing = FastOutSlowInEasing),
+        label = "v2LandscapeVerticalBottomScrim",
     )
 
     Box(modifier = modifier.fillMaxSize()) {
         if (isAppleMusicBg) {
             PlayerV2LandscapeScrim(
                 leftAlpha = leftScrimAlpha,
+                midAlpha = midScrimAlpha,
                 rightAlpha = rightScrimAlpha,
-                isOverlayPanelOpen = isOverlayPanelOpen,
+                verticalTopAlpha = verticalTopScrimAlpha,
+                verticalBottomAlpha = verticalBottomScrimAlpha,
             )
         }
 
@@ -2319,32 +2339,37 @@ private fun PlayerV2Landscape(
 @Composable
 private fun PlayerV2LandscapeScrim(
     leftAlpha: Float,
+    midAlpha: Float,
     rightAlpha: Float,
-    isOverlayPanelOpen: Boolean,
+    verticalTopAlpha: Float,
+    verticalBottomAlpha: Float,
 ) {
-    // Directional protective scrim ensures high contrast over bright album covers in both COVER and LYRICS/QUEUE modes.
+    // Directional protective scrim protects controls on the right while keeping the left artwork clear unless an overlay is open.
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(
                 Brush.horizontalGradient(
                     0.0f to Color.Black.copy(alpha = leftAlpha),
-                    0.48f to Color.Black.copy(alpha = (leftAlpha + rightAlpha) * 0.5f),
+                    0.46f to Color.Black.copy(alpha = midAlpha),
+                    0.64f to Color.Black.copy(alpha = (midAlpha + rightAlpha) * 0.5f),
                     1.0f to Color.Black.copy(alpha = rightAlpha),
                 )
             )
     )
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    0.0f to Color.Black.copy(alpha = if (isOverlayPanelOpen) 0.28f else 0.16f),
-                    0.5f to Color.Transparent,
-                    1.0f to Color.Black.copy(alpha = if (isOverlayPanelOpen) 0.38f else 0.26f),
+    if (verticalTopAlpha > 0.001f || verticalBottomAlpha > 0.001f) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0.0f to Color.Black.copy(alpha = verticalTopAlpha),
+                        0.5f to Color.Transparent,
+                        1.0f to Color.Black.copy(alpha = verticalBottomAlpha),
+                    )
                 )
-            )
-    )
+        )
+    }
 }
 
 @Composable
