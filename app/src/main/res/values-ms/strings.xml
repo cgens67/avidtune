@@ -1825,6 +1825,8 @@
     <string name="translating">Menterjemah…</string>
     <string name="translated">Diterjemahkan</string>
     <string name="comment_gif">GIF Komen</string>
+    <string name="comment_pinned">Pinned</string>
+    <string name="comment_hearted_by_creator">Loved by creator</string>
     <!-- Playlist Descriptions -->
     <string name="playlist_description_hm">Senarai main yang dicipta dengan teliti ini menampilkan %1$s. Nikmati jumlah %2$s dan %3$s muzik. Selamat mendengar.</string>
     <string name="playlist_description_h">Senarai main yang dicipta dengan teliti ini menampilkan %1$s. Nikmati jumlah %2$s muzik. Selamat mendengar.</string>
