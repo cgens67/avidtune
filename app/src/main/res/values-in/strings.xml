@@ -1843,6 +1843,8 @@ sudah siap.</string>
     <string name="translating">Menerjemahkan…</string>
     <string name="translated">Diterjemahkan</string>
     <string name="comment_gif">GIF Komentar</string>
+    <string name="comment_pinned">Pinned</string>
+    <string name="comment_hearted_by_creator">Loved by creator</string>
     <!-- Playlist Descriptions -->
     <string name="playlist_description_hm">Daftar putar pilihan ini berisi %1$s. Nikmati total %2$s dan %3$s musik. Selamat mendengarkan.</string>
     <string name="playlist_description_h">Daftar putar pilihan ini berisi %1$s. Nikmati total %2$s musik. Selamat mendengarkan.</string>
