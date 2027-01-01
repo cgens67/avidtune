@@ -812,7 +812,7 @@ class MainActivity : ComponentActivity() {
                             val route = navBackStackEntry?.destination?.route
                             (route == null ||
                                     navigationItems.fastAny { it.route == route } &&
-                                    !active) && route != "music_together"
+                                    !active) && route != "music_together" && route != "setup_wizard"
                         }
 
                     val navigationBarHeight by animateDpAsState(
@@ -967,7 +967,7 @@ class MainActivity : ComponentActivity() {
                     LaunchedEffect(navBackStackEntry, active) {
                         val route = navBackStackEntry?.destination?.route
                         shouldShowTopBar =
-                            !active && route in topLevelScreens && route != "settings" && route != "music_together"
+                            !active && route in topLevelScreens && route != "settings" && route != "music_together" && route != "setup_wizard"
                     }
 
                     val coroutineScope = rememberCoroutineScope()
@@ -1693,17 +1693,19 @@ class MainActivity : ComponentActivity() {
                                     },
                                     bottomBar = {
                                         Box {
-                                            BottomSheetPlayer(
-                                                state = playerBottomSheetState,
-                                                navController = navController,
-                                                onOpenFullscreenLyrics = {
-                                                    showFullscreenLyrics = true
-                                                },
-                                                onOpenFullscreenVideo = {
-                                                    showFullscreenVideo = true
-                                                },
-                                                modifier = Modifier.fillMaxSize()
-                                            )
+                                            if (navBackStackEntry?.destination?.route != "setup_wizard") {
+                                                BottomSheetPlayer(
+                                                    state = playerBottomSheetState,
+                                                    navController = navController,
+                                                    onOpenFullscreenLyrics = {
+                                                        showFullscreenLyrics = true
+                                                    },
+                                                    onOpenFullscreenVideo = {
+                                                        showFullscreenVideo = true
+                                                    },
+                                                    modifier = Modifier.fillMaxSize()
+                                                )
+                                            }
 
                                             SimpleAnimatedVisibility(
                                                 visible = showFullscreenLyrics,

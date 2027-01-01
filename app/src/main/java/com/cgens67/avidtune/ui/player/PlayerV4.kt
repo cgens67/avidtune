@@ -688,6 +688,8 @@ fun PlayerV4(
                                 scrubbedPosition = null
                                 playerConnection.player.seekTo(finalPos)
                             },
+                            playerBackground = playerBackground,
+                            thumbnailUrl = currentMetadata?.thumbnailUrl,
                         )
 
                         WaveTransportPod(
@@ -889,6 +891,8 @@ fun PlayerV4(
                             scrubbedPosition = null
                             playerConnection.player.seekTo(finalPos)
                         },
+                        playerBackground = playerBackground,
+                        thumbnailUrl = currentMetadata?.thumbnailUrl,
                     )
 
                     Spacer(Modifier.height(16.dp))
@@ -1322,7 +1326,21 @@ internal fun WaveScrubberWithTimes(
     onScrubFinished: (Long) -> Unit,
     modifier: Modifier = Modifier,
     mediaId: String? = null,
+    playerBackground: PlayerBackgroundStyle = PlayerBackgroundStyle.DEFAULT,
+    thumbnailUrl: String? = null,
 ) {
+    val coloredAccent = rememberColoredPlayerSliderColor(
+        thumbnailUrl = thumbnailUrl,
+        playerBackground = playerBackground,
+        fallbackColor = waveColors.waveActive,
+    ) ?: waveColors.waveActive
+    val effectiveActiveColor = coloredAccent
+    val effectiveThumbColor = coloredAccent
+    val effectiveTrackColor = if (coloredAccent != waveColors.waveActive) {
+        coloredAccent.copy(alpha = 0.24f)
+    } else {
+        waveColors.waveTrack
+    }
     val safeDuration = durationMs.coerceAtLeast(1L)
     val fraction = if (isLive) 1f else (positionMs.toFloat() / safeDuration.toFloat()).coerceIn(0f, 1f)
     val remainingMs = (durationMs - positionMs).coerceAtLeast(0L)
@@ -1334,7 +1352,7 @@ internal fun WaveScrubberWithTimes(
             enabled = enabled,
             horizontalPadding = 0.dp,
             trackInset = 8.dp,
-            accentColor = waveColors.waveActive,
+            accentColor = effectiveActiveColor,
             useInitialPassLongPress = false,
         ) { onLongPressFraction ->
             WaveScrubber(
@@ -1342,9 +1360,9 @@ internal fun WaveScrubberWithTimes(
                 progress = fraction,
                 isPlaying = isPlaying,
                 enabled = enabled,
-                activeColor = waveColors.waveActive,
-                trackColor = waveColors.waveTrack,
-                thumbColor = waveColors.waveThumb,
+                activeColor = effectiveActiveColor,
+                trackColor = effectiveTrackColor,
+                thumbColor = effectiveThumbColor,
                 onProgressChange = { newFrac ->
                     onScrubChange((newFrac * safeDuration).toLong().coerceIn(0L, safeDuration))
                 },

@@ -841,12 +841,12 @@ private fun buildSettingsGroups(
                     onClick = { resetSearch(); navController.navigate("settings/logs") }
                 ),
                 SettingsItem(
-                    icon = painterResource(R.drawable.bug_report),
-                    title = stringResource(R.string.developer_settings),
-                    subtitle = stringResource(R.string.developer_settings_subtitle),
-                    accentColor = MaterialTheme.colorScheme.secondary,
-                    keywords = listOf("developer", "dev", "debug", "test", "update", "notification", "waveform"),
-                    onClick = { resetSearch(); navController.navigate("settings/developer") }
+                    icon = painterResource(R.drawable.auto_awesome),
+                    title = stringResource(R.string.relaunch_setup_wizard),
+                    subtitle = stringResource(R.string.relaunch_setup_wizard_desc),
+                    accentColor = MaterialTheme.colorScheme.primary,
+                    keywords = listOf("setup", "wizard", "welcome", "onboarding", "relaunch", "language", "permissions"),
+                    onClick = { resetSearch(); navController.navigate("setup_wizard") }
                 ),
                 SettingsItem(
                     icon = painterResource(R.drawable.update),

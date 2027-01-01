@@ -1461,16 +1461,25 @@ private fun PlayerV3ExpressiveBottomControls(
     val haptic = LocalHapticFeedback.current
     val isDefaultStyle = playerBackground == PlayerBackgroundStyle.DEFAULT
 
-    val activeTrackColor = if (isDefaultStyle) {
+    val baseActiveTrackColor = if (isDefaultStyle) {
         MaterialTheme.colorScheme.onSurface
     } else {
         Color.White
     }
-    val inactiveTrackColor = if (isDefaultStyle) {
+    val baseInactiveTrackColor = if (isDefaultStyle) {
         MaterialTheme.colorScheme.surfaceVariant
     } else {
         Color.White.copy(alpha = 0.28f)
     }
+    val v3Metadata by com.cgens67.avidtune.LocalPlayerConnection.current?.mediaMetadata?.collectAsState()
+        ?: remember { mutableStateOf(null) }
+    val coloredSliderAccent = rememberColoredPlayerSliderColor(
+        thumbnailUrl = v3Metadata?.thumbnailUrl,
+        playerBackground = playerBackground,
+    )
+    val activeTrackColor = coloredSliderAccent ?: baseActiveTrackColor
+    val inactiveTrackColor = coloredSliderAccent?.copy(alpha = if (isDefaultStyle) 0.26f else 0.28f)
+        ?: baseInactiveTrackColor
 
     val sideButtonContainerColor = if (isDefaultStyle) {
         MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f)

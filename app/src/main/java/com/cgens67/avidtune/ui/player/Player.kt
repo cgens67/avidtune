@@ -1022,6 +1022,8 @@ fun BottomSheetPlayer(
                                 sponsorBlockEnabled = sponsorBlockEnabled,
                                 isLive = isLivePlayback,
                                 isSeekable = !isLivePlayback || isLiveDvrSeekable,
+                                playerBackground = playerBackground,
+                                thumbnailUrl = currentThumbUrl,
                             )
 
                             Spacer(Modifier.height(4.dp))
@@ -1255,6 +1257,8 @@ fun BottomSheetPlayer(
                             horizontalPadding = 20.dp,
                             isLive = isLivePlayback,
                             isSeekable = !isLivePlayback || isLiveDvrSeekable,
+                            playerBackground = playerBackground,
+                            thumbnailUrl = currentThumbUrl,
                         )
 
                         Spacer(Modifier.height(4.dp))
@@ -2097,7 +2101,14 @@ fun PlayerSliderV4(
     horizontalPadding: Dp = PlayerHorizontalPadding,
     isLive: Boolean = false,
     isSeekable: Boolean = true,
+    playerBackground: PlayerBackgroundStyle = PlayerBackgroundStyle.DEFAULT,
+    thumbnailUrl: String? = null,
 ) {
+    val effectiveSliderColor = rememberColoredPlayerSliderColor(
+        thumbnailUrl = thumbnailUrl,
+        playerBackground = playerBackground,
+        fallbackColor = textBackgroundColor,
+    ) ?: textBackgroundColor
     val hasValidDuration = duration != C.TIME_UNSET && duration > 0L
     val isUnboundedLive = isLive
     if (isUnboundedLive) {
@@ -2110,8 +2121,8 @@ fun PlayerSliderV4(
         ) {
             LinearWavyProgressIndicator(
                 modifier = Modifier.fillMaxWidth(),
-                color = textBackgroundColor,
-                trackColor = textBackgroundColor.copy(alpha = 0.25f),
+                color = effectiveSliderColor,
+                trackColor = effectiveSliderColor.copy(alpha = 0.25f),
             )
         }
         return
@@ -2132,12 +2143,12 @@ fun PlayerSliderV4(
         else -> 0f
     }
     val sliderColors = SliderDefaults.colors(
-        activeTrackColor = textBackgroundColor,
-        inactiveTrackColor = textBackgroundColor.copy(alpha = 0.3f),
-        thumbColor = textBackgroundColor,
-        disabledActiveTrackColor = textBackgroundColor,
-        disabledInactiveTrackColor = textBackgroundColor.copy(alpha = 0.3f),
-        disabledThumbColor = textBackgroundColor,
+        activeTrackColor = effectiveSliderColor,
+        inactiveTrackColor = effectiveSliderColor.copy(alpha = 0.3f),
+        thumbColor = effectiveSliderColor,
+        disabledActiveTrackColor = effectiveSliderColor,
+        disabledInactiveTrackColor = effectiveSliderColor.copy(alpha = 0.3f),
+        disabledThumbColor = effectiveSliderColor,
     )
 
     AbLoopSliderContainer(
@@ -2150,7 +2161,7 @@ fun PlayerSliderV4(
             SliderStyle.DEFAULT -> 2.dp
             else -> 10.dp
         },
-        accentColor = textBackgroundColor,
+        accentColor = effectiveSliderColor,
     ) { _ ->
         when (sliderStyle) {
             SliderStyle.EXPANDING -> {

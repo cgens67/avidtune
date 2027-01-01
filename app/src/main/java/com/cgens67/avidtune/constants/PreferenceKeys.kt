@@ -26,6 +26,7 @@ val SlimNavBarKey = booleanPreferencesKey("slimNavBar")
 val HideSystemBarsKey = booleanPreferencesKey("hideSystemBars")
 val GridItemsSizeKey = stringPreferencesKey("gridItemSize")
 val SliderStyleKey = stringPreferencesKey("sliderStyle")
+val ColoredPlayerSliderKey = booleanPreferencesKey("coloredPlayerSlider")
 
 val CoverResolutionKey = stringPreferencesKey("coverResolution")
 

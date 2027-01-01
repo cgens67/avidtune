@@ -617,4 +617,9 @@ fun NavGraphBuilder.navigationBuilder(
             onBack = { navController.popBackStack() }
         )
     }
+    composable("setup_wizard") {
+        com.cgens67.avidtune.ui.screens.setup.SetupWizardScreen(
+            onFinished = { navController.popBackStack() }
+        )
+    }
 }

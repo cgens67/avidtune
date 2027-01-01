@@ -3,7 +3,6 @@
 package com.cgens67.avidtune.ui.screens.settings
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -71,12 +70,7 @@ fun IntegrationsSettings(
     val listenBrainzToken by rememberPreference(ListenBrainzTokenKey, "")
     val listenBrainzUsername by rememberPreference(ListenBrainzUsernameKey, "")
 
-    val isDark = isSystemInDarkTheme()
-    val cardColor = if (isDark) {
-        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
-    } else {
-        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-    }
+    val cardColor = MaterialTheme.colorScheme.surfaceContainerLow
     val appSystemBars = rememberAppSystemBarsInsets()
 
     Scaffold(

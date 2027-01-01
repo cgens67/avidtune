@@ -888,6 +888,13 @@ fun PlayerV2Slider(
     isSeekable: Boolean = true,
     modifier: Modifier = Modifier
 ) {
+    val activeMetadata by LocalPlayerConnection.current?.mediaMetadata?.collectAsState()
+        ?: remember { mutableStateOf(null) }
+    val effectiveSliderColor = rememberColoredPlayerSliderColor(
+        thumbnailUrl = activeMetadata?.thumbnailUrl,
+        playerBackground = playerBackground,
+        fallbackColor = adaptivePrimary,
+    ) ?: adaptivePrimary
     var scrubbedValue by remember { mutableStateOf<Float?>(null) }
     val hasValidDuration = duration != C.TIME_UNSET && duration > 0L
     val isUnboundedLive = isLive
@@ -900,8 +907,8 @@ fun PlayerV2Slider(
         ) {
             LinearWavyProgressIndicator(
                 modifier = Modifier.fillMaxWidth(),
-                color = adaptivePrimary,
-                trackColor = adaptivePrimary.copy(alpha = 0.25f),
+                color = effectiveSliderColor,
+                trackColor = effectiveSliderColor.copy(alpha = 0.25f),
             )
         }
         return
@@ -922,12 +929,12 @@ fun PlayerV2Slider(
         else -> 0f
     }
     val primarySliderColors = SliderDefaults.colors(
-        activeTrackColor = adaptivePrimary,
-        inactiveTrackColor = adaptivePrimary.copy(alpha = 0.25f),
-        thumbColor = adaptivePrimary,
-        disabledActiveTrackColor = adaptivePrimary,
-        disabledInactiveTrackColor = adaptivePrimary.copy(alpha = 0.25f),
-        disabledThumbColor = adaptivePrimary,
+        activeTrackColor = effectiveSliderColor,
+        inactiveTrackColor = effectiveSliderColor.copy(alpha = 0.25f),
+        thumbColor = effectiveSliderColor,
+        disabledActiveTrackColor = effectiveSliderColor,
+        disabledInactiveTrackColor = effectiveSliderColor.copy(alpha = 0.25f),
+        disabledThumbColor = effectiveSliderColor,
     )
 
     com.cgens67.avidtune.ui.component.AbLoopSliderContainer(
@@ -940,7 +947,7 @@ fun PlayerV2Slider(
             SliderStyle.DEFAULT -> 2.dp
             else -> 10.dp
         },
-        accentColor = adaptivePrimary,
+        accentColor = effectiveSliderColor,
         modifier = modifier.fillMaxWidth(),
     ) { _ ->
         when (sliderStyle) {
@@ -956,7 +963,7 @@ fun PlayerV2Slider(
                     label = "trackScale"
                 )
                 val expandingBaseColors = PlayerSliderColors.getSliderColors(
-                    activeColor = adaptivePrimary.copy(alpha = 0.8f),
+                    activeColor = effectiveSliderColor.copy(alpha = 0.85f),
                     playerBackground = playerBackground,
                     useDarkTheme = useDarkTheme
                 )

@@ -120,6 +120,7 @@ import com.cgens67.avidtune.constants.PlayerTextAlignmentKey
 import com.cgens67.avidtune.constants.PlayerVersion
 import com.cgens67.avidtune.constants.PlayerVersionKey
 import com.cgens67.avidtune.constants.PureBlackKey
+import com.cgens67.avidtune.constants.ColoredPlayerSliderKey
 import com.cgens67.avidtune.constants.SliderStyle
 import com.cgens67.avidtune.constants.SliderStyleKey
 import com.cgens67.avidtune.constants.HideSystemBarsKey
@@ -217,6 +218,10 @@ fun AppearanceSettings(
     val (sliderStyle, onSliderStyleChange) = rememberEnumPreference(
         SliderStyleKey,
         defaultValue = SliderStyle.DEFAULT
+    )
+    val (coloredPlayerSlider, onColoredPlayerSliderChange) = rememberPreference(
+        ColoredPlayerSliderKey,
+        defaultValue = false
     )
     val (miniPlayerStyle, onMiniPlayerStyleChange) = rememberEnumPreference(
         MiniPlayerStyleKey,
@@ -878,6 +883,19 @@ fun AppearanceSettings(
                                 onClick = {
                                     showSliderOptionDialog = true
                                 },
+                            )
+                            HorizontalDivider(
+                                modifier = Modifier.padding(start = 76.dp, end = 20.dp),
+                                thickness = 0.5.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+                            )
+                            SwitchPreference(
+                                modifier = Modifier.highlightSetting("colored_player_slider"),
+                                title = { Text(stringResource(R.string.colored_player_slider)) },
+                                description = stringResource(R.string.colored_player_slider_desc),
+                                icon = { Icon(painterResource(R.drawable.format_color), null) },
+                                checked = coloredPlayerSlider,
+                                onCheckedChange = onColoredPlayerSliderChange,
                             )
                         }
                     }
