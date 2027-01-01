@@ -1846,6 +1846,8 @@
     <string name="translating">Traduction…</string>
     <string name="translated">Traduit</string>
     <string name="comment_gif">GIF du commentaire</string>
+    <string name="comment_pinned">Pinned</string>
+    <string name="comment_hearted_by_creator">Loved by creator</string>
     <!-- Playlist Descriptions -->
     <string name="playlist_description_hm">Cette playlist soigneusement créée contient %1$s. Profitez d\'un total de %2$s et %3$s de musique. Bonne écoute.</string>
     <string name="playlist_description_h">Cette playlist soigneusement créée contient %1$s. Profitez d\'un total de %2$s de musique. Bonne écoute.</string>
