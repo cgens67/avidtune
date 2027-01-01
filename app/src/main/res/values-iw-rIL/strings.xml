@@ -1867,6 +1867,8 @@
     <string name="translating">Translating…</string>
     <string name="translated">Translated</string>
     <string name="comment_gif">Comment GIF</string>
+    <string name="comment_pinned">Pinned</string>
+    <string name="comment_hearted_by_creator">Loved by creator</string>
     <!-- Playlist Descriptions -->
     <string name="playlist_description_hm">פלייליסט זה נערך בקפידה וכולל %1$s. תיהנו מסך של %2$s ו-%3$s של מוזיקה. האזנה נעימה.</string>
     <string name="playlist_description_h">פלייליסט זה נערך בקפידה וכולל %1$s. תיהנו מסך של %2$s של מוזיקה. האזנה נעימה.</string>
