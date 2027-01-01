@@ -1934,6 +1934,8 @@
     <string name="translating">Translating…</string>
     <string name="translated">Translated</string>
     <string name="comment_gif">Comment GIF</string>
+    <string name="comment_pinned">Pinned</string>
+    <string name="comment_hearted_by_creator">Loved by creator</string>
     <!-- Playlist Descriptions -->
     <string name="playlist_description_hm">تضم قائمة التشغيل المنسقة هذه %1$s. استمتع بإجمالي %2$s و%3$s من الموسيقى. استمتع بالاستماع.</string>
     <string name="playlist_description_h">تضم قائمة التشغيل المنسقة هذه %1$s. استمتع بإجمالي %2$s من الموسيقى. استمتع بالاستماع.</string>
