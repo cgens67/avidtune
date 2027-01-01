@@ -192,6 +192,7 @@
     <string name="playlist_imported">재생목록 가져왔습니다.</string>
     <string name="imported_playlist">가져온 재생목록</string>
     <string name="removed_song_from_playlist">\"%s\" 재생목록에서 삭제되었습니다.</string>
+    <string name="removed_song_from_queue">Removed \"%s\" from queue</string>
     <string name="playlist_synced">재생목록 동기화했습니다.</string>
     <string name="undo">실행 취소</string>
     <!-- Player -->
@@ -2278,7 +2279,7 @@
     <string name="sort_order_ascending">Ascending</string>
     <string name="sort_order_descending">Descending</string>
     <string name="search_downloads">Search downloads</string>
-    <string name="download_meta_separator"> • </string>
+    <string name="download_meta_separator">" • "</string>
     <string name="download_progress_percent">%1$d%%</string>
     <string name="download_paused_state">Paused</string>
     <string name="download_failed_state">Failed</string>
