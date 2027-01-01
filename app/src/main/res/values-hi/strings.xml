@@ -1846,6 +1846,8 @@
     <string name="translating">Translating…</string>
     <string name="translated">Translated</string>
     <string name="comment_gif">Comment GIF</string>
+    <string name="comment_pinned">Pinned</string>
+    <string name="comment_hearted_by_creator">Loved by creator</string>
     <!-- Playlist Descriptions -->
     <string name="playlist_description_hm">ध्यान से बनाई गई इस प्लेलिस्ट में %1$s शामिल हैं। कुल %2$s और %3$s के संगीत का आनंद लें।</string>
     <string name="playlist_description_h">ध्यान से बनाई गई इस प्लेलिस्ट में %1$s शामिल हैं। कुल %2$s के संगीत का आनंद लें।</string>
