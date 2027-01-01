@@ -1843,6 +1843,8 @@
     <string name="translating">翻訳中…</string>
     <string name="translated">翻訳済み</string>
     <string name="comment_gif">コメントGIF</string>
+    <string name="comment_pinned">Pinned</string>
+    <string name="comment_hearted_by_creator">Loved by creator</string>
     <!-- Playlist Descriptions -->
     <string name="playlist_description_hm">この厳選されたプレイリストには %1$s が収録されています。合計 %2$s %3$s の音楽をお楽しみください。</string>
     <string name="playlist_description_h">この厳選されたプレイリストには %1$s が収録されています。合計 %2$s の音楽をお楽しみください。</string>
