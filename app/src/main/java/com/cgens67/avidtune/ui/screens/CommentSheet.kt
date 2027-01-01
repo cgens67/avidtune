@@ -1942,6 +1942,33 @@ private fun CommentCard(
             Spacer(modifier = Modifier.width(12.dp))
 
             Column(modifier = Modifier.weight(1f)) {
+                val showPinnedBadge = renderer.isPinned || !renderer.pinnedText.isNullOrBlank()
+                if (showPinnedBadge) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier
+                            .padding(bottom = 4.dp)
+                            .testTag("comment_pinned_badge")
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.push_pin),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = renderer.pinnedText?.takeIf { it.isNotBlank() }
+                                ?: stringResource(R.string.comment_pinned),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -2317,6 +2344,63 @@ private fun CommentCard(
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.SemiBold
                                 )
+                            }
+                        }
+                    }
+
+                    if (renderer.isCreatorHearted) {
+                        val heartDescription = renderer.creatorHeartTooltip?.takeIf { it.isNotBlank() }
+                            ?: stringResource(R.string.comment_hearted_by_creator)
+                        val heartColor = Color(0xFFFF3B5C)
+                        val creatorAvatarUrl = renderer.creatorHeartAvatarUrl?.takeIf { it.isNotBlank() }
+                        if (creatorAvatarUrl != null) {
+                            Box(
+                                modifier = Modifier
+                                    .size(width = 28.dp, height = 24.dp)
+                                    .testTag("comment_creator_heart_badge")
+                            ) {
+                                AsyncImage(
+                                    model = creatorAvatarUrl,
+                                    contentDescription = heartDescription,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(21.dp)
+                                        .align(Alignment.CenterStart)
+                                        .clip(CircleShape)
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(13.dp)
+                                        .align(Alignment.BottomEnd)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.surface)
+                                        .padding(1.5.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.favorite),
+                                        contentDescription = null,
+                                        tint = heartColor,
+                                        modifier = Modifier.size(10.dp)
+                                    )
+                                }
+                            }
+                        } else {
+                            Surface(
+                                shape = CircleShape,
+                                color = heartColor.copy(alpha = 0.14f),
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .testTag("comment_creator_heart_badge")
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.favorite),
+                                        contentDescription = heartDescription,
+                                        tint = heartColor,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
                             }
                         }
                     }

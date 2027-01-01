@@ -884,21 +884,18 @@ fun AppearanceSettings(
                                     showSliderOptionDialog = true
                                 },
                             )
-                            HorizontalDivider(
-                                modifier = Modifier.padding(start = 76.dp, end = 20.dp),
-                                thickness = 0.5.dp,
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
-                            )
-                            SwitchPreference(
-                                modifier = Modifier.highlightSetting("colored_player_slider"),
-                                title = { Text(stringResource(R.string.colored_player_slider)) },
-                                description = stringResource(R.string.colored_player_slider_desc),
-                                icon = { Icon(painterResource(R.drawable.format_color), null) },
-                                checked = coloredPlayerSlider,
-                                onCheckedChange = onColoredPlayerSliderChange,
-                            )
                         }
                     }
+                },
+                {
+                    SwitchPreference(
+                        modifier = Modifier.highlightSetting("colored_player_slider"),
+                        title = { Text(stringResource(R.string.colored_player_slider)) },
+                        description = stringResource(R.string.colored_player_slider_desc),
+                        icon = { Icon(painterResource(R.drawable.format_color), null) },
+                        checked = coloredPlayerSlider,
+                        onCheckedChange = onColoredPlayerSliderChange,
+                    )
                 },
                 {
                     SwitchPreference(

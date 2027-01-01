@@ -690,6 +690,7 @@ fun PlayerV4(
                             },
                             playerBackground = playerBackground,
                             thumbnailUrl = currentMetadata?.thumbnailUrl,
+                            surroundingColors = gradientColors,
                         )
 
                         WaveTransportPod(
@@ -893,6 +894,7 @@ fun PlayerV4(
                         },
                         playerBackground = playerBackground,
                         thumbnailUrl = currentMetadata?.thumbnailUrl,
+                        surroundingColors = gradientColors,
                     )
 
                     Spacer(Modifier.height(16.dp))
@@ -1328,11 +1330,13 @@ internal fun WaveScrubberWithTimes(
     mediaId: String? = null,
     playerBackground: PlayerBackgroundStyle = PlayerBackgroundStyle.DEFAULT,
     thumbnailUrl: String? = null,
+    surroundingColors: List<Color> = emptyList(),
 ) {
     val coloredAccent = rememberColoredPlayerSliderColor(
         thumbnailUrl = thumbnailUrl,
         playerBackground = playerBackground,
         fallbackColor = waveColors.waveActive,
+        surroundingColors = surroundingColors,
     ) ?: waveColors.waveActive
     val effectiveActiveColor = coloredAccent
     val effectiveThumbColor = coloredAccent

@@ -23,6 +23,7 @@ data class CommentThreadRenderer(
         data class CommentViewModel(
             val commentId: String? = null,
             val commentKey: String? = null,
+            val pinnedText: String? = null,
             val menu: CommentRenderer.ActionMenu? = null,
             val actionMenu: CommentRenderer.ActionMenu? = null,
             val actionButtons: CommentRenderer.ActionButtons? = null,
@@ -67,7 +68,22 @@ data class CommentRenderer(
     val isAuthor: Boolean = false,
     val actionMenu: ActionMenu? = null,
     val gifUrl: String? = null,
+    val pinnedCommentBadge: PinnedCommentBadge? = null,
+    val isPinned: Boolean = false,
+    val pinnedText: String? = null,
+    val isCreatorHearted: Boolean = false,
+    val creatorHeartAvatarUrl: String? = null,
+    val creatorHeartTooltip: String? = null,
 ) {
+    @Serializable
+    data class PinnedCommentBadge(
+        val pinnedCommentBadgeRenderer: PinnedCommentBadgeRenderer? = null,
+    ) {
+        @Serializable
+        data class PinnedCommentBadgeRenderer(
+            val label: Runs? = null,
+        )
+    }
     fun getDeleteActionToken(): String? {
         val menuAction = actionMenu?.getDeleteActionToken()
         if (menuAction != null) return menuAction
@@ -144,7 +160,19 @@ data class CommentRenderer(
         data class CommentActionButtonsRenderer(
             val replyButton: ReplyButton? = null,
             val deleteButton: DeleteButton? = null,
+            val creatorHeart: CreatorHeart? = null,
         ) {
+            @Serializable
+            data class CreatorHeart(
+                val creatorHeartRenderer: CreatorHeartRenderer? = null,
+            ) {
+                @Serializable
+                data class CreatorHeartRenderer(
+                    val isHearted: Boolean? = null,
+                    val heartedTooltip: String? = null,
+                    val creatorThumbnail: Thumbnails? = null,
+                )
+            }
             @Serializable
             data class DeleteButton(
                 val buttonRenderer: ButtonRenderer? = null,
@@ -353,6 +381,8 @@ data class CommentResponse(
                             val likeCountNotliked: String? = null,
                             val likeCountLiked: String? = null,
                             val replyCount: String? = null,
+                            val heartActiveTooltip: String? = null,
+                            val creatorThumbnailUrl: String? = null,
                         )
                     }
                 }

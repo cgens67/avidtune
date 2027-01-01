@@ -1024,6 +1024,7 @@ fun BottomSheetPlayer(
                                 isSeekable = !isLivePlayback || isLiveDvrSeekable,
                                 playerBackground = playerBackground,
                                 thumbnailUrl = currentThumbUrl,
+                                surroundingColors = gradientColors,
                             )
 
                             Spacer(Modifier.height(4.dp))
@@ -1259,6 +1260,7 @@ fun BottomSheetPlayer(
                             isSeekable = !isLivePlayback || isLiveDvrSeekable,
                             playerBackground = playerBackground,
                             thumbnailUrl = currentThumbUrl,
+                            surroundingColors = gradientColors,
                         )
 
                         Spacer(Modifier.height(4.dp))
@@ -2103,11 +2105,13 @@ fun PlayerSliderV4(
     isSeekable: Boolean = true,
     playerBackground: PlayerBackgroundStyle = PlayerBackgroundStyle.DEFAULT,
     thumbnailUrl: String? = null,
+    surroundingColors: List<Color> = emptyList(),
 ) {
     val effectiveSliderColor = rememberColoredPlayerSliderColor(
         thumbnailUrl = thumbnailUrl,
         playerBackground = playerBackground,
         fallbackColor = textBackgroundColor,
+        surroundingColors = surroundingColors,
     ) ?: textBackgroundColor
     val hasValidDuration = duration != C.TIME_UNSET && duration > 0L
     val isUnboundedLive = isLive

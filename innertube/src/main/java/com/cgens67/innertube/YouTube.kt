@@ -1543,6 +1543,256 @@ object YouTube {
         return result
     }
 
+    private data class CommentBadgeInfo(
+        val isPinned: Boolean = false,
+        val pinnedText: String? = null,
+        val isCreatorHearted: Boolean = false,
+        val creatorHeartAvatarUrl: String? = null,
+        val creatorHeartTooltip: String? = null,
+    ) {
+        fun merge(other: CommentBadgeInfo): CommentBadgeInfo = CommentBadgeInfo(
+            isPinned = isPinned || other.isPinned || !pinnedText.isNullOrBlank() || !other.pinnedText.isNullOrBlank(),
+            pinnedText = pinnedText?.takeIf { it.isNotBlank() } ?: other.pinnedText?.takeIf { it.isNotBlank() },
+            isCreatorHearted = isCreatorHearted || other.isCreatorHearted,
+            creatorHeartAvatarUrl = creatorHeartAvatarUrl?.takeIf { it.isNotBlank() }
+                ?: other.creatorHeartAvatarUrl?.takeIf { it.isNotBlank() },
+            creatorHeartTooltip = creatorHeartTooltip?.takeIf { it.isNotBlank() }
+                ?: other.creatorHeartTooltip?.takeIf { it.isNotBlank() },
+        )
+    }
+
+    private fun extractCommentBadgesByCommentId(rawText: String): Map<String, CommentBadgeInfo> {
+        val root = runCatching { commentJson.parseToJsonElement(rawText) }.getOrNull() ?: return emptyMap()
+        val result = mutableMapOf<String, CommentBadgeInfo>()
+        val mutationByKey = mutableMapOf<String, JsonObject>()
+
+        fun normalizeUrl(raw: String?): String? {
+            val trimmed = raw?.trim().orEmpty()
+            if (trimmed.isEmpty()) return null
+            val normalized = if (trimmed.startsWith("//")) "https:$trimmed" else trimmed
+            return if (normalized.startsWith("http://") || normalized.startsWith("https://")) normalized else null
+        }
+
+        fun extractRunsOrSimpleText(element: JsonElement?): String? {
+            val obj = element as? JsonObject ?: return (element as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+            (obj["simpleText"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }?.let { return it }
+            val runs = obj["runs"] as? JsonArray ?: return null
+            return runs.mapNotNull { run ->
+                ((run as? JsonObject)?.get("text") as? JsonPrimitive)?.contentOrNull
+            }.joinToString("").takeIf { it.isNotBlank() }
+        }
+
+        fun extractLastThumbnailUrl(element: JsonElement?): String? {
+            val obj = element as? JsonObject ?: return normalizeUrl((element as? JsonPrimitive)?.contentOrNull)
+            val arr = (obj["thumbnails"] as? JsonArray) ?: (obj["sources"] as? JsonArray)
+            if (arr != null) {
+                for (i in arr.size - 1 downTo 0) {
+                    val entryObj = arr[i] as? JsonObject ?: continue
+                    normalizeUrl((entryObj["url"] as? JsonPrimitive)?.contentOrNull)?.let { return it }
+                }
+            }
+            return normalizeUrl((obj["url"] as? JsonPrimitive)?.contentOrNull)
+        }
+
+        fun record(commentId: String?, info: CommentBadgeInfo) {
+            if (commentId.isNullOrBlank()) return
+            if (!info.isPinned && info.pinnedText.isNullOrBlank() && !info.isCreatorHearted) return
+            val existing = result[commentId]
+            result[commentId] = if (existing != null) existing.merge(info) else info
+        }
+
+        fun collectMutations(element: JsonElement) {
+            when (element) {
+                is JsonObject -> {
+                    val entityKey = (element["entityKey"] as? JsonPrimitive)?.contentOrNull
+                    val payload = element["payload"] as? JsonObject
+                    if (entityKey != null && payload != null) {
+                        mutationByKey[entityKey] = payload
+                    }
+                    val keyStr = (element["key"] as? JsonPrimitive)?.contentOrNull
+                    if (!keyStr.isNullOrBlank()) {
+                        mutationByKey[keyStr] = element
+                    }
+                    element.values.forEach { collectMutations(it) }
+                }
+                is JsonArray -> element.forEach { collectMutations(it) }
+                else -> Unit
+            }
+        }
+        collectMutations(root)
+
+        fun inspectToolbarStateAndSurface(toolbarStateKey: String?, toolbarSurfaceKey: String?): CommentBadgeInfo {
+            var hearted = false
+            var tooltip: String? = null
+            var avatarUrl: String? = null
+
+            if (!toolbarStateKey.isNullOrBlank()) {
+                val statePayload = mutationByKey[toolbarStateKey]
+                val stateObj = (statePayload?.get("engagementToolbarStateEntityPayload") as? JsonObject) ?: statePayload
+                val heartState = (stateObj?.get("heartState") as? JsonPrimitive)?.contentOrNull
+                if (heartState != null &&
+                    heartState.contains("HEARTED", ignoreCase = true) &&
+                    !heartState.contains("UNHEARTED", ignoreCase = true)
+                ) {
+                    hearted = true
+                }
+            }
+
+            if (!toolbarSurfaceKey.isNullOrBlank()) {
+                val surfacePayload = mutationByKey[toolbarSurfaceKey]
+                val surfaceObj = (surfacePayload?.get("engagementToolbarSurfaceEntityPayload") as? JsonObject) ?: surfacePayload
+                val toolbarObj = (surfaceObj?.get("toolbar") as? JsonObject) ?: surfaceObj
+                if (toolbarObj != null) {
+                    tooltip = (toolbarObj["heartActiveTooltip"] as? JsonPrimitive)?.contentOrNull
+                        ?: (toolbarObj["heartedTooltip"] as? JsonPrimitive)?.contentOrNull
+                    avatarUrl = normalizeUrl((toolbarObj["creatorThumbnailUrl"] as? JsonPrimitive)?.contentOrNull)
+                        ?: extractLastThumbnailUrl(toolbarObj["creatorThumbnail"])
+                        ?: extractLastThumbnailUrl(toolbarObj["heartCreatorThumbnail"])
+                        ?: extractLastThumbnailUrl(toolbarObj["creatorAvatarThumbnail"])
+                }
+            }
+
+            return CommentBadgeInfo(
+                isCreatorHearted = hearted,
+                creatorHeartAvatarUrl = avatarUrl,
+                creatorHeartTooltip = tooltip,
+            )
+        }
+
+        fun extractCreatorHeartFromRenderer(creatorHeartObj: JsonObject?): CommentBadgeInfo {
+            val chr = (creatorHeartObj?.get("creatorHeartRenderer") as? JsonObject) ?: return CommentBadgeInfo()
+            val isHearted = (chr["isHearted"] as? JsonPrimitive)?.contentOrNull?.toBooleanStrictOrNull() == true
+            val tooltip = (chr["heartedTooltip"] as? JsonPrimitive)?.contentOrNull
+                ?: extractRunsOrSimpleText(chr["heartedAccessibility"])
+            val avatarUrl = extractLastThumbnailUrl(chr["creatorThumbnail"])
+            return CommentBadgeInfo(
+                isCreatorHearted = isHearted,
+                creatorHeartAvatarUrl = avatarUrl,
+                creatorHeartTooltip = tooltip,
+            )
+        }
+
+        fun walk(node: JsonElement) {
+            when (node) {
+                is JsonObject -> {
+                    (node["commentRenderer"] as? JsonObject)?.let { cr ->
+                        val cid = (cr["commentId"] as? JsonPrimitive)?.contentOrNull
+                        val pinnedLabel = ((cr["pinnedCommentBadge"] as? JsonObject)
+                            ?.get("pinnedCommentBadgeRenderer") as? JsonObject)
+                            ?.get("label")
+                            ?.let { extractRunsOrSimpleText(it) }
+                        val creatorHeartObj = ((cr["actionButtons"] as? JsonObject)
+                            ?.get("commentActionButtonsRenderer") as? JsonObject)
+                            ?.get("creatorHeart") as? JsonObject
+                        val heartInfo = extractCreatorHeartFromRenderer(creatorHeartObj)
+                        record(
+                            cid,
+                            heartInfo.copy(
+                                isPinned = pinnedLabel != null || cr.containsKey("pinnedCommentBadge"),
+                                pinnedText = pinnedLabel,
+                            )
+                        )
+                    }
+
+                    (node["commentViewModel"] as? JsonObject)?.let { vm ->
+                        val cid = (vm["commentId"] as? JsonPrimitive)?.contentOrNull
+                        val pinnedText = (vm["pinnedText"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+                        val stateKey = (vm["toolbarStateKey"] as? JsonPrimitive)?.contentOrNull
+                        val surfaceKey = (vm["toolbarSurfaceKey"] as? JsonPrimitive)?.contentOrNull
+                        val toolbarInfo = inspectToolbarStateAndSurface(stateKey, surfaceKey)
+                        val creatorHeartObj = ((vm["actionButtons"] as? JsonObject)
+                            ?.get("commentActionButtonsRenderer") as? JsonObject)
+                            ?.get("creatorHeart") as? JsonObject
+                        val heartInfo = toolbarInfo.merge(extractCreatorHeartFromRenderer(creatorHeartObj))
+                        record(
+                            cid,
+                            heartInfo.copy(
+                                isPinned = pinnedText != null,
+                                pinnedText = pinnedText,
+                            )
+                        )
+                    }
+
+                    (node["commentEntityPayload"] as? JsonObject)?.let { payload ->
+                        val props = payload["properties"] as? JsonObject
+                        val cid = (props?.get("commentId") as? JsonPrimitive)?.contentOrNull
+                        val pinnedText = (props?.get("pinnedText") as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+                            ?: (payload["pinnedText"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+                        val stateKey = (props?.get("toolbarStateKey") as? JsonPrimitive)?.contentOrNull
+                        val surfaceKey = (props?.get("toolbarSurfaceKey") as? JsonPrimitive)?.contentOrNull
+                        val toolbarInfo = inspectToolbarStateAndSurface(stateKey, surfaceKey)
+                        val inlineToolbar = payload["toolbar"] as? JsonObject
+                        val inlineHeartState = (inlineToolbar?.get("heartState") as? JsonPrimitive)?.contentOrNull
+                        val inlineHearted = inlineHeartState != null &&
+                            inlineHeartState.contains("HEARTED", ignoreCase = true) &&
+                            !inlineHeartState.contains("UNHEARTED", ignoreCase = true)
+                        val inlineTooltip = (inlineToolbar?.get("heartActiveTooltip") as? JsonPrimitive)?.contentOrNull
+                        val inlineAvatar = normalizeUrl((inlineToolbar?.get("creatorThumbnailUrl") as? JsonPrimitive)?.contentOrNull)
+                            ?: extractLastThumbnailUrl(inlineToolbar?.get("creatorThumbnail"))
+                            ?: extractLastThumbnailUrl(inlineToolbar?.get("heartCreatorThumbnail"))
+                        val mergedHeart = toolbarInfo.merge(
+                            CommentBadgeInfo(
+                                isCreatorHearted = inlineHearted,
+                                creatorHeartAvatarUrl = inlineAvatar,
+                                creatorHeartTooltip = inlineTooltip,
+                            )
+                        )
+                        record(
+                            cid,
+                            mergedHeart.copy(
+                                isPinned = pinnedText != null,
+                                pinnedText = pinnedText,
+                            )
+                        )
+                    }
+
+                    // Also extract any creator heart avatar living under avatar/heartBadge siblings of a commentThreadRenderer.
+                    for ((k, v) in node) {
+                        if (k != "replies") {
+                            walk(v)
+                        }
+                    }
+                }
+                is JsonArray -> node.forEach { walk(it) }
+                else -> Unit
+            }
+        }
+        walk(root)
+        return result
+    }
+
+    private fun applyBadgeInfo(renderer: CommentRenderer, info: CommentBadgeInfo?): CommentRenderer {
+        val legacyPinnedLabel = renderer.pinnedCommentBadge?.pinnedCommentBadgeRenderer?.label
+            ?.runs?.joinToString("") { it.text }?.takeIf { it.isNotBlank() }
+        val legacyHeart = renderer.actionButtons?.commentActionButtonsRenderer?.creatorHeart?.creatorHeartRenderer
+        val isPinned = renderer.isPinned ||
+            !renderer.pinnedText.isNullOrBlank() ||
+            legacyPinnedLabel != null ||
+            renderer.pinnedCommentBadge != null ||
+            info?.isPinned == true ||
+            !info?.pinnedText.isNullOrBlank()
+        val pinnedText = info?.pinnedText?.takeIf { it.isNotBlank() }
+            ?: renderer.pinnedText?.takeIf { it.isNotBlank() }
+            ?: legacyPinnedLabel
+        val isCreatorHearted = renderer.isCreatorHearted ||
+            legacyHeart?.isHearted == true ||
+            info?.isCreatorHearted == true
+        val creatorHeartAvatarUrl = info?.creatorHeartAvatarUrl?.takeIf { it.isNotBlank() }
+            ?: renderer.creatorHeartAvatarUrl?.takeIf { it.isNotBlank() }
+            ?: legacyHeart?.creatorThumbnail?.thumbnails?.lastOrNull()?.url?.takeIf { it.isNotBlank() }
+        val creatorHeartTooltip = info?.creatorHeartTooltip?.takeIf { it.isNotBlank() }
+            ?: renderer.creatorHeartTooltip?.takeIf { it.isNotBlank() }
+            ?: legacyHeart?.heartedTooltip?.takeIf { it.isNotBlank() }
+
+        return renderer.copy(
+            isPinned = isPinned,
+            pinnedText = pinnedText,
+            isCreatorHearted = isCreatorHearted,
+            creatorHeartAvatarUrl = creatorHeartAvatarUrl,
+            creatorHeartTooltip = creatorHeartTooltip,
+        )
+    }
+
     private fun createSyntheticActionMenu(actionToken: String): CommentRenderer.ActionMenu {
         return CommentRenderer.ActionMenu(
             menuRenderer = CommentRenderer.ActionMenu.MenuRenderer(
@@ -1605,6 +1855,7 @@ object YouTube {
         val response = commentJson.decodeFromString<CommentResponse>(rawText)
         val tokensByCommentId = extractActionTokensByCommentId(rawText)
         val gifUrlsByCommentId = extractGifUrlsByCommentId(rawText)
+        val badgesByCommentId = extractCommentBadgesByCommentId(rawText)
 
         val endpoints = response.onResponseReceivedEndpoints.orEmpty()
         val continuationItems = endpoints.flatMap { endpoint ->
@@ -1765,17 +2016,18 @@ object YouTube {
         val comments = allIds.mapNotNull { id ->
             val legacy = legacyCommentsMap[id]
             val modern = frameworkCommentsMap[id]
-            val chosen = modern ?: legacy
+            val chosen = modern ?: legacy ?: return@mapNotNull null
+            val existingRenderer = chosen.comment?.commentRenderer ?: return@mapNotNull chosen
             val gifUrl = gifUrlsByCommentId[id]
-            if (gifUrl != null && chosen?.comment?.commentRenderer?.gifUrl.isNullOrBlank()) {
-                chosen?.copy(
-                    comment = chosen.comment?.copy(
-                        commentRenderer = chosen.comment.commentRenderer?.copy(gifUrl = gifUrl)
-                    )
-                )
+            val withGif = if (gifUrl != null && existingRenderer.gifUrl.isNullOrBlank()) {
+                existingRenderer.copy(gifUrl = gifUrl)
             } else {
-                chosen
+                existingRenderer
             }
+            val mergedRenderer = applyBadgeInfo(withGif, badgesByCommentId[id])
+            chosen.copy(
+                comment = chosen.comment.copy(commentRenderer = mergedRenderer)
+            )
         }.distinctBy { it.comment?.commentRenderer?.commentId ?: it.hashCode() }
 
         CommentsResult(
@@ -1793,6 +2045,7 @@ object YouTube {
         val response = commentJson.decodeFromString<CommentResponse>(rawText)
         val replyTokensByCommentId = extractActionTokensByCommentId(rawText)
         val replyGifUrlsByCommentId = extractGifUrlsByCommentId(rawText)
+        val replyBadgesByCommentId = extractCommentBadgesByCommentId(rawText)
 
         val endpoints = response.onResponseReceivedEndpoints.orEmpty()
         val continuationItems = endpoints.flatMap { endpoint ->
@@ -1908,7 +2161,7 @@ object YouTube {
             val modern = allFrameworkRepliesMap[id]
             val resolvedGifUrl = modern?.gifUrl ?: legacy?.gifUrl ?: replyGifUrlsByCommentId[id]
 
-            if (legacy != null && modern != null) {
+            val merged = if (legacy != null && modern != null) {
                 legacy.copy(
                     voteCount = modern.voteCount ?: legacy.voteCount,
                     voteStatus = modern.voteStatus ?: legacy.voteStatus,
@@ -1930,6 +2183,7 @@ object YouTube {
                     gifUrl = resolvedGifUrl
                 )
             }
+            merged?.let { applyBadgeInfo(it, replyBadgesByCommentId[id]) }
         }.distinctBy { it.commentId ?: it.hashCode() }
 
         val nextToken = continuationItems.mapNotNull { item ->

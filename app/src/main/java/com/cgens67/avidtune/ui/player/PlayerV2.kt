@@ -3292,7 +3292,30 @@ private fun PlayerV2LandscapeVolumeRow(
 ) {
     var volumeSliderPosition by remember { mutableStateOf<Float?>(null) }
     val currentEffectiveVolume = volumeSliderPosition ?: (if (isMuted) 0f else playerVolume)
-    val iconTint = if (isAppleMusicBg) Color.White.copy(alpha = 0.85f) else adaptiveSecondary
+    val activeMetadata by playerConnection.mediaMetadata.collectAsState()
+    val coloredSliderAccent = rememberColoredPlayerSliderColor(
+        thumbnailUrl = activeMetadata?.thumbnailUrl,
+        playerBackground = playerBackground,
+        fallbackColor = null,
+    )
+    val iconTint by animateColorAsState(
+        targetValue = when {
+            isAppleMusicBg -> Color.White.copy(alpha = 0.85f)
+            coloredSliderAccent != null -> coloredSliderAccent.copy(alpha = 0.92f)
+            else -> adaptiveSecondary
+        },
+        animationSpec = tween(durationMillis = 320),
+        label = "v2LandscapeVolumeIconTint",
+    )
+    val activeTrackColor by animateColorAsState(
+        targetValue = when {
+            isAppleMusicBg -> Color.White.copy(alpha = 0.85f)
+            coloredSliderAccent != null -> coloredSliderAccent.copy(alpha = 0.88f)
+            else -> adaptivePrimary.copy(alpha = 0.85f)
+        },
+        animationSpec = tween(durationMillis = 320),
+        label = "v2LandscapeVolumeTrackTint",
+    )
 
     Row(
         modifier = Modifier
@@ -3330,7 +3353,7 @@ private fun PlayerV2LandscapeVolumeRow(
                     sliderState = sliderState,
                     trackHeight = 4.dp,
                     colors = PlayerSliderColors.getSliderColors(
-                        activeColor = (if (isAppleMusicBg) Color.White else adaptivePrimary).copy(alpha = 0.85f),
+                        activeColor = activeTrackColor,
                         playerBackground = playerBackground,
                         useDarkTheme = isSystemInDarkTheme()
                     )
@@ -4850,6 +4873,21 @@ private fun PlayerV2Portrait(
                                 animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
                                 label = "volHeight"
                             )
+                            val coloredVolAccent = rememberColoredPlayerSliderColor(
+                                thumbnailUrl = mediaMetadata?.thumbnailUrl,
+                                playerBackground = playerBackground,
+                                fallbackColor = null,
+                            )
+                            val volIconTint by animateColorAsState(
+                                targetValue = coloredVolAccent?.copy(alpha = 0.92f) ?: adaptiveSecondary,
+                                animationSpec = tween(durationMillis = 320),
+                                label = "v2PortraitVolumeIconTint",
+                            )
+                            val volTrackActiveColor by animateColorAsState(
+                                targetValue = coloredVolAccent?.copy(alpha = 0.85f) ?: adaptivePrimary.copy(alpha = 0.8f),
+                                animationSpec = tween(durationMillis = 320),
+                                label = "v2PortraitVolumeTrackTint",
+                            )
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -4858,7 +4896,7 @@ private fun PlayerV2Portrait(
                                 Icon(
                                     painter = painterResource(if (isMuted) R.drawable.volume_off else R.drawable.volume_mute),
                                     contentDescription = stringResource(R.string.volume_down),
-                                    tint = adaptiveSecondary,
+                                    tint = volIconTint,
                                     modifier = Modifier
                                         .size(20.dp)
                                         .clickable {
@@ -4889,7 +4927,7 @@ private fun PlayerV2Portrait(
                                             sliderState = sliderState,
                                             trackHeight = volHeight,
                                             colors = PlayerSliderColors.getSliderColors(
-                                                activeColor = adaptivePrimary.copy(alpha = 0.8f),
+                                                activeColor = volTrackActiveColor,
                                                 playerBackground = playerBackground,
                                                 useDarkTheme = isSystemInDarkTheme()
                                             )
@@ -4901,7 +4939,7 @@ private fun PlayerV2Portrait(
                                 Icon(
                                     painter = painterResource(R.drawable.volume_up),
                                     contentDescription = stringResource(R.string.volume_up),
-                                    tint = adaptiveSecondary,
+                                    tint = volIconTint,
                                     modifier = Modifier
                                         .size(24.dp)
                                         .clickable {
