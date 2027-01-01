@@ -1846,6 +1846,8 @@
     <string name="translating">Translating…</string>
     <string name="translated">Translated</string>
     <string name="comment_gif">Comment GIF</string>
+    <string name="comment_pinned">Pinned</string>
+    <string name="comment_hearted_by_creator">Loved by creator</string>
     <!-- Playlist Descriptions -->
     <string name="playlist_description_hm">Özenle hazırlanmış bu çalma listesi %1$s içeriyor. Toplam %2$s ve %3$s müziğin keyfini çıkarın.</string>
     <string name="playlist_description_h">Özenle hazırlanmış bu çalma listesi %1$s içeriyor. Toplam %2$s müziğin keyfini çıkarın.</string>
