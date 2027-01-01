@@ -1846,6 +1846,8 @@
     <string name="translating">Translating…</string>
     <string name="translated">Translated</string>
     <string name="comment_gif">Comment GIF</string>
+    <string name="comment_pinned">Pinned</string>
+    <string name="comment_hearted_by_creator">Loved by creator</string>
     <!-- Playlist Descriptions -->
     <string name="playlist_description_hm">Deze zorgvuldig samengestelde afspeellijst bevat %1$s. Geniet van in totaal %2$s en %3$s aan muziek. Veel luisterplezier.</string>
     <string name="playlist_description_h">Deze zorgvuldig samengestelde afspeellijst bevat %1$s. Geniet van in totaal %2$s aan muziek. Veel luisterplezier.</string>
