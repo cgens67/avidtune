@@ -206,6 +206,7 @@
     <string name="playlist_imported">প্লেলিস্ট ইমপোর্ট করা হয়েছে</string>
     <string name="imported_playlist">ইমপোর্ট করা প্লেলিস্ট</string>
     <string name="removed_song_from_playlist">প্লেলিস্ট থেকে \"%s\" সরানো হয়েছে</string>
+    <string name="removed_song_from_queue">Removed \"%s\" from queue</string>
     <string name="playlist_synced">প্লেলিস্ট সিঙ্ক করা হয়েছে</string>
     <string name="undo">আনডু (পূর্বাবস্থায় ফেরান)</string>
     <!-- Player -->
@@ -2282,7 +2283,7 @@
     <string name="sort_order_ascending">Ascending</string>
     <string name="sort_order_descending">Descending</string>
     <string name="search_downloads">Search downloads</string>
-    <string name="download_meta_separator"> • </string>
+    <string name="download_meta_separator">" • "</string>
     <string name="download_progress_percent">%1$d%%</string>
     <string name="download_paused_state">Paused</string>
     <string name="download_failed_state">Failed</string>
